@@ -447,3 +447,78 @@ pre {
   color: inherit;
   font-weight: normal;
 }
+
+.info h2 {
+  margin-top: 1.5rem;
+  font-size: 1.1rem;
+}
+
+.info h3 {
+  margin: 1.2rem 0 0.3rem;
+  font-size: 1rem;
+}
+
+.info .hint {
+  max-width: 50rem;
+  margin: 0.3rem 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.info table {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.info th,
+.info td {
+  padding: 0.25rem 0.7rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.info thead th {
+  position: sticky;
+  top: 0;
+  max-width: 9rem;
+  background: #fff;
+  font-weight: 600;
+  vertical-align: bottom;
+}
+
+.info tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.info .note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.info .scroll {
+  overflow-x: auto;
+}
+
+.info .planes {
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.info .plot {
+  height: 24rem;
+}
+
+.info .phase {
+  margin-top: 1.5rem;
+  padding-left: 1rem;
+  border-left: 3px solid var(--border);
+}
+
+.info .option {
+  display: block;
+  margin: 0.3rem 0;
+  font-size: 0.85rem;
+}

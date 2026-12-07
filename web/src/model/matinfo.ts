@@ -1,0 +1,249 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+// What to show about the properties of a material.
+
+import type { Dynamics, MaterialInfo } from '../engine/api';
+import type { Curve, PlotSpec } from './plot';
+import { wl2ekin } from './units';
+
+// Boltzmann constant (eV/K).
+const kBoltzmann = 8.617333262e-5;
+
+// A number with at most the given number of significant digits.
+export function formatNumber(x: number, digits = 5): string {
+  return Number(x.toPrecision(digits)).toString();
+}
+
+export function formatPercent(fraction: number): string {
+  return `${formatNumber(100 * fraction, 4)} %`;
+}
+
+// The kinds of atoms of a material, without those which are only there in
+// name (as in the empty phase of a porous material).
+export function composition(info: MaterialInfo): MaterialInfo['composition'] {
+  return info.composition.filter((c) => c.fraction > 1e-30);
+}
+
+// Whether this is empty space, as the phase standing for the pores of a
+// porous material (which NCrystal gives a vanishing density).
+export function isVoid(info: MaterialInfo): boolean {
+  return info.density < 1e-100;
+}
+
+// A property with its value, and a note where the name needs explaining.
+export interface InfoRow {
+  label: string;
+  value: string;
+  note?: string;
+}
+
+function stateLabel(info: MaterialInfo): string {
+  if (info.phases.length) return `${info.phases.length} phases`;
+  if (info.state === 'solid')
+    return info.structure ? 'Solid (crystal)' : 'Solid';
+  return { liquid: 'Liquid', gas: 'Gas', unknown: 'Unknown' }[info.state];
+}
+
+// Values with their names, with equal ones together: "a = b = 2 Å, c = 3 Å".
+function namedValues(names: string[], values: number[], unit: string): string {
+  const groups = new Map<number, string[]>();
+  values.forEach((v, i) => {
+    groups.set(v, [...(groups.get(v) ?? []), names[i] ?? '']);
+  });
+  return [...groups]
+    .map(([v, n]) => `${n.join(' = ')} = ${formatNumber(v, 8)}${unit}`)
+    .join(', ');
+}
+
+export function summaryRows(info: MaterialInfo): InfoRow[] {
+  const rows: InfoRow[] = [{ label: 'State', value: stateLabel(info) }];
+  const add = (label: string, value: string, note?: string) =>
+    rows.push({ label, value, note });
+  const { temperature, structure, braggThreshold } = info;
+  if (temperature !== null) {
+    const celsius = formatNumber(temperature - 273.15);
+    add('Temperature', `${formatNumber(temperature)} K (${celsius} °C)`);
+  }
+  add('Density', `${formatNumber(info.density)} g/cm³`);
+  add('Number density', `${formatNumber(info.numberDensity)} atoms/Å³`);
+  const atoms = composition(info);
+  add(
+    'Composition',
+    atoms.length === 1
+      ? (atoms[0]?.label ?? '')
+      : atoms.map((c) => `${c.label} ${formatPercent(c.fraction)}`).join(', '),
+    atoms.length === 1 ? undefined : 'Shares of the number of atoms.',
+  );
+  add(
+    'Absorption cross section',
+    `${formatNumber(info.xsAbsorption)} barn per atom`,
+    'For neutrons at 2200 m/s (25.3 meV). It is proportional to the wavelength.',
+  );
+  add(
+    'Free scattering cross section',
+    `${formatNumber(info.xsFree)} barn per atom`,
+    'The scattering cross section of unbound atoms at rest, which is' +
+      ' approached at high neutron energies.',
+  );
+  add('Scattering length density', `${formatNumber(info.sld)} × 10⁻⁶ Å⁻²`);
+  if (structure) {
+    const { spacegroup, setting, symbol } = structure;
+    const number =
+      setting && setting !== String(spacegroup)
+        ? `number ${spacegroup}, setting ${setting}`
+        : `number ${spacegroup}`;
+    add('Space group', symbol ? `${symbol} (${number})` : number);
+    const { a, b, c, alpha, beta, gamma } = structure;
+    add(
+      'Unit cell',
+      `${namedValues(['a', 'b', 'c'], [a, b, c], ' Å')}, ${namedValues(
+        ['α', 'β', 'γ'],
+        [alpha, beta, gamma],
+        '°',
+      )}`,
+    );
+    add(
+      'Unit cell contents',
+      `${formatNumber(structure.atomsPerCell)} atoms in` +
+        ` ${formatNumber(structure.volume)} Å³`,
+    );
+  }
+  if (braggThreshold !== null) {
+    const mev = formatNumber(1000 * wl2ekin(braggThreshold));
+    add(
+      'Bragg threshold',
+      `${formatNumber(braggThreshold)} Å (${mev} meV)`,
+      'Neutrons of longer wavelength (lower energy) are not Bragg diffracted.',
+    );
+  }
+  return rows;
+}
+
+function dynamicsLabel(dyn: Dynamics): string {
+  switch (dyn.model) {
+    case 'vdos':
+      return 'phonon spectrum';
+    case 'vdosdebye':
+      return `Debye model (${formatNumber(dyn.debyeTemp, 4)} K)`;
+    case 'freegas':
+      return 'free gas model';
+    case 'scatknl':
+      return 'tabulated S(α,β)';
+    case 'sterile':
+      return 'none';
+    case 'other':
+      return 'other';
+  }
+}
+
+// A kind of atom, with what is known about it in the material.
+export interface AtomRow {
+  label: string;
+  fraction: number;
+  mass: number;
+  cohsl: number;
+  incxs: number;
+  absxs: number;
+  // In crystals: number in the unit cell, Debye temperature (K), and mean
+  // squared displacement (square angstrom).
+  count: number | null;
+  debyeTemp: number | null;
+  msd: number | null;
+  // What the inelastic scattering is calculated from (empty if not known).
+  inelastic: string;
+}
+
+export function atomRows(info: MaterialInfo): AtomRow[] {
+  return composition(info).map((c) => {
+    const atom = info.atoms.find((a) => a.label === c.label);
+    const dyn = info.dynamics.find((d) => d.label === c.label);
+    return {
+      label: c.label,
+      fraction: c.fraction,
+      mass: c.mass,
+      cohsl: c.cohsl,
+      incxs: c.incxs,
+      absxs: c.absxs,
+      count: atom?.count ?? null,
+      debyeTemp: atom?.debyeTemp ?? null,
+      msd: atom?.msd ?? null,
+      inelastic: dyn ? dynamicsLabel(dyn.dynamics) : '',
+    };
+  });
+}
+
+// A phonon spectrum (energies in eV) as a curve against energy in meV,
+// with unit area. Below the first point, the density is proportional to the
+// energy squared, as NCrystal assumes.
+function vdosCurve(label: string, energy: number[], density: number[]): Curve {
+  const e0 = 1000 * (energy[0] ?? 0);
+  const d0 = density[0] ?? 0;
+  const nlow = e0 > 0 ? 10 : 0;
+  const x = Array.from({ length: nlow }, (_, i) => (e0 * i) / nlow);
+  const y = x.map((e) => d0 * (e / e0) ** 2);
+  let area = (d0 * e0) / 3;
+  energy.forEach((e, i) => {
+    x.push(1000 * e);
+    y.push(density[i] ?? 0);
+    if (i > 0)
+      area +=
+        500 *
+        (e - (energy[i - 1] ?? e)) *
+        ((density[i] ?? 0) + (density[i - 1] ?? 0));
+  });
+  return { label, x, y: y.map((v) => v / area), style: 'line' };
+}
+
+// The phonon spectrum of the Debye model, likewise.
+function debyeCurve(label: string, debyeTemp: number): Curve {
+  const emax = 1000 * kBoltzmann * debyeTemp;
+  const n = 40;
+  const x = Array.from({ length: n + 1 }, (_, i) => (emax * i) / n);
+  const y = x.map((e) => (3 * e * e) / emax ** 3);
+  return { label, x: [...x, emax], y: [...y, 0], style: 'line' };
+}
+
+// Whether the inelastic scattering of any atom comes from a phonon
+// spectrum, in the data or from the Debye model.
+export function hasVdos(info: MaterialInfo): boolean {
+  return info.dynamics.some(
+    ({ dynamics }) =>
+      dynamics.model === 'vdos' || dynamics.model === 'vdosdebye',
+  );
+}
+
+// The phonon spectra of the atoms of a material, if there are any to show.
+export function vdosPlot(info: MaterialInfo, title: string): PlotSpec | null {
+  const curves = info.dynamics.flatMap(({ label, dynamics: dyn }) => {
+    if (dyn.model === 'vdos')
+      return dyn.energy.length ? vdosCurve(label, dyn.energy, dyn.density) : [];
+    if (dyn.model === 'vdosdebye')
+      return debyeCurve(`${label} (Debye model)`, dyn.debyeTemp);
+    return [];
+  });
+  if (!curves.length) return null;
+  return {
+    title,
+    x: { label: 'Phonon energy (meV)', scale: 'linear' },
+    y: { label: 'Density of states (1/meV)', scale: 'linear' },
+    curves,
+  };
+}

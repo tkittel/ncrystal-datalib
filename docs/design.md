@@ -10,6 +10,9 @@ Short record of what has been decided, and why. Details live in the code.
   library included) and starts in milliseconds.
 - A custom build also allows extra code to be compiled in, such as curated
   plugins or helper functions.
+- Changes which the website needs in NCrystal itself are kept as patches in
+  `wasm/patches/`, which the build applies to the NCrystal sources. Each is
+  written for adoption in NCrystal, and is removed here once it is there.
 - The build has no threads, so NCrystal runs in Web Workers, keeping the page
   responsive.
 - A worker handles one request at a time. Requests wait in a queue on the
@@ -52,6 +55,16 @@ Short record of what has been decided, and why. Details live in the code.
   simulation, validation, information), of which one is shown at a time.
   The view is part of the address of the page, like the cfg-string. Only
   the view shown is calculated.
+- The information view shows the properties of the material as tables and
+  plots, since the text printed by NCrystal (`nctool --dump`) is written for
+  those who know NCrystal. That text is still available below them. The
+  comments of the data file are shown as they are: they name the sources of
+  the data.
+- The properties come from JSON queries which NCrystal does not have yet.
+  They are added by a patch in `wasm/patches/`, rather than by C code of
+  our own in `ncweb.c`, so that NCrystal can adopt them as they are. Only
+  the lattice planes with the largest spacings are asked for, as some
+  materials have tens of thousands of them.
 
 ## Simulations
 

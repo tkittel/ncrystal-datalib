@@ -85,6 +85,99 @@ test('dump', () => {
   expect(core.dump('Al_sg225.ncmat')).toContain('Data source: Al_sg225.ncmat');
 });
 
+const options = { maxPlanes: 10, regularisedVdos: false };
+
+test('material information', () => {
+  const al = core.materialInfo('Al_sg225.ncmat', { ...options, maxPlanes: 3 });
+  expect(al.state).toBe('solid');
+  expect(al.temperature).toBeCloseTo(293.15, 6);
+  expect(al.density).toBeCloseTo(2.6986, 3);
+  expect(al.xsAbsorption).toBeCloseTo(0.231, 6);
+  expect(al.composition).toMatchObject([{ label: 'Al', fraction: 1 }]);
+  expect(al.structure).toMatchObject({
+    spacegroup: 225,
+    setting: '225',
+    symbol: 'F m -3 m',
+    atomsPerCell: 4,
+  });
+  expect(al.structure?.a).toBeCloseTo(4.04958, 5);
+  expect(al.atoms).toMatchObject([{ label: 'Al', count: 4 }]);
+  expect(al.atoms[0]?.debyeTemp).toBeGreaterThan(300);
+  // The planes with the largest d-spacing are (111), with a/sqrt(3):
+  expect(al.planes?.total).toBeGreaterThan(100);
+  expect(al.planes?.first).toHaveLength(3);
+  expect(al.planes?.first[0]).toMatchObject({
+    hkl: [1, 1, 1],
+    multiplicity: 8,
+  });
+  expect(al.planes?.first[0]?.dspacing).toBeCloseTo(4.04958 / Math.sqrt(3), 5);
+  expect(al.braggThreshold).toBeCloseTo((2 * 4.04958) / Math.sqrt(3), 5);
+  const [dyn] = al.dynamics;
+  if (dyn?.dynamics.model !== 'vdos') throw new Error('No phonon spectrum');
+  expect(dyn.dynamics.energy).toHaveLength(dyn.dynamics.density.length);
+  expect(dyn.dynamics.energy.at(-1)).toBeCloseTo(0.0398, 3);
+  expect(al.phases).toEqual([]);
+
+  // The same spectrum as NCrystal uses it, on a fine regular grid:
+  const fine = core.materialInfo('Al_sg225.ncmat', {
+    maxPlanes: 0,
+    regularisedVdos: true,
+  });
+  expect(fine.planes).toEqual({ total: al.planes?.total, first: [] });
+  expect(fine.braggThreshold).toBe(al.braggThreshold);
+  const [reg] = fine.dynamics;
+  if (reg?.dynamics.model !== 'vdos') throw new Error('No phonon spectrum');
+  const { energy, density } = reg.dynamics;
+  expect(energy.length).toBeGreaterThan(5 * dyn.dynamics.energy.length);
+  expect(energy).toHaveLength(density.length);
+  expect(energy[0]).toBeCloseTo(dyn.dynamics.energy[0] ?? 0, 4);
+  const steps = energy.slice(1).map((e, i) => e - (energy[i] ?? 0));
+  expect(Math.max(...steps) / Math.min(...steps)).toBeCloseTo(1, 6);
+});
+
+test('information on other kinds of materials', () => {
+  const d2o = core.materialInfo('LiquidHeavyWaterD2O_T293.6K.ncmat', options);
+  expect(d2o.state).toBe('liquid');
+  expect(d2o.structure).toBeNull();
+  expect(d2o.planes).toBeNull();
+  expect(d2o.braggThreshold).toBeNull();
+  expect(d2o.composition.map((c) => c.label)).toEqual(['D', 'O']);
+  expect(d2o.composition[0]?.fraction).toBeCloseTo(2 / 3, 10);
+  expect(d2o.dynamics.map((d) => d.dynamics.model)).toEqual([
+    'scatknl',
+    'scatknl',
+  ]);
+
+  const gas = core.materialInfo('gasmix::He/2bar', options);
+  expect(gas.state).toBe('gas');
+  expect(gas.dynamics).toMatchObject([{ dynamics: { model: 'freegas' } }]);
+
+  const mix = core.materialInfo(
+    'phases<0.8*Al_sg225.ncmat&0.2*Fe_sg229_Iron-alpha.ncmat>',
+    options,
+  );
+  expect(mix.structure).toBeNull();
+  expect(mix.dynamics).toEqual([]);
+  expect(mix.composition.map((c) => c.label)).toEqual(['Al', 'Fe']);
+  expect(mix.phases.map((p) => p.fraction)).toEqual([0.8, 0.2]);
+  expect(mix.phases[1]?.info.structure?.spacegroup).toBe(229);
+  expect(mix.phases[1]?.info.phases).toEqual([]);
+  // Atoms are named as in the phases:
+  const heavy = core.materialInfo(
+    'phases<0.5*LiquidHeavyWaterD2O_T293.6K.ncmat&0.5*Al_sg225.ncmat>',
+    options,
+  );
+  expect(heavy.composition.map((c) => c.label).sort()).toEqual([
+    'Al',
+    'D',
+    'O',
+  ]);
+
+  expect(() => core.materialInfo('nosuchfile.ncmat', options)).toThrow(
+    /nosuchfile/,
+  );
+});
+
 test('parameters of cfg-strings', () => {
   const groups = core.cfgParams();
   expect(groups[0]?.title).toBe('Base parameters');

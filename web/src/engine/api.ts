@@ -43,6 +43,8 @@ export interface BuildInfo {
   ref: string | null;
   commit: string | null;
   emscripten: string;
+  // Changes to NCrystal which the build applied to these sources.
+  patches: string[];
 }
 
 // Counts in bins of equal width between xmin and xmax.
@@ -81,6 +83,110 @@ export interface MiniMCResult {
   tallies: MiniMCTally[];
 }
 
+// A kind of atom in a material: a natural element, an isotope, or a mixture
+// of those.
+export interface AtomData {
+  // The name used for it in the material, e.g. "Al" or "D".
+  label: string;
+  // Mass (amu), coherent scattering length (fm), incoherent scattering cross
+  // section (barn), and absorption cross section at 2200 m/s (barn).
+  mass: number;
+  cohsl: number;
+  incxs: number;
+  absxs: number;
+}
+
+// The unit cell of a crystal: lengths in angstrom, angles in degrees.
+export interface CrystalStructure {
+  // Number of the space group (1-230). If known, also the setting used (e.g.
+  // "167:h") and its Hermann-Mauguin symbol (e.g. "R -3 c").
+  spacegroup: number;
+  setting: string | null;
+  symbol: string | null;
+  a: number;
+  b: number;
+  c: number;
+  alpha: number;
+  beta: number;
+  gamma: number;
+  volume: number;
+  // Average number of atoms in the cell.
+  atomsPerCell: number;
+}
+
+// A family of equivalent lattice planes.
+export interface LatticePlanes {
+  hkl: [number, number, number];
+  // Number of planes in the family.
+  multiplicity: number;
+  // Distance between planes (angstrom), and squared structure factor (barn).
+  dspacing: number;
+  fsquared: number;
+}
+
+// How the motion of a kind of atom is modelled, which decides its inelastic
+// scattering.
+export type Dynamics =
+  // As in a gas of free atoms.
+  | { model: 'freegas' }
+  // From a phonon spectrum (also known as density of states, or VDOS): the
+  // density at the given energies (eV), in arbitrary units. Empty if the
+  // curve asked for is not available.
+  | { model: 'vdos'; energy: number[]; density: number[] }
+  // From the idealised phonon spectrum of the Debye model, with the given
+  // Debye temperature (K).
+  | { model: 'vdosdebye'; debyeTemp: number }
+  // From a tabulated scattering kernel, S(alpha,beta).
+  | { model: 'scatknl' }
+  // No inelastic scattering.
+  | { model: 'sterile' }
+  | { model: 'other' };
+
+export interface MaterialInfoOptions {
+  // The largest number of families of lattice planes to list.
+  maxPlanes: number;
+  // Phonon spectra are given as in the data of the material, unless this is
+  // set: then they are given as NCrystal uses them, on a fine regular grid.
+  regularisedVdos: boolean;
+}
+
+// Properties of a material.
+export interface MaterialInfo {
+  state: 'solid' | 'liquid' | 'gas' | 'unknown';
+  // Kelvin.
+  temperature: number | null;
+  // g/cm3 and atoms per cubic angstrom:
+  density: number;
+  numberDensity: number;
+  // Scattering length density (1e-6 per square angstrom).
+  sld: number;
+  // Per atom, in barn: the absorption cross section at 2200 m/s, and the
+  // scattering cross section of free atoms (the limit at high energies).
+  xsAbsorption: number;
+  xsFree: number;
+  // The kinds of atoms, with the fractions of all atoms which they make up.
+  composition: (AtomData & { fraction: number })[];
+  // The phases of a material with several of them, with their fractions of
+  // the volume. Such a material has none of the properties below itself,
+  // and its phases do not list phases of their own.
+  phases: { fraction: number; info: MaterialInfo }[];
+  // For crystals:
+  structure: CrystalStructure | null;
+  // The kinds of atoms in the unit cell: their number, and if known their
+  // Debye temperature (K) and mean squared displacement (square angstrom).
+  atoms: (AtomData & {
+    count: number;
+    debyeTemp: number | null;
+    msd: number | null;
+  })[];
+  // The lattice planes found, ordered by decreasing d-spacing: the number of
+  // families, and the first of them.
+  planes: { total: number; first: LatticePlanes[] } | null;
+  // The longest wavelength (angstrom) with Bragg diffraction.
+  braggThreshold: number | null;
+  dynamics: (AtomData & { fraction: number; dynamics: Dynamics })[];
+}
+
 // A parameter of cfg-strings, as documented by NCrystal.
 export interface CfgParam {
   name: string;
@@ -108,6 +214,8 @@ export interface EngineCalls {
   crossSections(cfgstr: string, ekin: Float64Array): CrossSections;
   // Text describing the material, like the output of "nctool --dump".
   dump(cfgstr: string): string;
+  // Properties of the material.
+  materialInfo(cfgstr: string, options: MaterialInfoOptions): MaterialInfo;
   // Documentation of the parameters of cfg-strings.
   cfgParams(): CfgParamGroup[];
   // The cfg-string in the standard form of NCrystal: one value for each

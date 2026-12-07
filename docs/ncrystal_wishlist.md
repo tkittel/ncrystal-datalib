@@ -37,6 +37,17 @@ handle IDs) covered creating a process and evaluating its cross sections at
 many energies (with results as arrays, like `ncrystal_fill_jsonarray`), a
 JavaScript client would need no C code of its own.
 
+## JSON queries for the properties of a material
+
+Ready for adoption as [info-queries.patch](../wasm/patches/info-queries.patch),
+which the website is built with: the Info queries by cfg-string
+(`["info",KEY,MATCFGSTR,ARG...]`), and new keys `basic`, `composition`,
+`phases`, `atominfos`, `dyninfos` and `hkl`.
+
+Not covered yet, and likely wanted later: custom sections, plane normals and
+the full lists of hkl indices, scattering kernels, the text dump, and cross
+sections (the last two are functions in `ncweb.c` today).
+
 ## Scattering length of helium
 
 The internal database has a coherent scattering length of 3.26548 fm for

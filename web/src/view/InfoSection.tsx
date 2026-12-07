@@ -1,0 +1,258 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import type { Engine, MaterialEntry, MaterialInfo } from '../engine/api';
+import {
+  atomRows,
+  formatNumber,
+  formatPercent,
+  hasVdos,
+  isVoid,
+  summaryRows,
+  vdosPlot,
+} from '../model/matinfo';
+import { PlotView } from './PlotView';
+
+// Number of families of lattice planes to list.
+const maxPlanes = 100;
+
+interface Props {
+  engine: Engine;
+  cfg: string;
+  // The entry of the data file in the library, if the cfg-string has one.
+  entry?: MaterialEntry;
+  // Text describing the material, as printed by NCrystal.
+  dump: string;
+}
+
+// What is known about a material.
+export function InfoSection({ engine, cfg, entry, dump }: Props) {
+  const [info, setInfo] = useState<MaterialInfo>();
+  const [error, setError] = useState<string>();
+  const [regularisedVdos, setRegularisedVdos] = useState(false);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    const options = { maxPlanes, regularisedVdos };
+    engine.materialInfo(cfg, options, abort.signal).then(
+      (res) => {
+        if (abort.signal.aborted) return;
+        setInfo(res);
+        setError(undefined);
+      },
+      (e: Error) => abort.signal.aborted || setError(e.message),
+    );
+    return () => abort.abort();
+  }, [engine, cfg, regularisedVdos]);
+  const vdos = { regularised: regularisedVdos, set: setRegularisedVdos };
+
+  return (
+    <section class="info" data-testid="info">
+      {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
+      {!info && !error && <p class="status">Calculating...</p>}
+      {info && <Material info={info} title={cfg} vdos={vdos} />}
+      {entry && (
+        <>
+          <h2>Notes in the data file</h2>
+          <p class="hint">
+            The comments at the top of {entry.name}, which describe the material
+            and give the sources of the data.
+          </p>
+          <pre data-testid="comments">{entry.comments.join('\n')}</pre>
+        </>
+      )}
+      <details>
+        <summary>Full description by NCrystal</summary>
+        <p class="hint">
+          As printed by the command <code>nctool --dump</code>.
+        </p>
+        <pre data-testid="dump">{dump}</pre>
+      </details>
+    </section>
+  );
+}
+
+interface MaterialProps {
+  info: MaterialInfo;
+  title: string;
+  // Which form of the phonon spectra is shown, and how to change it.
+  vdos: { regularised: boolean; set: (regularised: boolean) => void };
+}
+
+// The properties of a material, or of one of its phases.
+function Material({ info, title, vdos }: MaterialProps) {
+  const atoms = useMemo(() => atomRows(info), [info]);
+  const vdosSpec = useMemo(() => vdosPlot(info, title), [info, title]);
+  const inCrystal = atoms.some((a) => a.count !== null);
+  const optional = (x: number | null, digits?: number) =>
+    x === null ? '' : formatNumber(x, digits);
+  return (
+    <>
+      <table class="properties" data-testid="properties">
+        <tbody>
+          {summaryRows(info).map((row) => (
+            <tr key={row.label}>
+              <th scope="row">{row.label}</th>
+              <td>
+                {row.value}
+                {row.note && <span class="note">{row.note}</span>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h3>Atoms</h3>
+      <div class="scroll">
+        <table data-testid="atoms">
+          <thead>
+            <tr>
+              <th>Atom</th>
+              <th>Share of atoms</th>
+              <th>Mass (u)</th>
+              <th>Coherent scattering length (fm)</th>
+              <th>Incoherent cross section (barn)</th>
+              <th>Absorption cross section at 2200 m/s (barn)</th>
+              {inCrystal && (
+                <>
+                  <th>In unit cell</th>
+                  <th>Debye temperature (K)</th>
+                  <th title="Of the thermal motion, along one direction">
+                    Mean squared displacement (Å²)
+                  </th>
+                </>
+              )}
+              {info.dynamics.length > 0 && <th>Inelastic scattering from</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {atoms.map((a) => (
+              <tr key={a.label}>
+                <th scope="row">{a.label}</th>
+                <td>{formatPercent(a.fraction)}</td>
+                <td>{formatNumber(a.mass, 7)}</td>
+                <td>{formatNumber(a.cohsl)}</td>
+                <td>{formatNumber(a.incxs)}</td>
+                <td>{formatNumber(a.absxs)}</td>
+                {inCrystal && (
+                  <>
+                    <td>{optional(a.count)}</td>
+                    <td>{optional(a.debyeTemp, 4)}</td>
+                    <td>{optional(a.msd, 4)}</td>
+                  </>
+                )}
+                {info.dynamics.length > 0 && <td>{a.inelastic}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {hasVdos(info) && (
+        <>
+          <h3>Phonon spectra</h3>
+          <p class="hint">
+            The density of vibrational states of each kind of atom (also known
+            as VDOS), from which the inelastic scattering is calculated. Each
+            curve is shown with unit area.
+          </p>
+          <label class="option">
+            <input
+              type="checkbox"
+              checked={vdos.regularised}
+              onChange={(ev) => vdos.set(ev.currentTarget.checked)}
+            />
+            As regularised by NCrystal: on a fine grid of equally spaced
+            energies, rather than as given in the data
+          </label>
+          {vdosSpec ? (
+            <PlotView spec={vdosSpec} testid="vdos-plot" />
+          ) : (
+            <p class="hint">
+              The data does not include the curves in their original form.
+            </p>
+          )}
+        </>
+      )}
+
+      {info.planes && <Planes planes={info.planes} />}
+
+      {info.phases.map((phase, i) => (
+        <section class="phase" key={i} data-testid="phase">
+          <h2>
+            Phase {i + 1}: {formatPercent(phase.fraction)} of the volume
+          </h2>
+          {isVoid(phase.info) ? (
+            <p>Empty space.</p>
+          ) : (
+            <Material
+              info={phase.info}
+              title={`${title} (phase ${i + 1})`}
+              vdos={vdos}
+            />
+          )}
+        </section>
+      ))}
+    </>
+  );
+}
+
+function Planes({ planes }: { planes: NonNullable<MaterialInfo['planes']> }) {
+  const { total, first } = planes;
+  return (
+    <>
+      <h3>Lattice planes</h3>
+      <p class="hint">
+        {total > first.length
+          ? `The ${first.length} families of lattice planes with the largest` +
+            ` spacings, of the ${total} which NCrystal uses.`
+          : `The ${total} families of lattice planes which NCrystal uses.`}{' '}
+        A family with spacing d diffracts neutrons of wavelengths up to 2d,
+        which gives an edge in the cross section there. Its strength follows the
+        number of planes in the family and the squared structure factor F².
+      </p>
+      <div class="scroll planes">
+        <table data-testid="planes">
+          <thead>
+            <tr>
+              <th>h k l</th>
+              <th>Spacing d (Å)</th>
+              <th>Bragg edge 2d (Å)</th>
+              <th>Planes in family</th>
+              <th>F² (barn)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {first.map((p) => (
+              <tr key={p.hkl.join(' ')}>
+                <th scope="row">{p.hkl.join(' ')}</th>
+                <td>{formatNumber(p.dspacing, 6)}</td>
+                <td>{formatNumber(2 * p.dspacing, 6)}</td>
+                <td>{p.multiplicity}</td>
+                <td>{formatNumber(p.fsquared)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}

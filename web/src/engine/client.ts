@@ -82,6 +82,7 @@ export function createEngine(): StoppableEngine {
     listMaterials: call('listMaterials'),
     crossSections: call('crossSections'),
     dump: call('dump'),
+    materialInfo: call('materialInfo'),
     cfgParams: call('cfgParams'),
     normaliseCfg: call('normaliseCfg'),
     miniMC: call('miniMC'),

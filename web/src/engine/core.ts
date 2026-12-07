@@ -22,12 +22,16 @@
 // in the worker, and directly in unit tests.
 
 import type {
+  AtomData,
   BuildInfo,
   CfgParamGroup,
   CrossSections,
+  Dynamics,
   EngineCalls,
   Histogram,
   MaterialEntry,
+  MaterialInfo,
+  MaterialInfoOptions,
   MiniMCResult,
 } from './api';
 import type { NCWebModule } from './generated/ncrystal.mjs';
@@ -70,6 +74,93 @@ interface RawCfgDoc {
 }
 interface RawTallyDoc {
   hists: Record<string, { short_descr: string; unit: string }>;
+}
+
+// Results of the "info" JSON queries (only the fields used here).
+interface RawBasic {
+  stateofmatter: string;
+  temperature: number | null;
+  density: number;
+  numberdensity: number;
+  sld: number;
+  xsect_absorption: number;
+  xsect_free: number;
+}
+interface RawComponent {
+  fraction: number;
+  // The name used in the material (missing if it has several phases), and
+  // the name of the element or isotope.
+  displaylabel: string | null;
+  label: string;
+  mass: number;
+  cohsl: number;
+  incohxs: number;
+  absxs: number;
+}
+interface RawStructure {
+  spacegroup: number;
+  spacegroup_setting: string | null;
+  a: number;
+  b: number;
+  c: number;
+  alpha: number;
+  beta: number;
+  gamma: number;
+  volume: number;
+  n_atoms_average: number;
+}
+interface RawAtomInfo {
+  displaylabel: string;
+  n_positions: number;
+  debyetemp: number | null;
+  msd: number | null;
+}
+interface RawDynInfo {
+  displaylabel: string;
+  fraction: number;
+  type: string;
+  debyetemp?: number;
+  // Phonon spectrum as in the data (empty if not available), and on a
+  // regular grid of which the first and last energy are given:
+  vdos_orig_egrid?: number[];
+  vdos_orig_density?: number[];
+  vdos_egrid?: [number, number];
+  vdos_density?: number[];
+}
+interface RawHKL {
+  nhkl: number;
+  // h, k, l, multiplicity, d-spacing and squared structure factor:
+  list: [number, number, number, number, number, number][];
+}
+
+const statesOfMatter = ['solid', 'liquid', 'gas'] as const;
+
+function dynamics(raw: RawDynInfo, regularised: boolean): Dynamics {
+  switch (raw.type) {
+    case 'vdos': {
+      const egrid = (regularised ? raw.vdos_egrid : raw.vdos_orig_egrid) ?? [];
+      const density =
+        (regularised ? raw.vdos_density : raw.vdos_orig_density) ?? [];
+      const n = density.length;
+      // The energies are those of all points, or the first and the last:
+      const [e0 = 0, e1 = 0] = egrid;
+      const energy =
+        egrid.length === n
+          ? egrid
+          : density.map((_, i) => e0 + ((e1 - e0) * i) / Math.max(n - 1, 1));
+      return { model: 'vdos', energy, density };
+    }
+    case 'vdosdebye':
+      return raw.debyetemp
+        ? { model: 'vdosdebye', debyeTemp: raw.debyetemp }
+        : { model: 'other' };
+    case 'freegas':
+    case 'scatknl':
+    case 'sterile':
+      return { model: raw.type };
+    default:
+      return { model: 'other' };
+  }
 }
 
 function histogram({ bindata }: RawHist): Histogram {
@@ -138,6 +229,135 @@ export class Core implements EngineCalls {
     return this.#withString(cfgstr, (cfgptr) =>
       this.#takeString(this.#mod._ncweb_dump(cfgptr)),
     );
+  }
+
+  materialInfo(cfgstr: string, options: MaterialInfoOptions): MaterialInfo {
+    return this.#materialInfo(cfgstr, options, true);
+  }
+
+  // The phases of a material are only looked into if withPhases is set.
+  #materialInfo(
+    cfgstr: string,
+    options: MaterialInfoOptions,
+    withPhases: boolean,
+  ): MaterialInfo {
+    const query = (key: string, ...args: string[]) =>
+      this.#query(['info', key, cfgstr, ...args]);
+    const basic = query('basic') as RawBasic;
+    const fractions = query('phases') as number[];
+    const single = fractions.length === 0;
+    // A phase is selected by adding a parameter to the cfg-string:
+    const phaseCfg = (i: number) => `${cfgstr};phasechoice=${i}`;
+    // Atoms go by the names used for them in the material, where there
+    // are such (e.g. "D" rather than "H2"). A material with several
+    // phases has none itself, so those of its phases are used:
+    const names = new Map<string, string>();
+    for (const i of fractions.keys()) {
+      const raw = this.#query(['info', 'composition', phaseCfg(i)]);
+      for (const c of raw as RawComponent[])
+        if (c.displaylabel) names.set(c.label, c.displaylabel);
+    }
+    const atomData = (c: RawComponent): AtomData => ({
+      label: c.displaylabel ?? names.get(c.label) ?? c.label,
+      mass: c.mass,
+      cohsl: c.cohsl,
+      incxs: c.incohxs,
+      absxs: c.absxs,
+    });
+    const composition = (query('composition') as RawComponent[]).map((c) => ({
+      ...atomData(c),
+      fraction: c.fraction,
+    }));
+    const atom = (label: string): AtomData => {
+      const { fraction, ...data } = composition.find(
+        (c) => c.label === label,
+      ) ?? { label, mass: 0, cohsl: 0, incxs: 0, absxs: 0, fraction: 0 };
+      return data;
+    };
+    const general = {
+      state:
+        statesOfMatter.find((s) => s === basic.stateofmatter.toLowerCase()) ??
+        'unknown',
+      temperature: basic.temperature,
+      density: basic.density,
+      numberDensity: basic.numberdensity,
+      sld: basic.sld,
+      xsAbsorption: basic.xsect_absorption,
+      xsFree: basic.xsect_free,
+      composition,
+      phases: withPhases
+        ? fractions.map((fraction, i) => ({
+            fraction,
+            info: this.#materialInfo(phaseCfg(i), options, false),
+          }))
+        : [],
+    } as const;
+    if (!single)
+      return {
+        ...general,
+        structure: null,
+        atoms: [],
+        planes: null,
+        braggThreshold: null,
+        dynamics: [],
+      };
+    const structure = query('structure') as RawStructure | null;
+    const atominfos = (query('atominfos') as RawAtomInfo[] | null) ?? [];
+    const dyninfos = query(
+      'dyninfos',
+      ...(options.regularisedVdos ? ['vdosdata'] : []),
+    ) as RawDynInfo[];
+    // At least one family of planes, since it gives the Bragg threshold:
+    const hkl = query(
+      'hkl',
+      String(Math.max(1, options.maxPlanes)),
+    ) as RawHKL | null;
+    const dmax = hkl?.list[0]?.[4];
+    return {
+      ...general,
+      structure: structure && {
+        spacegroup: structure.spacegroup,
+        setting: structure.spacegroup_setting,
+        symbol: structure.spacegroup_setting
+          ? this.#spaceGroupSymbol(structure.spacegroup_setting)
+          : null,
+        a: structure.a,
+        b: structure.b,
+        c: structure.c,
+        alpha: structure.alpha,
+        beta: structure.beta,
+        gamma: structure.gamma,
+        volume: structure.volume,
+        atomsPerCell: structure.n_atoms_average,
+      },
+      atoms: atominfos.map((a) => ({
+        ...atom(a.displaylabel),
+        count: a.n_positions,
+        debyeTemp: a.debyetemp,
+        msd: a.msd,
+      })),
+      planes: hkl && {
+        total: hkl.nhkl,
+        first: hkl.list.slice(0, options.maxPlanes).map((p) => ({
+          hkl: [p[0], p[1], p[2]],
+          multiplicity: p[3],
+          dspacing: p[4],
+          fsquared: p[5],
+        })),
+      },
+      braggThreshold: dmax === undefined ? null : 2 * dmax,
+      dynamics: dyninfos.map((d) => ({
+        ...atom(d.displaylabel),
+        fraction: d.fraction,
+        dynamics: dynamics(d, options.regularisedVdos),
+      })),
+    };
+  }
+
+  // Hermann-Mauguin symbol of a space group setting.
+  #spaceGroupSymbol(setting: string): string {
+    const sg = this.#query(['sgsym', 'info', 'strict', setting]);
+    return (sg as { hm: string }).hm;
   }
 
   cfgParams(): CfgParamGroup[] {

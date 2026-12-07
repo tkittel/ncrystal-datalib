@@ -59,8 +59,21 @@ test('browse materials, plot cross sections, report errors', async ({
   // Other views of the material are in tabs, and in the address:
   const tab = (name: string) => page.getByRole('tab', { name });
   await tab('Information').click();
-  await expect(page.getByTestId('dump')).toContainText('283.15');
   await expect(page).toHaveURL(/temp%3D10C&view=info$/);
+  const props = page.getByTestId('properties');
+  await expect(props).toContainText('283.15 K (10 °C)');
+  await expect(props).toContainText('F m -3 m (number 225)');
+  await expect(page.getByTestId('atoms')).toContainText('phonon spectrum');
+  const vdos = page.getByTestId('vdos-plot');
+  await expect(vdos).toHaveAttribute('data-drawn', '1');
+  await page.getByLabel(/As regularised by NCrystal/).check();
+  await expect(vdos).toHaveAttribute('data-drawn', '2');
+  await expect(page.getByTestId('planes').getByRole('row')).toHaveCount(101);
+  await expect(page.getByTestId('comments')).toContainText('Aluminium');
+  const dump = page.getByTestId('dump');
+  await expect(dump).toBeHidden();
+  await page.getByText('Full description by NCrystal').click();
+  await expect(dump).toContainText('283.15');
   await expect(plot).toHaveCount(0);
   await tab('Cross sections').click();
   await expect(page).toHaveURL(/temp%3D10C$/);
@@ -188,7 +201,8 @@ test('materials can be composed from a formula', async ({ page }) => {
     'done',
   );
   await page.getByRole('tab', { name: 'Information' }).click();
-  await expect(page.getByTestId('dump')).toContainText('B4C');
+  await expect(page.getByTestId('properties')).toContainText('B 80 %, C 20 %');
+  await expect(page.getByTestId('planes')).toHaveCount(0);
 });
 
 test('simulations of neutrons on a sample', async ({ page }) => {

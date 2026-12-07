@@ -24,7 +24,8 @@
 
 Needs git, cmake and an activated Emscripten SDK (emcmake in PATH). The
 NCrystal sources are those given in ncrystal.toml, unless overridden on the
-command line. The module is written to web/src/engine/generated/.
+command line, with the patches in patches/ applied. The module is written to
+web/src/engine/generated/.
 """
 
 import argparse
@@ -55,7 +56,8 @@ def parse_args():
                     ' (default: %(default)s)' )
     p.add_argument( '--src', type = pathlib.Path,
                     help = 'Use this local NCrystal source directory instead'
-                    ' of fetching from a repository' )
+                    ' of fetching from a repository (it must already have'
+                    ' the patches applied, and is not modified)' )
     p.add_argument( '--builddir', type = pathlib.Path,
                     default = reporoot / 'build' / 'wasm',
                     help = 'Directory for temporary files' )
@@ -84,6 +86,25 @@ def fetch_ncrystal( repo, ref, target ):
     run( 'git', 'fetch', '-q', '--depth', '1', repo, ref, cwd = target )
     run( 'git', 'checkout', '-q', 'FETCH_HEAD', cwd = target )
 
+def find_patches():
+    return sorted( wasmdir.joinpath('patches').glob('*.patch') )
+
+def apply_patches( src ):
+    for patch in find_patches():
+        run( 'git', 'apply', patch, cwd = src )
+
+def check_patches_applied( src ):
+    # A patch is applied if it can be taken out again.
+    for patch in find_patches():
+        cmd = [ 'git', 'apply', '--reverse', '--check', str(patch) ]
+        res = subprocess.run( cmd, cwd = src, capture_output = True,
+                              check = False )
+        if res.returncode:
+            raise SystemExit( f'ERROR: The sources in {src} do not include'
+                              f' {patch.name}. If it is not part of NCrystal'
+                              ' there yet, it can be added by running in'
+                              f' that directory: git apply {patch}' )
+
 def cmake_build( srcdir, blddir, jobs, *cfgargs, install = False ):
     run( 'emcmake', 'cmake', '-S', srcdir, '-B', blddir,
          '-DCMAKE_BUILD_TYPE=Release', *cfgargs )
@@ -98,12 +119,15 @@ def main():
     bld = args.builddir.resolve()
     if args.src:
         src, repo, ref = args.src.resolve(), None, None
+        check_patches_applied( src )
     else:
         src, repo, ref = bld / 'ncrystal_src', args.repo, args.ref
         fetch_ncrystal( repo, ref, src )
     commit = None
     if src.joinpath('.git').exists():
         commit = capture( 'git', 'rev-parse', 'HEAD', cwd = src )
+    if not args.src:
+        apply_patches( src )
 
     prefix = bld / 'ncrystal_install'
     for d in ( prefix, bld / 'ncrystal_bld', bld / 'ncweb_bld' ):
@@ -125,7 +149,8 @@ def main():
         shutil.copy( bld / 'ncweb_bld' / fn, outdir / fn )
     version = src.joinpath('VERSION').read_text().strip()
     info = { 'version' : version, 'repo' : repo, 'ref' : ref,
-             'commit' : commit, 'emscripten' : emversion }
+             'commit' : commit, 'emscripten' : emversion,
+             'patches' : [ p.name for p in find_patches() ] }
     outdir.joinpath('buildinfo.json').write_text( json.dumps(info, indent=2)
                                                   + '\n' )
     print( f'Wrote NCrystal {version} WebAssembly module to {outdir}' )

@@ -37,6 +37,7 @@ import {
 } from '../model/xsplot';
 import { CfgParams } from './CfgParams';
 import { Composer } from './Composer';
+import { InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
 import { MiniMCSection } from './MiniMCSection';
 import { PlotView } from './PlotView';
@@ -149,6 +150,7 @@ export function App({ engine, createEngine }: Props) {
           Early preview.
           {info && ` NCrystal ${info.version}`}
           {info?.commit && ` (${info.commit.slice(0, 8)})`}
+          {info?.patches.length ? ', with changes not yet in NCrystal' : ''}
         </p>
       </header>
       <aside class="sidebar">
@@ -246,7 +248,14 @@ export function App({ engine, createEngine }: Props) {
           />
         )}
         {shown && current === 'info' && (
-          <pre data-testid="dump">{shown.dump}</pre>
+          <InfoSection
+            engine={engine}
+            cfg={shown.cfg}
+            entry={materials.find(
+              (m) => m.name === shown.cfg.split(';')[0]?.trim(),
+            )}
+            dump={shown.dump}
+          />
         )}
       </main>
     </>
