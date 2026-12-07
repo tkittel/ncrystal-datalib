@@ -20,6 +20,7 @@
 
 // What to show about the properties of a material.
 
+import { covalentRadius } from '../data/radii';
 import type { Dynamics, MaterialInfo } from '../engine/api';
 import type { Curve, PlotSpec } from './plot';
 import { type CellScene, cellScene } from './unitcell';
@@ -249,12 +250,17 @@ export function vdosPlot(info: MaterialInfo, title: string): PlotSpec | null {
   };
 }
 
+// Radius (angstrom) for atoms without a known one.
+const typicalRadius = 1.2;
+
 // What to draw for the unit cell of a crystal, if the positions of all its
-// atoms are known.
+// atoms are known. Sizes follow the covalent radii of the atoms.
 export function unitCellScene(info: MaterialInfo): CellScene | null {
   if (!info.structure || info.atoms.length === 0) return null;
-  const kinds = info.atoms.flatMap(({ label, mass, positions }) =>
-    positions ? { label, mass, positions } : [],
+  const kinds = info.atoms.flatMap(({ label, positions }) =>
+    positions
+      ? { label, radius: covalentRadius(label) ?? typicalRadius, positions }
+      : [],
   );
   if (kinds.length !== info.atoms.length) return null;
   return cellScene(info.structure, kinds);

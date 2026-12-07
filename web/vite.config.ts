@@ -24,6 +24,8 @@ export default defineConfig({
   // Relative paths, so the site works at any address:
   base: './',
   worker: { format: 'es' },
+  // (data in 3rdparty/ is used by the sources)
+  server: { fs: { allow: ['..'] } },
   // (The limit avoids a warning about the size of the plot library.)
   build: { target: 'es2022', chunkSizeWarningLimit: 1500 },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },

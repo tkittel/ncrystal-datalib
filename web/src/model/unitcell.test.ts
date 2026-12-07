@@ -68,9 +68,12 @@ test('axes of the cell', () => {
 });
 
 test('atoms on the boundary of the cell are drawn at each place', () => {
-  const scene = cellScene(cubic, [{ label: 'Al', mass: 27, positions: fcc }]);
-  // Nearest neighbours are half a face diagonal apart:
-  const radius = 0.22 * 4 * Math.SQRT1_2;
+  const scene = cellScene(cubic, [
+    { label: 'Al', radius: 1.5, positions: fcc },
+  ]);
+  // Nearest neighbours are half a face diagonal apart, which is too close
+  // for spheres of half the radius of the atoms:
+  const radius = 0.25 * 4 * Math.SQRT1_2;
   expect(scene.kinds).toMatchObject([{ label: 'Al', count: 4 }]);
   expect(scene.kinds[0]?.radius).toBeCloseTo(radius, 12);
   expect(scene.size).toBeCloseTo(2 * Math.sqrt(3) + radius, 12);
@@ -103,9 +106,9 @@ test('atoms on the boundary of the cell are drawn at each place', () => {
 
 test('atoms inside the cell are drawn once, and whole', () => {
   const scene = cellScene(cubic, [
-    { label: 'Cs', mass: 133, positions: [[0.5, 0.5, 0.5]] },
+    { label: 'Cs', radius: 2.4, positions: [[0.5, 0.5, 0.5]] },
     // Positions outside the cell, or within rounding of its boundary:
-    { label: 'Cl', mass: 35, positions: [[1.25, -0.25, 0.999999999]] },
+    { label: 'Cl', radius: 1, positions: [[1.25, -0.25, 0.999999999]] },
   ]);
   expect(scene.atoms.map((a) => a.kind)).toEqual([0, 1, 1]);
   expectVec(scene.atoms[0]?.position, [0, 0, 0]);
@@ -118,31 +121,31 @@ test('atoms inside the cell are drawn once, and whole', () => {
   expectVec(scene.edges[0]?.to, [2, -2, -2]);
 });
 
-test('heavier atoms are drawn larger, and none touch', () => {
+test('larger atoms are drawn larger, and none touch', () => {
   const cell = { ...cubic, a: 3, b: 3, c: 3 };
-  const scene = cellScene(cell, [
-    { label: 'U', mass: 216, positions: [[0, 0, 0]] },
-    { label: 'H', mass: 1, positions: [[0.5, 0.5, 0.5]] },
-    { label: 'O', mass: 8, positions: [[0.5, 0, 0]] },
-  ]);
+  const atoms = [
+    { label: 'U', radius: 1.8, positions: [[0, 0, 0]] as Vec3[] },
+    { label: 'H', radius: 0.3, positions: [[0.5, 0.5, 0.5]] as Vec3[] },
+    { label: 'O', radius: 0.6, positions: [[0.5, 0, 0]] as Vec3[] },
+  ];
+  const scene = cellScene(cell, atoms);
   const [u, h, o] = scene.kinds.map((k) => k.radius);
   if (!u || !h || !o) throw new Error('No radii');
   expect(u / h).toBeCloseTo(6, 12);
   expect(o / h).toBeCloseTo(2, 12);
   // U and O are closest, 1.5 apart:
-  expect(u + o).toBeCloseTo(0.44 * 1.5, 12);
+  expect(u + o).toBeCloseTo(0.5 * 1.5, 12);
   // An atom on an edge splits it:
   expect(scene.edges).toHaveLength(12 + 4);
   expectVec(scene.edges[0]?.from, [-1.5 + u, -1.5, -1.5]);
   expectVec(scene.edges[0]?.to, [-o, -1.5, -1.5]);
   expectVec(scene.edges[1]?.from, [o, -1.5, -1.5]);
 
-  // A lone atom is no larger than a real one could be:
+  // With room enough, spheres have half the radius of their atoms:
   const big = { ...cubic, a: 20, b: 20, c: 20 };
-  const lone = cellScene(big, [
-    { label: 'X', mass: 50, positions: [[0.5, 0.5, 0.5]] },
+  expect(cellScene(big, atoms).kinds.map((k) => k.radius)).toEqual([
+    0.9, 0.15, 0.3,
   ]);
-  expect(lone.kinds[0]?.radius).toBeCloseTo(1, 12);
 });
 
 test('turning the scene', () => {
@@ -168,7 +171,9 @@ test('turning the scene', () => {
 });
 
 test('the scene on the screen', () => {
-  const scene = cellScene(cubic, [{ label: 'Al', mass: 27, positions: fcc }]);
+  const scene = cellScene(cubic, [
+    { label: 'Al', radius: 1.5, positions: fcc },
+  ]);
   const sprites = projectScene(scene, initialRotation(), 400, 300);
   const atoms = sprites.flatMap((s) => (s.type === 'atom' ? s : []));
   expect(atoms).toHaveLength(14);

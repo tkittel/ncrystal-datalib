@@ -177,8 +177,8 @@ function Material({ info, cfg, vdos }: MaterialProps) {
           <p class="hint">
             Drag to turn it. Atoms on the faces, edges and corners of the cell
             are shared with the neighbouring cells, and only their parts inside
-            the cell are drawn. Heavier atoms are drawn larger, but the spheres
-            do not show the sizes of the atoms.
+            the cell are drawn. The spheres have half the covalent radii of the
+            atoms, or less where they would otherwise come too close.
           </p>
           <UnitCellView scene={scene} />
         </>

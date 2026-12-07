@@ -14,3 +14,6 @@ the licence and attribution which apply to it:
 - [`literature/`](literature/README.md): measured cross sections from
   publications, for data which is not in EXFOR. Each file states its own
   origin and licence.
+- [`wikidata/`](wikidata/README.md): covalent radii of the elements from
+  Wikidata (CC0 1.0), for drawing atoms. Written by
+  `devel/bin/ncdatalibtool`, not to be edited by hand.

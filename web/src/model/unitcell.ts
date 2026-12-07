@@ -33,11 +33,11 @@ export interface Cell {
   gamma: number;
 }
 
-// The atoms of one kind, with their mass (u) and their positions in the cell
-// as fractions of the cell axes.
+// The atoms of one kind, with their radius (angstrom) and their positions
+// in the cell as fractions of the cell axes.
 export interface CellAtoms {
   label: string;
-  mass: number;
+  radius: number;
   positions: Vec3[];
 }
 
@@ -73,9 +73,8 @@ export function cellAxes(cell: Cell): [Vec3, Vec3, Vec3] {
 // cell.
 export interface CellScene {
   // The kinds of atoms, with the number of each in the cell and the radius
-  // of the spheres drawn for them. Radii follow the cube root of the mass
-  // (as for balls of one density), and are scaled to keep the spheres well
-  // apart: they are thus not the sizes of the atoms.
+  // of the spheres drawn for them: a share of the radius of the atoms, the
+  // same for all kinds, which keeps the spheres apart.
   kinds: { label: string; count: number; radius: number }[];
   // The atoms drawn, each with the index of its kind. Those on the faces,
   // edges and corners of the cell are shared with the neighbouring cells.
@@ -97,10 +96,10 @@ export interface CellScene {
 // the axis) are taken to be on it.
 const onBoundary = 1e-6;
 
-// Share of the distance between two atoms taken up by their spheres, at
-// most, and the largest radius of a sphere (angstrom).
-const fill = 0.44;
-const maxRadius = 1;
+// Spheres have this share of the radius of their atoms, unless they would
+// then take up more than the other share of the distance between two atoms.
+const sphereShare = 0.5;
+const fill = 0.5;
 
 export function cellScene(cell: Cell, atoms: CellAtoms[]): CellScene {
   const axes = cellAxes(cell);
@@ -138,11 +137,11 @@ export function cellScene(cell: Cell, atoms: CellAtoms[]): CellScene {
 
   // Spheres are kept apart: both those drawn, and those of an atom and its
   // copies in the neighbouring cells.
-  const weights = atoms.map((k) => Math.cbrt(k.mass > 0 ? k.mass : 1));
-  const heaviest = Math.max(...weights, 1e-99);
+  const weights = atoms.map((k) => Math.max(k.radius, 1e-99));
+  const largest = Math.max(...weights);
   let scale = Math.min(
-    maxRadius / heaviest,
-    (fill * Math.min(cell.a, cell.b, cell.c)) / (2 * heaviest),
+    sphereShare,
+    (fill * Math.min(cell.a, cell.b, cell.c)) / (2 * largest),
   );
   for (let i = 0; i < drawn.length; i++)
     for (let j = 0; j < i; j++) {

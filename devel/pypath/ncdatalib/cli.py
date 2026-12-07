@@ -23,7 +23,7 @@
 
 import argparse
 
-from . import defs, exfor, sitedata
+from . import defs, exfor, radii, sitedata
 from .errors import DataError
 
 def _check():
@@ -45,6 +45,7 @@ def _check():
         counts.append( f'{len(needed)} data sets from {source.name}' )
     print( f'Checked {len(matdefs)} materials using '
            + ' and '.join( counts ) )
+    print( f'Checked the radii of {len(radii.load()["radii"])} elements' )
     return matdefs
 
 def _fetch( update ):
@@ -78,6 +79,8 @@ def main():
                     help = 'download all data again, also if cached' )
     sub.add_parser( 'upstream', help = 'check that the cached data is'
                     ' in sync with upstream' )
+    sub.add_parser( 'radii', help = 'download the covalent radii of the'
+                    ' elements from Wikidata' )
     sub.add_parser( 'sitedata', help = 'write the validation data for the'
                     ' website to web/public/validation/' )
     args = parser.parse_args()
@@ -88,6 +91,9 @@ def main():
             _fetch( args.update )
         elif args.mode == 'upstream':
             _upstream()
+        elif args.mode == 'radii':
+            radii.fetch()
+            print( f'Wrote {radii.radii_file}' )
         elif args.mode == 'sitedata':
             sitedata.write( _check() )
             print( f'Wrote {sitedata.sitedata_dir}' )
