@@ -62,8 +62,75 @@ test('cross sections', () => {
   expect(xs.scatter[2]).toBeLessThan(1.6);
 });
 
+test('parts of the scattering cross section', () => {
+  // The cfg parameter "comp" selects parts, which add up to the total:
+  const ekin = Float64Array.of(1e-4, 0.0253, 1);
+  const scatter = (cfg: string) => core.crossSections(cfg, ekin).scatter;
+  const total = scatter('Al_sg225.ncmat');
+  const parts = ['coh_elas', 'incoh_elas', 'inelas', 'sans'].map((comp) =>
+    scatter(`Al_sg225.ncmat;comp=${comp}`),
+  );
+  total.forEach((v, i) => {
+    expect(parts.reduce((sum, p) => sum + (p[i] ?? 0), 0)).toBeCloseTo(v, 12);
+  });
+  // No Bragg diffraction below the Bragg threshold, and no SANS model:
+  expect(parts[0]?.[0]).toBe(0);
+  expect(parts[0]?.[1]).toBeGreaterThan(1);
+  expect(Array.from(parts[3] ?? [])).toEqual([0, 0, 0]);
+  // A part disabled in the cfg-string stays disabled:
+  expect(scatter('Al_sg225.ncmat;bragg=0;comp=coh_elas')[1]).toBe(0);
+});
+
 test('dump', () => {
   expect(core.dump('Al_sg225.ncmat')).toContain('Data source: Al_sg225.ncmat');
+});
+
+test('MiniMC simulation', () => {
+  const run = () =>
+    core.miniMC('Al_sg225.ncmat', '1.8Aa pencil on 1cm sphere 1e4 times', [
+      'theta',
+      'de',
+    ]);
+  const res = run();
+  expect(res.geometry).toBe('sphere with radius 5mm');
+  expect(res.energy).toBe('1.8Aa');
+  expect(res.geomcfg).toBe('sphere;r=0.005');
+  expect(res.srccfg).toContain('wl=1.8');
+  expect(res.sent).toBe(1e4);
+  // Some neutrons are absorbed:
+  expect(res.leaving / res.sent).toBeGreaterThan(0.95);
+  expect(res.leaving / res.sent).toBeLessThan(1);
+
+  expect(res.tallies.map((t) => t.name)).toEqual(['theta', 'de']);
+  const theta = res.tallies[0];
+  expect(theta).toMatchObject({
+    description: 'scattering angle',
+    unit: 'degree',
+  });
+  expect(theta?.total).toMatchObject({ xmin: 0, xmax: 180 });
+  expect(theta?.filled?.[0]).toBe(0);
+  expect(theta?.filled?.[1]).toBeGreaterThan(90);
+  // The parts add up to the total, in which most neutrons were not
+  // scattered (and thus are in the first bin):
+  const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+  const parts = theta?.parts ?? [];
+  expect(parts.map((p) => p.name)).toContain('SINGLESCAT_ELAS');
+  expect(sum(parts.map((p) => p.sum))).toBeCloseTo(res.leaving, 6);
+  expect(sum(theta?.total.content ?? [])).toBeCloseTo(res.leaving, 6);
+  const noscat = parts.find((p) => p.name === 'NOSCAT');
+  expect(noscat?.hist.content[0]).toBeCloseTo(noscat?.sum ?? 0, 6);
+  expect((noscat?.sum ?? 0) / res.sent).toBeGreaterThan(0.8);
+
+  // The same simulation gives the same result:
+  expect(run()).toEqual(res);
+  // The scenario can be left to NCrystal:
+  expect(core.miniMC('Al_sg225.ncmat', '1e3 times', []).geometry).toMatch(
+    /^sphere with radius/,
+  );
+  expect(() => core.miniMC('Al_sg225.ncmat', 'nonsense', ['theta'])).toThrow(
+    /scenario|nonsense/i,
+  );
+  expect(() => core.miniMC('Al_sg225.ncmat', '', ['nosuch'])).toThrow(/nosuch/);
 });
 
 test('errors', () => {

@@ -25,10 +25,19 @@ import type {
   CrossSections,
   Engine,
   MaterialEntry,
+  StoppableEngine,
 } from '../engine/api';
-import { type XVar, xsEnergyGrid, xsPlot } from '../model/xsplot';
+import {
+  componentCfg,
+  type ScatterComponent,
+  scatterComponents,
+  type XVar,
+  xsEnergyGrid,
+  xsPlot,
+} from '../model/xsplot';
 import { Composer } from './Composer';
 import { MaterialList } from './MaterialList';
+import { MiniMCSection } from './MiniMCSection';
 import { PlotView } from './PlotView';
 import { readCfgFromUrl, writeCfgToUrl } from './urlstate';
 import { ValidationSection } from './ValidationSection';
@@ -40,10 +49,17 @@ const ekinGrid = xsEnergyGrid();
 interface Shown {
   cfg: string;
   xs: CrossSections;
+  components: ScatterComponent[];
   dump: string;
 }
 
-export function App({ engine }: { engine: Engine }) {
+interface Props {
+  engine: Engine;
+  // Makes another engine, for calculations which should not hold up others.
+  createEngine: () => StoppableEngine;
+}
+
+export function App({ engine, createEngine }: Props) {
   const [info, setInfo] = useState<BuildInfo>();
   const [materials, setMaterials] = useState<MaterialEntry[]>([]);
   const [validated, setValidated] = useState(new Set<string>());
@@ -70,12 +86,22 @@ export function App({ engine }: { engine: Engine }) {
     setDraft(cfg);
     writeCfgToUrl(cfg);
     setBusy(true);
+    // The parts of the scattering cost little once the total is known:
+    const components = scatterComponents.map(async ({ comp, label }) => {
+      const c = componentCfg(cfg, comp);
+      const xs = await engine.crossSections(c, ekinGrid, abort.signal);
+      return { label, scatter: xs.scatter };
+    });
     Promise.all([
       engine.crossSections(cfg, ekinGrid, abort.signal),
       engine.dump(cfg, abort.signal),
+      Promise.all(components),
     ])
       .then(
-        ([xs, dump]) => ({ shown: { cfg, xs, dump }, error: undefined }),
+        ([xs, dump, components]) => ({
+          shown: { cfg, xs, components, dump },
+          error: undefined,
+        }),
         (e: Error) => ({ shown: undefined, error: e.message }),
       )
       .then((res) => {
@@ -88,7 +114,7 @@ export function App({ engine }: { engine: Engine }) {
   }, [engine, cfg]);
 
   const plot = useMemo(
-    () => shown && xsPlot(shown.xs, xvar, shown.cfg),
+    () => shown && xsPlot(shown.xs, xvar, shown.cfg, shown.components),
     [shown, xvar],
   );
   const state = busy ? 'busy' : error ? 'error' : 'done';
@@ -174,6 +200,7 @@ export function App({ engine }: { engine: Engine }) {
             <pre data-testid="dump">{shown.dump}</pre>
           </details>
         )}
+        {shown && <MiniMCSection cfg={shown.cfg} createEngine={createEngine} />}
         {shown && material && validated.has(material) && (
           <ValidationSection
             engine={engine}

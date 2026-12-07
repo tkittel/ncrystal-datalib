@@ -24,4 +24,5 @@ import { App } from './view/App';
 import './view/style.css';
 
 const root = document.getElementById('app');
-if (root) render(<App engine={createEngine()} />, root);
+if (root)
+  render(<App engine={createEngine()} createEngine={createEngine} />, root);

@@ -25,7 +25,9 @@ import type {
   BuildInfo,
   CrossSections,
   EngineCalls,
+  Histogram,
   MaterialEntry,
+  MiniMCResult,
 } from './api';
 import type { NCWebModule } from './generated/ncrystal.mjs';
 
@@ -36,9 +38,36 @@ interface BrowseEntry {
   comments: string[];
 }
 
+// Results of the "mmc" JSON queries (only the fields used here).
+interface RawHist {
+  stats: { integral: number; minfilled: number; maxfilled: number };
+  bindata: { xmin: number; xmax: number; content: number[] };
+}
+interface RawMiniMC {
+  input: {
+    geom: { cfgstr: string; decoded: { short_description: string } };
+    src: { cfgstr: string; metadata: { energy_description: string } };
+  };
+  output: {
+    tally: Record<
+      string,
+      { total: RawHist; breakdown?: Record<string, RawHist> }
+    >;
+    metadata: { provided: { weight: number }; tallied: { weight: number } };
+  };
+}
+interface RawTallyDoc {
+  hists: Record<string, { short_descr: string; unit: string }>;
+}
+
+function histogram({ bindata }: RawHist): Histogram {
+  return { xmin: bindata.xmin, xmax: bindata.xmax, content: bindata.content };
+}
+
 export class Core implements EngineCalls {
   readonly #mod: NCWebModule;
   readonly #buildInfo: BuildInfo;
+  #tallyDoc?: RawTallyDoc;
 
   constructor(mod: NCWebModule, buildInfo: BuildInfo) {
     this.#mod = mod;
@@ -97,6 +126,40 @@ export class Core implements EngineCalls {
     return this.#withString(cfgstr, (cfgptr) =>
       this.#takeString(this.#mod._ncweb_dump(cfgptr)),
     );
+  }
+
+  miniMC(cfgstr: string, scenario: string, tallies: string[]): MiniMCResult {
+    this.#tallyDoc ??= this.#query(['mmc', 'cfgdoc', 'tally']) as RawTallyDoc;
+    const doc = this.#tallyDoc.hists;
+    const enginecfg = `tally=${tallies.join(',')}`;
+    const raw = this.#query(['mmc', 'run', cfgstr, scenario, enginecfg]);
+    const { input, output } = raw as RawMiniMC;
+    return {
+      cfgstr,
+      geomcfg: input.geom.cfgstr,
+      srccfg: input.src.cfgstr,
+      geometry: input.geom.decoded.short_description,
+      energy: input.src.metadata.energy_description,
+      sent: output.metadata.provided.weight,
+      leaving: output.metadata.tallied.weight,
+      tallies: tallies.flatMap((name) => {
+        const tally = output.tally[name];
+        if (!tally) return [];
+        const { integral, minfilled, maxfilled } = tally.total.stats;
+        return {
+          name,
+          description: doc[name]?.short_descr ?? name,
+          unit: doc[name]?.unit ?? '',
+          filled: integral > 0 ? [minfilled, maxfilled] : null,
+          total: histogram(tally.total),
+          parts: Object.entries(tally.breakdown ?? {}).map(([part, h]) => ({
+            name: part,
+            sum: h.stats.integral,
+            hist: histogram(h),
+          })),
+        };
+      }),
+    };
   }
 
   // NCrystal JSON query, returning the decoded result.

@@ -35,6 +35,8 @@ test('browse materials, plot cross sections, report errors', async ({
   const cfg = page.getByTestId('cfg-input');
   await expect(plot).toHaveAttribute('data-drawn', '1');
   await expect(plot).toContainText('Total');
+  await expect(plot).toContainText('Coherent elastic scattering');
+  await expect(plot).not.toContainText('SANS');
   await expect(page.getByTestId('buildinfo')).toContainText(
     /NCrystal \d+\.\d+\.\d+/,
   );
@@ -143,4 +145,53 @@ test('materials can be composed from a formula', async ({ page }) => {
   );
   await page.getByText('Material information').click();
   await expect(page.getByTestId('dump')).toContainText('B4C');
+});
+
+test('simulations of neutrons on a sample', async ({ page }) => {
+  await page.goto('./#cfg=Al_sg225.ncmat');
+  const section = page.getByTestId('minimc');
+  const status = section.getByTestId('minimc-status');
+  const run = section.getByRole('button', { name: 'Run simulation' });
+  const plot = section.getByTestId('minimc-plot');
+
+  await section
+    .getByTestId('scenario-input')
+    .fill('1.8Aa pencil on 1cm sphere');
+  await run.click();
+  await expect(plot).toHaveAttribute('data-drawn', '1');
+  await expect(section.getByTestId('minimc-summary')).toContainText(
+    /^1\.8Å neutrons on a sphere with radius 5mm: [\d.]+% left the sample without being scattered/,
+  );
+  await expect(plot).toContainText('Scattering angle (degree)');
+  await expect(plot).toContainText('Scattered once, elastically');
+  await expect(section).toContainText('sphere;r=0.005');
+
+  // Another quantity of the same simulation:
+  await section.getByLabel('Show').selectOption({ label: 'Energy loss (eV)' });
+  await expect(plot).toContainText('Energy loss (eV)');
+
+  // Errors are reported, and the earlier result stays:
+  await section.getByTestId('scenario-input').fill('nonsense');
+  await run.click();
+  await expect(status).toHaveAttribute('data-state', 'error');
+  await expect(status).toContainText('nonsense');
+  await expect(plot).toBeVisible();
+
+  // Results are for the material shown:
+  await page.goto('./#cfg=Al_sg225.ncmat%3Btemp%3D100K');
+  await expect(page.getByTestId('xs-plot')).toContainText('temp=100K');
+  await expect(plot).toHaveCount(0);
+
+  // A long simulation can be stopped, and nothing runs afterwards:
+  const stop = section.getByRole('button', { name: 'Stop' });
+  await section.getByTestId('scenario-input').fill('1.8Aa on 1m slab');
+  await section.getByLabel('Neutrons').selectOption('1e7');
+  await run.click();
+  await expect(status).toHaveText('Simulating...');
+  await stop.click();
+  await expect(status).toHaveAttribute('data-state', 'done');
+  await page.waitForTimeout(300);
+  await expect(run).toBeVisible();
+  await expect(stop).toHaveCount(0);
+  await expect(plot).toHaveCount(0);
 });

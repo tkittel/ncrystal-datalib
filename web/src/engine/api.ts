@@ -45,6 +45,42 @@ export interface BuildInfo {
   emscripten: string;
 }
 
+// Counts in bins of equal width between xmin and xmax.
+export interface Histogram {
+  xmin: number;
+  xmax: number;
+  content: number[];
+}
+
+// A quantity of the neutrons leaving the sample in a simulation.
+export interface MiniMCTally {
+  // Name in NCrystal (e.g. "theta"), with a description and unit for it.
+  name: string;
+  description: string;
+  unit: string;
+  // The range of values found, or null if there are none.
+  filled: [number, number] | null;
+  total: Histogram;
+  // The parts of the total, by what happened to the neutrons in the sample
+  // (named as in NCrystal, e.g. "SINGLESCAT_ELAS"), and their sums.
+  parts: { name: string; sum: number; hist: Histogram }[];
+}
+
+// Result of a MiniMC simulation, in which neutrons are sent onto a sample.
+export interface MiniMCResult {
+  cfgstr: string;
+  // The sample and the neutrons sent, as chosen by the scenario: MiniMC
+  // cfg-strings, and descriptions like "sphere with radius 5mm" and "1.8Aa".
+  geomcfg: string;
+  srccfg: string;
+  geometry: string;
+  energy: string;
+  // Numbers of neutrons sent, and of those leaving the sample:
+  sent: number;
+  leaving: number;
+  tallies: MiniMCTally[];
+}
+
 // The calls, as they are carried out next to the NCrystal module. Errors
 // from NCrystal (e.g. for a bad cfg-string) are thrown as Error objects.
 export interface EngineCalls {
@@ -54,6 +90,9 @@ export interface EngineCalls {
   crossSections(cfgstr: string, ekin: Float64Array): CrossSections;
   // Text describing the material, like the output of "nctool --dump".
   dump(cfgstr: string): string;
+  // MiniMC simulation of a scenario (e.g. "1.8Aa pencil on 1cm sphere", see
+  // the NCrystal documentation), counting the given quantities.
+  miniMC(cfgstr: string, scenario: string, tallies: string[]): MiniMCResult;
 }
 
 // The same calls as seen by the website, where NCrystal runs in a worker
@@ -65,3 +104,10 @@ export type Engine = {
     ...args: [...Parameters<EngineCalls[K]>, signal?: AbortSignal]
   ) => Promise<ReturnType<EngineCalls[K]>>;
 };
+
+// An engine with a worker of its own, which can be stopped in the middle of
+// a long calculation: unfinished calls then fail with an "AbortError", and
+// the engine can no longer be used.
+export interface StoppableEngine extends Engine {
+  stop(): void;
+}

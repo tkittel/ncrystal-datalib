@@ -20,7 +20,7 @@
 
 // Gives the website access to NCrystal, running in a worker.
 
-import type { Engine, EngineCalls } from './api';
+import type { EngineCalls, StoppableEngine } from './api';
 import { TaskQueue } from './taskqueue';
 import type { Request, Response } from './worker';
 
@@ -29,7 +29,7 @@ interface Pending {
   reject: (error: Error) => void;
 }
 
-export function createEngine(): Engine {
+export function createEngine(): StoppableEngine {
   const worker = new Worker(new URL('./worker.ts', import.meta.url), {
     type: 'module',
   });
@@ -44,16 +44,18 @@ export function createEngine(): Engine {
     if (ev.data.ok) p.resolve(ev.data.result as never);
     else p.reject(new Error(ev.data.error));
   };
-  worker.onerror = (ev) => {
-    // The worker failed as a whole (e.g. the module could not be loaded).
-    const error = new Error(ev.message || 'NCrystal could not be started');
+  const failAll = (error: Error) => {
     for (const p of pending.values()) p.reject(error);
     pending.clear();
+  };
+  worker.onerror = (ev) => {
+    // The worker failed as a whole (e.g. the module could not be loaded).
+    failAll(new Error(ev.message || 'NCrystal could not be started'));
   };
 
   // Requests are sent to the worker one at a time, so that those still
   // waiting here can be cancelled.
-  const call = <K extends keyof EngineCalls>(method: K): Engine[K] =>
+  const call = <K extends keyof EngineCalls>(method: K): StoppableEngine[K] =>
     ((...args: unknown[]) => {
       const signal =
         args.at(-1) instanceof AbortSignal ? args.pop() : undefined;
@@ -64,12 +66,17 @@ export function createEngine(): Engine {
           worker.postMessage({ id, method, args } satisfies Request);
         });
       return queue.add(send, signal as AbortSignal | undefined);
-    }) as Engine[K];
+    }) as StoppableEngine[K];
 
   return {
     buildInfo: call('buildInfo'),
     listMaterials: call('listMaterials'),
     crossSections: call('crossSections'),
     dump: call('dump'),
+    miniMC: call('miniMC'),
+    stop: () => {
+      worker.terminate();
+      failAll(new DOMException('The calculation was stopped', 'AbortError'));
+    },
   };
 }

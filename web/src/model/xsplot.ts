@@ -37,9 +37,36 @@ export function xsEnergyGrid(lo = 1e-5, hi = 10, n = 3000): Float64Array {
   );
 }
 
+// The parts of the scattering cross section which NCrystal can calculate
+// separately, by their names in the cfg parameter "comp".
+export const scatterComponents = [
+  { comp: 'coh_elas', label: 'Coherent elastic scattering' },
+  { comp: 'incoh_elas', label: 'Incoherent elastic scattering' },
+  { comp: 'inelas', label: 'Inelastic scattering' },
+  { comp: 'sans', label: 'Small-angle scattering (SANS)' },
+] as const;
+
+// The cfg-string for one part of the scattering of a cfg-string. Parts
+// which are disabled in that cfg-string stay disabled.
+export function componentCfg(cfg: string, comp: string): string {
+  return `${cfg.trim().replace(/;+$/, '')};comp=${comp}`;
+}
+
+// The scattering cross section of a part (barn per atom).
+export interface ScatterComponent {
+  label: string;
+  scatter: Float64Array;
+}
+
 // Plot of total, scattering and absorption cross sections, against either
-// neutron energy (logarithmic axes) or wavelength (linear axes).
-export function xsPlot(xs: CrossSections, xvar: XVar, title: string): PlotSpec {
+// neutron energy (logarithmic axes) or wavelength (linear axes). The parts
+// of the scattering are included, except for those which are zero.
+export function xsPlot(
+  xs: CrossSections,
+  xvar: XVar,
+  title: string,
+  components: ScatterComponent[] = [],
+): PlotSpec {
   const byEnergy = xvar === 'energy';
   const x = byEnergy ? xs.ekin : xs.ekin.map(ekin2wl);
   const total = xs.scatter.map((v, i) => v + (xs.absorption[i] ?? 0));
@@ -63,6 +90,14 @@ export function xsPlot(xs: CrossSections, xvar: XVar, title: string): PlotSpec {
       { label: 'Total', x, y: total, style: 'line' },
       { label: 'Scattering', x, y: xs.scatter, style: 'line' },
       { label: 'Absorption', x, y: xs.absorption, style: 'line' },
+      ...components
+        .filter((c) => c.scatter.some((v) => v > 0))
+        .map((c) => ({
+          label: c.label,
+          x,
+          y: c.scatter,
+          style: 'line' as const,
+        })),
     ],
   };
 }

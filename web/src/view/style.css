@@ -238,14 +238,53 @@ pre {
   font-size: 0.65rem;
 }
 
+.minimc,
 .validation {
   margin-top: 1.5rem;
   padding-top: 0.5rem;
   border-top: 1px solid var(--border);
 }
 
+.minimc h2,
 .validation h2 {
   font-size: 1.1rem;
+}
+
+.minimc .intro {
+  max-width: 50rem;
+}
+
+.scenario,
+.plotchoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.scenario input {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+  padding: 0.35rem 0.5rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.9rem;
+}
+
+.scenario select,
+.scenario button,
+.plotchoice select {
+  padding: 0.35rem 0.6rem;
+  font: inherit;
+}
+
+.minimc .hint {
+  max-width: 50rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.minimc .plot {
+  height: 28rem;
 }
 
 .comparison {

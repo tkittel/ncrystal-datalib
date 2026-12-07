@@ -43,6 +43,18 @@ Short record of what has been decided, and why. Details live in the code.
 - Composing a cfg-string from a form is done in the model layer, and
   tested against NCrystal.
 
+## Simulations
+
+- MiniMC simulations are run through the `mmc` JSON query, with the
+  scenario strings of NCrystal (as for `ncrystal_minimc`) rather than forms of
+  our own, so that what is learned here also works elsewhere.
+- A simulation only runs when asked for, since it can take long (seconds
+  for most samples, much more for thick ones rich in hydrogen). It runs in a
+  worker of its own, so the rest of the page keeps working, and stopping it
+  is done by shutting that worker down.
+- All quantities are counted in each simulation, as that costs no extra
+  time: changing the quantity shown needs no new simulation.
+
 ## Validation data
 
 - Per-material validation plots are defined in hand-edited TOML files

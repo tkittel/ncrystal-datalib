@@ -76,11 +76,18 @@ export async function drawPlot(el: HTMLElement, spec: PlotSpec): Promise<void> {
       name: c.label,
       x: c.x as number[],
       y: c.y as number[],
-      ...(c.style === 'line'
-        ? { mode: 'lines', line: { color: colour, width: 1.5 } }
-        : {
+      ...(c.style === 'points'
+        ? {
             mode: 'markers',
             marker: { color: colour, size: 5, opacity: 0.6 },
+          }
+        : {
+            mode: 'lines',
+            line: {
+              color: colour,
+              width: 1.5,
+              ...(c.style === 'steps' ? { shape: 'hv' as const } : {}),
+            },
           }),
       ...(c.yerr
         ? {

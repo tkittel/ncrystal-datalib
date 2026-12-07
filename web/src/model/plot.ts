@@ -33,7 +33,8 @@ export interface Curve {
   y: ArrayLike<number>;
   // Uncertainties of the y values (for points).
   yerr?: ArrayLike<number>;
-  style: 'line' | 'points';
+  // With steps, each y value holds from its x value to the next one.
+  style: 'line' | 'points' | 'steps';
 }
 
 export interface PlotSpec {
