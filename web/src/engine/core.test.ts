@@ -304,3 +304,55 @@ test('errors', () => {
     'Composition (by mole): 100% Al',
   );
 });
+
+test('text of data files', () => {
+  const text = core.dataText('stdlib::Al_sg225.ncmat');
+  expect(text).toMatch(/^NCMAT v\d+\n/);
+  expect(text).toContain('\n@CELL\n');
+  // Also for data which NCrystal makes up from the name:
+  expect(core.dataText('solid::Al/2.7gcm3')).toContain('@DENSITY');
+  expect(() => core.dataText('nosuchfile.ncmat')).toThrow(/nosuchfile/);
+});
+
+test('planes of a family', () => {
+  const cfg = 'stdlib::Al_sg225.ncmat';
+  const info = core.materialInfo(cfg, { maxPlanes: 4, regularisedVdos: false });
+  info.planes?.first.forEach((family, i) => {
+    const members = core.planeIndices(cfg, i);
+    // One of each pair of opposite planes:
+    expect(members).toHaveLength(family.multiplicity / 2);
+    const sorted = (hkl: number[]) => hkl.map(Math.abs).sort((a, b) => b - a);
+    for (const hkl of members) expect(sorted(hkl)).toEqual(sorted(family.hkl));
+    expect(new Set(members.map(String)).size).toBe(members.length);
+  });
+  expect(core.planeIndices(cfg, 100000)).toEqual([]);
+});
+
+test('scattering kernel', () => {
+  const kernel = core.kernel('stdlib::Al_sg225.ncmat;temp=250K', 0);
+  const { alpha, beta, sab } = kernel;
+  expect(kernel.temperature).toBe(250);
+  expect(alpha.length).toBeGreaterThan(10);
+  expect(beta.length).toBeGreaterThan(10);
+  expect(sab).toHaveLength(alpha.length * beta.length);
+  expect(alpha.every((a, i) => i === 0 || a > (alpha[i - 1] ?? 0))).toBe(true);
+  expect(beta.every((b, i) => i === 0 || b > (beta[i - 1] ?? 0))).toBe(true);
+  expect(beta[0]).toBeLessThan(0);
+  expect(sab.every((s) => s >= 0)).toBe(true);
+  expect(sab.some((s) => s > 0)).toBe(true);
+  // The grid depends on the vdoslux parameter:
+  const coarse = core.kernel('stdlib::Al_sg225.ncmat;vdoslux=1', 0);
+  expect(coarse.alpha.length).toBeLessThan(alpha.length);
+  // Also for a phase of a material, with parameters set for it or for all:
+  const phases = 'phases<0.5*Al_sg225.ncmat;vdoslux=1&0.5*Be_sg194.ncmat>';
+  const al = core.kernel(`${phases};phasechoice=0`, 0);
+  expect(al.alpha).toHaveLength(coarse.alpha.length);
+  const be = core.kernel(`${phases};phasechoice=1`, 0);
+  expect(be.alpha).toHaveLength(alpha.length);
+  expect(() => core.kernel(phases, 0)).toThrow(/multi-phase/);
+  // Oxygen in water is modelled as a free gas, without a kernel:
+  const water = 'stdlib::LiquidWaterH2O_T293.6K.ncmat';
+  expect(core.kernel(water, 0).temperature).toBeCloseTo(293.6);
+  expect(() => core.kernel(water, 1)).toThrow(/No scattering kernel/);
+  expect(() => core.kernel(water, 7)).toThrow(/No scattering kernel/);
+});

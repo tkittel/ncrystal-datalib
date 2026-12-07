@@ -352,3 +352,44 @@ test('light and dark colours', async ({ page }) => {
   await page.getByLabel('Colours of the page').selectOption('system');
   await expect(html).toHaveAttribute('data-theme', 'light');
 });
+
+test('kernels, planes of a family, and data files', async ({ page }) => {
+  await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat&view=info');
+
+  // The kernel is a picture behind the curves:
+  const kernel = page.getByTestId('kernel-plot');
+  await expect(kernel).toHaveAttribute('data-drawn', '1');
+  await expect(kernel).toContainText('Al in stdlib::Al_sg225.ncmat');
+  await expect(kernel).toContainText('25.3 meV');
+  await expect(kernel).toContainText('Free atom at rest');
+  await expect(kernel.locator('image')).toHaveCount(1);
+  await expect(page.getByTestId('kernel-grid')).toContainText(
+    /Tabulated at \d+ values of α and \d+ of β, for 293.15 K/,
+  );
+  await page.getByLabel('Neutron energies (meV)').fill('5');
+  await expect(kernel).toHaveAttribute('data-drawn', '2');
+  await expect(kernel).toContainText('5 meV');
+  await expect(kernel).not.toContainText('25.3 meV');
+  await page.getByLabel('Logarithmic α axis').check();
+  await expect(kernel).toHaveAttribute('data-drawn', '3');
+  await expect(kernel.locator('image')).toHaveCount(1);
+
+  // The planes of a family, with their normals:
+  const planes = page.getByTestId('planes');
+  const open311 = planes.getByRole('button', { name: '3 1 1', exact: true });
+  await open311.click();
+  const family = page.getByTestId('family');
+  await expect(family.getByRole('row')).toHaveCount(13);
+  await expect(family).toContainText('0.904534, 0.301511, 0.301511');
+  await open311.click();
+  await expect(family).toHaveCount(0);
+
+  // The data file in full, which is only fetched when asked for:
+  const ncmat = page.getByTestId('ncmat');
+  await expect(ncmat).toHaveCount(0);
+  await page.getByText('Data of stdlib::Al_sg225.ncmat').click();
+  await expect(ncmat.locator('.heading').first()).toHaveText(/^NCMAT v\d+/);
+  await expect(ncmat.locator('.heading')).toContainText(['@CELL']);
+  await expect(ncmat.locator('.comment').first()).toContainText('#');
+  await expect(ncmat).toContainText('@DYNINFO');
+});

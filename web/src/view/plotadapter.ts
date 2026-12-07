@@ -22,18 +22,22 @@
 // using Plotly, so that it can be replaced by another plot library here.
 
 import type { Data, Layout, LayoutAxis } from 'plotly.js';
-import type { Axis, PlotSpec } from '../model/plot';
+import { fieldImage } from '../model/fieldimage';
+import type { Axis, Field, PlotSpec } from '../model/plot';
 import type { Theme } from './theme';
 
 // Colours of plots on light and on dark pages. The curves take theirs in
 // order: first that of text, then hues of which neighbours can be told
-// apart also with impaired colour vision.
+// apart also with impaired colour vision. A field goes from the first to
+// the last of its colours with increasing value, starting close to the
+// colour of the page.
 const palettes = {
   light: {
     text: '#1c1f23',
     grid: '#e4e6ea',
     axis: '#b6bcc5',
     legend: 'rgba(255,255,255,0.7)',
+    field: ['#eaf1fa', '#a9cbef', '#4a8fdc', '#1d559f', '#0b2447'],
     curves: [
       '#222222',
       '#257de0',
@@ -56,6 +60,7 @@ const palettes = {
     grid: '#2c3138',
     axis: '#4a515c',
     legend: 'rgba(21,24,28,0.7)',
+    field: ['#1b2430', '#1f4a7d', '#2f7fd1', '#86bdf2', '#d3e8fd'],
     curves: [
       '#e6e6e6',
       '#338ced',
@@ -105,6 +110,127 @@ function axisLayout(axis: Axis, theme: Theme): Partial<LayoutAxis> {
   };
 }
 
+// On top of a field, curves are drawn wider, and in colours which stand out
+// from those of the field: the palette from this position on.
+const firstOnField = 2;
+
+// The colours of fields in small steps: three numbers each (red, green,
+// blue, 0 to 255).
+function fieldColours(theme: Theme): number[] {
+  const stops = palettes[theme].field.map((hex) =>
+    [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)),
+  );
+  const n = 256;
+  return Array.from({ length: n }, (_, i) => {
+    const pos = (i / (n - 1)) * (stops.length - 1);
+    const k = Math.min(Math.floor(pos), stops.length - 2);
+    const [from = [], to = []] = [stops[k], stops[k + 1]];
+    return [0, 1, 2].map((c) =>
+      Math.round((from[c] ?? 0) + (pos - k) * ((to[c] ?? 0) - (from[c] ?? 0))),
+    );
+  }).flat();
+}
+
+// A trace which draws nothing, but brings the scale of the colours of a
+// field: labelled at the powers of ten in its range. The label at the top
+// tells if there are values beyond it.
+function colourScale(field: Field, theme: Theme): Data {
+  const stops = palettes[theme].field;
+  const [lo, hi] = field.range.map(Math.log10) as [number, number];
+  const step = Math.max(1, Math.ceil((hi - lo) / 8));
+  const ticks: number[] = [];
+  for (let t = Math.floor(hi); t >= lo; t -= step) ticks.push(t);
+  const beyond = Array.prototype.some.call(
+    field.values,
+    (v: number) => v > field.range[1],
+  );
+  return {
+    type: 'scatter',
+    mode: 'markers',
+    x: [null],
+    y: [null],
+    showlegend: false,
+    hoverinfo: 'skip',
+    marker: {
+      color: [lo],
+      cmin: lo,
+      cmax: hi,
+      colorscale: stops.map((c, i) => [i / (stops.length - 1), c]),
+      showscale: true,
+      colorbar: {
+        title: { text: field.label, side: 'right' },
+        tickvals: ticks,
+        ticktext: ticks.map(
+          (t) => `${beyond && t === hi ? '≥ ' : ''}10<sup>${t}</sup>`,
+        ),
+        outlinewidth: 0,
+        thickness: 16,
+      },
+    },
+  } as Data;
+}
+
+// Fields are drawn as pictures behind the plot area, for the part of the
+// plot in view: what is needed to draw them again when that changes.
+interface FieldState {
+  field?: Field;
+  theme: Theme;
+  // The view which the picture was last drawn for.
+  drawn?: string;
+}
+const fieldStates = new WeakMap<HTMLElement, FieldState>();
+
+type PlotElement = HTMLElement & {
+  layout: Partial<Layout>;
+  on(event: 'plotly_relayout', handler: () => void): void;
+};
+
+async function drawField(el: PlotElement): Promise<void> {
+  const state = fieldStates.get(el);
+  const { xaxis, yaxis } = el.layout;
+  const [x0, x1] = (xaxis?.range ?? []).map(Number);
+  const [y0, y1] = (yaxis?.range ?? []).map(Number);
+  if (!state?.field) return;
+  if (x0 === undefined || x1 === undefined) return;
+  if (y0 === undefined || y1 === undefined) return;
+  const width = Math.max(1, Math.min(1200, el.clientWidth));
+  const height = Math.max(1, Math.min(900, el.clientHeight));
+  const view = [x0, x1, y0, y1, width, height, state.theme].join(' ');
+  if (view === state.drawn) return;
+  state.drawn = view;
+  const rgba = fieldImage(
+    state.field,
+    {
+      x: [x0, x1],
+      y: [y0, y1],
+      xlog: xaxis?.type === 'log',
+      ylog: yaxis?.type === 'log',
+    },
+    width,
+    height,
+    fieldColours(state.theme),
+  );
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const picture = new ImageData(width, height);
+  picture.data.set(rgba);
+  canvas.getContext('2d')?.putImageData(picture, 0, 0);
+  // The picture fills the plot area:
+  const image = {
+    source: canvas.toDataURL(),
+    xref: 'paper',
+    yref: 'paper',
+    x: 0,
+    y: 1,
+    sizex: 1,
+    sizey: 1,
+    sizing: 'stretch',
+    layer: 'below',
+  };
+  await (await loadPlotly()).relayout(el, { images: [image] } as never);
+}
+
 // Draws the plot in the element, replacing any earlier plot there.
 export async function drawPlot(
   el: HTMLElement,
@@ -112,7 +238,8 @@ export async function drawPlot(
   theme: Theme,
 ): Promise<void> {
   const palette = palettes[theme];
-  const colours = palette.curves;
+  const colours = palette.curves.slice(spec.field ? firstOnField : 0);
+  const width = spec.field ? 2 : 1.5;
   const traces: Data[] = spec.curves.map((c, i) => {
     const colour = colours[i % colours.length];
     return {
@@ -129,8 +256,9 @@ export async function drawPlot(
             mode: 'lines',
             line: {
               color: colour,
-              width: 1.5,
+              width,
               ...(c.style === 'steps' ? { shape: 'hv' as const } : {}),
+              ...(c.style === 'dashes' ? { dash: 'dash' as const } : {}),
             },
           }),
       ...(c.yerr
@@ -145,6 +273,7 @@ export async function drawPlot(
         : {}),
     };
   });
+  if (spec.field) traces.push(colourScale(spec.field, theme));
   const layout: Partial<Layout> = {
     title: { text: spec.title },
     xaxis: axisLayout(spec.x, theme),
@@ -156,17 +285,28 @@ export async function drawPlot(
     font: { color: palette.text },
     ...(spec.legend === 'beside'
       ? {}
-      : {
-          legend: {
-            x: 1,
-            xanchor: 'right',
-            y: 1,
-            bgcolor: palette.legend,
-          },
-        }),
+      : spec.legend === 'below'
+        ? { legend: { orientation: 'h', x: 0, y: -0.2, yanchor: 'top' } }
+        : {
+            legend: {
+              x: 1,
+              xanchor: 'right',
+              y: 1,
+              bgcolor: palette.legend,
+            },
+          }),
   };
   const config = { displaylogo: false };
   await (await loadPlotly()).react(el, traces, layout, config);
+  // The field is drawn now, and again whenever the view changes (which
+  // also happens when the picture itself is put in):
+  const plot = el as PlotElement;
+  if (spec.field && !fieldStates.has(el))
+    plot.on('plotly_relayout', () => drawField(plot));
+  if (spec.field || fieldStates.has(el)) {
+    fieldStates.set(el, { field: spec.field, theme });
+    await drawField(plot);
+  }
 }
 
 // Fits the plot in the element (if any) to the size of the element.
@@ -178,5 +318,6 @@ export async function resizePlot(el: HTMLElement): Promise<void> {
 
 // Releases what a plot in the element uses.
 export async function removePlot(el: HTMLElement): Promise<void> {
+  fieldStates.delete(el);
   (await loadPlotly()).purge(el);
 }

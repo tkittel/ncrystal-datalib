@@ -635,3 +635,45 @@ pre {
   margin: 0.3rem 0;
   font-size: 0.85rem;
 }
+
+.ncmat .heading {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ncmat .comment {
+  color: var(--muted);
+}
+
+.info .family {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.info .members > td {
+  padding: 0.3rem 0.7rem 0.8rem 1.5rem;
+  background: var(--selected);
+}
+
+.info .members thead th {
+  position: static;
+  background: none;
+}
+
+.kernel .options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  align-items: center;
+  margin: 0.4rem 0;
+  font-size: 0.85rem;
+}
+
+.kernel .plot {
+  height: 30rem;
+}

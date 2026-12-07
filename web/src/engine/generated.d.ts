@@ -39,6 +39,17 @@ declare module '*/generated/ncrystal.mjs' {
       scat: number,
       absn: number,
     ): number;
+    _ncweb_textdata(name: number): number;
+    _ncweb_hklindices(cfgstr: number, idx: number): number;
+    _ncweb_kernel(
+      cfgstr: number,
+      idyninfo: number,
+      vdoslux: number,
+      meta: number,
+      alpha: number,
+      beta: number,
+      sab: number,
+    ): number;
     UTF8ToString(ptr: number): string;
     stringToNewUTF8(str: string): number;
     // Must be looked up anew after each call, since it is replaced when the

@@ -189,6 +189,20 @@ export interface MaterialInfo {
   dynamics: (AtomData & { fraction: number; dynamics: Dynamics })[];
 }
 
+// The scattering kernel S(alpha,beta) of a kind of atom, tabulated at the
+// given values of alpha and beta. These are the transfers of momentum and
+// energy in units of kT, as NCrystal defines them (alpha without the mass of
+// the atom): for a neutron going from energy E to E' at a scattering angle
+// theta, alpha = (E + E' - 2 sqrt(E E') cos(theta)) / kT, beta = (E'-E) / kT.
+export interface Kernel {
+  // Of the material (kelvin).
+  temperature: number;
+  alpha: Float64Array;
+  beta: Float64Array;
+  // The value at alpha[i] and beta[j] is sab[j * alpha.length + i].
+  sab: Float64Array;
+}
+
 // A parameter of cfg-strings, as documented by NCrystal.
 export interface CfgParam {
   name: string;
@@ -218,6 +232,17 @@ export interface EngineCalls {
   dump(cfgstr: string): string;
   // Properties of the material.
   materialInfo(cfgstr: string, options: MaterialInfoOptions): MaterialInfo;
+  // The contents of a data file (or of what NCrystal uses in place of one,
+  // for names like "solid::Al/2.7gcm3"). The name is as in a cfg-string.
+  dataText(name: string): string;
+  // The Miller indices of the planes in a family of lattice planes, of which
+  // family is the position in the list of the material. Only one of (h,k,l)
+  // and (-h,-k,-l) is given. Empty if the planes are not known.
+  planeIndices(cfgstr: string, family: number): [number, number, number][];
+  // The scattering kernel of an entry in the dynamics of the material (index
+  // is its position there), as NCrystal uses it. An error if the inelastic
+  // scattering of the entry does not come from a kernel.
+  kernel(cfgstr: string, index: number): Kernel;
   // Documentation of the parameters of cfg-strings.
   cfgParams(): CfgParamGroup[];
   // The cfg-string in the standard form of NCrystal: one value for each

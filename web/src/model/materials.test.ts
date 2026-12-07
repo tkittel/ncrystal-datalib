@@ -20,6 +20,7 @@
 
 import { expect, test } from 'vitest';
 import {
+  dataNames,
   filterMaterials,
   libraryCfg,
   libraryName,
@@ -54,4 +55,19 @@ test('cfg-strings of library files', () => {
     'Be_sg194.ncmat;bragg=0',
   );
   expect(withoutStdlib('Be_sg194.ncmat')).toBe('Be_sg194.ncmat');
+});
+
+test('names of the data of a cfg-string', () => {
+  expect(dataNames('stdlib::Al_sg225.ncmat;temp=20C')).toEqual([
+    'stdlib::Al_sg225.ncmat',
+  ]);
+  expect(dataNames(' solid::Al/2.7gcm3 ')).toEqual(['solid::Al/2.7gcm3']);
+  expect(
+    dataNames(
+      'phases<0.1*Al_sg225.ncmat;temp=5K&0.9*Be_sg194.ncmat>;dcutoff=1',
+    ),
+  ).toEqual(['Al_sg225.ncmat', 'Be_sg194.ncmat']);
+  expect(dataNames('phases<0.5*void.ncmat&0.5*void.ncmat>')).toEqual([
+    'void.ncmat',
+  ]);
 });

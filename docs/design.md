@@ -93,6 +93,23 @@ Short record of what has been decided, and why. Details live in the code.
   of sight through the sphere and the planes cutting it, which is exact
   for any cell angles. Whole spheres are drawn from pictures made the same
   way once.
+- Scattering kernels, the planes of a family and the text of data files
+  are not available from JSON queries, but from other functions of the C
+  API of NCrystal. `ncweb.c` has a function for each, so they need no
+  change of NCrystal.
+- A kernel is shown as colours behind the plot area, with a curve around
+  the part of it which neutrons of a given energy can reach, for a few
+  energies. The plot library used has no such plots in the edition
+  bundled, so the plot description has a "field" which the plot adapter
+  draws as a picture, for the part of the plot in view and again when
+  that changes. Each pixel shows the nearest point of the table, without
+  interpolation, so that the table is seen as it is. The colours follow
+  the logarithm of the values, over ten powers of ten below the bulk of
+  them: a few far larger values (the narrow peak of liquids at small
+  energy transfers) would otherwise leave the rest pale.
+- Data files are shown in full with their section headings and comments
+  marked. They are fetched when asked for, and long ones are cut off at
+  first, as some hold kernels of several megabytes.
 
 ## Simulations
 

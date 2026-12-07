@@ -21,6 +21,7 @@
 // The entries in the list of materials, and their cfg-strings.
 
 import type { MaterialEntry } from '../engine/api';
+import { splitCfg } from './cfgparams';
 
 // The entries containing all words of the search text (ignoring case), in
 // their name or description.
@@ -58,4 +59,19 @@ export function withoutStdlib(cfg: string): string {
 // (for cfg-strings which are not of several phases or otherwise composed).
 export function libraryName(cfg: string): string {
   return withoutStdlib(cfg.split(';')[0] ?? '').trim();
+}
+
+// The names of the data which a cfg-string is built on (data files or the
+// like): one, or those of its phases if it is of the form "phases<...>".
+export function dataNames(cfg: string): string[] {
+  const data = (splitCfg(cfg)[0] ?? '').trim();
+  const phases = /^phases\s*<(.*)>$/s.exec(data)?.[1];
+  // The phases are separated by "&", and each is "fraction*cfg-string":
+  const names = phases
+    ? phases.split('&').map((phase) => {
+        const cfgstr = phase.slice(phase.indexOf('*') + 1);
+        return (cfgstr.split(';')[0] ?? '').trim();
+      })
+    : [data];
+  return [...new Set(names.filter(Boolean))];
 }

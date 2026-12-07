@@ -24,10 +24,7 @@ import { covalentRadius } from '../data/radii';
 import type { Dynamics, MaterialInfo } from '../engine/api';
 import type { Curve, PlotSpec } from './plot';
 import { type CellScene, cellScene } from './unitcell';
-import { wl2ekin } from './units';
-
-// Boltzmann constant (eV/K).
-const kBoltzmann = 8.617333262e-5;
+import { kBoltzmann, wl2ekin } from './units';
 
 // A number with at most the given number of significant digits.
 export function formatNumber(x: number, digits = 5): string {

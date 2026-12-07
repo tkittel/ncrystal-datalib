@@ -24,6 +24,7 @@ import {
   cellScene,
   initialRotation,
   kindHue,
+  latticePlanes,
   projectScene,
   Seen,
   seeCutSphere,
@@ -270,4 +271,24 @@ test('colours of the kinds of atoms differ', () => {
       const d = Math.abs(h - g);
       expect(Math.min(d, 360 - d)).toBeGreaterThan(25);
     }
+});
+
+test('normals and spacings of lattice planes', () => {
+  const cubic = { a: 4, b: 4, c: 4, alpha: 90, beta: 90, gamma: 90 };
+  const p111 = latticePlanes(cubic, [1, 1, 1]);
+  expectVec(p111.normal, [
+    1 / Math.sqrt(3),
+    1 / Math.sqrt(3),
+    1 / Math.sqrt(3),
+  ]);
+  expect(p111.dspacing).toBeCloseTo(4 / Math.sqrt(3));
+  expectVec(latticePlanes(cubic, [0, -2, 0]).normal, [0, -1, 0]);
+  expect(latticePlanes(cubic, [0, -2, 0]).dspacing).toBeCloseTo(2);
+  // Hexagonal: (1 0 0) planes are spaced by a sqrt(3)/2, and their normal
+  // is at a right angle to b and c.
+  const hexagonal = { a: 3, b: 3, c: 5, alpha: 90, beta: 90, gamma: 120 };
+  const p100 = latticePlanes(hexagonal, [1, 0, 0]);
+  expect(p100.dspacing).toBeCloseTo((3 * Math.sqrt(3)) / 2);
+  expectVec(p100.normal, [Math.sqrt(3) / 2, 0.5, 0]);
+  expectVec(latticePlanes(hexagonal, [0, 0, 2]).normal, [0, 0, 1]);
 });

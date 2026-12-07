@@ -34,7 +34,22 @@ export interface Curve {
   // Uncertainties of the y values (for points).
   yerr?: ArrayLike<number>;
   // With steps, each y value holds from its x value to the next one.
-  style: 'line' | 'points' | 'steps';
+  // Values which are not numbers (NaN) interrupt a line.
+  style: 'line' | 'dashes' | 'points' | 'steps';
+}
+
+// Values on a grid of points, shown by colours behind the curves.
+export interface Field {
+  // What the values are, for the scale of the colours.
+  label: string;
+  // The grid: increasing values along both axes.
+  x: ArrayLike<number>;
+  y: ArrayLike<number>;
+  // The value at x[i] and y[j] is values[j * x.length + i].
+  values: ArrayLike<number>;
+  // The values which the colours span, on a logarithmic scale. Smaller
+  // values get no colour, and larger ones the last colour.
+  range: [number, number];
 }
 
 export interface PlotSpec {
@@ -42,7 +57,8 @@ export interface PlotSpec {
   x: Axis;
   y: Axis;
   curves: Curve[];
-  // Where the legend goes: in a corner of the plot area (the default), or
-  // beside it, which suits plots with many curves.
-  legend?: 'inside' | 'beside';
+  field?: Field;
+  // Where the legend goes: in a corner of the plot area (the default),
+  // beside it, which suits plots with many curves, or below it.
+  legend?: 'inside' | 'beside' | 'below';
 }

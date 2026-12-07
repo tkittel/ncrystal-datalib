@@ -69,6 +69,27 @@ export function cellAxes(cell: Cell): [Vec3, Vec3, Vec3] {
   ];
 }
 
+// The normal of the lattice planes with the given Miller indices (a unit
+// vector, in the frame of cellAxes), and the distance between the planes
+// (angstrom).
+export function latticePlanes(
+  cell: Cell,
+  hkl: Vec3,
+): { normal: Vec3; dspacing: number } {
+  const [a, b, c] = cellAxes(cell);
+  const volume = dot(a, cross(b, c));
+  // The vectors of the reciprocal lattice (without factors of 2 pi):
+  const reciprocal = [cross(b, c), cross(c, a), cross(a, b)].map((v) =>
+    mul(v, 1 / volume),
+  );
+  const g = reciprocal.reduce<Vec3>(
+    (sum, v, i) => add(sum, mul(v, hkl[i] ?? 0)),
+    [0, 0, 0],
+  );
+  const length = norm(g);
+  return { normal: mul(g, 1 / length), dspacing: 1 / length };
+}
+
 // What to draw. Positions are in angstrom, relative to the centre of the
 // cell.
 export interface CellScene {

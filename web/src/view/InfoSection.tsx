@@ -18,8 +18,14 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
+import { Fragment } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import type { Engine, MaterialEntry, MaterialInfo } from '../engine/api';
+import type {
+  CrystalStructure,
+  Engine,
+  MaterialEntry,
+  MaterialInfo,
+} from '../engine/api';
 import {
   atomRows,
   formatNumber,
@@ -30,7 +36,10 @@ import {
   unitCellScene,
   vdosPlot,
 } from '../model/matinfo';
+import { latticePlanes } from '../model/unitcell';
 import { CopyButton } from './CopyButton';
+import { DataFiles } from './DataFiles';
+import { KernelSection } from './KernelSection';
 import { PlotView } from './PlotView';
 import { UnitCellView } from './UnitCellView';
 
@@ -71,7 +80,7 @@ export function InfoSection({ engine, cfg, entry, dump }: Props) {
     <section class="info" data-testid="info">
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
       {!info && !error && <p class="status">Calculating...</p>}
-      {info && <Material info={info} cfg={cfg} vdos={vdos} />}
+      {info && <Material engine={engine} info={info} cfg={cfg} vdos={vdos} />}
       {entry && (
         <>
           <h2>Notes in the data file</h2>
@@ -82,6 +91,7 @@ export function InfoSection({ engine, cfg, entry, dump }: Props) {
           <pre data-testid="comments">{entry.comments.join('\n')}</pre>
         </>
       )}
+      <DataFiles engine={engine} cfg={cfg} />
       <details>
         <summary>Full description by NCrystal</summary>
         <p class="hint">
@@ -94,6 +104,7 @@ export function InfoSection({ engine, cfg, entry, dump }: Props) {
 }
 
 interface MaterialProps {
+  engine: Engine;
   info: MaterialInfo;
   // The cfg-string of the material (or of the phase).
   cfg: string;
@@ -102,7 +113,7 @@ interface MaterialProps {
 }
 
 // The properties of a material, or of one of its phases.
-function Material({ info, cfg, vdos }: MaterialProps) {
+function Material({ engine, info, cfg, vdos }: MaterialProps) {
   const atoms = useMemo(() => atomRows(info), [info]);
   const vdosSpec = useMemo(() => vdosPlot(info, cfg), [info, cfg]);
   const scene = useMemo(() => unitCellScene(info), [info]);
@@ -211,7 +222,16 @@ function Material({ info, cfg, vdos }: MaterialProps) {
         </>
       )}
 
-      {info.planes && <Planes planes={info.planes} />}
+      <KernelSection engine={engine} cfg={cfg} info={info} />
+
+      {info.planes && info.structure && (
+        <Planes
+          engine={engine}
+          cfg={cfg}
+          planes={info.planes}
+          cell={info.structure}
+        />
+      )}
 
       {info.phases.map((phase, i) => (
         <section class="phase" key={i} data-testid="phase">
@@ -226,7 +246,12 @@ function Material({ info, cfg, vdos }: MaterialProps) {
                 On its own: <code>{phaseCfg(cfg, i)}</code>
                 <CopyButton text={phaseCfg(cfg, i)} />
               </p>
-              <Material info={phase.info} cfg={phaseCfg(cfg, i)} vdos={vdos} />
+              <Material
+                engine={engine}
+                info={phase.info}
+                cfg={phaseCfg(cfg, i)}
+                vdos={vdos}
+              />
             </>
           )}
         </section>
@@ -240,8 +265,18 @@ function phaseCfg(cfg: string, phase: number): string {
   return `${cfg};phasechoice=${phase}`;
 }
 
-function Planes({ planes }: { planes: NonNullable<MaterialInfo['planes']> }) {
+interface PlanesProps {
+  engine: Engine;
+  cfg: string;
+  planes: NonNullable<MaterialInfo['planes']>;
+  cell: CrystalStructure;
+}
+
+function Planes({ engine, cfg, planes, cell }: PlanesProps) {
   const { total, first } = planes;
+  // The family of which the planes are listed (its position in the list):
+  const [open, setOpen] = useState<number>();
+  useEffect(() => setOpen(undefined), [cfg]);
   return (
     <>
       <h3>Lattice planes</h3>
@@ -253,6 +288,7 @@ function Planes({ planes }: { planes: NonNullable<MaterialInfo['planes']> }) {
         A family with spacing d diffracts neutrons of wavelengths up to 2d,
         which gives an edge in the cross section there. Its strength follows the
         number of planes in the family and the squared structure factor F².
+        Select a family to see its planes.
       </p>
       <div class="scroll planes">
         <table data-testid="planes">
@@ -266,18 +302,93 @@ function Planes({ planes }: { planes: NonNullable<MaterialInfo['planes']> }) {
             </tr>
           </thead>
           <tbody>
-            {first.map((p) => (
-              <tr key={p.hkl.join(' ')}>
-                <th scope="row">{p.hkl.join(' ')}</th>
-                <td>{formatNumber(p.dspacing, 6)}</td>
-                <td>{formatNumber(2 * p.dspacing, 6)}</td>
-                <td>{p.multiplicity}</td>
-                <td>{formatNumber(p.fsquared)}</td>
-              </tr>
+            {first.map((p, i) => (
+              <Fragment key={p.hkl.join(' ')}>
+                <tr>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      class="family"
+                      aria-expanded={open === i}
+                      title="List the planes of this family"
+                      onClick={() => setOpen(open === i ? undefined : i)}
+                    >
+                      {p.hkl.join(' ')}
+                    </button>
+                  </th>
+                  <td>{formatNumber(p.dspacing, 6)}</td>
+                  <td>{formatNumber(2 * p.dspacing, 6)}</td>
+                  <td>{p.multiplicity}</td>
+                  <td>{formatNumber(p.fsquared)}</td>
+                </tr>
+                {open === i && (
+                  <tr class="members">
+                    <td colSpan={5}>
+                      <Family engine={engine} cfg={cfg} index={i} cell={cell} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>
       </div>
+    </>
+  );
+}
+
+interface FamilyProps {
+  engine: Engine;
+  cfg: string;
+  // The position of the family in the list of the material.
+  index: number;
+  cell: CrystalStructure;
+}
+
+// The planes of a family, with their normals.
+function Family({ engine, cfg, index, cell }: FamilyProps) {
+  const [members, setMembers] = useState<[number, number, number][]>();
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    const abort = new AbortController();
+    engine.planeIndices(cfg, index, abort.signal).then(
+      (res) => abort.signal.aborted || setMembers(res),
+      (e: Error) => abort.signal.aborted || setError(e.message),
+    );
+    return () => abort.abort();
+  }, [engine, cfg, index]);
+  if (error)
+    return <p class="status" data-state="error">{`Error: ${error}`}</p>;
+  if (!members) return <p class="status">Fetching...</p>;
+  if (!members.length) return <p>NCrystal does not list the planes here.</p>;
+  return (
+    <>
+      <p class="hint">
+        Half of the {2 * members.length} planes of the family: the others are
+        their opposites, (−h −k −l), with opposite normals. The normals are unit
+        vectors along x, y and z, where x is along the cell axis a, and y in the
+        plane of a and b.
+      </p>
+      <table data-testid="family">
+        <thead>
+          <tr>
+            <th>h k l</th>
+            <th>Normal (x, y, z)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {members.map((hkl) => (
+            <tr key={hkl.join(' ')}>
+              <th scope="row">{hkl.join(' ')}</th>
+              <td>
+                {latticePlanes(cell, hkl)
+                  .normal.map((v) => (Math.abs(v) < 5e-7 ? 0 : v).toFixed(6))
+                  .join(', ')}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </>
   );
 }
