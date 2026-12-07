@@ -1,0 +1,13 @@
+# Configuration of ruff (https://docs.astral.sh/ruff/) for the Python code in
+# the repository.
+
+target-version = "py311"
+line-length = 80
+
+[lint]
+select = [ "E", "W", "F", "I", "B", "UP", "C4", "SIM", "PIE", "RUF", "PERF",
+           "PTH", "RET", "ARG", "PL" ]
+ignore = [
+    # Limits on the complexity of functions, and "magic" values:
+    "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917", "PLR2004",
+]

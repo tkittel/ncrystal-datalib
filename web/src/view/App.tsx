@@ -1,0 +1,151 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import type {
+  BuildInfo,
+  CrossSections,
+  Engine,
+  MaterialEntry,
+} from '../engine/api';
+import { type XVar, xsEnergyGrid, xsPlot } from '../model/xsplot';
+import { MaterialList } from './MaterialList';
+import { PlotView } from './PlotView';
+import { readCfgFromUrl, writeCfgToUrl } from './urlstate';
+
+const defaultCfg = 'Al_sg225.ncmat';
+const ekinGrid = xsEnergyGrid();
+
+// Results for a cfg-string.
+interface Shown {
+  cfg: string;
+  xs: CrossSections;
+  dump: string;
+}
+
+export function App({ engine }: { engine: Engine }) {
+  const [info, setInfo] = useState<BuildInfo>();
+  const [materials, setMaterials] = useState<MaterialEntry[]>([]);
+  const [cfg, setCfg] = useState(() => readCfgFromUrl() ?? defaultCfg);
+  const [draft, setDraft] = useState(cfg);
+  const [xvar, setXvar] = useState<XVar>('wavelength');
+  // The latest results stay shown while new ones are calculated:
+  const [shown, setShown] = useState<Shown>();
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    engine.buildInfo().then(setInfo);
+    engine.listMaterials().then(setMaterials);
+    const onHashChange = () => setCfg(readCfgFromUrl() ?? defaultCfg);
+    addEventListener('hashchange', onHashChange);
+    return () => removeEventListener('hashchange', onHashChange);
+  }, [engine]);
+
+  useEffect(() => {
+    let stale = false;
+    setDraft(cfg);
+    writeCfgToUrl(cfg);
+    setBusy(true);
+    Promise.all([engine.crossSections(cfg, ekinGrid), engine.dump(cfg)])
+      .then(
+        ([xs, dump]) => ({ shown: { cfg, xs, dump }, error: undefined }),
+        (e: Error) => ({ shown: undefined, error: e.message }),
+      )
+      .then((res) => {
+        if (stale) return;
+        setShown(res.shown);
+        setError(res.error);
+        setBusy(false);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [engine, cfg]);
+
+  const plot = useMemo(
+    () => shown && xsPlot(shown.xs, xvar, shown.cfg),
+    [shown, xvar],
+  );
+  const state = busy ? 'busy' : error ? 'error' : 'done';
+
+  return (
+    <>
+      <header>
+        <h1>NCrystal data library</h1>
+        <p data-testid="buildinfo">
+          Early preview.
+          {info && ` NCrystal ${info.version}`}
+          {info?.commit && ` (${info.commit.slice(0, 8)})`}
+        </p>
+      </header>
+      <MaterialList
+        materials={materials}
+        selected={cfg.split(';')[0]?.trim()}
+        onSelect={setCfg}
+      />
+      <main>
+        <form
+          class="cfg"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            setCfg(draft.trim() || defaultCfg);
+          }}
+        >
+          <label for="cfg">cfg-string</label>
+          <input
+            id="cfg"
+            data-testid="cfg-input"
+            spellcheck={false}
+            autocomplete="off"
+            value={draft}
+            onInput={(ev) => setDraft(ev.currentTarget.value)}
+          />
+          <button type="submit">Show</button>
+        </form>
+        <fieldset class="xvar">
+          <legend>Plot cross sections against</legend>
+          {(['wavelength', 'energy'] as const).map((v) => (
+            <label key={v}>
+              <input
+                type="radio"
+                name="xvar"
+                checked={xvar === v}
+                onChange={() => setXvar(v)}
+              />
+              {v}
+            </label>
+          ))}
+        </fieldset>
+        <p class="status" data-testid="status" data-state={state}>
+          {state === 'busy' && 'Calculating...'}
+          {state === 'error' && `Error: ${error}`}
+        </p>
+        {plot && <PlotView spec={plot} />}
+        {shown && (
+          <details>
+            <summary>Material information</summary>
+            <pre data-testid="dump">{shown.dump}</pre>
+          </details>
+        )}
+      </main>
+    </>
+  );
+}

@@ -1,0 +1,9 @@
+# What the WebAssembly module of the website is built from. Read by build.py
+# and by the CI workflows.
+
+# NCrystal sources: a git repository, and a branch, tag or full commit ID:
+repo = "https://github.com/tkittel/ncrystal"
+ref = "tk_volatile"
+
+# Emscripten version (as given to "emsdk install"):
+emscripten = "7.0.3"

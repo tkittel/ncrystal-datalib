@@ -1,0 +1,111 @@
+name: website
+
+# Builds NCrystal as WebAssembly, then builds and tests the website. From the
+# main branch the website is also published on GitHub Pages (which must be
+# configured to be deployed by GitHub Actions).
+#
+# When run manually, another NCrystal repository or branch can be given, to
+# test the website against it (the result is then not published).
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '30 4 * * 1'  # 04:30 every Monday
+  workflow_dispatch:
+    inputs:
+      ncrystal_repo:
+        description: NCrystal git repository (default is in wasm/ncrystal.toml)
+        type: string
+      ncrystal_ref:
+        description: NCrystal branch, tag or commit ID (default is in wasm/ncrystal.toml)
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '24'
+        cache: npm
+        cache-dependency-path: web/package-lock.json
+    #(ruff is limited to 0.16.x, since new minor versions can add rules, which
+    #should not make CI fail unexpectedly. Update it deliberately.)
+    - name: Lint the Python code
+      run: |
+        python3 -m pip install "ruff>=0.16.10,<0.17"
+        python3 -m ruff check
+    - name: Install Emscripten
+      run: |
+        set -eux
+        version=$(python3 -c "import tomllib, pathlib; print(tomllib.loads(pathlib.Path('wasm/ncrystal.toml').read_text())['emscripten'])")
+        git clone --depth 1 --branch "${version}" https://github.com/emscripten-core/emsdk "${RUNNER_TEMP}/emsdk"
+        "${RUNNER_TEMP}/emsdk/emsdk" install "${version}"
+        "${RUNNER_TEMP}/emsdk/emsdk" activate "${version}"
+    - name: Build NCrystal as WebAssembly
+      env:
+        NCRYSTAL_REPO: ${{ inputs.ncrystal_repo }}
+        NCRYSTAL_REF: ${{ inputs.ncrystal_ref }}
+      run: |
+        set -eu
+        source "${RUNNER_TEMP}/emsdk/emsdk_env.sh"
+        set -x
+        ./wasm/build.py ${NCRYSTAL_REPO:+--repo "${NCRYSTAL_REPO}"} ${NCRYSTAL_REF:+--ref "${NCRYSTAL_REF}"}
+    - name: Install the dependencies of the website
+      working-directory: web
+      run: npm ci
+    - name: Check and test the website code
+      working-directory: web
+      run: |
+        set -eux
+        npm run check
+        npm test
+    - name: Build the website
+      working-directory: web
+      run: npm run build
+    - name: Test the website in a browser
+      working-directory: web
+      run: |
+        set -eux
+        npx playwright install --with-deps chromium
+        npm run e2e
+    - name: Upload results of failed browser tests
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: failed-browser-tests
+        path: web/test-results
+        if-no-files-found: ignore
+    - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      if: github.ref == 'refs/heads/main'
+      with:
+        path: web/dist
+
+  deploy:
+    needs: [ build ]
+    #Not for pull requests, and not for tests against another NCrystal:
+    if: >-
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      && !inputs.ncrystal_repo && !inputs.ncrystal_ref
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+    - id: deployment
+      uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
