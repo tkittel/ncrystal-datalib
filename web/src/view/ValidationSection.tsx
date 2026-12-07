@@ -100,25 +100,23 @@ function ComparisonPlot({ engine, material, plot, cfg }: PlotProps) {
   const [error, setError] = useState<string>();
 
   useEffect(() => {
-    let stale = false;
+    const abort = new AbortController();
     const grid = validationGrid(plot);
     const cfgs = plot.cfgs.includes(cfg) ? plot.cfgs : [...plot.cfgs, cfg];
     Promise.all(
       cfgs.map(async (c) => ({
         cfg: c,
-        xs: await engine.crossSections(c, grid),
+        xs: await engine.crossSections(c, grid, abort.signal),
       })),
     ).then(
       (res) => {
-        if (stale) return;
+        if (abort.signal.aborted) return;
         setCurves(res);
         setError(undefined);
       },
-      (e: Error) => stale || setError(e.message),
+      (e: Error) => abort.signal.aborted || setError(e.message),
     );
-    return () => {
-      stale = true;
-    };
+    return () => abort.abort();
   }, [engine, plot, cfg]);
 
   const spec = useMemo(

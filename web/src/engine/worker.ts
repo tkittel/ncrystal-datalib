@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 // The worker in which NCrystal runs. It answers the requests sent by
-// client.ts, one at a time.
+// client.ts.
 
 import type { EngineCalls } from './api';
 import { Core } from './core';

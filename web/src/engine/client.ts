@@ -21,6 +21,7 @@
 // Gives the website access to NCrystal, running in a worker.
 
 import type { Engine, EngineCalls } from './api';
+import { TaskQueue } from './taskqueue';
 import type { Request, Response } from './worker';
 
 interface Pending {
@@ -33,6 +34,7 @@ export function createEngine(): Engine {
     type: 'module',
   });
   const pending = new Map<number, Pending>();
+  const queue = new TaskQueue();
   let nextId = 0;
 
   worker.onmessage = (ev: MessageEvent<Response>) => {
@@ -49,13 +51,20 @@ export function createEngine(): Engine {
     pending.clear();
   };
 
+  // Requests are sent to the worker one at a time, so that those still
+  // waiting here can be cancelled.
   const call = <K extends keyof EngineCalls>(method: K): Engine[K] =>
-    ((...args: unknown[]) =>
-      new Promise((resolve, reject) => {
-        const id = nextId++;
-        pending.set(id, { resolve, reject });
-        worker.postMessage({ id, method, args } satisfies Request);
-      })) as Engine[K];
+    ((...args: unknown[]) => {
+      const signal =
+        args.at(-1) instanceof AbortSignal ? args.pop() : undefined;
+      const send = () =>
+        new Promise((resolve, reject) => {
+          const id = nextId++;
+          pending.set(id, { resolve, reject });
+          worker.postMessage({ id, method, args } satisfies Request);
+        });
+      return queue.add(send, signal as AbortSignal | undefined);
+    }) as Engine[K];
 
   return {
     buildInfo: call('buildInfo'),

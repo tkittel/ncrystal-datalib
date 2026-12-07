@@ -56,9 +56,12 @@ export interface EngineCalls {
   dump(cfgstr: string): string;
 }
 
-// The same calls as seen by the website, where NCrystal runs in a worker.
+// The same calls as seen by the website, where NCrystal runs in a worker
+// which carries them out one at a time. A call which is no longer needed can
+// be cancelled with the signal, so that it does not delay later calls: if
+// it has not started yet, it fails with an "AbortError".
 export type Engine = {
   [K in keyof EngineCalls]: (
-    ...args: Parameters<EngineCalls[K]>
+    ...args: [...Parameters<EngineCalls[K]>, signal?: AbortSignal]
   ) => Promise<ReturnType<EngineCalls[K]>>;
 };

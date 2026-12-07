@@ -12,6 +12,9 @@ Short record of what has been decided, and why. Details live in the code.
   plugins or helper functions.
 - The build has no threads, so NCrystal runs in Web Workers, keeping the page
   responsive.
+- A worker handles one request at a time. Requests wait in a queue on the
+  page side, where those which are no longer needed (e.g. for a material
+  the user has left) are cancelled, so that they do not delay new ones.
 - The JSON queries can change between NCrystal versions. The website
   therefore builds against one pinned NCrystal commit, and the NCrystal
   repository and commit are parameters of the build (see
@@ -30,6 +33,15 @@ Short record of what has been decided, and why. Details live in the code.
   layer, and can be replaced without touching the rest.
 - Static data files (the validation data) are loaded by a small `data`
   module, at the same level as the engine.
+
+## Materials
+
+- A material is always identified by its cfg-string, which is also what the
+  address of the page holds. The list of data files and the forms for
+  composed materials (`gasmix::`, `solid::`, `freegas::`) are just ways of
+  writing one.
+- Composing a cfg-string from a form is done in the model layer, and
+  tested against NCrystal.
 
 ## Validation data
 

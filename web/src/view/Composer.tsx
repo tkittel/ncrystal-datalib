@@ -1,0 +1,394 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
+import {
+  type DensityUnit,
+  densityUnits,
+  freeGasCfg,
+  type GasMixSpec,
+  gasMixCfg,
+  type PressureUnit,
+  pressureUnits,
+  type Quantity,
+  solidCfg,
+  type TemperatureUnit,
+  temperatureUnits,
+} from '../model/compose';
+
+const kinds = {
+  gasmix: 'Gas mixture',
+  solid: 'Amorphous solid',
+  freegas: 'Free gas',
+} as const;
+type Kind = keyof typeof kinds;
+
+interface Props {
+  // Called with the cfg-string of the composed material.
+  onSelect: (cfg: string) => void;
+}
+
+// Forms for materials which NCrystal composes from a chemical formula and a
+// few numbers, rather than from a data file.
+export function Composer({ onSelect }: Props) {
+  const [kind, setKind] = useState<Kind>('gasmix');
+  return (
+    <div class="composer" data-testid="composer">
+      <p class="hint">
+        Materials without a data file: NCrystal composes these from a chemical
+        formula and a few numbers.
+      </p>
+      <fieldset class="choice">
+        {Object.entries(kinds).map(([k, label]) => (
+          <label key={k}>
+            <input
+              type="radio"
+              name="compose-kind"
+              checked={kind === k}
+              onChange={() => setKind(k as Kind)}
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      {kind === 'gasmix' && <GasMixForm onSelect={onSelect} />}
+      {kind === 'solid' && <SolidForm onSelect={onSelect} />}
+      {kind === 'freegas' && <FreeGasForm onSelect={onSelect} />}
+    </div>
+  );
+}
+
+// A number typed by the user (NaN if it is not one).
+function num(text: string): number {
+  return text.trim() ? Number(text) : Number.NaN;
+}
+
+// A value with unit, if a value was typed.
+function quantity<U extends string>(
+  text: string,
+  unit: U,
+): Quantity<U> | undefined {
+  return text.trim() ? { value: num(text), unit } : undefined;
+}
+
+interface FieldProps {
+  label: string;
+  value: string;
+  onInput: (value: string) => void;
+  placeholder?: string;
+  children?: ComponentChildren;
+}
+
+// A labelled text field, optionally followed by e.g. a choice of unit.
+function Field({ label, value, onInput, placeholder, children }: FieldProps) {
+  return (
+    <label class="field">
+      <span>{label}</span>
+      <input
+        spellcheck={false}
+        autocomplete="off"
+        value={value}
+        placeholder={placeholder}
+        onInput={(ev) => onInput(ev.currentTarget.value)}
+      />
+      {children}
+    </label>
+  );
+}
+
+interface UnitProps<U extends string> {
+  units: Record<U, string> | readonly U[];
+  value: U;
+  onChange: (unit: U) => void;
+}
+
+function UnitChoice<U extends string>({
+  units,
+  value,
+  onChange,
+}: UnitProps<U>) {
+  const entries: [string, string][] = Array.isArray(units)
+    ? units.map((u) => [u, u])
+    : Object.entries(units);
+  return (
+    <select
+      aria-label="unit"
+      value={value}
+      onChange={(ev) => onChange(ev.currentTarget.value as U)}
+    >
+      {entries.map(([unit, label]) => (
+        <option key={unit} value={unit}>
+          {label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+// The composed cfg-string (or what is wrong), and the button to show it.
+function Result({ compose, onSelect }: Props & { compose: () => string }) {
+  let cfg: string | undefined;
+  let problem: string | undefined;
+  try {
+    cfg = compose();
+  } catch (e) {
+    problem = (e as Error).message;
+  }
+  return (
+    <div class="result">
+      {cfg && <code data-testid="composed-cfg">{cfg}</code>}
+      {problem && <p class="problem">{problem}</p>}
+      <button
+        type="button"
+        disabled={!cfg}
+        onClick={() => cfg && onSelect(cfg)}
+      >
+        Show this material
+      </button>
+    </div>
+  );
+}
+
+function SolidForm({ onSelect }: Props) {
+  const [formula, setFormula] = useState('Al2O3');
+  const [density, setDensity] = useState('3.9');
+  const [unit, setUnit] = useState<DensityUnit>('gcm3');
+  const [debye, setDebye] = useState('');
+  const [temp, setTemp] = useState('');
+  const [tempUnit, setTempUnit] = useState<TemperatureUnit>('K');
+  return (
+    <>
+      <p class="hint">
+        A solid without crystal structure (so without Bragg diffraction), such
+        as a glass. The Debye temperature describes how its atoms vibrate.
+      </p>
+      <Field label="Chemical formula" value={formula} onInput={setFormula} />
+      <Field label="Density" value={density} onInput={setDensity}>
+        <UnitChoice units={densityUnits} value={unit} onChange={setUnit} />
+      </Field>
+      <Field
+        label="Debye temperature (K)"
+        value={debye}
+        onInput={setDebye}
+        placeholder="default"
+      />
+      <Field
+        label="Temperature"
+        value={temp}
+        onInput={setTemp}
+        placeholder="293.15"
+      >
+        <UnitChoice
+          units={temperatureUnits}
+          value={tempUnit}
+          onChange={setTempUnit}
+        />
+      </Field>
+      <Result
+        onSelect={onSelect}
+        compose={() =>
+          solidCfg({
+            formula,
+            density: { value: num(density), unit },
+            ...(debye.trim() ? { debyeTemperature: num(debye) } : {}),
+            temperature: quantity(temp, tempUnit),
+          })
+        }
+      />
+    </>
+  );
+}
+
+function FreeGasForm({ onSelect }: Props) {
+  const [formula, setFormula] = useState('He');
+  const [density, setDensity] = useState('0.17');
+  const [unit, setUnit] = useState<DensityUnit>('kgm3');
+  const [temp, setTemp] = useState('');
+  const [tempUnit, setTempUnit] = useState<TemperatureUnit>('K');
+  return (
+    <>
+      <p class="hint">
+        Atoms moving freely, without any bonds between them, at a density of
+        your choice. For gases at a given pressure, use a gas mixture instead.
+      </p>
+      <Field label="Chemical formula" value={formula} onInput={setFormula} />
+      <Field label="Density" value={density} onInput={setDensity}>
+        <UnitChoice units={densityUnits} value={unit} onChange={setUnit} />
+      </Field>
+      <Field
+        label="Temperature"
+        value={temp}
+        onInput={setTemp}
+        placeholder="293.15"
+      >
+        <UnitChoice
+          units={temperatureUnits}
+          value={tempUnit}
+          onChange={setTempUnit}
+        />
+      </Field>
+      <Result
+        onSelect={onSelect}
+        compose={() =>
+          freeGasCfg({
+            formula,
+            density: { value: num(density), unit },
+            temperature: quantity(temp, tempUnit),
+          })
+        }
+      />
+    </>
+  );
+}
+
+// A gas of the mixture, as typed.
+interface GasRow {
+  formula: string;
+  fraction: string;
+}
+
+const air: GasRow[] = [{ formula: 'air', fraction: '1' }];
+
+function GasMixForm({ onSelect }: Props) {
+  const [rows, setRows] = useState<GasRow[]>(air);
+  const [fractions, setFractions] = useState<GasMixSpec['fractions']>('molar');
+  const [pressure, setPressure] = useState('');
+  const [pressureUnit, setPressureUnit] = useState<PressureUnit>('atm');
+  const [temp, setTemp] = useState('');
+  const [tempUnit, setTempUnit] = useState<TemperatureUnit>('K');
+  const [humidity, setHumidity] = useState('');
+  const setRow = (i: number, change: Partial<GasRow>) =>
+    setRows(rows.map((r, j) => (j === i ? { ...r, ...change } : r)));
+  return (
+    <>
+      <p class="hint">
+        A mixture of gases at a given pressure and temperature, with the density
+        of an ideal gas. Give each gas by the formula of its molecule (e.g.
+        CO2), or use "air" for dry air.
+      </p>
+      {rows.map((row, i) => (
+        <div class="gas" key={i}>
+          <input
+            aria-label="Gas"
+            spellcheck={false}
+            autocomplete="off"
+            value={row.formula}
+            placeholder="formula"
+            onInput={(ev) => setRow(i, { formula: ev.currentTarget.value })}
+          />
+          {rows.length > 1 && (
+            <>
+              <input
+                aria-label="Fraction"
+                autocomplete="off"
+                value={row.fraction}
+                placeholder="fraction"
+                onInput={(ev) =>
+                  setRow(i, { fraction: ev.currentTarget.value })
+                }
+              />
+              <button
+                type="button"
+                aria-label="Remove gas"
+                onClick={() => setRows(rows.filter((_, j) => j !== i))}
+              >
+                ×
+              </button>
+            </>
+          )}
+        </div>
+      ))}
+      <div class="actions">
+        <button
+          type="button"
+          onClick={() => setRows([...rows, { formula: '', fraction: '' }])}
+        >
+          Add a gas
+        </button>
+        <button type="button" onClick={() => setRows(air)}>
+          Air
+        </button>
+      </div>
+      {rows.length > 1 && (
+        <fieldset class="choice">
+          <legend>Fractions are by</legend>
+          {(['molar', 'mass'] as const).map((f) => (
+            <label key={f}>
+              <input
+                type="radio"
+                name="fractions"
+                checked={fractions === f}
+                onChange={() => setFractions(f)}
+              />
+              {f === 'molar' ? 'number of molecules' : 'mass'}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <Field
+        label="Pressure"
+        value={pressure}
+        onInput={setPressure}
+        placeholder="1"
+      >
+        <UnitChoice
+          units={pressureUnits}
+          value={pressureUnit}
+          onChange={setPressureUnit}
+        />
+      </Field>
+      <Field
+        label="Temperature"
+        value={temp}
+        onInput={setTemp}
+        placeholder="293.15"
+      >
+        <UnitChoice
+          units={temperatureUnits}
+          value={tempUnit}
+          onChange={setTempUnit}
+        />
+      </Field>
+      <Field
+        label="Relative humidity (%)"
+        value={humidity}
+        onInput={setHumidity}
+        placeholder="0"
+      />
+      <Result
+        onSelect={onSelect}
+        compose={() =>
+          gasMixCfg({
+            components: rows.map((r) => ({
+              formula: r.formula,
+              fraction: num(r.fraction),
+            })),
+            fractions,
+            pressure: quantity(pressure, pressureUnit),
+            temperature: quantity(temp, tempUnit),
+            ...(humidity.trim()
+              ? { relativeHumidity: num(humidity) / 100 }
+              : {}),
+          })
+        }
+      />
+    </>
+  );
+}

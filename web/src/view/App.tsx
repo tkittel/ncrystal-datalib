@@ -27,6 +27,7 @@ import type {
   MaterialEntry,
 } from '../engine/api';
 import { type XVar, xsEnergyGrid, xsPlot } from '../model/xsplot';
+import { Composer } from './Composer';
 import { MaterialList } from './MaterialList';
 import { PlotView } from './PlotView';
 import { readCfgFromUrl, writeCfgToUrl } from './urlstate';
@@ -49,6 +50,7 @@ export function App({ engine }: { engine: Engine }) {
   const [cfg, setCfg] = useState(() => readCfgFromUrl() ?? defaultCfg);
   const [draft, setDraft] = useState(cfg);
   const [xvar, setXvar] = useState<XVar>('wavelength');
+  const [tab, setTab] = useState<'library' | 'compose'>('library');
   // The latest results stay shown while new ones are calculated:
   const [shown, setShown] = useState<Shown>();
   const [busy, setBusy] = useState(true);
@@ -64,24 +66,25 @@ export function App({ engine }: { engine: Engine }) {
   }, [engine]);
 
   useEffect(() => {
-    let stale = false;
+    const abort = new AbortController();
     setDraft(cfg);
     writeCfgToUrl(cfg);
     setBusy(true);
-    Promise.all([engine.crossSections(cfg, ekinGrid), engine.dump(cfg)])
+    Promise.all([
+      engine.crossSections(cfg, ekinGrid, abort.signal),
+      engine.dump(cfg, abort.signal),
+    ])
       .then(
         ([xs, dump]) => ({ shown: { cfg, xs, dump }, error: undefined }),
         (e: Error) => ({ shown: undefined, error: e.message }),
       )
       .then((res) => {
-        if (stale) return;
+        if (abort.signal.aborted) return;
         setShown(res.shown);
         setError(res.error);
         setBusy(false);
       });
-    return () => {
-      stale = true;
-    };
+    return () => abort.abort();
   }, [engine, cfg]);
 
   const plot = useMemo(
@@ -102,12 +105,31 @@ export function App({ engine }: { engine: Engine }) {
           {info?.commit && ` (${info.commit.slice(0, 8)})`}
         </p>
       </header>
-      <MaterialList
-        materials={materials}
-        selected={material}
-        validated={validated}
-        onSelect={setCfg}
-      />
+      <aside class="sidebar">
+        <div class="tabs" role="tablist">
+          {(['library', 'compose'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+            >
+              {t === 'library' ? 'Data library' : 'Compose'}
+            </button>
+          ))}
+        </div>
+        {tab === 'library' ? (
+          <MaterialList
+            materials={materials}
+            selected={material}
+            validated={validated}
+            onSelect={setCfg}
+          />
+        ) : (
+          <Composer onSelect={setCfg} />
+        )}
+      </aside>
       <main>
         <form
           class="cfg"

@@ -21,6 +21,7 @@
 import { expect, test } from 'vitest';
 import type { ValidationPlot } from '../data/validation';
 import {
+  logRangeY,
   seriesLabels,
   validationGrid,
   validationPlotSpec,
@@ -80,9 +81,29 @@ test('plot with lines for cfg-strings and points for measurements', () => {
   };
   const spec = validationPlotSpec('X.ncmat', plot, [{ cfg: 'X.ncmat', xs }]);
   expect(spec.x.range).toEqual([1e-7, 1]);
-  expect(spec.y.range).toEqual([null, 50]);
+  // Without a requested limit, the y-axis follows the values shown, and not
+  // their uncertainties:
+  expect(spec.y.range?.[0]).toBeCloseTo(2 / 1.1, 10);
+  expect(spec.y.range?.[1]).toBe(50);
   expect(spec.curves.map((c) => c.style)).toEqual(['line', 'points', 'points']);
   expect(Array.from(spec.curves[0]?.y ?? [])).toEqual([2.5, 3.05]);
   expect(spec.curves[1]?.yerr).toEqual([0.1]);
   expect(spec.curves[2]?.yerr).toBeUndefined();
+});
+
+test('range of a logarithmic y-axis', () => {
+  const curve = (x: number[], y: number[]) => ({
+    label: '',
+    x,
+    y,
+    yerr: y.map(() => 100),
+    style: 'points' as const,
+  });
+  // Values at x-values outside the range, and those which are not positive,
+  // are left out:
+  const curves = [curve([0.5, 1, 2, 30], [1e-9, 1, 0, 1e9]), curve([3], [1e4])];
+  const [low, high] = logRangeY(curves, [1, 10]);
+  expect(low).toBeCloseTo(1 / 1e4 ** 0.05, 10);
+  expect(high).toBeCloseTo(1e4 * 1e4 ** 0.05, 6);
+  expect(logRangeY(curves, [100, 200])).toEqual([null, null]);
 });

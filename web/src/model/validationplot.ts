@@ -60,6 +60,29 @@ export function seriesLabels(dataset: Dataset): string[] {
   );
 }
 
+// Range of a logarithmic y-axis showing the values of all curves at
+// x-values in a range, with a small margin. Uncertainties are left out, since
+// their bars can reach zero, which is infinitely far away on such an axis.
+export function logRangeY(
+  curves: Curve[],
+  [xlow, xhigh]: [number, number],
+): [number, number] | [null, null] {
+  let low = Infinity;
+  let high = 0;
+  for (const { x, y } of curves) {
+    for (let i = 0; i < y.length; i++) {
+      const [xi, yi] = [x[i] ?? Number.NaN, y[i] ?? 0];
+      if (xi >= xlow && xi <= xhigh && yi > 0) {
+        low = Math.min(low, yi);
+        high = Math.max(high, yi);
+      }
+    }
+  }
+  if (high === 0) return [null, null];
+  const margin = Math.max(1.1, (high / low) ** 0.05);
+  return [low / margin, high * margin];
+}
+
 // The plot of a comparison: a line per cfg-string and points per measured
 // series, on logarithmic axes.
 export function validationPlotSpec(
@@ -83,19 +106,21 @@ export function validationPlotSpec(
       style: 'points' as const,
     }));
   });
+  const all = [...lines, ...points];
+  const xrange: [number, number] = [
+    plot.xmin ?? defaultRange[0],
+    plot.xmax ?? defaultRange[1],
+  ];
+  const yrange = logRangeY(all, xrange);
   return {
     title: `${material}: total cross section compared with measurements`,
-    x: {
-      label: 'Neutron energy (eV)',
-      scale: 'log',
-      range: [plot.xmin ?? defaultRange[0], plot.xmax ?? defaultRange[1]],
-    },
+    x: { label: 'Neutron energy (eV)', scale: 'log', range: xrange },
     y: {
       label: 'Total cross section (barn per atom)',
       scale: 'log',
-      range: [plot.ymin, plot.ymax],
+      range: [plot.ymin ?? yrange[0], plot.ymax ?? yrange[1]],
     },
-    curves: [...lines, ...points],
+    curves: all,
     legend: 'beside',
   };
 }

@@ -26,6 +26,8 @@ const port = 4173;
 
 export default defineConfig({
   testDir: 'e2e',
+  // Setting up several materials for a plot can take seconds on slow machines:
+  expect: { timeout: 20_000 },
   use: {
     baseURL: `http://localhost:${port}/`,
     launchOptions: { executablePath: process.env.NCDATALIB_CHROMIUM },

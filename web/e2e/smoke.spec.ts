@@ -103,3 +103,44 @@ test('validation plots compare with measured data', async ({ page }) => {
   await expect(page.getByTestId('xs-plot')).toContainText('Diamond');
   await expect(section).toHaveCount(0);
 });
+
+test('materials can be composed from a formula', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('tab', { name: 'Compose' }).click();
+  const composer = page.getByTestId('composer');
+  const composed = composer.getByTestId('composed-cfg');
+  const cfg = page.getByTestId('cfg-input');
+  const show = composer.getByRole('button', { name: 'Show this material' });
+
+  // Air, as the gas mixture shown at first:
+  await expect(composed).toHaveText('gasmix::air');
+  await composer.getByLabel('Relative humidity (%)').fill('50');
+  await composer.getByLabel('Pressure').fill('900');
+  await composer.getByLabel('unit').first().selectOption('hPa');
+  await expect(composed).toHaveText('gasmix::air/900hPa/0.5relhumidity');
+  await show.click();
+  await expect(cfg).toHaveValue('gasmix::air/900hPa/0.5relhumidity');
+  await expect(page.getByTestId('xs-plot')).toContainText('gasmix::air');
+
+  // A mixture of two gases:
+  await composer.getByLabel('Gas', { exact: true }).fill('CO2');
+  await composer.getByRole('button', { name: 'Add a gas' }).click();
+  await expect(show).toBeDisabled();
+  await composer.getByLabel('Gas', { exact: true }).nth(1).fill('Ar');
+  await composer.getByLabel('Fraction').nth(0).fill('0.7');
+  await composer.getByLabel('Fraction').nth(1).fill('0.3');
+  await expect(composed).toContainText('gasmix::0.7xCO2+0.3xAr/');
+
+  // An amorphous solid:
+  await composer.getByLabel('Amorphous solid').check();
+  await composer.getByLabel('Chemical formula').fill('B4C');
+  await composer.getByLabel('Density').fill('2.52');
+  await expect(composed).toHaveText('solid::B4C/2.52gcm3');
+  await show.click();
+  await expect(page.getByTestId('status')).toHaveAttribute(
+    'data-state',
+    'done',
+  );
+  await page.getByText('Material information').click();
+  await expect(page.getByTestId('dump')).toContainText('B4C');
+});
