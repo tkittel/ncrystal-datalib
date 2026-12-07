@@ -20,7 +20,7 @@
 
 import { useMemo, useState } from 'preact/hooks';
 import type { MaterialEntry } from '../engine/api';
-import { filterMaterials } from '../model/materials';
+import { searchesForGas, searchMaterials } from '../model/materials';
 
 interface Props {
   materials: MaterialEntry[];
@@ -29,6 +29,8 @@ interface Props {
   // Names of the entries which have validation plots.
   validated: Set<string>;
   onSelect: (name: string) => void;
+  // Called to go where materials are composed instead.
+  onCompose: () => void;
 }
 
 // Searchable list of the materials in the standard data library.
@@ -37,10 +39,11 @@ export function MaterialList({
   selected,
   validated,
   onSelect,
+  onCompose,
 }: Props) {
   const [search, setSearch] = useState('');
   const shown = useMemo(
-    () => filterMaterials(materials, search),
+    () => searchMaterials(materials, search),
     [materials, search],
   );
   return (
@@ -55,8 +58,20 @@ export function MaterialList({
       <p class="count">
         {shown.length} of {materials.length} materials
       </p>
+      {(searchesForGas(search) || shown.length === 0) && (
+        <p class="pointer" data-testid="compose-pointer">
+          {shown.length === 0
+            ? 'Materials which are not in the list can often be defined from' +
+              ' their chemical formula and density.'
+            : 'Gases and their mixtures can be defined for any composition,' +
+              ' pressure and temperature.'}{' '}
+          <button type="button" onClick={onCompose}>
+            Compose a material
+          </button>
+        </p>
+      )}
       <ul data-testid="material-list">
-        {shown.map((m) => (
+        {shown.map(({ entry: m, context }) => (
           <li key={m.name}>
             <button
               type="button"
@@ -72,6 +87,11 @@ export function MaterialList({
                 )}
               </span>
               <span class="description">{m.description}</span>
+              {context && (
+                <span class="context" title="From the notes in the data file">
+                  {context}
+                </span>
+              )}
             </button>
           </li>
         ))}

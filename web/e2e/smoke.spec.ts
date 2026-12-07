@@ -54,6 +54,24 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(page).toHaveURL(/#cfg=stdlib%3A%3AAl2O3_sg167_Corundum\.ncmat$/);
   await expect(items).toHaveClass(/selected/);
 
+  // Other names of materials are found in the notes of their data files:
+  await page.getByLabel('Search materials').fill('plexiglass');
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText('AcrylicGlass_C5O2H8.ncmat');
+  await expect(items).toContainText(
+    'Also known as Acrylic (glass), Plexiglass',
+  );
+  // Gases are composed rather than listed:
+  const pointer = page.getByTestId('compose-pointer');
+  await expect(pointer).toHaveCount(0);
+  await page.getByLabel('Search materials').fill('helium gas');
+  await pointer.getByRole('button').click();
+  await expect(page.getByRole('tab', { name: 'Compose' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.getByRole('tab', { name: 'Data library' }).click();
+
   // Edit the cfg-string:
   await cfg.fill('Al_sg225.ncmat;temp=10C');
   await cfg.press('Enter');

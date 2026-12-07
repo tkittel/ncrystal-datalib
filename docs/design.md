@@ -59,6 +59,12 @@ Short record of what has been decided, and why. Details live in the code.
   moving on to others (as with several cfg-strings given to `nctool`). The
   plot then shows one cross section for each of them, named by how the
   cfg-strings differ. Those kept are part of the address of the page.
+- The search of the list looks in the names of the data files, the first
+  line of their notes, and the rest of the notes, in that order of rank.
+  The notes give other names of the materials ("also known as ..."), so
+  those are found without a list of our own. A match in the notes is shown
+  with its line. Searches for gases, and those finding nothing, point to
+  the forms composing materials.
 - The parameter panel takes the list of parameters and their documentation
   from NCrystal, and lets NCrystal check each change and write the resulting
   cfg-string in its standard form. The website thus knows nothing about

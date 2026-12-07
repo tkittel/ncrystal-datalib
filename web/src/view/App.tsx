@@ -207,6 +207,7 @@ export function App({ engine, createEngine }: Props) {
             selected={material}
             validated={validated}
             onSelect={(name) => setCfg(libraryCfg(name))}
+            onCompose={() => setTab('compose')}
           />
         ) : tab === 'compose' ? (
           <Composer onSelect={setCfg} />

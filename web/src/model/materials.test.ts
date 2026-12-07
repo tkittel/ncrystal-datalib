@@ -21,29 +21,56 @@
 import { expect, test } from 'vitest';
 import {
   dataNames,
-  filterMaterials,
   libraryCfg,
   libraryName,
+  searchesForGas,
+  searchMaterials,
   withoutStdlib,
 } from './materials';
 
 const entries = [
   { name: 'Al_sg225.ncmat', description: 'Aluminium (Al, fcc)', comments: [] },
-  { name: 'Al2O3_sg167_Corundum.ncmat', description: 'Corundum', comments: [] },
+  {
+    name: 'Al2O3_sg167_Corundum.ncmat',
+    description: 'Corundum',
+    comments: ['', 'Corundum', '  Also known as sapphire. ', 'Not beryllium.'],
+  },
   { name: 'Be_sg194.ncmat', description: 'Beryllium', comments: [] },
 ];
 const names = (search: string) =>
-  filterMaterials(entries, search).map((e) => e.name);
+  searchMaterials(entries, search).map((e) => e.entry.name);
 
 test('empty search keeps all', () => {
   expect(names('  ')).toHaveLength(3);
 });
 
-test('words must all match, in name or description', () => {
+test('words must all match, in name, description or comments', () => {
   expect(names('al')).toEqual(['Al_sg225.ncmat', 'Al2O3_sg167_Corundum.ncmat']);
   expect(names('AL fcc')).toEqual(['Al_sg225.ncmat']);
   expect(names('beryllium sg194')).toEqual(['Be_sg194.ncmat']);
   expect(names('nosuch')).toEqual([]);
+  expect(names('al nosuch')).toEqual([]);
+});
+
+test('matches in comments come last, and are shown', () => {
+  expect(searchMaterials(entries, 'Sapphire')).toEqual([
+    { entry: entries[1], context: 'Also known as sapphire.' },
+  ]);
+  expect(searchMaterials(entries, 'beryllium')).toEqual([
+    { entry: entries[2] },
+    { entry: entries[1], context: 'Not beryllium.' },
+  ]);
+  // A match in the name counts more than one in the description:
+  expect(names('corundum al')[0]).toBe('Al2O3_sg167_Corundum.ncmat');
+  expect(searchMaterials(entries, 'corundum')[0]?.context).toBeUndefined();
+});
+
+test('searches for gases', () => {
+  expect(searchesForGas('helium gas')).toBe(true);
+  expect(searchesForGas('Air')).toBe(true);
+  expect(searchesForGas('water vapour')).toBe(true);
+  expect(searchesForGas('GaSe')).toBe(false);
+  expect(searchesForGas('AgAs fair')).toBe(false);
 });
 
 test('cfg-strings of library files', () => {

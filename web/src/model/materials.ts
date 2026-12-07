@@ -23,18 +23,59 @@
 import type { MaterialEntry } from '../engine/api';
 import { splitCfg } from './cfgparams';
 
+// An entry found by a search. If some of the words searched for are only
+// in the comments of the data file, the first line having one is given.
+export interface FoundMaterial {
+  entry: MaterialEntry;
+  context?: string;
+}
+
+// How much a word counts by where it is found: the further up, the better.
+const foundIn = { name: 100, description: 10, comments: 1 };
+
 // The entries containing all words of the search text (ignoring case), in
-// their name or description.
-export function filterMaterials(
+// their name, their description, or the comments of the data file. Those
+// with the words in their name come first, then those with them in the
+// description, each in the order given.
+export function searchMaterials(
   entries: MaterialEntry[],
   search: string,
-): MaterialEntry[] {
+): FoundMaterial[] {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return entries;
-  return entries.filter((e) => {
-    const text = `${e.name} ${e.description}`.toLowerCase();
-    return words.every((w) => text.includes(w));
-  });
+  if (!words.length) return entries.map((entry) => ({ entry }));
+  const found: (FoundMaterial & { score: number })[] = [];
+  for (const entry of entries) {
+    const name = entry.name.toLowerCase();
+    const description = entry.description.toLowerCase();
+    let score = 0;
+    let context: string | undefined;
+    for (const word of words) {
+      if (name.includes(word)) score += foundIn.name;
+      else if (description.includes(word)) score += foundIn.description;
+      else {
+        const line = entry.comments.find((c) => c.toLowerCase().includes(word));
+        if (line === undefined) {
+          score = 0;
+          break;
+        }
+        score += foundIn.comments;
+        context ??= line.trim();
+      }
+    }
+    if (score > 0)
+      found.push({ entry, score, ...(context ? { context } : {}) });
+  }
+  // (sorting keeps the order of entries with equal scores)
+  return found
+    .sort((a, b) => b.score - a.score)
+    .map(({ score, ...rest }) => rest);
+}
+
+// Whether a search text is about gases, which are composed from formulas
+// rather than taken from the list (apart from a few examples there).
+export function searchesForGas(search: string): boolean {
+  const words = search.toLowerCase().split(/\s+/);
+  return words.some((w) => /^(gas(es|mix)?|air|vapou?r)$/.test(w));
 }
 
 // In cfg-strings, data files of the standard data library are marked with
