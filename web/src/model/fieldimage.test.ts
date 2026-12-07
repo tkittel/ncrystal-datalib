@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from 'vitest';
-import { fieldImage, type PlotWindow } from './fieldimage';
+import { fieldColours, fieldImage, type PlotWindow } from './fieldimage';
 import type { Field } from './plot';
 
 // Two colours, for the lowest and the highest value:
@@ -35,7 +35,7 @@ const field: Field = {
   x: [1, 3],
   y: [0, 10],
   values: [1, 1000, 1e-9, 0],
-  range: [1, 1000],
+  scale: { levels: [1, 1000], ticks: [] },
 };
 
 // The pixels of a picture of the field with the given width, row by row.
@@ -48,7 +48,8 @@ function pixels(view: Partial<PlotWindow>, width: number, f = field) {
     ...view,
   };
   const height = 2;
-  const rgba = fieldImage(f, window, width, height, colours);
+  const numbers = fieldColours(f, 2);
+  const rgba = fieldImage(f, numbers, window, width, height, colours);
   return Array.from({ length: height }, (_, row) =>
     Array.from({ length: width }, (_, col) => {
       const i = 4 * (row * width + col);
@@ -77,7 +78,11 @@ test('logarithmic axes', () => {
   ]);
 });
 
-test('values above the range get the last colour', () => {
-  const rows = pixels({}, 4, { ...field, range: [1, 10] });
-  expect(rows[1]).toEqual([none, lowest, highest, none]);
+test('colours follow the levels of the scale', () => {
+  const scale = { levels: [1, 10, 100], ticks: [] };
+  const numbers = fieldColours({ ...field, scale }, 5);
+  // (the value 1000 is above the levels, and 1e-9 and 0 are below)
+  expect([...numbers]).toEqual([0, 4, -1, -1]);
+  const more = { ...field, values: [1, 5.5, 10, 55] };
+  expect([...fieldColours({ ...more, scale }, 5)]).toEqual([0, 1, 2, 3]);
 });

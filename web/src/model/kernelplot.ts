@@ -22,22 +22,35 @@
 // neutrons of given energies can reach.
 
 import type { Kernel, MaterialInfo } from '../engine/api';
+import {
+  type ColourScale,
+  linearScale,
+  logScale,
+  rankScale,
+} from './colourscale';
 import type { Curve, PlotSpec } from './plot';
 import { kBoltzmann, neutronMass } from './units';
 
-// The colours of a kernel span this many powers of ten, up to the power of
-// ten above most of its values: all but this share of those above zero. A
-// few values can be far larger than the rest, as in the narrow peak of
-// liquids at small transfers of energy.
-const decades = 10;
-const shareAbove = 0.01;
+// The ways to give colours to the values of a kernel.
+export const kernelColours = [
+  { id: 'rank', label: 'the same number of table points for each colour' },
+  { id: 'log10', label: 'logarithmic, over 10 powers of ten' },
+  { id: 'log30', label: 'logarithmic, over 30 powers of ten' },
+  { id: 'linear', label: 'linear' },
+] as const;
+export type KernelColours = (typeof kernelColours)[number]['id'];
 
-// The range of values which the colours of a kernel span.
-export function colourRange(sab: Float64Array): [number, number] {
-  const sorted = sab.filter((s) => s > 0).sort();
-  const most = sorted[Math.floor((1 - shareAbove) * sorted.length)] ?? 1;
-  const top = Math.ceil(Math.log10(most));
-  return [10 ** (top - decades), 10 ** top];
+function colourScale(sab: Float64Array, colours: KernelColours): ColourScale {
+  switch (colours) {
+    case 'rank':
+      return rankScale(sab);
+    case 'log10':
+      return logScale(sab, 10);
+    case 'log30':
+      return logScale(sab, 30);
+    case 'linear':
+      return linearScale(sab);
+  }
 }
 
 // The entries in the dynamics of a material which have a kernel, by their
@@ -96,6 +109,7 @@ export interface KernelPlotOptions {
   energies: number[];
   // Whether alpha is on a logarithmic axis.
   logAlpha: boolean;
+  colours: KernelColours;
 }
 
 // The plot of a kernel of a kind of atom with the given mass (u).
@@ -153,7 +167,7 @@ export function kernelPlot(
       x: alpha,
       y: beta,
       values: sab,
-      range: colourRange(sab),
+      scale: colourScale(sab, options.colours),
     },
     legend: 'below',
   };

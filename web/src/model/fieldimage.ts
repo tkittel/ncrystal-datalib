@@ -20,6 +20,7 @@
 
 // Pictures of the fields of plots (see Field in plot.ts).
 
+import { colourPosition } from './colourscale';
 import type { Field } from './plot';
 
 // The part of a plot in view: the ranges of its axes, left to right and
@@ -63,14 +64,28 @@ function nearest(
   return res;
 }
 
+// The number of the colour of each grid point of a field (in the order of
+// its values), out of the given number of colours, or -1 for no colour.
+export function fieldColours(field: Field, ncolours: number): Int16Array {
+  const { levels } = field.scale;
+  const n = field.values.length;
+  const res = new Int16Array(n);
+  for (let i = 0; i < n; i++) {
+    const pos = colourPosition(levels, field.values[i] as number);
+    res[i] = pos < 0 ? -1 : Math.round(pos * (ncolours - 1));
+  }
+  return res;
+}
+
 // The picture of a field for a part of the plot, of the given size in
 // pixels: four numbers for each pixel (red, green, blue and opacity, 0 to
-// 255), in rows from the top. Each pixel shows the value at the nearest
-// grid point, in one of the colours given (three numbers each, for the
-// lowest to the highest value of the range of the field). It is left
-// transparent outside of the grid and for values below the range.
+// 255), in rows from the top. Each pixel shows the nearest grid point, of
+// which the numbers of the colours are given (see fieldColours), with three
+// numbers for each of the colours. It is left transparent outside of the
+// grid and where there is no colour.
 export function fieldImage(
   field: Field,
+  numbers: Int16Array,
   view: PlotWindow,
   width: number,
   height: number,
@@ -80,21 +95,14 @@ export function fieldImage(
   const nx = field.x.length;
   const columns = nearest(field.x, width, view.x[0], view.x[1], view.xlog);
   const rows = nearest(field.y, height, view.y[1], view.y[0], view.ylog);
-  const ncolours = Math.floor(colours.length / 3);
-  const lo = Math.log(field.range[0]);
-  const scale = (ncolours - 1) / (Math.log(field.range[1]) - lo);
   for (let row = 0; row < height; row++) {
     const j = rows[row] as number;
     if (j < 0) continue;
     for (let col = 0; col < width; col++) {
       const i = columns[col] as number;
       if (i < 0) continue;
-      const value = field.values[j * nx + i] as number;
-      if (!(value >= field.range[0])) continue;
-      const c = Math.min(
-        ncolours - 1,
-        Math.round((Math.log(value) - lo) * scale),
-      );
+      const c = numbers[j * nx + i] as number;
+      if (c < 0) continue;
       const out = 4 * (row * width + col);
       rgba[out] = colours[3 * c] as number;
       rgba[out + 1] = colours[3 * c + 1] as number;

@@ -373,6 +373,14 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   await page.getByLabel('Logarithmic α axis').check();
   await expect(kernel).toHaveAttribute('data-drawn', '3');
   await expect(kernel.locator('image')).toHaveCount(1);
+  // Other scales of the colours:
+  const colours = page.getByTestId('kernel').getByRole('combobox').last();
+  await colours.selectOption('linear');
+  await expect(kernel).toHaveAttribute('data-drawn', '4');
+  await expect(kernel.locator('.colorbar')).toContainText('0.1');
+  await colours.selectOption('log10');
+  await expect(kernel).toHaveAttribute('data-drawn', '5');
+  await expect(kernel.locator('.colorbar')).toContainText('10⁻¹⁰');
 
   // The planes of a family, with their normals:
   const planes = page.getByTestId('planes');

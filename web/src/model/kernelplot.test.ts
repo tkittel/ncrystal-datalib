@@ -20,8 +20,9 @@
 
 import { expect, test } from 'vitest';
 import type { Kernel, MaterialInfo } from '../engine/api';
+import { logScale, rankScale } from './colourscale';
 import {
-  colourRange,
+  type KernelPlotOptions,
   kernelEntries,
   kernelPlot,
   kinematicCurve,
@@ -89,12 +90,21 @@ const kernel: Kernel = {
 
 test('plot of a kernel', () => {
   const kT = 1000 * kBoltzmann * 300;
-  const options = { energies: [kT, 4 * kT], logAlpha: false };
+  const options: KernelPlotOptions = {
+    energies: [kT, 4 * kT],
+    logAlpha: false,
+    colours: 'log10',
+  };
   const atom = { label: 'Al', mass: 10 * neutronMass };
   const spec = kernelPlot(kernel, atom, 'title', options);
   expect(spec.x).toEqual({ label: 'α', scale: 'linear', range: [0, 40] });
   expect(spec.y.range).toEqual([-20, 5]);
-  expect(spec.field?.range).toEqual(colourRange(kernel.sab));
+  expect(spec.field?.scale).toEqual(logScale(kernel.sab, 10));
+  const ranked = kernelPlot(kernel, atom, 'title', {
+    ...options,
+    colours: 'rank',
+  });
+  expect(ranked.field?.scale).toEqual(rankScale(kernel.sab));
   expect(spec.curves.map((c) => c.style)).toEqual(['dashes', 'line', 'line']);
   // The curve of neutrons with E = kT passes alpha = 1 at beta = -1:
   const first = spec.curves[1];
@@ -108,22 +118,13 @@ test('plot of a kernel', () => {
 
 test('plot of a kernel with logarithmic alpha', () => {
   const atom = { label: 'Al', mass: 10 * neutronMass };
-  const options = { energies: [], logAlpha: true };
+  const options: KernelPlotOptions = {
+    energies: [],
+    logAlpha: true,
+    colours: 'linear',
+  };
   const spec = kernelPlot(kernel, atom, 'title', options);
   expect(spec.x).toEqual({ label: 'α', scale: 'log', range: [0.5, 40] });
   expect(spec.curves[0]?.x[0]).toBeCloseTo(0.5);
   expect(spec.curves).toHaveLength(1);
-});
-
-test('range of the colours', () => {
-  // The power of ten above nearly all values, and ten below that:
-  const sab = Float64Array.from({ length: 1000 }, (_, i) => (i % 500) / 100);
-  const [lo, hi] = colourRange(sab);
-  expect(hi).toBe(10);
-  expect(lo).toBeCloseTo(1e-9, 20);
-  // A few values far above the rest do not count:
-  sab[3] = 1e6;
-  sab[4] = 1e6;
-  expect(colourRange(sab)[1]).toBe(10);
-  expect(colourRange(sab.map((s) => s * 1e-3))[1]).toBeCloseTo(0.01);
 });

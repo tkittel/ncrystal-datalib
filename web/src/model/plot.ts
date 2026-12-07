@@ -20,6 +20,8 @@
 
 // Description of a plot as plain data, independent of any plot library.
 
+import type { ColourScale } from './colourscale';
+
 export interface Axis {
   label: string;
   scale: 'linear' | 'log';
@@ -47,9 +49,8 @@ export interface Field {
   y: ArrayLike<number>;
   // The value at x[i] and y[j] is values[j * x.length + i].
   values: ArrayLike<number>;
-  // The values which the colours span, on a logarithmic scale. Smaller
-  // values get no colour, and larger ones the last colour.
-  range: [number, number];
+  // How the values are given colours.
+  scale: ColourScale;
 }
 
 export interface PlotSpec {

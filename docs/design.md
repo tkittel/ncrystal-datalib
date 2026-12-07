@@ -103,10 +103,17 @@ Short record of what has been decided, and why. Details live in the code.
   bundled, so the plot description has a "field" which the plot adapter
   draws as a picture, for the part of the plot in view and again when
   that changes. Each pixel shows the nearest point of the table, without
-  interpolation, so that the table is seen as it is. The colours follow
-  the logarithm of the values, over ten powers of ten below the bulk of
-  them: a few far larger values (the narrow peak of liquids at small
-  energy transfers) would otherwise leave the rest pale.
+  interpolation, so that the table is seen as it is.
+- The values of a kernel span tens of powers of ten, with a few far above
+  the rest (the narrow peak of liquids at small energy transfers), so no
+  single scale of colours suits all of them. By default each colour gets
+  the same number of table points, which shows detail at all magnitudes
+  whatever the kernel, at the price of an uneven scale. Logarithmic and
+  linear scales can be chosen instead, and end above the bulk of the
+  values rather than at the largest. The colours run through many hues,
+  from close to the colour of the page to far from it, since steps in hue
+  are told apart more easily than steps in lightness alone. Curves on top
+  are outlined in the colour of the page, so that they show on any colour.
 - Data files are shown in full with their section headings and comments
   marked. They are fetched when asked for, and long ones are cut off at
   first, as some hold kernels of several megabytes.

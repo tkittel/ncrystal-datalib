@@ -22,22 +22,36 @@
 // using Plotly, so that it can be replaced by another plot library here.
 
 import type { Data, Layout, LayoutAxis } from 'plotly.js';
-import { fieldImage } from '../model/fieldimage';
+import { colourPosition } from '../model/colourscale';
+import { fieldColours, fieldImage } from '../model/fieldimage';
 import type { Axis, Field, PlotSpec } from '../model/plot';
 import type { Theme } from './theme';
 
 // Colours of plots on light and on dark pages. The curves take theirs in
 // order: first that of text, then hues of which neighbours can be told
 // apart also with impaired colour vision. A field goes from the first to
-// the last of its colours with increasing value, starting close to the
-// colour of the page.
+// the last of its colours with increasing value: from close to the colour
+// of the page to far from it, through many hues, so that small steps in
+// value can be told apart. Curves on a field have an outline in the colour
+// of the page, which keeps them visible on any of its colours.
 const palettes = {
   light: {
     text: '#1c1f23',
     grid: '#e4e6ea',
     axis: '#b6bcc5',
     legend: 'rgba(255,255,255,0.7)',
-    field: ['#eaf1fa', '#a9cbef', '#4a8fdc', '#1d559f', '#0b2447'],
+    page: '#ffffff',
+    field: [
+      '#f7f4c9',
+      '#cfe58a',
+      '#7fcf8a',
+      '#2fb5a0',
+      '#2590c2',
+      '#3f66c9',
+      '#5a3fae',
+      '#4a1b78',
+      '#1d0733',
+    ],
     curves: [
       '#222222',
       '#257de0',
@@ -60,7 +74,18 @@ const palettes = {
     grid: '#2c3138',
     axis: '#4a515c',
     legend: 'rgba(21,24,28,0.7)',
-    field: ['#1b2430', '#1f4a7d', '#2f7fd1', '#86bdf2', '#d3e8fd'],
+    page: '#15181c',
+    field: [
+      '#131a3a',
+      '#33206e',
+      '#6a2391',
+      '#a5298a',
+      '#d9456a',
+      '#f2793f',
+      '#f8b23b',
+      '#f4e36c',
+      '#fcfbe1',
+    ],
     curves: [
       '#e6e6e6',
       '#338ced',
@@ -110,17 +135,16 @@ function axisLayout(axis: Axis, theme: Theme): Partial<LayoutAxis> {
   };
 }
 
-// On top of a field, curves are drawn wider, and in colours which stand out
-// from those of the field: the palette from this position on.
-const firstOnField = 2;
+// Number of colours which the fields are drawn with.
+const nfieldColours = 256;
 
 // The colours of fields in small steps: three numbers each (red, green,
 // blue, 0 to 255).
-function fieldColours(theme: Theme): number[] {
+function fieldPalette(theme: Theme): number[] {
   const stops = palettes[theme].field.map((hex) =>
     [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)),
   );
-  const n = 256;
+  const n = nfieldColours;
   return Array.from({ length: n }, (_, i) => {
     const pos = (i / (n - 1)) * (stops.length - 1);
     const k = Math.min(Math.floor(pos), stops.length - 2);
@@ -132,18 +156,10 @@ function fieldColours(theme: Theme): number[] {
 }
 
 // A trace which draws nothing, but brings the scale of the colours of a
-// field: labelled at the powers of ten in its range. The label at the top
-// tells if there are values beyond it.
+// field, with labels at the values which the field names.
 function colourScale(field: Field, theme: Theme): Data {
   const stops = palettes[theme].field;
-  const [lo, hi] = field.range.map(Math.log10) as [number, number];
-  const step = Math.max(1, Math.ceil((hi - lo) / 8));
-  const ticks: number[] = [];
-  for (let t = Math.floor(hi); t >= lo; t -= step) ticks.push(t);
-  const beyond = Array.prototype.some.call(
-    field.values,
-    (v: number) => v > field.range[1],
-  );
+  const { levels, ticks } = field.scale;
   return {
     type: 'scatter',
     mode: 'markers',
@@ -152,17 +168,15 @@ function colourScale(field: Field, theme: Theme): Data {
     showlegend: false,
     hoverinfo: 'skip',
     marker: {
-      color: [lo],
-      cmin: lo,
-      cmax: hi,
+      color: [0],
+      cmin: 0,
+      cmax: 1,
       colorscale: stops.map((c, i) => [i / (stops.length - 1), c]),
       showscale: true,
       colorbar: {
         title: { text: field.label, side: 'right' },
-        tickvals: ticks,
-        ticktext: ticks.map(
-          (t) => `${beyond && t === hi ? '≥ ' : ''}10<sup>${t}</sup>`,
-        ),
+        tickvals: ticks.map((t) => colourPosition(levels, t.value)),
+        ticktext: ticks.map((t) => t.label),
         outlinewidth: 0,
         thickness: 16,
       },
@@ -174,6 +188,8 @@ function colourScale(field: Field, theme: Theme): Data {
 // plot in view: what is needed to draw them again when that changes.
 interface FieldState {
   field?: Field;
+  // The numbers of the colours of its grid points.
+  numbers?: Int16Array;
   theme: Theme;
   // The view which the picture was last drawn for.
   drawn?: string;
@@ -198,8 +214,10 @@ async function drawField(el: PlotElement): Promise<void> {
   const view = [x0, x1, y0, y1, width, height, state.theme].join(' ');
   if (view === state.drawn) return;
   state.drawn = view;
+  state.numbers ??= fieldColours(state.field, nfieldColours);
   const rgba = fieldImage(
     state.field,
+    state.numbers,
     {
       x: [x0, x1],
       y: [y0, y1],
@@ -208,7 +226,7 @@ async function drawField(el: PlotElement): Promise<void> {
     },
     width,
     height,
-    fieldColours(state.theme),
+    fieldPalette(state.theme),
   );
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -238,11 +256,16 @@ export async function drawPlot(
   theme: Theme,
 ): Promise<void> {
   const palette = palettes[theme];
-  const colours = palette.curves.slice(spec.field ? firstOnField : 0);
+  const colours = palette.curves;
   const width = spec.field ? 2 : 1.5;
-  const traces: Data[] = spec.curves.map((c, i) => {
+  const traces: Data[] = spec.curves.flatMap((c, i): Data[] => {
     const colour = colours[i % colours.length];
-    return {
+    const line = {
+      width,
+      ...(c.style === 'steps' ? { shape: 'hv' as const } : {}),
+      ...(c.style === 'dashes' ? { dash: 'dash' as const } : {}),
+    };
+    const trace: Data = {
       type: 'scatter',
       name: c.label,
       x: c.x as number[],
@@ -252,15 +275,7 @@ export async function drawPlot(
             mode: 'markers',
             marker: { color: colour, size: 5, opacity: 0.6 },
           }
-        : {
-            mode: 'lines',
-            line: {
-              color: colour,
-              width,
-              ...(c.style === 'steps' ? { shape: 'hv' as const } : {}),
-              ...(c.style === 'dashes' ? { dash: 'dash' as const } : {}),
-            },
-          }),
+        : { mode: 'lines', line: { ...line, color: colour } }),
       ...(c.yerr
         ? {
             error_y: {
@@ -272,6 +287,18 @@ export async function drawPlot(
           }
         : {}),
     };
+    if (!spec.field || c.style === 'points') return [trace];
+    // The outline is the same line again, wider and below:
+    const outline: Data = {
+      type: 'scatter',
+      mode: 'lines',
+      x: c.x as number[],
+      y: c.y as number[],
+      line: { ...line, width: width + 3, color: palette.page },
+      showlegend: false,
+      hoverinfo: 'skip',
+    };
+    return [outline, trace];
   });
   if (spec.field) traces.push(colourScale(spec.field, theme));
   const layout: Partial<Layout> = {

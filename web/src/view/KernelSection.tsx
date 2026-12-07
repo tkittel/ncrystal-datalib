@@ -20,7 +20,13 @@
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Engine, Kernel, MaterialInfo } from '../engine/api';
-import { kernelEntries, kernelPlot, parseEnergies } from '../model/kernelplot';
+import {
+  type KernelColours,
+  kernelColours,
+  kernelEntries,
+  kernelPlot,
+  parseEnergies,
+} from '../model/kernelplot';
 import { formatNumber } from '../model/matinfo';
 import { PlotView } from './PlotView';
 
@@ -40,6 +46,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
   const [chosen, setChosen] = useState(0);
   const [energyText, setEnergyText] = useState(defaultEnergies);
   const [logAlpha, setLogAlpha] = useState(false);
+  const [colours, setColours] = useState<KernelColours>('rank');
   // The kernel, with what it is of:
   const [result, setResult] = useState<{ key: string; kernel: Kernel }>();
   const [error, setError] = useState<string>();
@@ -67,8 +74,9 @@ export function KernelSection({ engine, cfg, info }: Props) {
     return kernelPlot(result.kernel, atom, `${atom.label} in ${cfg}`, {
       energies: parseEnergies(energyText),
       logAlpha,
+      colours,
     });
-  }, [result, key, info, index, cfg, energyText, logAlpha]);
+  }, [result, key, info, index, cfg, energyText, logAlpha, colours]);
 
   if (!entry) return null;
   const { kernel } = result ?? {};
@@ -123,6 +131,21 @@ export function KernelSection({ engine, cfg, info }: Props) {
           />
           Logarithmic α axis
         </label>
+        <label>
+          Colours{' '}
+          <select
+            value={colours}
+            onChange={(ev) =>
+              setColours(ev.currentTarget.value as KernelColours)
+            }
+          >
+            {kernelColours.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
       {!spec && !error && <p class="status">Calculating...</p>}
@@ -132,9 +155,8 @@ export function KernelSection({ engine, cfg, info }: Props) {
           <p class="hint" data-testid="kernel-grid">
             Tabulated at {kernel.alpha.length} values of α and{' '}
             {kernel.beta.length} of β, for {formatNumber(kernel.temperature, 6)}{' '}
-            K. Each point of the table is shown in its colour. Those with
-            smaller values than the colours cover are left empty, and those with
-            larger values have the colour at the top of the scale.
+            K. Each point of the table is shown in its colour, and those with
+            values of zero, or below what the colours cover, are left empty.
           </p>
         </>
       )}
