@@ -1,0 +1,12 @@
+# Validation of W_sg229.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+comment = "Resonances in the eV region are not modelled."
+
+[[plot.data]]
+exfor = "22045007"
+
+[[plot.data]]
+exfor = "11634007"

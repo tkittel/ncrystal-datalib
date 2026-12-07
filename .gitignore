@@ -19,3 +19,4 @@ venv/
 /web/src/engine/generated/
 /web/test-results/
 /web/playwright-report/
+/web/public/validation/

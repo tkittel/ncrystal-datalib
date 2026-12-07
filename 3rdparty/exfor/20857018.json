@@ -1,0 +1,77 @@
+{
+ "subentry": "20857018",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "-SCATTERING LENGTHS AND RESONANCE PROPERTIES OF THE INTERACTION OF SLOW NEUTRONS WITH THE ISOTOPES OF SILICON AND SULPHUR.-",
+  "authors": [
+   {
+    "name": "L.Koester"
+   },
+   {
+    "name": "K.Knopf"
+   },
+   {
+    "name": "W.Waschkowski"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,ZP/A,289,(4),399,79)",
+    "free_txt": [" MAIN REFERENCE."],
+    "publication_year": "1979",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(C,78HARWELL,724,7809)",
+    "free_txt": [],
+    "publication_year": "1978",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(P,NEANDC(E)-192,(5),79,7804)",
+    "free_txt": [],
+    "publication_year": "1978",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(14-SI-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "14-SI-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(14-SI-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "DATA-ERR"],
+  "units": ["EV", "B", "B"],
+  "data": [
+   [0.00051, 1.26, 5.19],
+   [1.45, 2.065, 2.0575],
+   [0.01, 0.0017, 0.0024]
+  ]
+ }
+}

@@ -28,6 +28,8 @@ Short record of what has been decided, and why. Details live in the code.
      into calls to the plot library.
 - The GUI framework and the plot library are thus only used in the view
   layer, and can be replaced without touching the rest.
+- Static data files (the validation data) are loaded by a small `data`
+  module, at the same level as the engine.
 
 ## Validation data
 
@@ -37,6 +39,13 @@ Short record of what has been decided, and why. Details live in the code.
 - External data (EXFOR, COD, ...) is cached in `3rdparty/<source>/`, written
   by a fetch script. A scheduled CI job checks that the cache is still in
   sync with upstream, so upstream changes are noticed.
+- The cache holds the upstream data unchanged (only the parts needed).
+  Conversion of units and layout happens when the data files of the website
+  are written at build time, so it can be improved without downloading
+  anything again. That conversion is strict: data with columns or units it
+  does not know is an error, rather than being shown wrongly.
+- The tooling is plain Python using only the standard library, so it runs
+  anywhere without installation.
 - The Apache 2.0 licence of this repository does not cover `3rdparty/`.
   Each folder there has a README with its own terms and attribution.
 - Start with the per-material comparisons with measured cross sections.

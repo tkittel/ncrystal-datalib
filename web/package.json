@@ -3,10 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "sitedata": "../devel/bin/ncdatalibtool sitedata",
+    "predev": "npm run sitedata",
     "dev": "vite",
+    "prebuild": "npm run sitedata",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit && biome check",
+    "pretest": "npm run sitedata",
     "test": "vitest run",
     "e2e": "playwright test"
   },

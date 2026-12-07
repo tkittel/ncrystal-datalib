@@ -1,0 +1,17 @@
+# Validation of Al2O3_sg167_Corundum.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = ["", "bragg=0"]
+
+[[plot.data]]
+exfor = "13761006"
+divide_by = 5
+
+[[plot.data]]
+exfor = "14302002"
+divide_by = 5
+
+[[plot.data]]
+exfor = "31743002"
+divide_by = 5

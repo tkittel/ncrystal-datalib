@@ -1,0 +1,15 @@
+# Validation of Pb_sg225.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = ["", "bragg=0"]
+
+[[plot.data]]
+exfor = "14141002"
+
+[[plot.data]]
+exfor = "13761010"
+note = "(unknown crystal orientation)"
+
+[[plot.data]]
+exfor = "30528007"

@@ -1,0 +1,71 @@
+{
+ "subentry": "11443002",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "TOTAL NEUTRON CROSS SECTIONS OF NA, K AND RB IN THE 0.03- TO 10-EV REGION.",
+  "authors": [
+   {
+    "name": "E.G.Joki"
+   },
+   {
+    "name": "L.G.Miller"
+   },
+   {
+    "name": "J.E.Evans"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(R,IDO-16276,5504)",
+    "free_txt": [],
+    "publication_year": "1955",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(J,PR,99,610(B4),5504)",
+    "free_txt": [],
+    "publication_year": "1955",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(11-NA-23(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "11-NA-23",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(11-NA-23(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "EN-ERR", "DATA", "ERR-S"],
+  "units": ["MEV", "MEV", "B", "PER-CENT"],
+  "data": [
+   [1.996e-08, 2.016e-08, 2.036e-08, 2.057e-08, 2.081e-08, 2.099e-08, 2.121e-08, 2.143e-08, 2.165e-08, 2.188e-08, 2.211e-08, 2.234e-08, 2.258e-08, 2.283e-08, 2.308e-08, 2.333e-08, 2.359e-08, 2.385e-08, 2.412e-08, 2.439e-08, 2.467e-08, 2.495e-08, 2.524e-08, 2.553e-08, 2.583e-08, 2.613e-08, 2.644e-08, 2.676e-08, 2.708e-08, 2.741e-08, 2.774e-08, 2.809e-08, 2.829e-08, 2.843e-08, 2.915e-08, 2.952e-08, 2.99e-08, 3.029e-08, 3.068e-08, 3.108e-08, 3.149e-08, 3.191e-08, 3.234e-08, 3.278e-08, 3.322e-08, 3.368e-08, 3.415e-08, 3.462e-08, 3.511e-08, 3.547e-08, 3.575e-08, 3.603e-08, 3.631e-08, 3.66e-08, 3.692e-08, 3.72e-08, 3.75e-08, 3.781e-08, 3.811e-08, 3.843e-08, 3.875e-08, 3.907e-08, 3.939e-08, 3.973e-08, 4.006e-08, 4.04e-08, 4.075e-08, 4.11e-08, 4.146e-08, 4.182e-08, 4.219e-08, 4.256e-08, 4.294e-08, 4.333e-08, 4.372e-08, 4.412e-08, 4.452e-08, 4.493e-08, 4.535e-08, 4.577e-08, 4.62e-08, 4.664e-08, 4.708e-08, 4.753e-08, 4.799e-08, 4.845e-08, 4.893e-08, 4.941e-08, 4.99e-08, 5.04e-08, 5.091e-08, 5.141e-08, 5.201e-08, 5.247e-08, 5.301e-08, 5.356e-08, 5.411e-08, 5.468e-08, 5.526e-08, 5.585e-08, 5.645e-08, 5.706e-08, 5.768e-08, 5.832e-08, 5.896e-08, 5.961e-08, 6.028e-08, 6.096e-08, 6.165e-08, 6.236e-08, 6.308e-08, 6.381e-08, 6.456e-08, 6.532e-08, 6.609e-08, 6.688e-08, 6.769e-08, 6.851e-08, 6.935e-08, 7.02e-08, 7.107e-08, 7.196e-08, 7.287e-08, 7.38e-08, 7.474e-08, 7.57e-08, 7.669e-08, 7.765e-08, 7.872e-08, 7.977e-08, 8.084e-08, 8.193e-08, 8.305e-08, 8.419e-08, 8.536e-08, 8.655e-08, 8.776e-08, 8.901e-08, 9.029e-08, 9.159e-08, 9.292e-08, 9.429e-08, 9.569e-08, 9.711e-08, 9.858e-08, 1.001e-07, 1.016e-07, 1.032e-07, 1.048e-07, 1.065e-07, 1.081e-07, 1.099e-07, 1.117e-07, 1.135e-07, 1.153e-07, 1.163e-07, 1.173e-07, 1.182e-07, 1.192e-07, 1.202e-07, 1.213e-07, 1.223e-07, 1.233e-07, 1.244e-07, 1.255e-07, 1.266e-07, 1.277e-07, 1.288e-07, 1.299e-07, 1.311e-07, 1.322e-07, 1.334e-07, 1.346e-07, 1.358e-07, 1.37e-07, 1.383e-07, 1.396e-07, 1.408e-07, 1.421e-07, 1.435e-07, 1.448e-07, 1.464e-07, 1.475e-07, 1.489e-07, 1.504e-07, 1.518e-07, 1.533e-07, 1.547e-07, 1.563e-07, 1.578e-07, 1.593e-07, 1.609e-07, 1.625e-07, 1.641e-07, 1.658e-07, 1.675e-07, 1.692e-07, 1.709e-07, 1.727e-07, 1.744e-07, 1.763e-07, 1.781e-07, 1.8e-07, 1.819e-07, 1.838e-07, 1.858e-07, 1.878e-07, 1.898e-07, 1.919e-07, 1.94e-07, 1.961e-07, 1.983e-07, 2.005e-07, 2.027e-07, 2.05e-07, 2.073e-07, 2.097e-07, 2.116e-07, 2.146e-07, 2.171e-07, 2.196e-07, 2.217e-07, 2.248e-07, 2.275e-07, 2.302e-07, 2.33e-07, 2.358e-07, 2.393e-07, 2.417e-07, 2.447e-07, 2.477e-07, 2.508e-07, 2.54e-07, 2.572e-07, 2.605e-07, 2.639e-07, 2.673e-07, 2.708e-07, 2.744e-07, 2.773e-07, 2.817e-07, 2.855e-07, 2.894e-07, 2.933e-07, 2.973e-07, 3.014e-07, 3.056e-07, 3.099e-07, 3.143e-07, 3.188e-07, 3.234e-07, 3.28e-07, 3.328e-07, 3.377e-07, 3.422e-07, 3.478e-07, 3.53e-07, 3.584e-07, 3.638e-07, 3.694e-07, 3.752e-07, 3.81e-07, 3.87e-07, 3.932e-07, 3.995e-07, 4.046e-07, 4.112e-07, 4.193e-07, 4.263e-07, 4.334e-07, 4.407e-07, 4.482e-07, 4.558e-07, 4.637e-07, 4.718e-07, 4.801e-07, 4.887e-07, 4.974e-07, 5.065e-07, 5.158e-07, 5.254e-07, 5.352e-07, 5.452e-07, 5.556e-07, 5.661e-07, 5.772e-07, 5.883e-07, 6.001e-07, 6.119e-07, 6.243e-07, 6.37e-07, 6.502e-07, 6.636e-07, 6.776e-07, 6.919e-07, 7.071e-07, 7.222e-07, 7.379e-07, 7.544e-07, 7.716e-07, 7.891e-07, 8.069e-07, 8.261e-07, 8.451e-07, 8.656e-07, 8.865e-07, 9.078e-07, 9.301e-07, 9.536e-07, 9.783e-07, 1.003e-06, 1.029e-06, 1.056e-06, 1.085e-06, 1.114e-06, 1.145e-06, 1.176e-06, 1.209e-06, 1.244e-06, 1.28e-06, 1.318e-06, 1.358e-06, 1.399e-06, 1.442e-06, 1.488e-06, 1.535e-06, 1.585e-06, 1.637e-06, 1.692e-06, 1.75e-06, 1.81e-06, 1.874e-06, 1.942e-06, 2.013e-06, 2.088e-06, 2.167e-06, 2.251e-06, 2.34e-06, 2.435e-06, 2.535e-06, 2.641e-06, 2.755e-06, 2.876e-06, 3.005e-06, 3.143e-06, 3.291e-06, 3.449e-06, 3.619e-06, 3.803e-06, 3.999e-06, 4.213e-06, 4.443e-06, 4.693e-06, 4.964e-06, 5.262e-06, 5.584e-06, 5.938e-06, 6.329e-06, 6.755e-06, 7.23e-06, 7.758e-06, 8.342e-06, 8.989e-06, 9.731e-06, 1.055e-05],
+   [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 2e-10, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 8.5e-09, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+   [3.771, 3.921, 3.908, 3.902, 3.876, 3.881, 3.834, 3.795, 3.85, 3.793, 3.808, 3.83, 3.823, 3.752, 3.837, 3.9, 3.889, 3.902, 3.894, 3.86, 3.834, 3.844, 3.904, 3.835, 3.744, 3.785, 3.821, 3.72, 3.839, 3.752, 3.775, 3.839, 3.872, 3.872, 3.881, 3.889, 3.912, 3.894, 3.894, 3.87, 3.872, 3.801, 3.816, 3.797, 2.752, 3.775, 3.734, 3.755, 3.789, 3.764, 3.779, 3.737, 3.816, 3.806, 3.707, 3.852, 3.816, 3.836, 3.896, 3.797, 3.802, 3.866, 3.836, 3.808, 3.812, 3.799, 3.787, 3.849, 3.812, 3.752, 3.81, 3.805, 3.806, 3.785, 3.836, 3.379, 3.82, 3.814, 3.779, 3.766, 3.779, 3.731, 3.818, 3.785, 3.731, 3.684, 3.772, 3.733, 3.729, 3.729, 3.744, 3.738, 3.751, 3.735, 3.71, 3.726, 3.769, 3.686, 3.69, 3.683, 3.68, 3.683, 3.566, 3.586, 3.618, 3.62, 3.629, 3.603, 3.595, 3.671, 3.673, 3.645, 3.637, 3.678, 3.646, 3.673, 3.633, 3.671, 3.667, 3.637, 3.61, 3.627, 3.637, 3.625, 3.568, 3.61, 3.637, 3.591, 3.652, 3.635, 3.633, 3.627, 3.623, 3.612, 3.637, 3.568, 3.597, 3.582, 3.574, 3.56, 3.578, 3.62, 3.586, 3.591, 3.595, 3.595, 3.535, 3.543, 3.596, 3.533, 3.539, 3.531, 3.523, 3.533, 3.566, 3.479, 3.541, 3.514, 3.539, 3.506, 3.496, 3.502, 3.518, 3.537, 3.527, 3.51, 3.547, 3.516, 3.518, 3.467, 3.498, 3.547, 3.541, 3.553, 3.533, 3.481, 3.582, 3.547, 3.421, 3.507, 3.494, 3.501, 3.523, 3.528, 3.516, 3.529, 3.531, 3.475, 3.514, 3.5, 3.469, 3.502, 3.476, 3.514, 3.521, 3.463, 3.427, 3.456, 3.442, 3.45, 3.467, 3.398, 3.484, 3.473, 3.498, 3.486, 3.453, 3.512, 3.479, 3.404, 3.492, 3.488, 3.469, 3.433, 3.477, 2.442, 3.498, 3.465, 3.467, 3.446, 3.44, 3.392, 3.448, 3.41, 3.463, 3.427, 3.453, 3.444, 3.464, 3.49, 3.427, 3.467, 3.49, 3.455, 3.425, 3.421, 3.419, 3.421, 3.353, 3.374, 3.427, 3.366, 3.361, 3.385, 3.351, 3.339, 3.359, 3.305, 3.414, 3.385, 3.41, 3.452, 3.406, 3.393, 3.435, 3.355, 3.333, 3.256, 3.49, 3.414, 3.282, 3.333, 3.34, 3.423, 3.256, 3.406, 3.301, 3.451, 3.448, 3.402, 3.353, 3.457, 3.438, 3.295, 3.319, 3.449, 3.442, 3.262, 3.284, 3.301, 3.277, 3.249, 3.321, 3.325, 3.311, 3.396, 3.427, 3.258, 3.353, 3.37, 3.321, 3.284, 3.319, 3.293, 3.253, 3.331, 3.295, 3.293, 3.345, 3.34, 3.339, 3.372, 3.311, 3.291, 3.278, 3.421, 3.355, 3.234, 3.331, 3.244, 3.228, 3.213, 3.246, 3.261, 3.193, 3.235, 3.277, 3.412, 3.294, 3.341, 3.309, 3.296, 3.277, 3.294, 3.193, 3.2, 3.311, 3.363, 3.146, 3.144, 3.322, 3.29, 3.25, 3.202, 3.277, 3.322, 3.248, 3.437, 3.224, 3.228, 3.313, 3.244, 3.354, 3.39, 3.324, 3.189, 3.329, 3.277, 3.311, 3.272, 3.324, 3.283, 3.231, 3.248, 3.166, 3.354, 3.359, 2.987, 3.489, 3.384, 3.541, 3.532, 3.322, 3.235, 3.131],
+   [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 11.0, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 13.0, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+  ]
+ }
+}

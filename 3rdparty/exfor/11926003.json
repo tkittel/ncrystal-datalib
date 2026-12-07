@@ -1,0 +1,78 @@
+{
+ "subentry": "11926003",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "THE TOTAL NEUTRON CROSS SECTION OF PALLADIUM FROM 0.005 TO 10EV.",
+  "authors": [
+   {
+    "name": "M.C.Teich"
+   },
+   {
+    "name": "P.J.Schweitzer"
+   },
+   {
+    "name": "C.A.Anderson"
+   },
+   {
+    "name": "T.J.Thompson"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,NSE,30,145,67)",
+    "free_txt": [],
+    "publication_year": "1967",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(T,TEICH,6106)",
+    "free_txt": [" BACHELOR'S THESIS, M.C. TEICH AND", " P.J. SCHWEITZER."],
+    "publication_year": "1961",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(46-PD-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "46-PD-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(46-PD-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": {
+  "heads": ["DATA-ERR"],
+  "units": ["PER-CENT"],
+  "data": [
+   [15.0]
+  ]
+ },
+ "data": {
+  "heads": ["EN", "DATA"],
+  "units": ["MEV", "B"],
+  "data": [
+   [4.85e-09, 5.25e-09, 5.74e-09, 6.26e-09, 6.78e-09, 7.24e-09, 7.73e-09, 8.3e-09, 8.79e-09, 9.29e-09, 9.99e-09, 1.11e-08, 1.2e-08, 1.3e-08, 1.4e-08, 1.5e-08, 1.6e-08, 1.7e-08, 1.8e-08, 1.9e-08, 2e-08, 2.1e-08, 2.2e-08, 2.3e-08, 2.4e-08, 2.5e-08, 2.6e-08, 2.8e-08, 3e-08, 3.2e-08, 3.4e-08, 3.6e-08, 3.83e-08, 4e-08, 4.2e-08, 4.4e-08, 4.6e-08, 4.8e-08, 5e-08, 5.2e-08, 5.5e-08, 5.8e-08, 5.99e-08, 6.5e-08, 7e-08],
+   [16.3, 16.2, 16.7, 15.3, 16.1, 15.8, 15.6, 14.9, 15.2, 14.8, 14.2, 14.3, 14.3, 13.0, 13.0, 12.4, 12.8, 12.7, 12.6, 12.6, 11.9, 11.7, 11.6, 11.3, 10.6, 10.4, 10.4, 11.1, 10.5, 10.1, 10.2, 9.78, 10.0, 9.7, 9.35, 9.3, 9.17, 9.2, 9.6, 9.39, 9.0, 8.9, 8.9, 8.6, 8.6]
+  ]
+ }
+}

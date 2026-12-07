@@ -1,0 +1,17 @@
+# Validation of Bi_sg166.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+
+[[plot.data]]
+exfor = "30747003"
+
+[[plot.data]]
+exfor = "21278021"
+
+[[plot.data]]
+exfor = "21278022"
+
+[[plot.data]]
+exfor = "21278023"

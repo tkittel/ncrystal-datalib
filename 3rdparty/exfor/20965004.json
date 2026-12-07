@@ -1,0 +1,67 @@
+{
+ "subentry": "20965004",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "-NEUTRON TOTAL CROSS SECTIONS OF SC, V, CU AND RH AT MICRO-EV ENERGIES-.",
+  "authors": [
+   {
+    "name": "W.Dilg"
+   },
+   {
+    "name": "W.Mannhart"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,ZP,266,157,7402)",
+    "free_txt": [],
+    "publication_year": "1974",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(R,JINR-D3-7991,7404)",
+    "free_txt": [" CURVE."],
+    "publication_year": "1974",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(29-CU-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "29-CU-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(29-CU-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "DATA-ERR"],
+  "units": ["KEV", "B", "B"],
+  "data": [
+   [7.99e-09, 8.64e-09, 9.36e-09, 1.018e-08, 1.11e-08, 1.215e-08, 1.334e-08, 1.471e-08, 1.63e-08, 1.815e-08, 2.032e-08, 2.29e-08, 2.6e-08, 2.97e-08, 3.43e-08, 3.99e-08, 4.71e-08, 5.65e-08, 6.88e-08, 8.56e-08, 1.094e-07, 1.445e-07, 2.001e-07, 2.94e-07, 4.73e-07],
+   [220.1, 211.9, 202.2, 192.1, 185.4, 179.1, 169.5, 160.7, 154.6, 144.4, 137.4, 129.0, 121.5, 111.5, 105.0, 98.1, 90.9, 80.8, 73.9, 66.7, 59.6, 52.6, 43.7, 36.7, 28.7],
+   [14.0, 14.0, 12.0, 12.0, 10.0, 10.0, 9.0, 9.0, 8.0, 8.0, 8.0, 7.0, 6.0, 6.0, 6.0, 6.0, 5.0, 5.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0]
+  ]
+ }
+}

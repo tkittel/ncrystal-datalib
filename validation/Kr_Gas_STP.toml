@@ -1,0 +1,8 @@
+# Validation of Kr_Gas_STP.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+
+[[plot.data]]
+exfor = "21227011"

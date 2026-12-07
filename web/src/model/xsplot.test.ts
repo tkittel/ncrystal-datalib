@@ -22,7 +22,7 @@ import { expect, test } from 'vitest';
 import { xsEnergyGrid, xsPlot } from './xsplot';
 
 test('energy grid', () => {
-  const grid = xsEnergyGrid(7);
+  const grid = xsEnergyGrid(1e-5, 10, 7);
   expect(grid.length).toBe(7);
   expect(grid[0]).toBeCloseTo(1e-5, 15);
   expect(grid[3]).toBeCloseTo(1e-2, 12);

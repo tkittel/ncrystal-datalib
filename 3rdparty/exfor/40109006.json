@@ -1,0 +1,88 @@
+{
+ "subentry": "40109006",
+ "entry_last_updated": "2018-04-02",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "Total neutron cross-sections of europium, gold and water in the 0.008 - 0.3 eV energy range .",
+  "authors": [
+   {
+    "name": "V.P.Vertebny"
+   },
+   {
+    "name": "M.F.Vlasov"
+   },
+   {
+    "name": "R.A.Zatserkovsky"
+   },
+   {
+    "name": "A.I.Ignatenko"
+   },
+   {
+    "name": "A.L.Kirilyuk"
+   },
+   {
+    "name": "N.A.Trofimova"
+   },
+   {
+    "name": "A.F.Fedorova"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(R,INDC(CCP)-30,64,1972)",
+    "free_txt": ["Engl.Translation Of :"],
+    "publication_year": "1972",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(R,YFI-12,74,1971)",
+    "free_txt": ["    Tables given"],
+    "publication_year": "1971",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(1-H-WTR(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "1-H-WTR",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(1-H-WTR(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": {
+  "heads": ["EN-RSL"],
+  "units": ["MICROSEC/M"],
+  "data": [
+   [3.5]
+  ]
+ },
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "DATA-ERR"],
+  "units": ["EV", "B", "B"],
+  "data": [
+   [0.013, 0.014, 0.015, 0.016, 0.017, 0.018, 0.019, 0.02, 0.0253, 0.03, 0.035, 0.04, 0.045, 0.05, 0.055, 0.06, 0.065, 0.07, 0.075, 0.08, 0.085, 0.09, 0.1, 0.15, 0.2, 0.25, 0.3, 1.0],
+   [132.0, 135.0, 131.5, 126.9, 130.5, 118.1, 120.1, 117.6, 110.0, 103.1, 96.9, 92.2, 88.8, 85.4, 83.0, 80.0, 78.3, 76.8, 75.5, 74.8, 73.8, 72.7, 71.3, 64.0, 58.6, 56.8, 53.5, 46.0],
+   [null, null, null, null, null, null, null, 3.0, 3.0, null, null, 2.0, null, null, null, null, null, null, null, 1.0, null, null, null, null, null, null, null, 1.5]
+  ]
+ }
+}

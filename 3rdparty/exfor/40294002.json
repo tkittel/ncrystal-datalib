@@ -1,0 +1,102 @@
+{
+ "subentry": "40294002",
+ "entry_last_updated": "2021-08-13",
+ "entry_number_of_revisions": "7",
+ "bib_record": {
+  "title": " Thermal and epithermal neutron cross sections for vanadium isotopes.",
+  "authors": [
+   {
+    "name": "V.P.Vertebnyi"
+   },
+   {
+    "name": "M.F.Vlasov"
+   },
+   {
+    "name": "N.L.Gnidak"
+   },
+   {
+    "name": "R.A.Zatserkovskii"
+   },
+   {
+    "name": "A.I.Ignatenko"
+   },
+   {
+    "name": "A.L.Kirilyuk"
+   },
+   {
+    "name": "E.A.Pavlenko"
+   },
+   {
+    "name": "N.A.Trofimova"
+   },
+   {
+    "name": "A.F.Fedorova"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,AE,34,355,1973)",
+    "free_txt": [" Issue 5.", "Numerical data taken from this paper."],
+    "publication_year": "1973",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(J,SJA,34,441,1973)",
+    "free_txt": [" Engl.translation of J,AE,34,355 .", "#doi:10.1007/BF01163740"],
+    "publication_year": "1973",
+    "doi": "10.1007/BF01163740",
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(P,YFI-17,39,1974)",
+    "free_txt": ["     Numerical data given"],
+    "publication_year": "1974",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(R,INDC(CCP)-048,40,1975)",
+    "free_txt": [],
+    "publication_year": "1975",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(23-V-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "23-V-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(23-V-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "ERR-S"],
+  "units": ["EV", "B", "B"],
+  "data": [
+   [0.007, 0.008, 0.009, 0.01, 0.011, 0.012, 0.013, 0.014, 0.015, 0.016, 0.017, 0.018, 0.019, 0.02, 0.025, 0.0253, 0.03, 0.035, 0.04, 0.045, 0.05, 0.055, 0.06, 0.065, 0.07, 0.075, 0.08, 0.085, 0.09, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 15.0, 20.0, 25.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 110.0],
+   [14.61, 13.96, 13.0, 13.3, 12.79, 12.42, 12.24, 11.71, 11.39, 11.14, 11.33, 11.19, 10.78, 10.78, 10.02, 10.06, 9.57, 9.26, 9.0, 8.76, 8.5, 8.28, 8.16, 8.0, 7.87, 7.78, 7.7, 7.66, 7.61, 7.4, 6.89, 6.58, 6.36, 6.34, 6.09, 5.91, 5.79, 5.68, 5.7, 5.61, 5.6, 5.37, 5.35, 5.2, 5.1, 5.2, 5.17, 5.15, 5.1, 5.15, 4.94, 5.1, 4.91, 4.69, 4.91, 4.81, 4.75, 4.71, 4.73, 4.65, 4.75, 4.67, 4.7],
+   [0.28, 0.2, 0.16, 0.13, 0.11, 0.1, 0.09, 0.08, 0.075, 0.07, 0.06, 0.05, 0.04, 0.03, 0.03, 0.03, 0.02, 0.02, 0.019, 0.017, 0.017, 0.016, 0.016, 0.016, 0.016, 0.016, 0.016, 0.016, 0.017, 0.019, 0.02, 0.03, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.05, 0.05, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11]
+  ]
+ }
+}

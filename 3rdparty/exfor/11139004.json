@@ -1,0 +1,59 @@
+{
+ "subentry": "11139004",
+ "entry_last_updated": "2021-11-08",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "The Slow Neutron Cross Sections of Indium, Gold, Silver, Antimony, Lithium, and Mercury as Measured with a Neutron Beam Spectrometer",
+  "authors": [
+   {
+    "name": "W.W.Havens Jr"
+   },
+   {
+    "name": "J.Rainwater"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,PR,70,154,1946)",
+    "free_txt": ["#doi:10.1103/PhysRev.70.154"],
+    "publication_year": "1946",
+    "doi": "10.1103/PhysRev.70.154",
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(47-AG-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "47-AG-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(47-AG-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA"],
+  "units": ["EV", "B"],
+  "data": [
+   [432.879, 93.878, 88.902, 48.581, 11.067, 10.907, 8.703, 8.084, 6.838, 5.235, 4.342, 2.766, 2.67, 2.284, 2.064, 1.705, 1.367, 1.005, 0.771, 0.723, 0.531, 0.457, 0.436, 0.334, 0.246, 0.204, 0.165, 0.136, 0.119, 0.098, 0.084, 0.074, 0.065, 0.057, 0.051, 0.045, 0.037, 0.033, 0.032, 0.028, 0.026, 0.024, 0.022, 0.02, 0.019, 0.018, 0.017, 0.016, 0.015],
+   [7.676, 9.714, 12.71, 14.749, 12.151, 14.466, 33.797, 9.969, 60.753, 99.417, 70.005, 29.967, 22.614, 18.934, 17.706, 16.612, 17.423, 17.549, 16.995, 19.443, 20.11, 21.464, 20.236, 24.578, 25.239, 26.995, 29.837, 31.453, 34.3, 35.232, 36.576, 40.508, 42.262, 45.782, 47.535, 50.375, 53.337, 56.042, 59.162, 61.454, 64.432, 64.275, 69.159, 70.504, 70.757, 75.779, 73.993, 74.925, 81.72]
+  ]
+ }
+}

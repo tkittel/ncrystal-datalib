@@ -1,0 +1,15 @@
+# Validation of ThO2_sg225_ThoriumDioxide.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = ["", "temp=750C"]
+xrange = [0.0001, 1]
+yrange = [5, 30]
+
+[[plot.data]]
+exfor = "20161002"
+divide_by = 3
+
+[[plot.data]]
+exfor = "20161005"
+divide_by = 3

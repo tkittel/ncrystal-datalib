@@ -19,6 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { loadValidationIndex } from '../data/validation';
 import type {
   BuildInfo,
   CrossSections,
@@ -29,6 +30,7 @@ import { type XVar, xsEnergyGrid, xsPlot } from '../model/xsplot';
 import { MaterialList } from './MaterialList';
 import { PlotView } from './PlotView';
 import { readCfgFromUrl, writeCfgToUrl } from './urlstate';
+import { ValidationSection } from './ValidationSection';
 
 const defaultCfg = 'Al_sg225.ncmat';
 const ekinGrid = xsEnergyGrid();
@@ -43,6 +45,7 @@ interface Shown {
 export function App({ engine }: { engine: Engine }) {
   const [info, setInfo] = useState<BuildInfo>();
   const [materials, setMaterials] = useState<MaterialEntry[]>([]);
+  const [validated, setValidated] = useState(new Set<string>());
   const [cfg, setCfg] = useState(() => readCfgFromUrl() ?? defaultCfg);
   const [draft, setDraft] = useState(cfg);
   const [xvar, setXvar] = useState<XVar>('wavelength');
@@ -54,6 +57,7 @@ export function App({ engine }: { engine: Engine }) {
   useEffect(() => {
     engine.buildInfo().then(setInfo);
     engine.listMaterials().then(setMaterials);
+    loadValidationIndex().then((names) => setValidated(new Set(names)));
     const onHashChange = () => setCfg(readCfgFromUrl() ?? defaultCfg);
     addEventListener('hashchange', onHashChange);
     return () => removeEventListener('hashchange', onHashChange);
@@ -85,6 +89,8 @@ export function App({ engine }: { engine: Engine }) {
     [shown, xvar],
   );
   const state = busy ? 'busy' : error ? 'error' : 'done';
+  // The data file of the cfg-string (if it is not a more complex one):
+  const material = cfg.split(';')[0]?.trim();
 
   return (
     <>
@@ -98,7 +104,8 @@ export function App({ engine }: { engine: Engine }) {
       </header>
       <MaterialList
         materials={materials}
-        selected={cfg.split(';')[0]?.trim()}
+        selected={material}
+        validated={validated}
         onSelect={setCfg}
       />
       <main>
@@ -138,12 +145,19 @@ export function App({ engine }: { engine: Engine }) {
           {state === 'busy' && 'Calculating...'}
           {state === 'error' && `Error: ${error}`}
         </p>
-        {plot && <PlotView spec={plot} />}
+        {plot && <PlotView spec={plot} testid="xs-plot" />}
         {shown && (
           <details>
             <summary>Material information</summary>
             <pre data-testid="dump">{shown.dump}</pre>
           </details>
+        )}
+        {shown && material && validated.has(material) && (
+          <ValidationSection
+            engine={engine}
+            material={material}
+            cfg={shown.cfg}
+          />
         )}
       </main>
     </>

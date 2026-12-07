@@ -1,0 +1,76 @@
+{
+ "subentry": "11198003",
+ "entry_last_updated": "2020-01-10",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "Long Wavelength Crystal Spectrometer and the Neutron Absorption Cross Sections of Gold and Boron",
+  "authors": [
+   {
+    "name": "F.T.Gould"
+   },
+   {
+    "name": "T.I.Taylor"
+   },
+   {
+    "name": "W.W.Havens Jr"
+   },
+   {
+    "name": "B.M.Rustad"
+   },
+   {
+    "name": "E.Melkonian"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,NSE,8,453,1960)",
+    "free_txt": ["#doi:10.13182/NSE60-A25832"],
+    "publication_year": "1960",
+    "doi": "10.13182/NSE60-A25832",
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(J,BAP,2,42(NA11),1956)",
+    "free_txt": [" Preliminary results."],
+    "publication_year": "1956",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(79-AU-197(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "79-AU-197",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(79-AU-197(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["WVE-LN", "DATA", "DATA-ERR"],
+  "units": ["ANGSTROM", "B", "B"],
+  "data": [
+   [11.5, 11.0, 10.0, 9.5, 9.0, 8.5, 8.0, 7.5, 7.0, 6.5, 6.0, 5.5, 5.0],
+   [627.34, 599.23, 544.5, 515.97, 492.03, 463.51, 435.41, 409.11, 381.04, 352.38, 327.27, 298.95, 272.81],
+   [0.59, 2.0, 0.8, 1.3, 0.77, 0.71, 0.81, 1.0, 0.83, 1.09, 0.71, 0.52, 0.38]
+  ]
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "subentry": "21341002",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "-SCATTERING OF SUBTHERMAL NEUTRONS BY H2O, CH2O2 AND C6H6.- (IN GERMAN).",
+  "authors": [
+   {
+    "name": "K.Heinloth"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,ZP,163,218,6105)",
+    "free_txt": [],
+    "publication_year": "1961",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(1-H-WTR(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "1-H-WTR",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(1-H-WTR(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": {
+  "heads": ["TEMP", "DATA-ERR"],
+  "units": ["DEG-C", "PER-CENT"],
+  "data": [
+   [18.0],
+   [3.0]
+  ]
+ },
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA"],
+  "units": ["MILLI-EV", "B"],
+  "data": [
+   [0.12, 0.18, 0.22, 0.27, 0.35, 0.4, 0.5, 0.59, 0.78, 1.0, 1.2, 1.46, 2.1, 2.6, 36.0],
+   [380.0, 345.0, 340.0, 320.0, 310.0, 290.0, 279.0, 270.0, 255.0, 240.0, 225.0, 215.0, 205.0, 193.0, 100.0]
+  ]
+ }
+}

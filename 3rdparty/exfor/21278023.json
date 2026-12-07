@@ -1,0 +1,64 @@
+{
+ "subentry": "21278023",
+ "entry_last_updated": "2008-04-07",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "-The thermal neutron cross sections of Hf,Br,V,Se,Mo and Bi -.",
+  "authors": [
+   {
+    "name": "P.A.Egelstaff"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(R,AERE-N/R-1147,195304)",
+    "free_txt": [],
+    "publication_year": "1953",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(P,AERE-N/R-1131,195304)",
+    "free_txt": [" Graph."],
+    "publication_year": "1953",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(83-BI-209(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "83-BI-209",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(83-BI-209(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": " Total cross section.",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "DATA-ERR"],
+  "units": ["MEV", "B", "B"],
+  "data": [
+   [1.71e-09, 1.85e-09, 2e-09, 2.16e-09, 2.35e-09, 2.57e-09, 3.06e-09, 3.24e-09, 3.39e-09, 3.56e-09, 3.76e-09, 3.97e-09, 4.15e-09, 4.4e-09, 4.66e-09, 4.96e-09, 5.29e-09, 5.5e-09, 5.67e-09, 6.07e-09, 6.51e-09, 7.01e-09, 7.55e-09, 8.17e-09, 8.48e-09, 9.22e-09, 1e-08, 1.1e-08, 1.19e-08, 1.21e-08, 1.3e-08, 1.34e-08, 1.46e-08, 1.61e-08, 1.82e-08, 2.04e-08, 2.22e-08, 2.53e-08, 2.92e-08, 3.42e-08, 4.08e-08, 4.93e-08],
+   [1.07, 1.62, 4.98, 5.58, 5.85, 5.73, 5.02, 4.42, 4.67, 4.66, 5.62, 6.55, 7.66, 7.86, 7.5, 7.48, 7.53, 7.83, 7.75, 8.36, 7.82, 7.78, 7.54, 7.6, 7.56, 7.67, 8.25, 8.53, 8.62, 8.95, 9.06, 8.92, 8.54, 8.72, 8.56, 8.98, 8.8, 8.9, 9.09, 8.9, 8.98, 9.15],
+   [0.03, 0.03, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.3, 0.2, 0.3, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]
+  ]
+ }
+}

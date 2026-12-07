@@ -1,0 +1,13 @@
+# Validation of BeO_sg186.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+
+[[plot.data]]
+exfor = "11248002"
+divide_by = 2
+
+[[plot.data]]
+exfor = "11248003"
+divide_by = 2

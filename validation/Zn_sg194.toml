@@ -1,0 +1,18 @@
+# Validation of Zn_sg194.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+
+[[plot.data]]
+exfor = "11732005"
+
+[[plot.data]]
+exfor = "30547002"
+
+[[plot]]
+kind = "total_xs"
+cfg = ["bragg=0"]
+
+[[plot.data]]
+exfor = "30528005"

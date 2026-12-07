@@ -1,0 +1,62 @@
+{
+ "subentry": "11248003",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "THE TRANSMISSION OF SLOW NEUTRONS THROUGH MICROCRYSTALLINE MATERIALS.",
+  "authors": [
+   {
+    "name": "E.Fermi"
+   },
+   {
+    "name": "W.J.Storm"
+   },
+   {
+    "name": "R.G.Sachs"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,PR,71,589,4705)",
+    "free_txt": [],
+    "publication_year": "1947",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(4-BE-OXI(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "4-BE-OXI",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(4-BE-OXI(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA"],
+  "units": ["MEV", "B"],
+  "data": [
+   [2.818e-08, 3.631e-08, 3.936e-08, 5.309e-08, 6.166e-08, 7.762e-08, 1.122e-07, 1.396e-07, 1.641e-07, 1.995e-07, 2.455e-07, 5.012e-07],
+   [9.75, 10.35, 10.5, 10.25, 9.95, 9.95, 10.02, 9.95, 10.05, 9.975, 9.75, 9.6]
+  ]
+ }
+}

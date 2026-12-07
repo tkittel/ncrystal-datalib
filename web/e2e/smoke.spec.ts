@@ -31,7 +31,7 @@ test('browse materials, plot cross sections, report errors', async ({
 
   // The default material is shown at first:
   await page.goto('./');
-  const plot = page.getByTestId('plot');
+  const plot = page.getByTestId('xs-plot');
   const cfg = page.getByTestId('cfg-input');
   await expect(plot).toHaveAttribute('data-drawn', '1');
   await expect(plot).toContainText('Total');
@@ -76,7 +76,30 @@ test('the cfg-string can be given in the address', async ({ page }) => {
   await expect(page.getByTestId('cfg-input')).toHaveValue(
     'Be_sg194.ncmat;temp=100K',
   );
-  await expect(page.getByTestId('plot')).toContainText(
+  await expect(page.getByTestId('xs-plot')).toContainText(
     'Be_sg194.ncmat;temp=100K',
   );
+});
+
+test('validation plots compare with measured data', async ({ page }) => {
+  await page.goto('./');
+  const list = page.getByTestId('material-list');
+  await page.getByLabel('Search materials').fill('Al_sg225');
+  await expect(list.getByRole('button')).toContainText('validation');
+
+  // A material with measured data, at a temperature not in its plots:
+  await page.goto('./#cfg=Al_sg225.ncmat%3Btemp%3D250K');
+  const section = page.getByTestId('validation');
+  const plot = section.getByTestId('validation-plot').first();
+  await expect(plot).toHaveAttribute('data-drawn', '1');
+  await expect(plot).toContainText('Al_sg225.ncmat;temp=250K');
+  await expect(plot).toContainText('Total cross section (barn per atom)');
+  const source = section.getByRole('link', { name: /^EXFOR \d{8}$/ }).first();
+  await expect(source).toHaveAttribute('href', /exfor_json/);
+  await expect(section).toContainText('CC BY 4.0');
+
+  // Materials without measured data have no such section:
+  await page.goto('./#cfg=C_sg227_Diamond.ncmat');
+  await expect(page.getByTestId('xs-plot')).toContainText('Diamond');
+  await expect(section).toHaveCount(0);
 });

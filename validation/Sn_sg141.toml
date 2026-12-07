@@ -1,0 +1,11 @@
+# Validation of Sn_sg141.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = ["", "bragg=0"]
+
+[[plot.data]]
+exfor = "30592002"
+
+[[plot.data]]
+exfor = "11355003"

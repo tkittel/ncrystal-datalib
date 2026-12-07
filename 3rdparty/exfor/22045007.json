@@ -1,0 +1,60 @@
+{
+ "subentry": "22045007",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "-INTERACTION OF NEUTRONS WITH TUNGSTEN AND ITS ISOTOPES. (IN GERMAN).",
+  "authors": [
+   {
+    "name": "K.Knopf"
+   },
+   {
+    "name": "W.Waschkowski"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,ZN/A,42,909,87)",
+    "free_txt": [],
+    "publication_year": "1987",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(74-W-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "74-W-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(74-W-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "DATA-ERR"],
+  "units": ["EV", "B", "B"],
+  "data": [
+   [0.00057, 1.26, 5.19, 143000.0],
+   [115.4, 7.56, 10.43, 8.3],
+   [0.5, 0.02, 0.2, 0.1]
+  ]
+ }
+}

@@ -1,0 +1,10 @@
+# Validation of UO2_sg225_UraniumDioxide.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+xrange = [0.0001, 0.5]
+
+[[plot.data]]
+exfor = "30168002"
+divide_by = 3

@@ -1,0 +1,95 @@
+################################################################################
+##                                                                            ##
+##  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   ##
+##                                                                            ##
+##  Copyright 2015-2026 NCrystal developers                                   ##
+##                                                                            ##
+##  Licensed under the Apache License, Version 2.0 (the "License");           ##
+##  you may not use this file except in compliance with the License.          ##
+##  You may obtain a copy of the License at                                   ##
+##                                                                            ##
+##      http://www.apache.org/licenses/LICENSE-2.0                            ##
+##                                                                            ##
+##  Unless required by applicable law or agreed to in writing, software       ##
+##  distributed under the License is distributed on an "AS IS" BASIS,         ##
+##  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  ##
+##  See the License for the specific language governing permissions and       ##
+##  limitations under the License.                                            ##
+##                                                                            ##
+################################################################################
+
+import pytest
+from ncdatalib.errors import DataError
+from ncdatalib.normalise import exfor_series
+
+def record( heads, units, data, *, common = None, entry_common = None,
+            reaction = '(13-AL-27(N,TOT),,SIG)' ):
+    def table( t ):
+        return t and { 'heads' : t[0], 'units' : t[1], 'data' : t[2] }
+    return { 'subentry' : '12345002',
+             'reactions' : { '0' : { 'x4_code' : reaction } },
+             'entry_common' : table( entry_common ),
+             'common' : table( common ),
+             'data' : table( ( heads, units, data ) ) }
+
+def test_units():
+    s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'MILLI-EV', 'MB' ],
+                               [ [ 1.0, 25.0 ], [ 1500.0, 2000.0 ] ] ) )
+    assert s.temperature is None
+    assert s.ekin == pytest.approx( [ 0.001, 0.025 ] )
+    assert s.xs == pytest.approx( [ 1.5, 2.0 ] )
+    assert s.xs_err is None
+
+def test_wavelength():
+    s, = exfor_series( record( [ 'WVE-LN', 'DATA' ], [ 'ANGSTROM', 'B' ],
+                               [ [ 1.8 ], [ 3.0 ] ] ) )
+    # 1.8 angstrom is the wavelength of a 25.25 meV neutron:
+    assert s.ekin == pytest.approx( [ 0.02525 ], rel = 1e-3 )
+
+def test_errors():
+    heads, units = [ 'EN', 'DATA', 'ERR-S', 'ERR-T' ], [ 'EV', 'B', 'B', 'B' ]
+    data = [ [ 1.0, 2.0 ], [ 10.0, 20.0 ], [ 0.1, 0.2 ], [ 0.5, None ] ]
+    s, = exfor_series( record( heads, units, data ) )
+    # The total uncertainty is preferred, and 0 where it is missing:
+    assert s.xs_err == [ 0.5, 0.0 ]
+    # A common uncertainty in percent:
+    s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'EV', 'B' ],
+                               [ [ 1.0, 2.0 ], [ 10.0, 20.0 ] ],
+                               common = ( [ 'DATA-ERR' ], [ 'PER-CENT' ],
+                                          [ [ 5.0 ] ] ) ) )
+    assert s.xs_err == pytest.approx( [ 0.5, 1.0 ] )
+
+def test_temperatures():
+    # One series per temperature, and points without a value are skipped:
+    series = exfor_series( record( [ 'TEMP', 'EN', 'DATA' ],
+                                   [ 'DEG-C', 'EV', 'B' ],
+                                   [ [ 20.0, 500.0, 20.0, 20.0 ],
+                                     [ 1.0, 1.0, 2.0, 3.0 ],
+                                     [ 5.0, 6.0, 7.0, None ] ] ) )
+    assert [ s.temperature for s in series ] == [ 293.15, 773.15 ]
+    assert series[0].ekin == [ 1.0, 2.0 ]
+    assert series[1].xs == [ 6.0 ]
+    # A temperature common to the entry:
+    s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'EV', 'B' ],
+                               [ [ 1.0 ], [ 5.0 ] ],
+                               entry_common = ( [ 'TEMP' ], [ 'K' ],
+                                                [ [ 77.0 ] ] ) ) )
+    assert s.temperature == 77.0
+
+@pytest.mark.parametrize( 'kwargs,msg', [
+    ( { 'heads' : [ 'EN', 'DATA', 'THICKNESS' ],
+        'units' : [ 'EV', 'B', 'CM' ],
+        'data' : [ [ 1.0 ], [ 2.0 ], [ 3.0 ] ] }, 'unsupported columns' ),
+    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B/SR' ],
+        'data' : [ [ 1.0 ], [ 2.0 ] ] }, 'unsupported unit' ),
+    ( { 'heads' : [ 'ANG', 'DATA' ], 'units' : [ 'ADEG', 'B' ],
+        'data' : [ [ 1.0 ], [ 2.0 ] ] }, 'unsupported columns' ),
+    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
+        'data' : [ [ None ], [ 2.0 ] ] }, 'no data points' ),
+    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
+        'data' : [ [ 1.0 ], [ 2.0 ] ],
+        'reaction' : '(13-AL-27(N,EL),,SIG)' }, 'not a single total' ),
+] )
+def test_unsupported( kwargs, msg ):
+    with pytest.raises( DataError, match = f'12345002.*{msg}' ):
+        exfor_series( record( **kwargs ) )

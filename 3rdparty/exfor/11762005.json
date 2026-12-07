@@ -1,0 +1,72 @@
+{
+ "subentry": "11762005",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "SLOW NEUTRON CROSS SECTIONS OF GOLD, SILVER, INDIUM, NICKEL, AND NICKEL OXIDE.",
+  "authors": [
+   {
+    "name": "R.G.Allen"
+   },
+   {
+    "name": "T.E.Stephenson"
+   },
+   {
+    "name": "C.P.Stanford"
+   },
+   {
+    "name": "S.Bernstein"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,PR,96,1297,5412)",
+    "free_txt": [],
+    "publication_year": "1954",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(R,TID-14868,5306)",
+    "free_txt": [" THESIS, ALLEN."],
+    "publication_year": "1953",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(79-AU-197(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "79-AU-197",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(79-AU-197(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA"],
+  "units": ["MEV", "B"],
+  "data": [
+   [5.11e-09, 6.69e-09, 9.09e-09, 1.28e-08, 1.31e-08, 1.33e-08, 1.36e-08, 1.37e-08, 1.41e-08, 1.44e-08, 1.45e-08, 2.05e-08, 2.67e-08, 3.64e-08, 5.24e-08, 8.18e-08],
+   [223.8, 195.0, 164.5, 140.9, 138.9, 139.2, 139.5, 139.9, 139.2, 135.2, 133.5, 115.7, 102.5, 90.5, 75.4, 63.5]
+  ]
+ }
+}

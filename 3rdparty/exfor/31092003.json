@@ -1,0 +1,60 @@
+{
+ "subentry": "31092003",
+ "entry_last_updated": "2010-01-28",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "Neutron cross section measurements in thermal and subthermal energy range.",
+  "authors": [
+   {
+    "name": "V.P.Duggal"
+   },
+   {
+    "name": "C.L.Thaper"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(C,62MADRAS,369,196202)",
+    "free_txt": [" Graphs only"],
+    "publication_year": "1962",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(78-PT-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "78-PT-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(78-PT-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "ERR-S"],
+  "units": ["MEV", "B", "B"],
+  "data": [
+   [2e-09, 2.3e-09, 2.6e-09, 2.9e-09, 3.05e-09, 3.35e-09, 3.6e-09, 3.9e-09, 4.2e-09, 4.5e-09, 4.75e-09, 4.9e-09, 5.1e-09, 5.2e-09, 5.6e-09, 5.9e-09, 6.6e-09, 7.2e-09, 7.85e-09, 8.85e-09, 9.6e-09, 1.02e-08, 1.1e-08, 1.2e-08, 1.3e-08, 1.4e-08, 1.45e-08, 1.5e-08, 1.55e-08, 1.65e-08, 1.82e-08, 1.86e-08, 2.05e-08, 2.2e-08, 2.35e-08, 2.5e-08, 2.75e-08, 2.9e-08, 3.1e-08, 3.3e-08, 3.6e-08, 4.2e-08, 4.6e-08, 5e-08, 5.4e-08, 6.1e-08],
+   [37.0, 33.5, 31.5, 29.7, 27.8, 28.2, 27.3, 26.5, 24.5, 23.5, 33.0, 29.0, 34.0, 39.0, 45.0, 45.2, 46.0, 36.0, 30.2, 25.5, 23.4, 22.2, 24.0, 22.2, 22.5, 21.5, 25.5, 25.2, 24.0, 23.0, 22.5, 21.0, 20.0, 20.0, 19.8, 22.0, 20.8, 20.5, 20.2, 20.0, 19.7, 18.8, 20.7, 20.0, 19.5, 17.4],
+   [3.0, 3.0, 2.0, 2.0, 1.5, 1.0, 1.0, 1.5, null, null, 3.0, null, null, 3.0, 3.0, 1.5, 2.0, 2.0, 1.6, 1.2, 1.0, 1.0, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+  ]
+ }
+}

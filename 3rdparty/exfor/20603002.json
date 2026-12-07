@@ -1,0 +1,81 @@
+{
+ "subentry": "20603002",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "-PRECISION MEASUREMENTS OF FREE CROSS SECTIONS FOR NEUTRONS-. GERMAN",
+  "authors": [
+   {
+    "name": "W.Waschkowski"
+   },
+   {
+    "name": "L.Koester"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,ZN/A,31,115,7602)",
+    "free_txt": [" FINAL PUBLICATION."],
+    "publication_year": "1976",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(J,PRL,36,1021,7604)",
+    "free_txt": [" DATA REPORTED FOR N-E ANALYSIS."],
+    "publication_year": "1976",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(P,NEANDC(E)-161U,,7408)",
+    "free_txt": ["  PRELIMINARY REPORT."],
+    "publication_year": "1974",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(T,WASCHKOWSKI,76)",
+    "free_txt": ["  THESIS WORK."],
+    "publication_year": "1976",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(14-SI-OXI(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "14-SI-OXI",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(14-SI-OXI(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "DATA-ERR"],
+  "units": ["EV", "B", "B"],
+  "data": [
+   [1.26, 5.19],
+   [9.6115, 9.6],
+   [0.0045, 0.0036]
+  ]
+ }
+}

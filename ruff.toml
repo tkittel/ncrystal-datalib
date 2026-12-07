@@ -11,3 +11,6 @@ ignore = [
     # Limits on the complexity of functions, and "magic" values:
     "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917", "PLR2004",
 ]
+
+[lint.isort]
+lines-after-imports = 1

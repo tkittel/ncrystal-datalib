@@ -1,0 +1,65 @@
+{
+ "subentry": "20161005",
+ "entry_last_updated": "2014-08-20",
+ "entry_number_of_revisions": "5",
+ "bib_record": {
+  "title": " Total cross-sections of U, UO2 and ThO2 for thermal and subthermal neutrons",
+  "authors": [
+   {
+    "name": "S.F.Beshai"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(R,AE-222,196603)",
+    "free_txt": [],
+    "publication_year": "1966",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(90-TH-OXI(N,TOT),,SIG/TMP)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "90-TH-OXI",
+     "process": "N,TOT",
+     "sf49": ",,SIG/TMP",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG/TMP",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(90-TH-OXI(N,TOT),,SIG/TMP)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": {
+  "heads": ["TEMP", "EN-ERR-DIG", "ERR-DIG"],
+  "units": ["DEG-C", "EV", "B"],
+  "data": [
+   [750.0],
+   [5e-05],
+   [0.05]
+  ]
+ },
+ "data": {
+  "heads": ["EN", "EN-RSL", "DATA"],
+  "units": ["EV", "EV", "B"],
+  "data": [
+   [0.00403, 0.00416, 0.00426, 0.00432, 0.00438, 0.00439, 0.00453, 0.00461, 0.00479, 0.00483, 0.00491, 0.00505, 0.00514, 0.00527, 0.00537, 0.00549, 0.00561, 0.00583, 0.00589, 0.00602, 0.00621, 0.00628, 0.0064, 0.00662, 0.00675, 0.00696, 0.00714, 0.00728, 0.00747, 0.00764, 0.00786, 0.0081, 0.00828, 0.00851, 0.0087, 0.009, 0.00921, 0.00942, 0.00976, 0.01007, 0.01025, 0.01057, 0.01085, 0.0112, 0.0116, 0.01192, 0.01232, 0.01259, 0.01303, 0.01343, 0.01393, 0.01438, 0.01489, 0.01539, 0.01586, 0.01637, 0.01698, 0.01761, 0.01825, 0.01894, 0.01965, 0.02035, 0.02116, 0.02212, 0.02291, 0.02392, 0.025, 0.02598, 0.02721, 0.02847],
+   [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0.00013, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0.0003, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0.00045, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+   [30.35, 25.95, 24.6, 26.02, 25.52, 26.39, 24.53, 23.8, 29.91, 35.95, 36.06, 35.66, 36.12, 35.04, 35.64, 33.04, 32.94, 32.25, 33.54, 31.66, 30.82, 31.43, 30.71, 31.13, 31.15, 32.62, 33.07, 32.74, 32.36, 31.95, 31.96, 31.66, 29.85, 29.3, 30.06, 28.74, 29.66, 28.85, 27.13, 27.96, 29.67, 29.24, 28.16, 27.88, 27.32, 26.93, 27.84, 27.95, 27.55, 26.45, 26.44, 26.45, 25.25, 27.14, 28.95, 28.85, 28.75, 28.29, 28.24, 27.25, 26.56, 26.92, 26.94, 26.55, 26.93, 26.83, 26.14, 26.31, 26.61, 26.52]
+  ]
+ }
+}

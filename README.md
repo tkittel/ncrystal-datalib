@@ -13,7 +13,8 @@ ncrystal-datalib
 Interactive explorer for [NCrystal](https://mctools.github.io/ncrystal/)
 materials and cfg-strings, with validation of the standard data library.
 
-**Status: early development.** Nothing here is ready for use yet.
+**Status: early development.** A first version of the website is at
+https://tkittel.github.io/ncrystal-datalib/.
 
 What this is
 ------------
@@ -29,9 +30,9 @@ This repository provides:
   so that anyone can browse the standard data library, edit cfg-strings, and
   inspect the resulting materials interactively (cross sections, simulated
   scattering patterns, and more) without installing anything.
-* **Validation of the standard data library**: input and reference files,
-  the scripts using them, and the resulting validation plots, which are shown
-  on the website.
+* **Validation of the standard data library**: definitions of validation
+  plots, the measured data they compare with, and the scripts handling both.
+  The plots are shown on the website.
 
 The website is intended to replace the
 [Data library](https://github.com/mctools/ncrystal/wiki/Data-library) page of
@@ -51,6 +52,7 @@ Licence and citation
 --------------------
 
 Everything in this repository is available under the Apache 2.0 licence (see
-the [LICENSE](LICENSE) and [NOTICE](NOTICE) files). If you use NCrystal or its
-data library for your work, please cite the references listed in the
-[NOTICE](NOTICE) file.
+the [LICENSE](LICENSE) and [NOTICE](NOTICE) files), except for the data from
+other sources in [3rdparty/](3rdparty/README.md), which comes with its own
+terms. If you use NCrystal or its data library for your work, please cite the
+references listed in the [NOTICE](NOTICE) file.

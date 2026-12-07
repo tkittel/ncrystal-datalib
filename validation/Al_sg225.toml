@@ -1,0 +1,23 @@
+# Validation of Al_sg225.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = ["temp=100K", "temp=300K", "temp=800K"]
+
+[[plot.data]]
+exfor = "11782004"
+
+[[plot]]
+kind = "total_xs"
+cfg = ["", "bragg=0"]
+xrange = [1e-07, 10]
+yrange = [0.3, 100]
+
+[[plot.data]]
+exfor = "21017004"
+
+[[plot.data]]
+exfor = "11468002"
+
+[[plot.data]]
+exfor = "30528002"

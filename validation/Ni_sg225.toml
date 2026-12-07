@@ -1,0 +1,11 @@
+# Validation of Ni_sg225.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+
+[[plot.data]]
+exfor = "11762002"
+
+[[plot.data]]
+exfor = "11355002"

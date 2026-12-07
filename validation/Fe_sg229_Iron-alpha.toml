@@ -1,0 +1,14 @@
+# Validation of Fe_sg229_Iron-alpha.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+
+[[plot.data]]
+exfor = "13733005"
+
+[[plot.data]]
+exfor = "11714003"
+
+[[plot.data]]
+exfor = "11732002"

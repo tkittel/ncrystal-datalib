@@ -1,0 +1,89 @@
+{
+ "subentry": "21017004",
+ "entry_last_updated": "2021-03-03",
+ "entry_number_of_revisions": "5",
+ "bib_record": {
+  "title": " Total cross-sections of various homogeneous substances for ultracold neutrons",
+  "authors": [
+   {
+    "name": "A.Steyerl"
+   },
+   {
+    "name": "H.Vonach"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,ZP,250,166,1972)",
+    "free_txt": [" Various temperatures."],
+    "publication_year": "1972",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(R,JINR-D3-7991,1974)",
+    "free_txt": [" Curves."],
+    "publication_year": "1974",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(P,EANDC(E)-140,1971)",
+    "free_txt": [" ref. not available"],
+    "publication_year": "1971",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "((P,EANDC(E)-127,20,1970)=(P,INDC(EUR)-4,20,1970))",
+    "free_txt": [" -", "                                        Superseded."],
+    "publication_year": "1970",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(13-AL-27(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "13-AL-27",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(13-AL-27(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": {
+  "heads": ["EN-RSL", "TEMP"],
+  "units": ["PER-CENT", "K"],
+  "data": [
+   [20.0],
+   [298.0]
+  ]
+ },
+ "data": {
+  "heads": ["EN", "MISC", "DATA", "DATA-ERR"],
+  "units": ["MEV", "SEE TEXT", "B", "PER-CENT"],
+  "data": [
+   [3.259e-13, 3.657e-13, 4.093e-13, 4.569e-13, 5.092e-13, 5.665e-13, 6.295e-13, 6.989e-13, 7.756e-13, 8.603e-13, 9.543e-13, 1.0589e-12, 1.1755e-12, 1.306e-12, 1.4527e-12, 1.6181e-12, 1.8055e-12, 2.0189e-12, 2.2631e-12, 2.5443e-12, 2.8702e-12, 3.2506e-12, 3.6983e-12, 4.2299e-12, 4.8676e-12, 5.6415e-12, 6.593e-12, 7.7809e-12, 9.29e-12, 1.1247e-11, 1.385e-11],
+   [7.8964, 8.365, 8.8489, 9.35, 9.8699, 10.411, 10.975, 11.564, 12.181, 12.83, 13.512, 14.233, 14.997, 15.808, 16.671, 17.595, 18.586, 19.654, 20.809, 22.064, 23.434, 24.939, 26.601, 28.448, 30.517, 32.854, 35.517, 38.584, 42.16, 46.389, 51.476],
+   [71.178, 69.752, 63.188, 65.696, 53.455, 54.599, 56.696, 47.087, 52.35, 46.161, 46.96, 40.266, 42.162, 39.102, 34.98, 34.188, 31.551, 29.618, 29.381, 27.256, 24.533, 23.223, 22.393, 20.764, 19.564, 18.236, 17.122, 16.26, 14.179, 12.545, 11.243],
+   [15.448, 12.988, 11.032, 9.9131, 9.8819, 8.5317, 7.5337, 7.4258, 6.3577, 6.0282, 5.3489, 5.4104, 4.8253, 4.5521, 4.5464, 4.2394, 4.0723, 3.8592, 3.5109, 3.3751, 3.3621, 3.1154, 2.8559, 2.7465, 2.6108, 2.5033, 2.3926, 2.2743, 2.364, 2.4392, 2.4833]
+  ]
+ }
+}

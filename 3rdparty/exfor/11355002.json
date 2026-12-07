@@ -1,0 +1,56 @@
+{
+ "subentry": "11355002",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "",
+  "authors": [
+   {
+    "name": "H.Palevsky"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(W,PALEVSKY,54)",
+    "free_txt": [],
+    "publication_year": "1954",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(28-NI-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "28-NI-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(28-NI-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA"],
+  "units": ["MEV", "B"],
+  "data": [
+   [8.2e-10, 8.21e-10, 9e-10, 9.07e-10, 9.91e-10, 9.97e-10, 1.1e-09, 1.11e-09, 1.21e-09, 1.23e-09, 1.36e-09, 1.38e-09, 1.54e-09, 1.56e-09, 1.72e-09, 1.77e-09, 1.97e-09, 2.03e-09, 2.27e-09, 2.35e-09, 2.66e-09, 2.72e-09, 2.75e-09, 2.83e-09, 3.02e-09, 3.13e-09, 3.21e-09, 3.27e-09, 3.39e-09, 3.61e-09, 3.83e-09, 4.08e-09, 4.36e-09, 4.66e-09, 5.01e-09, 5.52e-09],
+   [31.5, 31.2, 30.4, 30.1, 28.9, 28.8, 27.35, 27.5, 26.4, 26.6, 25.3, 25.15, 24.45, 24.05, 23.35, 23.0, 22.05, 21.75, 20.9, 20.6, 19.7, 19.4, 19.5, 18.95, 18.65, 18.45, 18.1, 18.13, 17.88, 17.6, 17.35, 16.9, 16.55, 16.05, 15.67, 15.48]
+  ]
+ }
+}

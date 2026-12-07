@@ -1,0 +1,16 @@
+# Validation of Cu_sg225.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = ["", "temp=77K"]
+xrange = [1e-05, 10]
+yrange = [6, 300]
+
+[[plot.data]]
+exfor = "20965004"
+
+[[plot.data]]
+exfor = "22505003"
+
+[[plot.data]]
+exfor = "30362002"

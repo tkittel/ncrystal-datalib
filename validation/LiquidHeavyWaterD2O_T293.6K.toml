@@ -1,0 +1,13 @@
+# Validation of LiquidHeavyWaterD2O_T293.6K.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+
+[[plot.data]]
+exfor = "14435002"
+divide_by = 3
+
+[[plot.data]]
+exfor = "14435003"
+divide_by = 3

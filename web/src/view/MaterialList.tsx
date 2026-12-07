@@ -26,11 +26,18 @@ interface Props {
   materials: MaterialEntry[];
   // Name of the entry to highlight, if any.
   selected: string | undefined;
+  // Names of the entries which have validation plots.
+  validated: Set<string>;
   onSelect: (name: string) => void;
 }
 
 // Searchable list of the materials in the standard data library.
-export function MaterialList({ materials, selected, onSelect }: Props) {
+export function MaterialList({
+  materials,
+  selected,
+  validated,
+  onSelect,
+}: Props) {
   const [search, setSearch] = useState('');
   const shown = useMemo(
     () => filterMaterials(materials, search),
@@ -56,7 +63,14 @@ export function MaterialList({ materials, selected, onSelect }: Props) {
               class={m.name === selected ? 'entry selected' : 'entry'}
               onClick={() => onSelect(m.name)}
             >
-              <span class="name">{m.name}</span>
+              <span class="name">
+                {m.name}
+                {validated.has(m.name) && (
+                  <span class="badge" title="Has validation plots">
+                    validation
+                  </span>
+                )}
+              </span>
               <span class="description">{m.description}</span>
             </button>
           </li>

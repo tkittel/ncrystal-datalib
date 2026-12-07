@@ -1,0 +1,17 @@
+# Validation of SiO2-alpha_sg154_AlphaQuartz.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = ["", "bragg=0"]
+
+[[plot.data]]
+exfor = "31503002"
+divide_by = 3
+
+[[plot.data]]
+exfor = "11586002"
+divide_by = 3
+
+[[plot.data]]
+exfor = "20603002"
+divide_by = 3

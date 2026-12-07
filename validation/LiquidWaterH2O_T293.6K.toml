@@ -1,0 +1,17 @@
+# Validation of LiquidWaterH2O_T293.6K.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+
+[[plot.data]]
+exfor = "40109006"
+divide_by = 3
+
+[[plot.data]]
+exfor = "14218002"
+divide_by = 3
+
+[[plot.data]]
+exfor = "21341002"
+divide_by = 3

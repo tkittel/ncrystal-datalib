@@ -31,6 +31,8 @@ export interface Curve {
   label: string;
   x: ArrayLike<number>;
   y: ArrayLike<number>;
+  // Uncertainties of the y values (for points).
+  yerr?: ArrayLike<number>;
   style: 'line' | 'points';
 }
 

@@ -1,0 +1,20 @@
+# Validation of Si_sg227.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = ["", "bragg=0", "bragg=0;temp=443K"]
+
+[[plot.data]]
+exfor = "20857018"
+
+[[plot.data]]
+exfor = "11595002"
+
+[[plot.data]]
+exfor = "30469002"
+
+[[plot.data]]
+exfor = "22007002"
+
+[[plot.data]]
+exfor = "30528003"

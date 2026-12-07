@@ -1,0 +1,18 @@
+# Validation of Nb_sg229.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = ["", "temp=425K", "temp=78K"]
+
+[[plot.data]]
+exfor = "30591002"
+note = "norm?"
+
+[[plot.data]]
+exfor = "11751005"
+
+[[plot.data]]
+exfor = "30591003"
+
+[[plot.data]]
+exfor = "30591004"

@@ -24,7 +24,17 @@
 import type { Data, Layout, LayoutAxis } from 'plotly.js';
 import type { Axis, PlotSpec } from '../model/plot';
 
-const colours = ['#222222', '#1f77b4', '#d62728', '#2ca02c', '#ff7f0e'];
+const colours = [
+  '#222222',
+  '#1f77b4',
+  '#d62728',
+  '#2ca02c',
+  '#ff7f0e',
+  '#9467bd',
+  '#8c564b',
+  '#e377c2',
+  '#17becf',
+];
 
 // Plotly is large, so it is only loaded when the first plot is drawn.
 let plotly: Promise<typeof import('plotly.js-basic-dist-min').default>;
@@ -39,33 +49,51 @@ function axisLayout(axis: Axis): Partial<LayoutAxis> {
     axis.range && axis.scale === 'log'
       ? axis.range.map(Math.log10)
       : axis.range;
+  // Logarithmic axes get labels at powers of ten only, unless the range is
+  // known to be short, where there are also labels at 2 and 5 times those:
+  const decades = range ? (range[1] ?? 0) - (range[0] ?? 0) : 2;
   return {
     title: { text: axis.label },
     type: axis.scale,
     exponentformat: 'power',
-    // Labels at powers of ten only, on logarithmic axes:
-    ...(axis.scale === 'log' ? { dtick: 1 } : {}),
+    ...(axis.scale === 'log' ? { dtick: decades < 2 ? 'D2' : 1 } : {}),
     ...(range ? { range } : {}),
   };
 }
 
 // Draws the plot in the element, replacing any earlier plot there.
 export async function drawPlot(el: HTMLElement, spec: PlotSpec): Promise<void> {
-  const traces: Data[] = spec.curves.map((c, i) => ({
-    type: 'scatter',
-    name: c.label,
-    x: c.x as number[],
-    y: c.y as number[],
-    mode: c.style === 'line' ? 'lines' : 'markers',
-    line: { color: colours[i % colours.length], width: 1.5 },
-    marker: { color: colours[i % colours.length] },
-  }));
+  const traces: Data[] = spec.curves.map((c, i) => {
+    const colour = colours[i % colours.length];
+    return {
+      type: 'scatter',
+      name: c.label,
+      x: c.x as number[],
+      y: c.y as number[],
+      ...(c.style === 'line'
+        ? { mode: 'lines', line: { color: colour, width: 1.5 } }
+        : {
+            mode: 'markers',
+            marker: { color: colour, size: 5, opacity: 0.6 },
+          }),
+      ...(c.yerr
+        ? {
+            error_y: {
+              type: 'data' as const,
+              array: c.yerr as number[],
+              thickness: 0.8,
+              width: 0,
+            },
+          }
+        : {}),
+    };
+  });
   const layout: Partial<Layout> = {
     title: { text: spec.title },
     xaxis: axisLayout(spec.x),
     yaxis: axisLayout(spec.y),
     margin: { t: 50, r: 20 },
-    legend: { x: 1, xanchor: 'right', y: 1 },
+    legend: { x: 1, xanchor: 'right', y: 1, bgcolor: 'rgba(255,255,255,0.7)' },
   };
   const config = { responsive: true, displaylogo: false };
   await (await loadPlotly()).react(el, traces, layout, config);

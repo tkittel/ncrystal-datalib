@@ -1,0 +1,65 @@
+{
+ "subentry": "11714003",
+ "entry_last_updated": "2022-10-19",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "Magnetic Inelastic Scattering of Slow Neutrons",
+  "authors": [
+   {
+    "name": "H.Palevsky"
+   },
+   {
+    "name": "D.J.Hughes"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,PR,92,202(2),1953)",
+    "free_txt": ["#doi:10.1103/PhysRev.92.202.2"],
+    "publication_year": "1953",
+    "doi": "10.1103/PhysRev.92.202.2",
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(26-FE-0(N,TOT),,SIG,,TMP)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "26-FE-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG,,TMP",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": "TMP",
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(26-FE-0(N,TOT),,SIG,,TMP)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": {
+  "heads": ["TEMP"],
+  "units": ["K"],
+  "data": [
+   [300.0]
+  ]
+ },
+ "data": {
+  "heads": ["EN", "DATA"],
+  "units": ["MEV", "B"],
+  "data": [
+   [1.03e-09, 1.1e-09, 1.17e-09, 1.25e-09, 1.3e-09, 1.43e-09, 1.55e-09, 1.67e-09, 1.81e-09, 1.96e-09, 2.03e-09, 2.16e-09, 2.31e-09, 2.45e-09, 2.62e-09, 2.79e-09, 3.01e-09, 3.23e-09, 3.48e-09, 3.72e-09, 4.08e-09, 4.32e-09, 4.43e-09, 4.64e-09, 4.87e-09, 4.91e-09, 5.01e-09, 5.17e-09, 5.55e-09, 5.98e-09],
+   [13.9, 13.56, 13.15, 12.65, 12.24, 11.8, 11.33, 10.9, 10.38, 10.04, 9.9, 9.7, 9.35, 9.08, 8.8, 8.54, 8.3, 7.97, 7.73, 7.45, 7.13, 6.9, 6.82, 6.8, 9.13, 7.21, 10.32, 16.98, 19.25, 17.68]
+  ]
+ }
+}

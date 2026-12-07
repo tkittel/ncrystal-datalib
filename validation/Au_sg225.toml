@@ -1,0 +1,15 @@
+# Validation of Au_sg225.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+comment = "Resonances in the eV region are not modelled."
+
+[[plot.data]]
+exfor = "40109005"
+
+[[plot.data]]
+exfor = "11762005"
+
+[[plot.data]]
+exfor = "11198003"

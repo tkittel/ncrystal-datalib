@@ -1,0 +1,11 @@
+# Validation of V_sg229.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+
+[[plot.data]]
+exfor = "40294002"
+
+[[plot.data]]
+exfor = "11663002"

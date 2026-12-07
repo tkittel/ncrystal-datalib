@@ -1,0 +1,64 @@
+{
+ "subentry": "21278022",
+ "entry_last_updated": "2008-04-07",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "-The thermal neutron cross sections of Hf,Br,V,Se,Mo and Bi -.",
+  "authors": [
+   {
+    "name": "P.A.Egelstaff"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(R,AERE-N/R-1147,195304)",
+    "free_txt": [],
+    "publication_year": "1953",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(P,AERE-N/R-1131,195304)",
+    "free_txt": [" Graph."],
+    "publication_year": "1953",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(83-BI-209(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "83-BI-209",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(83-BI-209(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": " Total cross section.",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "DATA-ERR"],
+  "units": ["MEV", "B", "B"],
+  "data": [
+   [8.7e-10, 9.18e-10, 9.73e-10, 1.03e-09, 1.09e-09, 1.16e-09, 1.19e-09, 1.27e-09, 1.35e-09, 1.44e-09, 1.54e-09, 1.66e-09, 8.35e-08],
+   [0.902, 0.778, 0.842, 0.951, 0.972, 0.905, 0.865, 0.904, 0.968, 0.992, 1.02, 1.08, 9.25],
+   [0.027, 0.023, 0.025, 0.029, 0.029, 0.027, 0.026, 0.027, 0.029, 0.03, 0.031, 0.032, 0.3]
+  ]
+ }
+}

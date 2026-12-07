@@ -1,0 +1,20 @@
+# Validation of Ge_sg227.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = ["", "bragg=0"]
+
+[[plot.data]]
+exfor = "22036004"
+
+[[plot.data]]
+exfor = "30668002"
+
+[[plot.data]]
+exfor = "30528006"
+
+[[plot.data]]
+exfor = "22036002"
+
+[[plot.data]]
+exfor = "30231002"

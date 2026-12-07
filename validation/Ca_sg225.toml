@@ -1,0 +1,12 @@
+# Validation of Ca_sg225.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+comment = "Sample in the measurement is a natural crystal with unknow purity."
+
+[[plot.data]]
+exfor = "30467002"
+
+[[plot.data]]
+exfor = "23531002"

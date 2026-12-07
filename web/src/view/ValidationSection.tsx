@@ -1,0 +1,159 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import {
+  type Dataset,
+  loadValidation,
+  type MaterialValidation,
+  type ValidationPlot,
+} from '../data/validation';
+import type { Engine } from '../engine/api';
+import {
+  type CfgCurve,
+  seriesLabels,
+  validationGrid,
+  validationPlotSpec,
+} from '../model/validationplot';
+import { PlotView } from './PlotView';
+
+interface Props {
+  engine: Engine;
+  // Name of a material with validation plots.
+  material: string;
+  // The cfg-string currently shown on the page (for the same material).
+  cfg: string;
+}
+
+// The validation plots of a material.
+export function ValidationSection({ engine, material, cfg }: Props) {
+  const [data, setData] = useState<MaterialValidation>();
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    let stale = false;
+    setData(undefined);
+    setError(undefined);
+    loadValidation(material).then(
+      (d) => stale || setData(d),
+      (e: Error) => stale || setError(e.message),
+    );
+    return () => {
+      stale = true;
+    };
+  }, [material]);
+
+  return (
+    <section class="validation" data-testid="validation">
+      <h2>Validation against measurements</h2>
+      {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
+      {data?.plots.map((plot, i) => (
+        <ComparisonPlot
+          key={`${data.material}-${i}`}
+          engine={engine}
+          material={data.material}
+          plot={plot}
+          cfg={cfg}
+        />
+      ))}
+      <p class="attribution">
+        Measured data are from the EXFOR library, maintained by the
+        International Network of Nuclear Reaction Data Centres (NRDC) and
+        published by the IAEA Nuclear Data Section under the CC BY 4.0 licence.
+        Values were converted to eV and barn per atom.
+      </p>
+    </section>
+  );
+}
+
+interface PlotProps {
+  engine: Engine;
+  material: string;
+  plot: ValidationPlot;
+  cfg: string;
+}
+
+// One comparison plot, with the list of its data sources. In addition to
+// the cfg-strings of the plot, the one currently shown on the page is
+// included, so that the effect of changing it can be seen.
+function ComparisonPlot({ engine, material, plot, cfg }: PlotProps) {
+  const [curves, setCurves] = useState<CfgCurve[]>();
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    let stale = false;
+    const grid = validationGrid(plot);
+    const cfgs = plot.cfgs.includes(cfg) ? plot.cfgs : [...plot.cfgs, cfg];
+    Promise.all(
+      cfgs.map(async (c) => ({
+        cfg: c,
+        xs: await engine.crossSections(c, grid),
+      })),
+    ).then(
+      (res) => {
+        if (stale) return;
+        setCurves(res);
+        setError(undefined);
+      },
+      (e: Error) => stale || setError(e.message),
+    );
+    return () => {
+      stale = true;
+    };
+  }, [engine, plot, cfg]);
+
+  const spec = useMemo(
+    () => curves && validationPlotSpec(material, plot, curves),
+    [material, plot, curves],
+  );
+
+  return (
+    <div class="comparison">
+      {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
+      {!spec && !error && <p class="status">Calculating...</p>}
+      {spec && <PlotView spec={spec} testid="validation-plot" />}
+      {plot.comment && <p class="comment">Note: {plot.comment}</p>}
+      <ul class="sources">
+        {plot.datasets.map((dataset) => (
+          <li key={dataset.source.id}>
+            <Source dataset={dataset} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// Where a data set comes from.
+function Source({ dataset }: { dataset: Dataset }) {
+  const src = dataset.source;
+  return (
+    <>
+      <strong>{seriesLabels(dataset).join('; ')}</strong>:{' '}
+      {src.authors.join(', ')}, "{src.title}" ({src.reference}).{' '}
+      <a href={src.url} target="_blank" rel="noreferrer">
+        {src.library} {src.id}
+      </a>{' '}
+      (entry last updated {src.updated}).
+      {dataset.divide_by !== 1 &&
+        ` Values were divided by ${dataset.divide_by} to get cross sections per atom.`}
+    </>
+  );
+}

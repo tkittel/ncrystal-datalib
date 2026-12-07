@@ -1,0 +1,93 @@
+{
+ "subentry": "21227005",
+ "entry_last_updated": "2020-01-28",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": " Determination of absorption and scattering cross sections of rare gases for thermal neutrons",
+  "authors": [
+   {
+    "name": "R.Genin"
+   },
+   {
+    "name": "H.Beil"
+   },
+   {
+    "name": "C.Signarbieux"
+   },
+   {
+    "name": "P.Carlos"
+   },
+   {
+    "name": "R.Joly"
+   },
+   {
+    "name": "M.Ribrag"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,JPR,24,21,1963)",
+    "free_txt": [" - final publ. (in French)"],
+    "publication_year": "1963",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(C,60VIENNA,,219,1960)",
+    "free_txt": [" - data for neon and argon"],
+    "publication_year": "1960",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(R,CEA-R-2170,1962)",
+    "free_txt": [" reprint of 60Vienna."],
+    "publication_year": "1962",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(J,CR,251,691,1960)",
+    "free_txt": [" - data for neon"],
+    "publication_year": "1960",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(10-NE-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "10-NE-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(10-NE-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "DATA-ERR"],
+  "units": ["MEV", "B", "B"],
+  "data": [
+   [5e-09, 6e-09, 7e-09, 8e-09, 9e-09, 1e-08, 1.1e-08, 1.2e-08, 1.3e-08, 1.4e-08, 1.5e-08, 1.6e-08, 1.7e-08, 1.8e-08, 1.9e-08, 2e-08, 2.1e-08, 2.2e-08, 2.3e-08, 2.4e-08, 2.5e-08],
+   [2.731, 2.688, 2.673, 2.649, 2.618, 2.53, 2.462, 2.55, 2.471, 2.487, 2.555, 2.446, 2.509, 2.429, 2.482, 2.473, 2.5, 2.507, 2.48, 2.437, 2.457],
+   [0.047, 0.029, 0.032, 0.036, 0.036, 0.039, 0.039, 0.043, 0.039, 0.032, 0.036, 0.036, 0.039, 0.039, 0.036, 0.036, 0.036, 0.032, 0.036, 0.032, 0.036]
+  ]
+ }
+}

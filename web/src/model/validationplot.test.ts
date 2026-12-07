@@ -1,0 +1,85 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import { expect, test } from 'vitest';
+import type { ValidationPlot } from '../data/validation';
+import {
+  seriesLabels,
+  validationGrid,
+  validationPlotSpec,
+} from './validationplot';
+
+const plot: ValidationPlot = {
+  kind: 'total_xs',
+  cfgs: ['X.ncmat', 'X.ncmat;temp=100K'],
+  comment: '',
+  xrange: [1e-7, 1],
+  yrange: null,
+  datasets: [
+    {
+      label: 'A.Author et al. (1960)',
+      note: 'powder',
+      divide_by: 1,
+      source: {
+        library: 'EXFOR',
+        id: '12345002',
+        title: 'Title',
+        authors: ['A.Author', 'B.Author'],
+        year: '1960',
+        reference: 'J,PR,1,2,1960',
+        doi: null,
+        updated: '2000-01-01',
+        url: 'https://example.org/',
+      },
+      series: [
+        { temperature: 77.35, ekin: [0.01], xs: [2], xs_err: [0.1] },
+        { temperature: 293.15, ekin: [0.02], xs: [3], xs_err: null },
+      ],
+    },
+  ],
+};
+
+test('grid covers both the default and the requested range', () => {
+  const grid = validationGrid(plot);
+  expect(grid[0]).toBeCloseTo(1e-7, 18);
+  expect(grid.at(-1)).toBeCloseTo(10, 10);
+});
+
+test('labels of series', () => {
+  expect(seriesLabels(plot.datasets[0] as never)).toEqual([
+    'A.Author et al. (1960), 77.3 K, powder',
+    'A.Author et al. (1960), 293 K, powder',
+  ]);
+});
+
+test('plot with lines for cfg-strings and points for measurements', () => {
+  const xs = {
+    ekin: Float64Array.of(0.01, 1),
+    scatter: Float64Array.of(2, 3),
+    absorption: Float64Array.of(0.5, 0.05),
+  };
+  const spec = validationPlotSpec('X.ncmat', plot, [{ cfg: 'X.ncmat', xs }]);
+  expect(spec.x.range).toEqual([1e-7, 1]);
+  expect(spec.y.range).toBeUndefined();
+  expect(spec.curves.map((c) => c.style)).toEqual(['line', 'points', 'points']);
+  expect(Array.from(spec.curves[0]?.y ?? [])).toEqual([2.5, 3.05]);
+  expect(spec.curves[1]?.yerr).toEqual([0.1]);
+  expect(spec.curves[2]?.yerr).toBeUndefined();
+});

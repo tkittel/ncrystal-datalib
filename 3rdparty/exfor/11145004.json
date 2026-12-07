@@ -1,0 +1,65 @@
+{
+ "subentry": "11145004",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "SLOW NEUTRON VELOCITY SPECTROMETER OF H, D, F, MG, S, SI AND QUARTZ.",
+  "authors": [
+   {
+    "name": "L.J.Rainwater"
+   },
+   {
+    "name": "W.W.Havens Jr"
+   },
+   {
+    "name": "J.R.Dunning"
+   },
+   {
+    "name": "C.S.Wu"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,PR,73,733,4804)",
+    "free_txt": [],
+    "publication_year": "1948",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(12-MG-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "12-MG-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(12-MG-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA"],
+  "units": ["EV", "B"],
+  "data": [
+   [0.0236, 0.0258, 0.0275, 0.0299, 0.0325, 0.0353, 0.038, 0.0426, 0.047, 0.0525, 0.059, 0.066, 0.0745, 0.086, 0.098, 0.114, 0.132, 0.157, 0.187, 0.233, 0.294, 0.382, 0.528, 0.63, 0.695, 0.75, 0.86, 0.965, 1.1, 1.25, 1.25, 1.64, 1.94, 2.3, 2.76, 3.41, 4.3, 5.61, 7.6, 10.9, 17.0, 29.6, 64.5],
+   [3.02, 2.99, 3.04, 3.06, 3.19, 3.12, 3.2, 3.3, 3.37, 3.8, 3.25, 3.37, 3.28, 3.27, 3.34, 3.28, 3.2, 3.37, 3.44, 3.32, 3.46, 3.48, 3.45, 3.48, 3.38, 3.32, 3.4, 3.48, 3.32, 3.4, 3.52, 3.4, 3.5, 3.29, 3.57, 3.35, 3.31, 3.45, 3.41, 3.38, 3.46, 3.31, 3.29]
+  ]
+ }
+}

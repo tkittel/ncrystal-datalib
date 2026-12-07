@@ -1,0 +1,144 @@
+
+################################################################################
+##                                                                            ##
+##  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   ##
+##                                                                            ##
+##  Copyright 2015-2026 NCrystal developers                                   ##
+##                                                                            ##
+##  Licensed under the Apache License, Version 2.0 (the "License");           ##
+##  you may not use this file except in compliance with the License.          ##
+##  You may obtain a copy of the License at                                   ##
+##                                                                            ##
+##      http://www.apache.org/licenses/LICENSE-2.0                            ##
+##                                                                            ##
+##  Unless required by applicable law or agreed to in writing, software       ##
+##  distributed under the License is distributed on an "AS IS" BASIS,         ##
+##  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  ##
+##  See the License for the specific language governing permissions and       ##
+##  limitations under the License.                                            ##
+##                                                                            ##
+################################################################################
+
+"""Cache of data from the EXFOR library in 3rdparty/exfor/.
+
+The data is taken from the JSON files of the IAEA-NDS/exfor_json repository
+on GitHub, with one file per EXFOR entry. An EXFOR subentry is identified by
+8 characters: the 5 characters of its entry, and its 3 digit number in that
+entry. For each subentry used, the cache holds a JSON file with the parts of
+the upstream file concerning that subentry, with unchanged contents.
+"""
+
+import json
+import re
+import urllib.request
+
+from .errors import DataError
+from .paths import exfor_dir
+
+_url = ( 'https://raw.githubusercontent.com/IAEA-NDS/exfor_json/main/json/'
+         '{prefix}/{entry}.json' )
+_browse_url = ( 'https://github.com/IAEA-NDS/exfor_json/blob/main/json/'
+                '{prefix}/{entry}.json' )
+
+def check_id( subent ):
+    if not re.fullmatch( '[0-9A-Z]{5}[0-9]{3}', subent ):
+        raise DataError( f'Invalid EXFOR subentry ID: "{subent}"' )
+
+def browse_url( subent ):
+    # Address at which a person can look at the upstream data.
+    return _browse_url.format( prefix = subent[:3], entry = subent[:5] )
+
+def download_entry( entry ):
+    # The upstream data of an EXFOR entry.
+    url = _url.format( prefix = entry[:3], entry = entry )
+    try:
+        with urllib.request.urlopen( url, timeout = 60 ) as fh:
+            return json.load( fh )
+    except OSError as e:
+        raise DataError( f'Could not download {url}: {e}' ) from e
+
+def extract( entrydata, subent ):
+    # The parts of the upstream data of an entry which concern a subentry.
+    # Subentry 001 holds what is common to all subentries of the entry.
+    check_id( subent )
+    nbr = subent[5:]
+    tables = entrydata['data_tables']
+    table = tables.get( nbr ) or {}
+    if not table.get('data'):
+        raise DataError( f'No data table in EXFOR subentry {subent}' )
+    bib = entrydata['bib_record']
+    return {
+        'subentry' : subent,
+        'entry_last_updated' : entrydata['last_updated'],
+        'entry_number_of_revisions' : entrydata['number_of_revisions'],
+        'bib_record' : { k : bib[k]
+                         for k in ( 'title', 'authors', 'references' ) },
+        'reactions' : entrydata['reactions'][nbr],
+        'entry_common' : tables['001'].get('common'),
+        'common' : table.get('common'),
+        'data' : table['data'],
+    }
+
+def _format( obj, indent = '' ):
+    # JSON text with one line per dictionary key, and lists of numbers or
+    # texts on a single line (so each column of a table is one line).
+    if isinstance( obj, dict ) and obj:
+        sub = indent + ' '
+        items = ( f'{sub}{json.dumps(k)}: {_format(v,sub)}'
+                  for k, v in obj.items() )
+        return '{\n' + ',\n'.join( items ) + '\n' + indent + '}'
+    if ( isinstance( obj, list ) and obj
+         and any( isinstance( e, ( dict, list ) ) for e in obj ) ):
+        sub = indent + ' '
+        items = ( sub + _format( e, sub ) for e in obj )
+        return '[\n' + ',\n'.join( items ) + '\n' + indent + ']'
+    return json.dumps( obj )
+
+def cache_path( subent ):
+    check_id( subent )
+    return exfor_dir / f'{subent}.json'
+
+def cached_ids():
+    return sorted( f.stem for f in exfor_dir.glob('*.json') )
+
+def load( subent ):
+    # The cached data of a subentry.
+    path = cache_path( subent )
+    if not path.is_file():
+        raise DataError( f'EXFOR subentry {subent} is not in the cache'
+                         ' (run "ncdatalibtool fetch")' )
+    return json.loads( path.read_text() )
+
+def _extract_many( subents ):
+    # Downloads and extracts subentries, yielding (subent,record) pairs. Each
+    # entry is only downloaded once.
+    entries = {}
+    for subent in sorted( subents ):
+        check_id( subent )
+        entry = subent[:5]
+        if entry not in entries:
+            entries[entry] = download_entry( entry )
+        yield subent, extract( entries[entry], subent )
+
+def fetch( subents ):
+    # Downloads the given subentries and writes them to the cache.
+    exfor_dir.mkdir( parents = True, exist_ok = True )
+    for subent, record in _extract_many( subents ):
+        cache_path( subent ).write_text( _format( record ) + '\n' )
+        print( f'Wrote {cache_path(subent).name}' )
+
+def check_upstream( subents ):
+    # Compares cached subentries with upstream. Returns a list of messages
+    # describing the differences (empty if all is in sync).
+    problems = []
+    for subent, record in _extract_many( subents ):
+        cached = load( subent )
+        if cached == record:
+            continue
+        msg = f'EXFOR subentry {subent} differs from upstream'
+        key = 'entry_last_updated'
+        if cached[key] != record[key]:
+            msg += ( f' (entry updated {record[key]},'
+                     f' cache is from {cached[key]})' )
+        problems.append( msg )
+    return problems

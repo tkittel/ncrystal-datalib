@@ -24,7 +24,7 @@ import { drawPlot, removePlot } from './plotadapter';
 
 // Shows a plot. The data-drawn attribute counts the drawings done, so
 // that tests can see when the plot is ready.
-export function PlotView({ spec }: { spec: PlotSpec }) {
+export function PlotView({ spec, testid }: { spec: PlotSpec; testid: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const ndrawn = useRef(0);
 
@@ -43,5 +43,5 @@ export function PlotView({ spec }: { spec: PlotSpec }) {
     };
   }, []);
 
-  return <div class="plot" data-testid="plot" ref={ref} />;
+  return <div class="plot" data-testid={testid} ref={ref} />;
 }

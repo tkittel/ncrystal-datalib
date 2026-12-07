@@ -1,0 +1,76 @@
+{
+ "subentry": "30528002",
+ "entry_last_updated": "2009-07-24",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "Total thermal neutron cross-sections of Al,Si,Cu,Zn,Ge, Pb and Bi single crystals.",
+  "authors": [
+   {
+    "name": "B.Grabcev"
+   },
+   {
+    "name": "S.Todireanu"
+   },
+   {
+    "name": "V.Cioca"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,JAC,12,399,1979)",
+    "free_txt": [],
+    "publication_year": "1979",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(P,INDC(SEC)-61,305,197710)",
+    "free_txt": [" No data given."],
+    "publication_year": "1977",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(13-AL-27(N,TOT),,SIG/TMP)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "13-AL-27",
+     "process": "N,TOT",
+     "sf49": ",,SIG/TMP",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG/TMP",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(13-AL-27(N,TOT),,SIG/TMP)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": {
+  "heads": ["TEMP"],
+  "units": ["K"],
+  "data": [
+   [297.0]
+  ]
+ },
+ "data": {
+  "heads": ["EN", "DATA", "DATA-ERR"],
+  "units": ["EV", "B", "B"],
+  "data": [
+   [0.004, 0.00492, 0.00554, 0.00687, 0.00793, 0.00873, 0.00992, 0.0128, 0.0157, 0.0198, 0.0244, 0.0332, 0.037, 0.0524, 0.0835],
+   [0.7, 0.62, 0.62, 0.61, 0.55, 0.54, 0.55, 0.48, 0.49, 0.51, 0.51, 0.56, 0.66, 0.69, 0.81],
+   [0.04, 0.08, 0.07, 0.07, 0.02, 0.04, 0.03, 0.04, 0.05, 0.07, 0.06, 0.08, 0.03, 0.03, 0.08]
+  ]
+ }
+}

@@ -27,13 +27,13 @@ import { ekin2wl } from './units';
 export type XVar = 'energy' | 'wavelength';
 
 // Neutron energies (eV) at which cross sections are plotted: n points
-// from 1e-5 eV to 10 eV, evenly spaced on a logarithmic scale (and thus
-// also dense enough in wavelength to show Bragg edges).
-export function xsEnergyGrid(n = 3000): Float64Array {
-  const lo = Math.log(1e-5);
-  const hi = Math.log(10);
+// from lo to hi, evenly spaced on a logarithmic scale (and thus also dense
+// enough in wavelength to show Bragg edges).
+export function xsEnergyGrid(lo = 1e-5, hi = 10, n = 3000): Float64Array {
+  const loglo = Math.log(lo);
+  const loghi = Math.log(hi);
   return Float64Array.from({ length: n }, (_, i) =>
-    Math.exp(lo + ((hi - lo) * i) / (n - 1)),
+    Math.exp(loglo + ((loghi - loglo) * i) / (n - 1)),
   );
 }
 

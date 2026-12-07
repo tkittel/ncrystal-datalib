@@ -1,0 +1,11 @@
+# Validation of Pd_sg225.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = ["", "bragg=0"]
+
+[[plot.data]]
+exfor = "11926003"
+
+[[plot.data]]
+exfor = "31092002"

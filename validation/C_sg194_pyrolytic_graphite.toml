@@ -1,0 +1,22 @@
+# Validation of C_sg194_pyrolytic_graphite.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+
+[[plot.data]]
+exfor = "13761003"
+
+[[plot]]
+kind = "total_xs"
+cfg = ["temp=300K", "temp=478K", "temp=720K", "temp=1020K"]
+comment = "Low-E xsect underestimation likely due to combination of sample density fluctuations (SANS) and coherent single phonon effects."
+
+[[plot.data]]
+exfor = "11359002"
+
+[[plot.data]]
+exfor = "21149003"
+
+[[plot.data]]
+exfor = "11782002"

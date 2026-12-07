@@ -200,3 +200,46 @@ pre {
     border-bottom: 1px solid var(--border);
   }
 }
+
+.badge {
+  margin-left: 0.5rem;
+  padding: 0 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--muted);
+  font-family: system-ui, sans-serif;
+  font-size: 0.65rem;
+}
+
+.validation {
+  margin-top: 1.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.validation h2 {
+  font-size: 1.1rem;
+}
+
+.comparison {
+  margin-bottom: 1.5rem;
+}
+
+.comparison .plot {
+  height: 30rem;
+}
+
+.comment,
+.sources,
+.attribution {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.sources {
+  padding-left: 1.2rem;
+}
+
+.sources strong {
+  color: #1c1f23;
+}
