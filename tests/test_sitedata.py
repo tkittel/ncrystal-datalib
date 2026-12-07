@@ -23,11 +23,11 @@
 import json
 
 import pytest
-from ncdatalib import defs, exfor, normalise, sitedata
+from ncdatalib import defs, exfor, literature, sitedata
 
 def test_write( tmp_path ):
     matdefs = [ m for m in defs.load_all()
-                if m.material in ( 'Al_sg225.ncmat',
+                if m.material in ( 'MgH2_sg136_MagnesiumHydride.ncmat',
                                    'ThO2_sg225_ThoriumDioxide.ncmat' ) ]
     assert len( matdefs ) == 2
     outdir = tmp_path / 'out'
@@ -36,19 +36,34 @@ def test_write( tmp_path ):
     assert index == { 'materials' : [ m.material for m in matdefs ] }
     assert len( list( outdir.iterdir() ) ) == 3
 
+    # Data from a publication, with a series per temperature:
+    data = json.loads( ( outdir / f'{matdefs[0].material}.json' ).read_text() )
+    dataset, = data['plots'][0]['datasets']
+    src = dataset['source']
+    assert src['library'] == 'literature'
+    assert src['updated'] is None
+    assert src['url'] == f"https://doi.org/{src['doi']}"
+    assert 'licence' in src['origin']
+    assert dataset['label'] == 'J.R.Granada et al. (2021)'
+    assert [ s['temperature'] for s in dataset['series'] ] == [ 20.0, 293.0 ]
+    raw = literature.series( literature.load( src['id'] ) )
+    assert dataset['series'][0]['xs'] == pytest.approx(
+        [ x / 3 for x in raw[0].xs ] )
+
     # Values are divided by the number of atoms per formula unit:
     data = json.loads( ( outdir / f'{matdefs[1].material}.json' ).read_text() )
     assert data['material'] == matdefs[1].material
     plot = data['plots'][0]
     assert plot['kind'] == 'total_xs'
     assert plot['cfgs'][0] == matdefs[1].material
+    assert ( plot['xmin'], plot['xmax'] ) == ( 1e-4, 1.0 )
     dataset = plot['datasets'][0]
     assert dataset['divide_by'] == 3
     src = dataset['source']
     assert src['library'] == 'EXFOR'
     assert src['url'].startswith( 'https://' )
     assert dataset['label'].startswith( src['authors'][0] )
-    raw = normalise.exfor_series( exfor.load( src['id'] ) )
+    raw = exfor.series( exfor.load( src['id'] ) )
     assert len( raw ) == len( dataset['series'] ) == 1
     assert dataset['series'][0]['xs'] == pytest.approx(
         [ x / 3 for x in raw[0].xs ] )

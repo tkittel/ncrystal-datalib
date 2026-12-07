@@ -30,8 +30,10 @@ const plot: ValidationPlot = {
   kind: 'total_xs',
   cfgs: ['X.ncmat', 'X.ncmat;temp=100K'],
   comment: '',
-  xrange: [1e-7, 1],
-  yrange: null,
+  xmin: 1e-7,
+  xmax: 1,
+  ymin: null,
+  ymax: 50,
   datasets: [
     {
       label: 'A.Author et al. (1960)',
@@ -47,6 +49,7 @@ const plot: ValidationPlot = {
         doi: null,
         updated: '2000-01-01',
         url: 'https://example.org/',
+        origin: '',
       },
       series: [
         { temperature: 77.35, ekin: [0.01], xs: [2], xs_err: [0.1] },
@@ -77,7 +80,7 @@ test('plot with lines for cfg-strings and points for measurements', () => {
   };
   const spec = validationPlotSpec('X.ncmat', plot, [{ cfg: 'X.ncmat', xs }]);
   expect(spec.x.range).toEqual([1e-7, 1]);
-  expect(spec.y.range).toBeUndefined();
+  expect(spec.y.range).toEqual([null, 50]);
   expect(spec.curves.map((c) => c.style)).toEqual(['line', 'points', 'points']);
   expect(Array.from(spec.curves[0]?.y ?? [])).toEqual([2.5, 3.05]);
   expect(spec.curves[1]?.yerr).toEqual([0.1]);

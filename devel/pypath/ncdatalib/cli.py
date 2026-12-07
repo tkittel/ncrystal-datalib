@@ -23,29 +23,32 @@
 
 import argparse
 
-from . import defs, exfor, normalise, sitedata
+from . import defs, exfor, sitedata
 from .errors import DataError
 
 def _check():
     # Checks which need no network: definitions are valid, and the cache
     # holds exactly the data they refer to, in a form which can be used.
     matdefs = defs.load_all()
-    needed = set( defs.exfor_ids( matdefs ) )
-    cached = set( exfor.cached_ids() )
-    if needed - cached:
-        raise DataError( 'EXFOR subentries missing in the cache (run'
-                         f' "ncdatalibtool fetch"): {sorted(needed-cached)}' )
-    if cached - needed:
-        raise DataError( 'EXFOR subentries in the cache which are not used:'
-                         f' {sorted(cached-needed)}' )
-    for subent in sorted( needed ):
-        normalise.exfor_series( exfor.load( subent ) )
-    print( f'Checked {len(matdefs)} materials using {len(needed)} EXFOR'
-           ' subentries' )
+    counts = []
+    for key, source in defs.sources.items():
+        needed = set( defs.data_ids( matdefs, key ) )
+        cached = set( source.cached_ids() )
+        if needed - cached:
+            raise DataError( f'{source.name} data referred to but missing in'
+                             f' 3rdparty/{key}/: {sorted(needed-cached)}' )
+        if cached - needed:
+            raise DataError( f'{source.name} data in 3rdparty/{key}/ which is'
+                             f' not used: {sorted(cached-needed)}' )
+        for dataid in sorted( needed ):
+            source.series( source.load( dataid ) )
+        counts.append( f'{len(needed)} data sets from {source.name}' )
+    print( f'Checked {len(matdefs)} materials using '
+           + ' and '.join( counts ) )
     return matdefs
 
 def _fetch( update ):
-    needed = set( defs.exfor_ids( defs.load_all() ) )
+    needed = set( defs.data_ids( defs.load_all(), 'exfor' ) )
     if not update:
         needed -= set( exfor.cached_ids() )
     exfor.fetch( needed )

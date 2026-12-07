@@ -32,8 +32,12 @@ import json
 import re
 import urllib.request
 
+from . import normalise
 from .errors import DataError
+from .jsonfmt import format_json
 from .paths import exfor_dir
+
+name = 'EXFOR'
 
 _url = ( 'https://raw.githubusercontent.com/IAEA-NDS/exfor_json/main/json/'
          '{prefix}/{entry}.json' )
@@ -79,21 +83,6 @@ def extract( entrydata, subent ):
         'data' : table['data'],
     }
 
-def _format( obj, indent = '' ):
-    # JSON text with one line per dictionary key, and lists of numbers or
-    # texts on a single line (so each column of a table is one line).
-    if isinstance( obj, dict ) and obj:
-        sub = indent + ' '
-        items = ( f'{sub}{json.dumps(k)}: {_format(v,sub)}'
-                  for k, v in obj.items() )
-        return '{\n' + ',\n'.join( items ) + '\n' + indent + '}'
-    if ( isinstance( obj, list ) and obj
-         and any( isinstance( e, ( dict, list ) ) for e in obj ) ):
-        sub = indent + ' '
-        items = ( sub + _format( e, sub ) for e in obj )
-        return '[\n' + ',\n'.join( items ) + '\n' + indent + ']'
-    return json.dumps( obj )
-
 def cache_path( subent ):
     check_id( subent )
     return exfor_dir / f'{subent}.json'
@@ -124,7 +113,7 @@ def fetch( subents ):
     # Downloads the given subentries and writes them to the cache.
     exfor_dir.mkdir( parents = True, exist_ok = True )
     for subent, record in _extract_many( subents ):
-        cache_path( subent ).write_text( _format( record ) + '\n' )
+        cache_path( subent ).write_text( format_json( record ) + '\n' )
         print( f'Wrote {cache_path(subent).name}' )
 
 def check_upstream( subents ):
@@ -142,3 +131,24 @@ def check_upstream( subents ):
                      f' cache is from {cached[key]})' )
         problems.append( msg )
     return problems
+
+def series( record ):
+    # The measurements of a cached subentry (a list of normalise.Series).
+    return normalise.exfor_series( record )
+
+def describe( record ):
+    # Where the data of a cached subentry comes from, for the website.
+    bib = record['bib_record']
+    pub = bib['references'][0] if bib['references'] else {}
+    return {
+        'library' : name,
+        'id' : record['subentry'],
+        'title' : bib['title'].strip(),
+        'authors' : [ a['name'] for a in bib['authors'] ],
+        'year' : pub.get('publication_year'),
+        'reference' : ( pub.get('x4_code') or '' ).strip('()'),
+        'doi' : pub.get('doi'),
+        'updated' : record['entry_last_updated'],
+        'url' : browse_url( record['subentry'] ),
+        'origin' : '',
+    }

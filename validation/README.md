@@ -9,13 +9,16 @@ plots defined here, with the NCrystal curves calculated in the browser.
 kind = "total_xs"
 cfg = ["", "temp=77K"]
 comment = "Shown below the plot."
-xrange = [1e-4, 1]
-yrange = [5, 30]
+xmin = 1e-4
+ymax = 30
 
 [[plot.data]]
 exfor = "22505003"
 divide_by = 3
 note = "Added to the label of the data."
+
+[[plot.data]]
+literature = "granada2021_mgh2"
 ```
 
 A `[[plot]]` table defines one plot:
@@ -25,17 +28,29 @@ A `[[plot]]` table defines one plot:
 - `cfg`: the NCrystal curves to show. Each entry is either cfg-string
   parameters for the material of the file (`""` for none), or a complete
   cfg-string including a file name.
-- `comment`, `xrange` (eV) and `yrange` (barn) are optional.
+- `comment` (optional): text shown below the plot.
+- `xmin`, `xmax` (eV), `ymin`, `ymax` (barn), all optional: limits of the
+  axes. Without them, energies from 1e-5 to 10 eV are shown, and the cross
+  section axis follows the curves and data.
 
-Each `[[plot.data]]` table adds one measured data set:
+Each `[[plot.data]]` table adds one measured data set, which is either of:
 
 - `exfor`: the ID of an EXFOR subentry with total neutron cross sections
   (8 characters). The sample temperature is taken from EXFOR.
+- `literature`: the ID of a data set from a publication, kept in
+  [`3rdparty/literature/`](../3rdparty/literature/README.md). Only for data
+  which is not in EXFOR.
+
+and can have:
+
 - `divide_by` (optional): number to divide the measured values by, for
   measurements given per molecule or formula unit rather than per atom.
 - `note` (optional): short text added to the label of the data.
 
-After adding a reference to new data, download it to the cache in
+Measurements on single crystals are best compared with a `bragg=0` curve,
+and a `note` saying so.
+
+After adding a reference to new EXFOR data, download it to the cache in
 [`3rdparty/exfor/`](../3rdparty/exfor/README.md) and check the result:
 
 ```

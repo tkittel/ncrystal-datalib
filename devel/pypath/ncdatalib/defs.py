@@ -28,16 +28,22 @@ ending in .toml rather than .ncmat. See validation/README.md for the format.
 import dataclasses
 import tomllib
 
-from . import exfor
+from . import exfor, literature
 from .errors import DataError
 from .paths import validation_dir
 
 plot_kinds = ( 'total_xs', )
 
+# The modules handling the sources of measured data in 3rdparty/, by the key
+# used to refer to them:
+sources = { 'exfor' : exfor, 'literature' : literature }
+
 @dataclasses.dataclass
 class DataRef:
-    """Reference to a measured data set (an EXFOR subentry)."""
-    exfor : str
+    """Reference to a measured data set: the source (a key of sources) and
+    the ID of the data set there."""
+    source : str
+    id : str
     divide_by : float = 1.0
     note : str = ''
 
@@ -47,8 +53,10 @@ class PlotDef:
     cfg : list
     data : list
     comment : str = ''
-    xrange : tuple | None = None
-    yrange : tuple | None = None
+    xmin : float | None = None
+    xmax : float | None = None
+    ymin : float | None = None
+    ymax : float | None = None
 
 @dataclasses.dataclass
 class MaterialDef:
@@ -80,33 +88,38 @@ def _no_more( table, what ):
     if table:
         raise DataError( f'unknown keys in {what}: {sorted(table)}' )
 
-def _range( table, key ):
-    value = _take( table, key, list )
-    if value is None:
-        return None
-    if not ( len( value ) == 2
-             and all( isinstance( v, ( int, float ) ) for v in value )
-             and 0 < value[0] < value[1] ):
-        raise DataError( f'"{key}" must be two increasing positive numbers' )
-    return ( float( value[0] ), float( value[1] ) )
+def _limits( table, axis ):
+    # The optional lower and upper limit of an axis (logarithmic).
+    lo, hi = ( _take( table, axis + m, float ) for m in ( 'min', 'max' ) )
+    if not all( v is None or v > 0 for v in ( lo, hi ) ):
+        raise DataError( f'"{axis}min" and "{axis}max" must be positive' )
+    if None not in ( lo, hi ) and not lo < hi:
+        raise DataError( f'"{axis}min" must be less than "{axis}max"' )
+    return lo, hi
 
 def _dataref( table ):
-    ref = DataRef( exfor = _take( table, 'exfor', str, required = True ),
+    used = [ s for s in sources if s in table ]
+    if len( used ) != 1:
+        raise DataError( 'data needs exactly one of: '
+                         + ', '.join( f'"{s}"' for s in sources ) )
+    ref = DataRef( source = used[0],
+                   id = _take( table, used[0], str, required = True ),
                    divide_by = _take( table, 'divide_by', float, 1.0 ),
                    note = _take( table, 'note', str, '' ) )
     _no_more( table, 'data' )
-    exfor.check_id( ref.exfor )
+    sources[ref.source].check_id( ref.id )
     if not ref.divide_by > 0:
         raise DataError( '"divide_by" must be positive' )
     return ref
 
 def _plotdef( table ):
+    xmin, xmax = _limits( table, 'x' )
+    ymin, ymax = _limits( table, 'y' )
     plot = PlotDef( kind = _take( table, 'kind', str, required = True ),
                     cfg = _take( table, 'cfg', list, required = True ),
                     data = _take( table, 'data', list, required = True ),
                     comment = _take( table, 'comment', str, '' ),
-                    xrange = _range( table, 'xrange' ),
-                    yrange = _range( table, 'yrange' ) )
+                    xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax )
     _no_more( table, 'plot' )
     if plot.kind not in plot_kinds:
         raise DataError( f'unknown kind of plot: "{plot.kind}"' )
@@ -136,7 +149,7 @@ def load_all():
     """The definitions of all materials, sorted by name."""
     return [ load_file( f ) for f in sorted( validation_dir.glob('*.toml') ) ]
 
-def exfor_ids( matdefs ):
-    """All EXFOR subentries referred to."""
-    return sorted( { d.exfor for m in matdefs for p in m.plots
-                     for d in p.data } )
+def data_ids( matdefs, source ):
+    """IDs of all data sets of a source which are referred to."""
+    return sorted( { d.id for m in matdefs for p in m.plots
+                     for d in p.data if d.source == source } )

@@ -2,7 +2,7 @@
 
 [[plot]]
 kind = "total_xs"
-cfg = ["", "bragg=0", "bragg=0;temp=443K"]
+cfg = ["", "bragg=0"]
 
 [[plot.data]]
 exfor = "20857018"
@@ -14,7 +14,36 @@ exfor = "11595002"
 exfor = "30469002"
 
 [[plot.data]]
-exfor = "22007002"
+exfor = "11145005"
 
 [[plot.data]]
 exfor = "30528003"
+
+# Single crystals, in which there is no Bragg diffraction for most neutron
+# directions, and the dependency on temperature:
+[[plot]]
+kind = "total_xs"
+cfg = ["bragg=0;temp=21K", "bragg=0;temp=77K", "bragg=0", "bragg=0;temp=595C"]
+comment = "Measurements on single crystals are compared with curves without Bragg diffraction (bragg=0)."
+
+[[plot.data]]
+exfor = "10943002"
+note = "single crystal"
+
+[[plot.data]]
+exfor = "10943003"
+note = "single crystal"
+
+[[plot.data]]
+exfor = "10943004"
+note = "single crystal, 298 K"
+
+[[plot.data]]
+exfor = "13733004"
+note = "single crystal"
+
+[[plot.data]]
+exfor = "22007002"
+
+[[plot.data]]
+exfor = "22007003"

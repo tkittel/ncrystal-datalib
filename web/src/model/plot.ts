@@ -23,8 +23,8 @@
 export interface Axis {
   label: string;
   scale: 'linear' | 'log';
-  // Initially shown range (default: all data).
-  range?: [number, number];
+  // Initially shown range. Where it is missing or null, it follows the data.
+  range?: [number | null, number | null];
 }
 
 export interface Curve {
@@ -41,4 +41,7 @@ export interface PlotSpec {
   x: Axis;
   y: Axis;
   curves: Curve[];
+  // Where the legend goes: in a corner of the plot area (the default), or
+  // beside it, which suits plots with many curves.
+  legend?: 'inside' | 'beside';
 }

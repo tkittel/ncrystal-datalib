@@ -26,4 +26,5 @@ import pathlib
 reporoot = pathlib.Path(__file__).resolve().parents[3]
 validation_dir = reporoot / 'validation'
 exfor_dir = reporoot / '3rdparty' / 'exfor'
+literature_dir = reporoot / '3rdparty' / 'literature'
 sitedata_dir = reporoot / 'web' / 'public' / 'validation'

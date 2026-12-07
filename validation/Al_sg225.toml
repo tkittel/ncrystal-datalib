@@ -10,8 +10,10 @@ exfor = "11782004"
 [[plot]]
 kind = "total_xs"
 cfg = ["", "bragg=0"]
-xrange = [1e-07, 10]
-yrange = [0.3, 100]
+xmin = 1e-07
+xmax = 10
+ymin = 0.3
+ymax = 100
 
 [[plot.data]]
 exfor = "21017004"

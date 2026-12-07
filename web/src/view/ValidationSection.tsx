@@ -73,12 +73,14 @@ export function ValidationSection({ engine, material, cfg }: Props) {
           cfg={cfg}
         />
       ))}
-      <p class="attribution">
-        Measured data are from the EXFOR library, maintained by the
-        International Network of Nuclear Reaction Data Centres (NRDC) and
-        published by the IAEA Nuclear Data Section under the CC BY 4.0 licence.
-        Values were converted to eV and barn per atom.
-      </p>
+      {data?.plots.some((p) => p.datasets.some(fromExfor)) && (
+        <p class="attribution">
+          Measured data marked EXFOR are from the EXFOR library, maintained by
+          the International Network of Nuclear Reaction Data Centres (NRDC) and
+          published by the IAEA Nuclear Data Section under the CC BY 4.0
+          licence. Values were converted to eV and barn per atom.
+        </p>
+      )}
     </section>
   );
 }
@@ -132,7 +134,7 @@ function ComparisonPlot({ engine, material, plot, cfg }: PlotProps) {
       {plot.comment && <p class="comment">Note: {plot.comment}</p>}
       <ul class="sources">
         {plot.datasets.map((dataset) => (
-          <li key={dataset.source.id}>
+          <li key={`${dataset.source.library}-${dataset.source.id}`}>
             <Source dataset={dataset} />
           </li>
         ))}
@@ -141,17 +143,26 @@ function ComparisonPlot({ engine, material, plot, cfg }: PlotProps) {
   );
 }
 
+function fromExfor(dataset: Dataset): boolean {
+  return dataset.source.library === 'EXFOR';
+}
+
 // Where a data set comes from.
 function Source({ dataset }: { dataset: Dataset }) {
   const src = dataset.source;
+  const link = fromExfor(dataset)
+    ? `EXFOR ${src.id}`
+    : src.doi
+      ? `doi:${src.doi}`
+      : 'publication';
   return (
     <>
       <strong>{seriesLabels(dataset).join('; ')}</strong>:{' '}
       {src.authors.join(', ')}, "{src.title}" ({src.reference}).{' '}
       <a href={src.url} target="_blank" rel="noreferrer">
-        {src.library} {src.id}
-      </a>{' '}
-      (entry last updated {src.updated}).
+        {link}
+      </a>
+      {src.updated && ` (entry last updated ${src.updated})`}. {src.origin}
       {dataset.divide_by !== 1 &&
         ` Values were divided by ${dataset.divide_by} to get cross sections per atom.`}
     </>

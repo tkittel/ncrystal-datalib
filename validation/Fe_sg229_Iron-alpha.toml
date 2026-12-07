@@ -12,3 +12,6 @@ exfor = "11714003"
 
 [[plot.data]]
 exfor = "11732002"
+
+[[plot.data]]
+literature = "santisteban2001_fe"

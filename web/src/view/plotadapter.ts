@@ -34,6 +34,11 @@ const colours = [
   '#8c564b',
   '#e377c2',
   '#17becf',
+  '#7f7f7f',
+  '#bcbd22',
+  '#003f8c',
+  '#8c0046',
+  '#00704a',
 ];
 
 // Plotly is large, so it is only loaded when the first plot is drawn.
@@ -44,14 +49,15 @@ function loadPlotly() {
 }
 
 function axisLayout(axis: Axis): Partial<LayoutAxis> {
-  // Plotly wants the range of a logarithmic axis as exponents.
-  const range =
-    axis.range && axis.scale === 'log'
-      ? axis.range.map(Math.log10)
-      : axis.range;
+  // Plotly wants the range of a logarithmic axis as exponents. It chooses
+  // the limits which are null.
+  const log = axis.scale === 'log';
+  const range = axis.range?.map((v) => (v !== null && log ? Math.log10(v) : v));
+  const [lo, hi] = range ?? [];
   // Logarithmic axes get labels at powers of ten only, unless the range is
   // known to be short, where there are also labels at 2 and 5 times those:
-  const decades = range ? (range[1] ?? 0) - (range[0] ?? 0) : 2;
+  const decades =
+    typeof lo === 'number' && typeof hi === 'number' ? hi - lo : 2;
   return {
     title: { text: axis.label },
     type: axis.scale,
@@ -93,7 +99,16 @@ export async function drawPlot(el: HTMLElement, spec: PlotSpec): Promise<void> {
     xaxis: axisLayout(spec.x),
     yaxis: axisLayout(spec.y),
     margin: { t: 50, r: 20 },
-    legend: { x: 1, xanchor: 'right', y: 1, bgcolor: 'rgba(255,255,255,0.7)' },
+    ...(spec.legend === 'beside'
+      ? {}
+      : {
+          legend: {
+            x: 1,
+            xanchor: 'right',
+            y: 1,
+            bgcolor: 'rgba(255,255,255,0.7)',
+          },
+        }),
   };
   const config = { responsive: true, displaylogo: false };
   await (await loadPlotly()).react(el, traces, layout, config);

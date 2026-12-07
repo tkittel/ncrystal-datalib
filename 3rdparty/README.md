@@ -9,7 +9,8 @@ here. Each folder has a `README.md` stating where its data comes from, and
 the licence and attribution which apply to it:
 
 - [`exfor/`](exfor/README.md): measured cross sections from the EXFOR
-  library (CC BY 4.0).
-
-The files are written by `devel/bin/ncdatalibtool` and must not be edited
-by hand.
+  library (CC BY 4.0). Written by `devel/bin/ncdatalibtool`, not to be
+  edited by hand.
+- [`literature/`](literature/README.md): measured cross sections from
+  publications, for data which is not in EXFOR. Each file states its own
+  origin and licence.

@@ -1,0 +1,96 @@
+################################################################################
+##                                                                            ##
+##  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   ##
+##                                                                            ##
+##  Copyright 2015-2026 NCrystal developers                                   ##
+##                                                                            ##
+##  Licensed under the Apache License, Version 2.0 (the "License");           ##
+##  you may not use this file except in compliance with the License.          ##
+##  You may obtain a copy of the License at                                   ##
+##                                                                            ##
+##      http://www.apache.org/licenses/LICENSE-2.0                            ##
+##                                                                            ##
+##  Unless required by applicable law or agreed to in writing, software       ##
+##  distributed under the License is distributed on an "AS IS" BASIS,         ##
+##  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  ##
+##  See the License for the specific language governing permissions and       ##
+##  limitations under the License.                                            ##
+##                                                                            ##
+################################################################################
+
+import json
+
+import pytest
+from ncdatalib import literature
+from ncdatalib.errors import DataError
+
+good = {
+    'id' : 'author2000_al',
+    'reference' : { 'authors' : [ 'A.Author', 'B.Author' ],
+                    'title' : 'A title',
+                    'publication' : 'A Journal 1 (2000) 2-3',
+                    'year' : 2000,
+                    'doi' : '10.1234/5678' },
+    'origin' : 'Values from table 1.',
+    'licence' : 'CC BY 4.0.',
+    'series' : [ { 'temperature_K' : 77.0,
+                   'energy_eV' : [ 0.001, 0.002 ],
+                   'xs_barn' : [ 3.0, 2.0 ],
+                   'xs_err_barn' : [ 0.1, 0.2 ] },
+                 { 'energy_eV' : [ 0.001 ], 'xs_barn' : [ 4 ] } ],
+}
+
+@pytest.fixture
+def datadir( tmp_path, monkeypatch ):
+    monkeypatch.setattr( literature, 'literature_dir', tmp_path )
+    return tmp_path
+
+def write( datadir, data ):
+    ( datadir / 'author2000_al.json' ).write_text( json.dumps( data ) )
+
+def test_load( datadir ):
+    write( datadir, good )
+    assert literature.cached_ids() == [ 'author2000_al' ]
+    record = literature.load( 'author2000_al' )
+    cold, unknown = literature.series( record )
+    assert cold.temperature == 77.0
+    assert cold.ekin == [ 0.001, 0.002 ]
+    assert cold.xs_err == [ 0.1, 0.2 ]
+    assert unknown.temperature is None
+    assert unknown.xs_err is None
+    info = literature.describe( record )
+    assert info['year'] == '2000'
+    assert info['url'] == 'https://doi.org/10.1234/5678'
+    assert info['origin'] == 'Values from table 1. CC BY 4.0.'
+    with pytest.raises( DataError, match = 'No literature data' ):
+        literature.load( 'author2001_al' )
+
+def changed( **kwargs ):
+    return good | kwargs
+
+def reference( **kwargs ):
+    return changed( reference = good['reference'] | kwargs )
+
+def series( **kwargs ):
+    return changed( series = [ good['series'][0] | kwargs ] )
+
+@pytest.mark.parametrize( 'data,msg', [
+    ( changed( id = 'other' ), 'name of the file' ),
+    ( changed( origin = '' ), '"origin"' ),
+    ( changed( licence = None ), '"licence"' ),
+    ( changed( comment = 'x' ), 'unknown keys in file' ),
+    ( changed( series = [] ), '"series"' ),
+    ( reference( authors = 'A.Author' ), '"authors"' ),
+    ( reference( year = '2000' ), '"year"' ),
+    ( reference( doi = None ), '"doi" or "url"' ),
+    ( reference( pages = '2-3' ), 'unknown keys in reference' ),
+    ( series( xs_barn = [ 3.0 ] ), '"xs_barn"' ),
+    ( series( xs_err_barn = [ 0.1 ] ), '"xs_err_barn"' ),
+    ( series( energy_eV = [ 0.001, 'x' ] ), '"energy_eV"' ),
+    ( series( temperature_K = '77' ), '"temperature_K"' ),
+    ( series( unit = 'b' ), 'unknown keys in series' ),
+] )
+def test_invalid( datadir, data, msg ):
+    write( datadir, data )
+    with pytest.raises( DataError, match = f'author2000_al.json.*{msg}' ):
+        literature.load( 'author2000_al' )

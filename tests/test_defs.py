@@ -27,12 +27,16 @@ good = """
 kind = "total_xs"
 cfg = ["", "temp=77K", "Al_sg225.ncmat;bragg=0"]
 comment = "A comment."
-xrange = [1e-4, 1]
+xmin = 1e-4
+ymax = 50
 
 [[plot.data]]
 exfor = "11782004"
 divide_by = 3
 note = "A note."
+
+[[plot.data]]
+literature = "author2000_al"
 """
 
 def load( tmp_path, text ):
@@ -46,17 +50,26 @@ def test_load( tmp_path ):
     plot, = m.plots
     assert [ m.cfgstr( c ) for c in plot.cfg ] == [
         'Al_sg225.ncmat', 'Al_sg225.ncmat;temp=77K', 'Al_sg225.ncmat;bragg=0' ]
-    assert plot.xrange == ( 1e-4, 1.0 )
-    assert plot.yrange is None
-    assert plot.data == [ defs.DataRef( '11782004', 3.0, 'A note.' ) ]
-    assert defs.exfor_ids( [ m ] ) == [ '11782004' ]
+    assert ( plot.xmin, plot.xmax ) == ( 1e-4, None )
+    assert ( plot.ymin, plot.ymax ) == ( None, 50.0 )
+    assert plot.data == [
+        defs.DataRef( 'exfor', '11782004', 3.0, 'A note.' ),
+        defs.DataRef( 'literature', 'author2000_al' ) ]
+    assert defs.data_ids( [ m ], 'exfor' ) == [ '11782004' ]
+    assert defs.data_ids( [ m ], 'literature' ) == [ 'author2000_al' ]
 
 @pytest.mark.parametrize( 'old,new,msg', [
     ( 'kind = "total_xs"', 'kind = "nosuchkind"', 'unknown kind' ),
     ( 'kind = "total_xs"', '', 'missing "kind"' ),
     ( 'comment =', 'coment =', 'unknown keys in plot' ),
     ( 'note =', 'nte =', 'unknown keys in data' ),
-    ( '[1e-4, 1]', '[1, 1e-4]', 'increasing' ),
+    ( 'xmin = 1e-4', 'xmin = 1e-4\nxmax = 1e-5', 'less than' ),
+    ( 'ymax = 50', 'ymax = 0', 'positive' ),
+    ( 'ymax = 50', 'yrange = [1, 50]', 'unknown keys in plot' ),
+    ( 'literature = "author2000_al"', 'exfor = "11782005"\nliterature = "a"',
+      'exactly one' ),
+    ( 'literature = "author2000_al"', 'note = "no source"', 'exactly one' ),
+    ( '"author2000_al"', '"Author 2000"', 'Invalid ID' ),
     ( '"11782004"', '"1178200"', 'Invalid EXFOR subentry' ),
     ( 'divide_by = 3', 'divide_by = 0', 'positive' ),
     ( '"temp=77K"', '""', 'repeated' ),

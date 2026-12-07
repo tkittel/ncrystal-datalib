@@ -33,11 +33,12 @@ _energy_units = { 'EV' : 1.0, 'KEV' : 1e3, 'MEV' : 1e6, 'MILLI-EV' : 1e-3 }
 _xs_units = { 'B' : 1.0, 'MB' : 1e-3 }
 _temp_offsets = { 'K' : 0.0, 'DEG-K' : 0.0, 'DEG-C' : 273.15 }
 
-# Columns which are not used (errors and resolutions of the energy, and
-# other information). Other unknown columns are errors, so that nothing
-# is ignored by accident:
+# Columns which are not used (errors and resolutions of the energy, the
+# thickness of the sample, and other information). Other unknown columns are
+# errors, so that nothing is ignored by accident:
 _unused_columns = { 'EN-ERR', 'EN-RSL', 'EN-ERR-DIG', 'ERR-DIG', 'EN-NRM',
-                    'MONIT', 'TEMP-ERR', 'MISC', 'MISC1', 'MISC2' }
+                    'MONIT', 'TEMP-ERR', 'THICKNESS', 'MISC', 'MISC1',
+                    'MISC2' }
 
 # Columns with the uncertainty of the cross section, in order of preference
 # (the total uncertainty where given, otherwise the statistical one):
@@ -74,6 +75,12 @@ def _energies( cols ):
     for name in ( 'EN', 'EN-MEAN' ):
         if name in cols:
             return _convert( name, *cols[name], _energy_units )
+    if 'EN-MIN' in cols and 'EN-MAX' in cols:
+        # Averages over energy intervals are shown at the middle of these:
+        lo, hi = ( _convert( name, *cols[name], _energy_units )
+                   for name in ( 'EN-MIN', 'EN-MAX' ) )
+        return [ ( None if None in ( a, b ) else 0.5 * ( a + b ) )
+                 for a, b in zip( lo, hi, strict = True ) ]
     if 'WVE-LN' in cols:
         unit, values = cols['WVE-LN']
         if unit != 'ANGSTROM':
@@ -124,14 +131,20 @@ def exfor_series( record ):
         cols = _columns( record['data'] )
         common = _columns( record['entry_common'] )
         common.update( _columns( record['common'] ) )
-        used = { 'EN', 'EN-MEAN', 'WVE-LN', 'DATA', 'TEMP', *_err_columns }
+        used = { 'EN', 'EN-MEAN', 'EN-MIN', 'EN-MAX', 'WVE-LN', 'DATA',
+                 'TEMP', *_err_columns }
         unknown = set( cols ) - used - _unused_columns
         if unknown:
             raise DataError( f'unsupported columns: {sorted(unknown)}' )
         if 'DATA' not in cols:
             raise DataError( 'no DATA column' )
-        ekin = _energies( cols )
         xs = _convert( 'DATA', *cols['DATA'], _xs_units )
+        # The energy can be common to all points (e.g. for measurements
+        # with samples of different thickness):
+        energy_cols = { k : ( ( u, v * len( xs ) ) if len( v ) == 1
+                              else ( u, v ) )
+                        for k, ( u, v ) in common.items() } | cols
+        ekin = _energies( energy_cols )
         err = _errors( cols, common, xs )
         temp = _temperatures( cols, common, len( xs ) )
     except DataError as e:

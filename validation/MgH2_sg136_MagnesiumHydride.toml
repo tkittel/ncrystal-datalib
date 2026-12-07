@@ -1,0 +1,9 @@
+# Validation of MgH2_sg136_MagnesiumHydride.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = ["temp=20K", "temp=293K"]
+
+[[plot.data]]
+literature = "granada2021_mgh2"
+divide_by = 3

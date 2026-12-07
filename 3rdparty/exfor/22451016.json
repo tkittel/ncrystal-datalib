@@ -1,0 +1,96 @@
+{
+ "subentry": "22451016",
+ "entry_last_updated": "2006-07-20",
+ "entry_number_of_revisions": "3",
+ "bib_record": {
+  "title": " Interaction of Slow Neutrons with Cobalt and Tin",
+  "authors": [
+   {
+    "name": "K.Knopf"
+   },
+   {
+    "name": "W.Waschkowski"
+   },
+   {
+    "name": "A.Aleksejevs"
+   },
+   {
+    "name": "S.Barkanova"
+   },
+   {
+    "name": "J.Tambergs"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,ZN/A,52,270,1997)",
+    "free_txt": ["   Main Reference"],
+    "publication_year": "1997",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(J,ZN/A,26,391,1971)",
+    "free_txt": ["   Experimental Details"],
+    "publication_year": "1971",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(J,ZP/A,338,233,1991)",
+    "free_txt": ["  Analysis Details"],
+    "publication_year": "1991",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(S,JUEL-3410,49,199708)",
+    "free_txt": ["   Same as", "   INDC(GER)-043,p.49,1997      Abstract of Paper"],
+    "publication_year": "1997",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(50-SN-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "50-SN-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(50-SN-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": {
+  "heads": ["EN"],
+  "units": ["MILLI-EV"],
+  "data": [
+   [0.553]
+  ]
+ },
+ "data": {
+  "heads": ["THICKNESS", "DATA", "DATA-ERR"],
+  "units": ["CM", "B", "B"],
+  "data": [
+   [3.5358, 3.839, 4.7859],
+   [4.15, 4.19, 4.11],
+   [0.04, 0.03, 0.05]
+  ]
+ }
+}

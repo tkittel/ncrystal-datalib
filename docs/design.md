@@ -46,6 +46,12 @@ Short record of what has been decided, and why. Details live in the code.
   does not know is an error, rather than being shown wrongly.
 - The tooling is plain Python using only the standard library, so it runs
   anywhere without installation.
+- Each source of data is a Python module with the same few functions
+  (IDs, loading, conversion to series, description of the origin), so
+  further sources can be added without changes elsewhere.
+- Measurements which are not in a data library are kept in hand-edited
+  files in `3rdparty/literature/`, each stating its publication, how the
+  values were obtained, and their licence.
 - The Apache 2.0 licence of this repository does not cover `3rdparty/`.
   Each folder there has a README with its own terms and attribution.
 - Start with the per-material comparisons with measured cross sections.

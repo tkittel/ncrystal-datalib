@@ -23,6 +23,7 @@ import json
 import pytest
 from ncdatalib import exfor
 from ncdatalib.errors import DataError
+from ncdatalib.jsonfmt import format_json
 
 entry = {
     'entry' : '12345',
@@ -30,7 +31,9 @@ entry = {
     'number_of_revisions' : 3,
     'histories' : [ 'not kept' ],
     'bib_record' : { 'title' : 'A title', 'authors' : [ { 'name' : 'A.B' } ],
-                     'references' : [], 'facilities' : 'not kept' },
+                     'references' : [ { 'x4_code' : '(J,PR,1,2,1960)',
+                                        'publication_year' : '1960' } ],
+                     'facilities' : 'not kept' },
     'reactions' : { '002' : { '0' : { 'x4_code' : '(N,TOT)' } },
                     '003' : { '0' : { 'x4_code' : '(N,EL)' } } },
     'data_tables' : {
@@ -48,9 +51,9 @@ def test_extract():
     rec = exfor.extract( entry, '12345002' )
     assert rec['subentry'] == '12345002'
     assert rec['entry_last_updated'] == '2020-01-02'
-    assert rec['bib_record'] == { 'title' : 'A title',
-                                  'authors' : [ { 'name' : 'A.B' } ],
-                                  'references' : [] }
+    assert rec['bib_record'] == { k : entry['bib_record'][k]
+                                  for k in ( 'title', 'authors',
+                                             'references' ) }
     assert rec['reactions'] == entry['reactions']['002']
     assert rec['entry_common'] == entry['data_tables']['001']['common']
     assert rec['data'] == entry['data_tables']['002']['data']
@@ -61,7 +64,7 @@ def test_extract():
 def test_format():
     # The cache format is JSON, with each column of a table on one line:
     rec = exfor.extract( entry, '12345002' )
-    text = exfor._format( rec )
+    text = format_json( rec )
     assert json.loads( text ) == rec
     assert '  "data": [\n   [1.0, 2.0],\n   [3.0, null]\n  ]' in text
 
@@ -71,3 +74,12 @@ def test_ids():
         with pytest.raises( DataError ):
             exfor.check_id( bad )
     assert exfor.browse_url( '12345002' ).endswith( '/json/123/12345.json' )
+
+def test_describe():
+    info = exfor.describe( exfor.extract( entry, '12345002' ) )
+    assert info['library'] == 'EXFOR'
+    assert info['id'] == '12345002'
+    assert info['authors'] == [ 'A.B' ]
+    assert info['year'] == '1960'
+    assert info['reference'] == 'J,PR,1,2,1960'
+    assert info['updated'] == '2020-01-02'

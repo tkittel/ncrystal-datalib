@@ -76,10 +76,27 @@ def test_temperatures():
                                                 [ [ 77.0 ] ] ) ) )
     assert s.temperature == 77.0
 
+def test_energy_forms():
+    # One energy for all points, measured with samples of different
+    # thickness:
+    s, = exfor_series( record( [ 'THICKNESS', 'DATA' ], [ 'CM', 'B' ],
+                               [ [ 1.0, 2.0 ], [ 5.0, 6.0 ] ],
+                               common = ( [ 'EN' ], [ 'MILLI-EV' ],
+                                          [ [ 2.0 ] ] ) ) )
+    assert s.ekin == [ 0.002, 0.002 ]
+    assert s.xs == [ 5.0, 6.0 ]
+    # Averages over energy intervals:
+    s, = exfor_series( record( [ 'EN-MIN', 'EN-MAX', 'DATA' ],
+                               [ 'EV', 'EV', 'B' ],
+                               [ [ 1.0, 2.0 ], [ 2.0, 4.0 ], [ 5.0, 6.0 ] ] ) )
+    assert s.ekin == [ 1.5, 3.0 ]
+
 @pytest.mark.parametrize( 'kwargs,msg', [
-    ( { 'heads' : [ 'EN', 'DATA', 'THICKNESS' ],
-        'units' : [ 'EV', 'B', 'CM' ],
+    ( { 'heads' : [ 'EN', 'DATA', 'POL-BM' ],
+        'units' : [ 'EV', 'B', 'NO-DIM' ],
         'data' : [ [ 1.0 ], [ 2.0 ], [ 3.0 ] ] }, 'unsupported columns' ),
+    ( { 'heads' : [ 'DATA' ], 'units' : [ 'B' ],
+        'data' : [ [ 2.0 ] ] }, 'no column with neutron energy' ),
     ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B/SR' ],
         'data' : [ [ 1.0 ], [ 2.0 ] ] }, 'unsupported unit' ),
     ( { 'heads' : [ 'ANG', 'DATA' ], 'units' : [ 'ADEG', 'B' ],

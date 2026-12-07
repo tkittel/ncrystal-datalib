@@ -31,9 +31,13 @@ export interface DataSource {
   year: string | null;
   reference: string;
   doi: string | null;
-  // When the entry in the library was last changed.
-  updated: string;
+  // When the entry in the library was last changed (null if not from a
+  // library).
+  updated: string | null;
   url: string;
+  // How the values were obtained and their licence, for data which is not
+  // from a library (otherwise empty).
+  origin: string;
 }
 
 // Measured total cross sections (barn per atom) at neutron energies (eV),
@@ -55,14 +59,16 @@ export interface Dataset {
 }
 
 // Comparison of NCrystal cross sections for some cfg-strings with
-// measurements. The ranges are those to show at first (energy in eV, cross
-// section in barn).
+// measurements. The limits are those of the axes at first (energy in eV,
+// cross section in barn), where given.
 export interface ValidationPlot {
   kind: 'total_xs';
   cfgs: string[];
   comment: string;
-  xrange: [number, number] | null;
-  yrange: [number, number] | null;
+  xmin: number | null;
+  xmax: number | null;
+  ymin: number | null;
+  ymax: number | null;
   datasets: Dataset[];
 }
 

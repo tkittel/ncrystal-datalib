@@ -3,7 +3,8 @@
 [[plot]]
 kind = "total_xs"
 cfg = [""]
-xrange = [0.0001, 200]
+xmin = 0.0001
+xmax = 200
 
 [[plot.data]]
 exfor = "21992009"

@@ -1,0 +1,19 @@
+# Validation of Polyethylene_CH2.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+xmax = 1000
+ymax = 110
+
+[[plot.data]]
+exfor = "30748002"
+divide_by = 3
+
+[[plot.data]]
+exfor = "23539002"
+divide_by = 3
+
+[[plot.data]]
+exfor = "23539003"
+divide_by = 3

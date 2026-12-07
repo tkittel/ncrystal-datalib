@@ -36,10 +36,9 @@ export interface CfgCurve {
 
 // Neutron energies (eV) at which to calculate the cross sections of a plot.
 export function validationGrid(plot: ValidationPlot): Float64Array {
-  const [lo, hi] = plot.xrange ?? defaultRange;
   return xsEnergyGrid(
-    Math.min(lo, defaultRange[0]),
-    Math.max(hi, defaultRange[1]),
+    Math.min(plot.xmin ?? defaultRange[0], defaultRange[0]),
+    Math.max(plot.xmax ?? defaultRange[1], defaultRange[1]),
   );
 }
 
@@ -89,13 +88,14 @@ export function validationPlotSpec(
     x: {
       label: 'Neutron energy (eV)',
       scale: 'log',
-      range: plot.xrange ?? defaultRange,
+      range: [plot.xmin ?? defaultRange[0], plot.xmax ?? defaultRange[1]],
     },
     y: {
       label: 'Total cross section (barn per atom)',
       scale: 'log',
-      ...(plot.yrange ? { range: plot.yrange } : {}),
+      range: [plot.ymin, plot.ymax],
     },
     curves: [...lines, ...points],
+    legend: 'beside',
   };
 }

@@ -3,8 +3,10 @@
 [[plot]]
 kind = "total_xs"
 cfg = ["", "temp=77K"]
-xrange = [1e-05, 10]
-yrange = [6, 300]
+xmin = 1e-05
+xmax = 10
+ymin = 6
+ymax = 300
 
 [[plot.data]]
 exfor = "20965004"

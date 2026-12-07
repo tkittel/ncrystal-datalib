@@ -3,6 +3,7 @@
 [[plot]]
 kind = "total_xs"
 cfg = [""]
+ymin = 0.1
 
 [[plot.data]]
 exfor = "13761003"
