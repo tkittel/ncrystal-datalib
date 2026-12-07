@@ -1,0 +1,51 @@
+# Design decisions
+
+Short record of what has been decided, and why. Details live in the code.
+
+## NCrystal in the browser
+
+- NCrystal is compiled to plain WebAssembly with Emscripten, and called from
+  TypeScript through its C API, mainly the JSON queries. No Python in the
+  browser: the module is small (about 1.5 MB compressed, standard data
+  library included) and starts in milliseconds.
+- A custom build also allows extra code to be compiled in, such as curated
+  plugins or helper functions.
+- The build has no threads, so NCrystal runs in Web Workers, keeping the page
+  responsive.
+- The JSON queries can change between NCrystal versions. The website
+  therefore builds against one pinned NCrystal commit, and the NCrystal
+  repository and commit are parameters of the build (see
+  [ncrystal_wishlist.md](ncrystal_wishlist.md)).
+
+## Website code
+
+- TypeScript, in three layers which only depend downwards:
+  1. *Engine*: the worker and a typed API to NCrystal. No user interface.
+  2. *Model*: what to show, as plain data (e.g. a plot is a list of curves
+     and points with axis settings). No user interface library, no plot
+     library.
+  3. *View*: GUI components, and one adapter turning a plot description
+     into calls to the plot library.
+- The GUI framework and the plot library are thus only used in the view
+  layer, and can be replaced without touching the rest.
+
+## Validation data
+
+- Per-material validation plots are defined in hand-edited TOML files
+  (which data sets, which cfg-strings, plot settings). The NCrystal curves
+  are computed live in the browser.
+- External data (EXFOR, COD, ...) is cached in `3rdparty/<source>/`, written
+  by a fetch script. A scheduled CI job checks that the cache is still in
+  sync with upstream, so upstream changes are noticed.
+- The Apache 2.0 licence of this repository does not cover `3rdparty/`.
+  Each folder there has a README with its own terms and attribution.
+- Start with the per-material comparisons with measured cross sections.
+  More kinds of validation plots are to follow, so nothing may assume there
+  is only one kind.
+
+## Deployment and tests
+
+- A GitHub Actions workflow builds the site from `main` and publishes it
+  on GitHub Pages. Nothing generated is committed.
+- Tests: unit tests next to the TypeScript sources, browser tests of the
+  built site in `web/e2e/`, and tests of the Python tooling in `tests/`.

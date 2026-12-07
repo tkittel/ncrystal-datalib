@@ -1,0 +1,44 @@
+# Wishes for the NCrystal repository
+
+Changes in NCrystal which would help this repository. Each is meant to be
+picked up on the NCrystal side, as a small feature branch there. Remove an
+item once it is in an NCrystal release.
+
+## MiniMC needs more stack than the Emscripten default
+
+A plain Emscripten build of `ncrystal_core` (static library, `-O3`,
+`-fwasm-exceptions`, linked into a module without `-sSTACK_SIZE`) crashes with
+"memory access out of bounds" in the query `["mmc","run","Al_sg225.ncmat","",""]`.
+Emscripten's default stack is 64 KB. With `-sSTACK_SIZE=128KB` the query
+works. Creating materials, cross sections, dumps and the `browsedb` queries
+all work with the default.
+
+Suggested: find what uses that much stack in the MiniMC code and move it to
+the heap, so NCrystal also works in other small-stack settings (e.g. threads
+with small default stacks). Otherwise, document the required stack size.
+
+## Distribute plain WebAssembly builds via npm
+
+The Pyodide wheels cover Python-in-the-browser, but not clients calling the C
+API directly from JavaScript, such as the website here. The standard channel
+for those is an npm package with the `.wasm` file and its JavaScript loader.
+Until NCrystal publishes one, this repository builds NCrystal with Emscripten
+itself, from a pinned NCrystal commit.
+
+Open questions for such a package: which C functions to export, whether the
+standard data library is embedded, and how optional plugins are handled.
+
+## Usage from JavaScript without custom C code
+
+Handles like `ncrystal_scatter_t` are structs passed by value, which is
+awkward to call from JavaScript, so a client needs a small C shim today.
+JSON queries are plain string-in, string-out. If stateful JSON queries (with
+handle IDs) covered creating a process and evaluating its cross sections at
+many energies (with results as arrays, like `ncrystal_fill_jsonarray`), a
+JavaScript client would need no C code of its own.
+
+## Testing this website from NCrystal's CI
+
+The build here takes the NCrystal repository and commit as parameters, so
+that NCrystal's CI can build and test the website against a given NCrystal
+branch, and a new NCrystal release is known to work with it.
