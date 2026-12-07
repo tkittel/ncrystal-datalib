@@ -56,6 +56,6 @@ test('materials and cfg-strings are valid', () => {
     expect(data.material).toBe(material);
     for (const plot of data.plots)
       for (const cfg of plot.cfgs)
-        expect(() => core.dump(cfg), cfg).not.toThrow();
+        expect(() => core.dump(cfg, 0), cfg).not.toThrow();
   }
 });

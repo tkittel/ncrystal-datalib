@@ -298,18 +298,32 @@ export type Sprite = { depth: number } & (
   | { type: 'label'; text: string; x: number; y: number }
 );
 
+// How a scene is looked at.
+export interface SceneView {
+  // Enlargement (1 if absent): without it, the scene fits on the screen
+  // however it is turned.
+  zoom?: number;
+  // Without perspective, what is farther away does not look smaller, and
+  // parallel lines stay parallel.
+  orthographic?: boolean;
+  // Kinds of atoms (indices) which are not shown.
+  hidden?: ReadonlySet<number>;
+}
+
 // The scene as seen on a screen of the given size, in the order to draw it:
 // from the farthest to the nearest, so that what is in front covers what is
 // behind, and then the names of the axes. Lines are cut into pieces for
-// this. Without zoom (1), the scene fits on the screen however it is turned.
+// this.
 export function projectScene(
   scene: CellScene,
   rotation: Rotation,
   width: number,
   height: number,
-  zoom = 1,
+  view: SceneView = {},
 ): Sprite[] {
-  // Seen from a distance, with a little perspective:
+  const { zoom = 1, orthographic = false, hidden } = view;
+  // Seen from a distance, with a little perspective. The size at the
+  // centre of the scene is the same without perspective:
   const distance = 5 * scene.size;
   const nearest = distance / (distance - scene.size);
   const fit = (0.5 * Math.min(width, height)) / (1.2 * nearest * scene.size);
@@ -321,17 +335,18 @@ export function projectScene(
   ];
   const see = (p: Vec3) => {
     const [px, py, depth] = turned(p);
-    const f = (scale * distance) / (distance - depth);
+    const f = orthographic ? scale : (scale * distance) / (distance - depth);
     return { x: width / 2 + f * px, y: height / 2 - f * py, f, depth };
   };
 
-  const sprites: Sprite[] = scene.atoms.map(({ kind, position, cuts }) => {
+  const shown = scene.atoms.filter((a) => !hidden?.has(a.kind));
+  const sprites: Sprite[] = shown.map(({ kind, position, cuts }) => {
     const { x, y, f, depth } = see(position);
     const r = f * (scene.kinds[kind]?.radius ?? 0);
     if (!cuts.length) return { type: 'atom', kind, x, y, r, cuts, depth };
     // With perspective, the line of sight differs from atom to atom:
     const [px, py, pz] = turned(position);
-    const toViewer: Vec3 = [-px, -py, distance - pz];
+    const toViewer: Vec3 = orthographic ? [0, 0, 1] : [-px, -py, distance - pz];
     const ez = mul(toViewer, 1 / norm(toViewer));
     const ex0 = sub([1, 0, 0], mul(ez, ez[0]));
     const ex = mul(ex0, 1 / norm(ex0));

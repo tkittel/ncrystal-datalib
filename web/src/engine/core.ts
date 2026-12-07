@@ -26,6 +26,7 @@ import type {
   BuildInfo,
   CfgParamGroup,
   CrossSections,
+  DumpVerbosity,
   Dynamics,
   EngineCalls,
   Histogram,
@@ -244,9 +245,9 @@ export class Core implements EngineCalls {
     });
   }
 
-  dump(cfgstr: string): string {
+  dump(cfgstr: string, verbosity: DumpVerbosity): string {
     return this.#withString(cfgstr, (cfgptr) =>
-      this.#takeString(this.#mod._ncweb_dump(cfgptr)),
+      this.#takeString(this.#mod._ncweb_dump(cfgptr, verbosity)),
     );
   }
 

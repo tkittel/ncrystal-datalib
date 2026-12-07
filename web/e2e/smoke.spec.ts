@@ -94,6 +94,14 @@ test('browse materials, plot cross sections, report errors', async ({
   await cell.focus();
   await cell.press('ArrowRight');
   await expect(cell).toHaveAttribute('data-drawn', '2');
+  // Without perspective, and with the atoms hidden and shown again:
+  await page.getByLabel('Orthographic view').check();
+  await expect(cell).toHaveAttribute('data-drawn', '3');
+  await page.getByLabel('Al: 4 in the cell').uncheck();
+  await expect(cell).toHaveAttribute('data-atoms', '0');
+  await page.getByRole('button', { name: 'As at first' }).click();
+  await expect(cell).toHaveAttribute('data-atoms', '14');
+  await expect(page.getByLabel('Orthographic view')).not.toBeChecked();
   const vdos = page.getByTestId('vdos-plot');
   await expect(vdos).toHaveAttribute('data-drawn', '1');
   await page.getByLabel(/As regularised by NCrystal/).check();
@@ -104,6 +112,10 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(dump).toBeHidden();
   await page.getByText('Full description by NCrystal').click();
   await expect(dump).toContainText('283.15');
+  await expect(dump).toContainText('left out for brevity');
+  await page.getByLabel('Detail').selectOption('Everything');
+  await expect(dump).toHaveAttribute('data-verbosity', '2');
+  await expect(dump).not.toContainText('left out for brevity');
   await expect(plot).toHaveCount(0);
   await tab('Cross sections').click();
   await expect(page).toHaveURL(/temp%3D10C$/);

@@ -84,13 +84,15 @@ EMSCRIPTEN_KEEPALIVE char* ncweb_query( const char* query )
   return ncweb_check() ? res : NULL;
 }
 
-EMSCRIPTEN_KEEPALIVE char* ncweb_dump( const char* cfgstr )
+EMSCRIPTEN_KEEPALIVE char* ncweb_dump( const char* cfgstr, int verbosity )
 {
-  // Text describing the material, like the output of "nctool --dump".
+  // Text describing the material, like the output of "nctool --dump". With
+  // verbosity 0 long lists are shortened, with 1 less so, and with 2 they
+  // are given in full.
   ncrystal_info_t info = ncrystal_create_info( cfgstr );
   if ( !ncweb_check() )
     return NULL;
-  char* res = ncrystal_dump_tostr( info, 0 );
+  char* res = ncrystal_dump_tostr( info, verbosity );
   int ok = ncweb_check();
   ncrystal_unref( &info );
   return ok ? res : NULL;

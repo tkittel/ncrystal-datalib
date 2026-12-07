@@ -18,13 +18,14 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   type CellScene,
   initialRotation,
   kindHue,
   projectScene,
   type Rotation,
+  type SceneView,
   Seen,
   seeCutSphere,
   turn,
@@ -37,6 +38,8 @@ const perPixel = 0.01;
 const perKey = 0.1;
 // Factor of one step larger or smaller.
 const zoomStep = 1.25;
+// No kinds of atoms hidden.
+const noLabels: ReadonlySet<string> = new Set();
 
 // Red, green and blue (0-255) of the colour for a kind of atom.
 function kindRgb(kind: number): [number, number, number] {
@@ -169,7 +172,7 @@ function draw(
   canvas: HTMLCanvasElement,
   scene: CellScene,
   rotation: Rotation,
-  zoom: number,
+  view: SceneView,
   width: number,
   height: number,
   theme: Theme,
@@ -188,7 +191,7 @@ function draw(
   ctx.font = 'italic 600 15px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const s of projectScene(scene, rotation, width, height, zoom)) {
+  for (const s of projectScene(scene, rotation, width, height, view)) {
     if (s.type === 'line') {
       ctx.strokeStyle = s.axis ? ink.axis : ink.edge;
       ctx.lineWidth = s.axis ? 2 : 1;
@@ -207,14 +210,32 @@ function draw(
 }
 
 // The unit cell with its atoms, which can be turned by dragging or with
-// the arrow keys, and enlarged. The data-drawn attribute counts the drawings done, so
-// that tests can see when it is ready.
+// the arrow keys, and enlarged. It can be seen with or without perspective,
+// and each kind of atom can be hidden. The data-drawn attribute counts the
+// drawings done, so that tests can see when it is ready, and data-atoms the
+// atoms drawn.
 export function UnitCellView({ scene }: { scene: CellScene }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const ndrawn = useRef(0);
   const dragged = useRef<{ x: number; y: number } | null>(null);
   const [rotation, setRotation] = useState(initialRotation);
   const [zoom, setZoom] = useState(1);
+  const [orthographic, setOrthographic] = useState(false);
+  // The kinds of atoms not shown, by their names. This is forgotten when a
+  // scene with other kinds of atoms comes:
+  const kinds = scene.kinds.map((k) => k.label).join(' ');
+  const [hiding, setHiding] = useState({ kinds, labels: noLabels });
+  const labels = hiding.kinds === kinds ? hiding.labels : noLabels;
+  const hidden = useMemo(
+    () =>
+      new Set(scene.kinds.flatMap((k, i) => (labels.has(k.label) ? i : []))),
+    [scene, labels],
+  );
+  const toggle = (label: string) => {
+    const next = new Set(labels);
+    if (!next.delete(label)) next.add(label);
+    setHiding({ kinds, labels: next });
+  };
   const { theme } = useTheme();
   const [size, setSize] = useState({ width: 0, height: 0 });
 
@@ -231,9 +252,10 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas || !size.width || !size.height) return;
-    draw(canvas, scene, rotation, zoom, size.width, size.height, theme);
+    const view = { zoom, orthographic, hidden };
+    draw(canvas, scene, rotation, view, size.width, size.height, theme);
     canvas.dataset.drawn = String(++ndrawn.current);
-  }, [scene, rotation, zoom, size, theme]);
+  }, [scene, rotation, zoom, orthographic, hidden, size, theme]);
 
   const turnBy = (right: number, down: number) =>
     setRotation((r) => turn(r, right, down));
@@ -249,7 +271,7 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
       <canvas
         ref={ref}
         data-testid="unitcell"
-        data-atoms={scene.atoms.length}
+        data-atoms={scene.atoms.filter((a) => !hidden.has(a.kind)).length}
         tabIndex={0}
         role="img"
         aria-label="The unit cell with its atoms"
@@ -283,14 +305,29 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
         <ul data-testid="unitcell-legend">
           {scene.kinds.map((k, i) => (
             <li key={k.label}>
-              <span
-                class="swatch"
-                style={{ background: `hsl(${kindHue(i)} 60% 52%)` }}
-              />
-              {k.label}: {k.count} in the cell
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!labels.has(k.label)}
+                  onChange={() => toggle(k.label)}
+                />
+                <span
+                  class="swatch"
+                  style={{ background: `hsl(${kindHue(i)} 60% 52%)` }}
+                />
+                {k.label}: {k.count} in the cell
+              </label>
             </li>
           ))}
         </ul>
+        <label class="projection">
+          <input
+            type="checkbox"
+            checked={orthographic}
+            onChange={(ev) => setOrthographic(ev.currentTarget.checked)}
+          />
+          Orthographic view
+        </label>
         <button
           type="button"
           disabled={zoom >= 4}
@@ -310,6 +347,8 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
           onClick={() => {
             setRotation(initialRotation());
             setZoom(1);
+            setOrthographic(false);
+            setHiding({ kinds, labels: noLabels });
           }}
         >
           As at first

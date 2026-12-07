@@ -105,7 +105,7 @@ const cases: [string, string, RegExp][] = [
 
 test.each(cases)('%s', (cfg, expected, described) => {
   expect(cfg).toBe(expected);
-  expect(core.dump(cfg)).toMatch(described);
+  expect(core.dump(cfg, 0)).toMatch(described);
 });
 
 test('invalid specifications', () => {

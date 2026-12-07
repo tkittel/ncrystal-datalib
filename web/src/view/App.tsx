@@ -72,7 +72,6 @@ interface Shown {
   cfg: string;
   xs: CrossSections;
   components: ScatterComponent[];
-  dump: string;
 }
 
 interface Props {
@@ -129,12 +128,11 @@ export function App({ engine, createEngine }: Props) {
     });
     Promise.all([
       engine.crossSections(cfg, ekinGrid, abort.signal),
-      engine.dump(cfg, abort.signal),
       Promise.all(components),
     ])
       .then(
-        ([xs, dump, components]) => ({
-          shown: { cfg, xs, components, dump },
+        ([xs, components]) => ({
+          shown: { cfg, xs, components },
           error: undefined,
         }),
         (e: Error) => ({ shown: undefined, error: e.message }),
@@ -288,7 +286,6 @@ export function App({ engine, createEngine }: Props) {
             engine={engine}
             cfg={shown.cfg}
             entry={materials.find((m) => m.name === libraryName(shown.cfg))}
-            dump={shown.dump}
           />
         )}
       </main>

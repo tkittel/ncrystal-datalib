@@ -39,6 +39,7 @@ import {
 import { latticePlanes } from '../model/unitcell';
 import { CopyButton } from './CopyButton';
 import { DataFiles } from './DataFiles';
+import { Dump } from './Dump';
 import { KernelSection } from './KernelSection';
 import { PlotView } from './PlotView';
 import { UnitCellView } from './UnitCellView';
@@ -51,12 +52,10 @@ interface Props {
   cfg: string;
   // The entry of the data file in the library, if the cfg-string has one.
   entry?: MaterialEntry;
-  // Text describing the material, as printed by NCrystal.
-  dump: string;
 }
 
 // What is known about a material.
-export function InfoSection({ engine, cfg, entry, dump }: Props) {
+export function InfoSection({ engine, cfg, entry }: Props) {
   const [info, setInfo] = useState<MaterialInfo>();
   const [error, setError] = useState<string>();
   const [regularisedVdos, setRegularisedVdos] = useState(false);
@@ -92,13 +91,7 @@ export function InfoSection({ engine, cfg, entry, dump }: Props) {
         </>
       )}
       <DataFiles engine={engine} cfg={cfg} />
-      <details>
-        <summary>Full description by NCrystal</summary>
-        <p class="hint">
-          As printed by the command <code>nctool --dump</code>.
-        </p>
-        <pre data-testid="dump">{dump}</pre>
-      </details>
+      <Dump engine={engine} cfg={cfg} />
     </section>
   );
 }
@@ -189,7 +182,8 @@ function Material({ engine, info, cfg, vdos }: MaterialProps) {
             Drag to turn it. Atoms on the faces, edges and corners of the cell
             are shared with the neighbouring cells, and only their parts inside
             the cell are drawn. The spheres have half the covalent radii of the
-            atoms, or less where they would otherwise come too close.
+            atoms, or less where they would otherwise come too close. Each kind
+            of atom can be hidden, to see the others behind it.
           </p>
           <UnitCellView scene={scene} />
         </>

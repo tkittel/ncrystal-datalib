@@ -75,9 +75,10 @@ Short record of what has been decided, and why. Details live in the code.
   the view shown is calculated.
 - The information view shows the properties of the material as tables and
   plots, since the text printed by NCrystal (`nctool --dump`) is written for
-  those who know NCrystal. That text is still available below them. The
-  comments of the data file are shown as they are: they name the sources of
-  the data.
+  those who know NCrystal. That text is still available below them, with
+  as much detail as is asked for (the verbosity of the dump), and is only
+  fetched when it is opened. The comments of the data file are shown as
+  they are: they name the sources of the data.
 - The properties come from JSON queries which NCrystal does not have yet.
   They are added by a patch in `wasm/patches/`, rather than by C code of
   our own in `ncweb.c`, so that NCrystal can adopt them as they are. Only
@@ -85,7 +86,8 @@ Short record of what has been decided, and why. Details live in the code.
   materials have tens of thousands of them.
 - The unit cell is drawn by code of our own on a plain canvas: spheres and
   lines sorted by depth are all it takes, which is not worth a 3D library.
-  What to draw and where is worked out in the model layer. The
+  What to draw and where is worked out in the model layer, with or without
+  perspective, and without the kinds of atoms which the user hides. The
   positions of all atoms come from existing queries of NCrystal: one
   position per set of symmetry-related ones (`["info","sites",...]`), which
   `["sgsym","positions",...]` expands. Colours only tell the kinds of atoms

@@ -222,6 +222,10 @@ export interface CfgParamGroup {
 }
 
 // The calls, as they are carried out next to the NCrystal module. Errors
+// How much of long lists the description of a material gives: 0 shortens
+// them, 1 less so, and 2 gives all of them.
+export type DumpVerbosity = 0 | 1 | 2;
+
 // from NCrystal (e.g. for a bad cfg-string) are thrown as Error objects.
 export interface EngineCalls {
   buildInfo(): BuildInfo;
@@ -229,7 +233,7 @@ export interface EngineCalls {
   // For non-oriented materials only.
   crossSections(cfgstr: string, ekin: Float64Array): CrossSections;
   // Text describing the material, like the output of "nctool --dump".
-  dump(cfgstr: string): string;
+  dump(cfgstr: string, verbosity: DumpVerbosity): string;
   // Properties of the material.
   materialInfo(cfgstr: string, options: MaterialInfoOptions): MaterialInfo;
   // Makes a text available as a data file of the given name, for use in

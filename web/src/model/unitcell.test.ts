@@ -204,7 +204,7 @@ test('the scene on the screen', () => {
   expect(atoms.at(-1)?.cuts.map((m) => m[2] < 0)).toEqual([true, true, true]);
   expect(atoms[0]?.cuts.map((m) => m[2] > 0)).toEqual([true, true, true]);
   // Zooming is about the centre of the screen:
-  const zoomed = projectScene(scene, initialRotation(), 400, 300, 2);
+  const zoomed = projectScene(scene, initialRotation(), 400, 300, { zoom: 2 });
   const near = atoms.at(-1);
   const big = zoomed.flatMap((s) => (s.type === 'atom' ? s : [])).at(-1);
   if (!near || !big) throw new Error('No atoms');
@@ -218,6 +218,56 @@ test('the scene on the screen', () => {
     };
   expect(label('c').y).toBeLessThan(label('a').y);
   expect(label('b').x).toBeGreaterThan(label('a').x);
+});
+
+test('the scene without perspective, and with kinds of atoms hidden', () => {
+  const scene = cellScene(cubic, [
+    { label: 'Na', radius: 1.2, positions: fcc },
+    { label: 'Cl', radius: 0.8, positions: [[0.5, 0.5, 0.5]] },
+  ]);
+  const atomsOf = (sprites: ReturnType<typeof projectScene>) =>
+    sprites.flatMap((s) => (s.type === 'atom' ? s : []));
+  const rotation = initialRotation();
+  const flat = projectScene(scene, rotation, 400, 300, { orthographic: true });
+  const atoms = atomsOf(flat);
+  expect(atoms).toHaveLength(15);
+  // Atoms of a kind all look the same size, however far away, and the one
+  // at the centre looks the same as with perspective:
+  const radii = (kind: number) =>
+    atoms.filter((a) => a.kind === kind).map((a) => a.r);
+  expect(Math.max(...radii(0))).toBeCloseTo(Math.min(...radii(0)), 10);
+  const centre = (sprites: ReturnType<typeof projectScene>) =>
+    atomsOf(sprites).find((a) => a.kind === 1);
+  const withPerspective = projectScene(scene, rotation, 400, 300);
+  expect(centre(flat)?.r).toBeCloseTo(centre(withPerspective)?.r ?? 0, 10);
+  // Parallel edges stay parallel, as seen in the pieces of their lines:
+  const slopes = new Set(
+    flat.flatMap((s) =>
+      s.type === 'line' && !s.axis
+        ? (Math.atan2(s.y2 - s.y1, s.x2 - s.x1) + Math.PI).toFixed(6)
+        : [],
+    ),
+  );
+  expect(slopes.size).toBeLessThanOrEqual(6);
+  // All cuts are seen along the same line of sight:
+  const cuts = (sprites: ReturnType<typeof projectScene>) =>
+    atomsOf(sprites)
+      .filter((a) => a.cuts.length === 1)
+      .map((a) => Math.abs(a.cuts[0]?.[2] ?? 0).toFixed(6));
+  expect(new Set(cuts(flat)).size).toBe(3);
+  expect(new Set(cuts(withPerspective)).size).toBeGreaterThan(3);
+
+  // Hidden kinds are left out, and nothing else changes:
+  const hidden = new Set([0]);
+  const few = projectScene(scene, rotation, 400, 300, { hidden });
+  expect(atomsOf(few).map((a) => a.kind)).toEqual([1]);
+  expect(few.length).toBe(withPerspective.length - 14);
+  expect(centre(few)).toEqual(centre(withPerspective));
+  const none = projectScene(scene, rotation, 400, 300, {
+    hidden: new Set([0, 1]),
+  });
+  expect(atomsOf(none)).toHaveLength(0);
+  expect(none.filter((s) => s.type === 'label')).toHaveLength(3);
 });
 
 test('what is seen of a cut sphere', () => {

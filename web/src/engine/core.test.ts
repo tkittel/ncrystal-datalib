@@ -82,7 +82,15 @@ test('parts of the scattering cross section', () => {
 });
 
 test('dump', () => {
-  expect(core.dump('Al_sg225.ncmat')).toContain('Data source: Al_sg225.ncmat');
+  const short = core.dump('Al_sg225.ncmat', 0);
+  expect(short).toContain('Data source: Al_sg225.ncmat');
+  // More is told when asked for, until no planes are left out:
+  expect(short).toContain('left out for brevity');
+  const longer = core.dump('Al_sg225.ncmat', 1);
+  const full = core.dump('Al_sg225.ncmat', 2);
+  expect(longer.length).toBeGreaterThan(short.length);
+  expect(full.length).toBeGreaterThan(longer.length);
+  expect(full).not.toContain('left out for brevity');
 });
 
 const options = { maxPlanes: 10, regularisedVdos: false };
@@ -298,9 +306,9 @@ test('errors', () => {
   expect(() => core.crossSections('nosuchfile.ncmat', ekin)).toThrow(
     /nosuchfile\.ncmat/,
   );
-  expect(() => core.dump('Al_sg225.ncmat;nosuchpar=1')).toThrow(/nosuchpar/);
+  expect(() => core.dump('Al_sg225.ncmat;nosuchpar=1', 0)).toThrow(/nosuchpar/);
   // Still usable after errors:
-  expect(core.dump('Al_sg225.ncmat')).toContain(
+  expect(core.dump('Al_sg225.ncmat', 0)).toContain(
     'Composition (by mole): 100% Al',
   );
 });
