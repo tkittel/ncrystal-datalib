@@ -35,15 +35,23 @@ import {
   xsEnergyGrid,
   xsPlot,
 } from '../model/xsplot';
+import { CfgParams } from './CfgParams';
 import { Composer } from './Composer';
 import { MaterialList } from './MaterialList';
 import { MiniMCSection } from './MiniMCSection';
 import { PlotView } from './PlotView';
-import { readCfgFromUrl, writeCfgToUrl } from './urlstate';
+import { readUrl, type View, writeUrl } from './urlstate';
 import { ValidationSection } from './ValidationSection';
 
 const defaultCfg = 'Al_sg225.ncmat';
 const ekinGrid = xsEnergyGrid();
+
+const mainViews: { view: View; label: string }[] = [
+  { view: 'xs', label: 'Cross sections' },
+  { view: 'sim', label: 'Simulation' },
+  { view: 'validation', label: 'Validation' },
+  { view: 'info', label: 'Information' },
+];
 
 // Results for a cfg-string.
 interface Shown {
@@ -63,7 +71,8 @@ export function App({ engine, createEngine }: Props) {
   const [info, setInfo] = useState<BuildInfo>();
   const [materials, setMaterials] = useState<MaterialEntry[]>([]);
   const [validated, setValidated] = useState(new Set<string>());
-  const [cfg, setCfg] = useState(() => readCfgFromUrl() ?? defaultCfg);
+  const [cfg, setCfg] = useState(() => readUrl().cfg ?? defaultCfg);
+  const [view, setView] = useState<View>(() => readUrl().view);
   const [draft, setDraft] = useState(cfg);
   const [xvar, setXvar] = useState<XVar>('wavelength');
   const [tab, setTab] = useState<'library' | 'compose'>('library');
@@ -76,7 +85,10 @@ export function App({ engine, createEngine }: Props) {
     engine.buildInfo().then(setInfo);
     engine.listMaterials().then(setMaterials);
     loadValidationIndex().then((names) => setValidated(new Set(names)));
-    const onHashChange = () => setCfg(readCfgFromUrl() ?? defaultCfg);
+    const onHashChange = () => {
+      setCfg(readUrl().cfg ?? defaultCfg);
+      setView(readUrl().view);
+    };
     addEventListener('hashchange', onHashChange);
     return () => removeEventListener('hashchange', onHashChange);
   }, [engine]);
@@ -84,7 +96,6 @@ export function App({ engine, createEngine }: Props) {
   useEffect(() => {
     const abort = new AbortController();
     setDraft(cfg);
-    writeCfgToUrl(cfg);
     setBusy(true);
     // The parts of the scattering cost little once the total is known:
     const components = scatterComponents.map(async ({ comp, label }) => {
@@ -120,6 +131,15 @@ export function App({ engine, createEngine }: Props) {
   const state = busy ? 'busy' : error ? 'error' : 'done';
   // The data file of the cfg-string (if it is not a more complex one):
   const material = cfg.split(';')[0]?.trim();
+  // The views on offer, of which the first is shown if the one asked for
+  // is not among them:
+  const hasValidation = material !== undefined && validated.has(material);
+  const offered = mainViews.filter(
+    (v) => v.view !== 'validation' || hasValidation,
+  );
+  const current = offered.some((v) => v.view === view) ? view : 'xs';
+
+  useEffect(() => writeUrl(cfg, view), [cfg, view]);
 
   return (
     <>
@@ -175,38 +195,58 @@ export function App({ engine, createEngine }: Props) {
           />
           <button type="submit">Show</button>
         </form>
-        <fieldset class="xvar">
-          <legend>Plot cross sections against</legend>
-          {(['wavelength', 'energy'] as const).map((v) => (
-            <label key={v}>
-              <input
-                type="radio"
-                name="xvar"
-                checked={xvar === v}
-                onChange={() => setXvar(v)}
-              />
-              {v}
-            </label>
+        <CfgParams engine={engine} cfg={cfg} onChange={setCfg} />
+        <div class="tabs views" role="tablist">
+          {offered.map((v) => (
+            <button
+              key={v.view}
+              type="button"
+              role="tab"
+              aria-selected={current === v.view}
+              onClick={() => setView(v.view)}
+            >
+              {v.label}
+            </button>
           ))}
-        </fieldset>
+        </div>
         <p class="status" data-testid="status" data-state={state}>
           {state === 'busy' && 'Calculating...'}
           {state === 'error' && `Error: ${error}`}
         </p>
-        {plot && <PlotView spec={plot} testid="xs-plot" />}
-        {shown && (
-          <details>
-            <summary>Material information</summary>
-            <pre data-testid="dump">{shown.dump}</pre>
-          </details>
+        {current === 'xs' && (
+          <>
+            <fieldset class="xvar">
+              <legend>Plot cross sections against</legend>
+              {(['wavelength', 'energy'] as const).map((v) => (
+                <label key={v}>
+                  <input
+                    type="radio"
+                    name="xvar"
+                    checked={xvar === v}
+                    onChange={() => setXvar(v)}
+                  />
+                  {v}
+                </label>
+              ))}
+            </fieldset>
+            {plot && <PlotView spec={plot} testid="xs-plot" />}
+          </>
         )}
-        {shown && <MiniMCSection cfg={shown.cfg} createEngine={createEngine} />}
-        {shown && material && validated.has(material) && (
+        {/* Kept when not shown, so that its results stay: */}
+        {shown && (
+          <div hidden={current !== 'sim'}>
+            <MiniMCSection cfg={shown.cfg} createEngine={createEngine} />
+          </div>
+        )}
+        {shown && current === 'validation' && material && (
           <ValidationSection
             engine={engine}
             material={material}
             cfg={shown.cfg}
           />
+        )}
+        {shown && current === 'info' && (
+          <pre data-testid="dump">{shown.dump}</pre>
         )}
       </main>
     </>

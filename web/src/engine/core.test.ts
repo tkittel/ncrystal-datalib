@@ -85,6 +85,49 @@ test('dump', () => {
   expect(core.dump('Al_sg225.ncmat')).toContain('Data source: Al_sg225.ncmat');
 });
 
+test('parameters of cfg-strings', () => {
+  const groups = core.cfgParams();
+  expect(groups[0]?.title).toBe('Base parameters');
+  const params = groups.flatMap((g) => g.params);
+  const find = (name: string) => params.find((p) => p.name === name);
+  expect(find('temp')).toMatchObject({
+    type: 'floating point number',
+    units: 'K [default], C, F',
+    defaultValue: '-1',
+  });
+  expect(find('temp')?.description).toMatch(/^Temperature of material/);
+  expect(find('coh_elas')).toMatchObject({
+    type: 'boolean',
+    units: null,
+    defaultValue: '1',
+  });
+  expect(find('inelas')?.defaultValue).toBe('auto');
+  expect(find('bragg')).toMatchObject({ type: 'pseudo', defaultValue: null });
+  expect(find('density')?.type).toBe('special');
+});
+
+test('cfg-strings in standard form', () => {
+  const norm = (cfg: string) => core.normaliseCfg(cfg);
+  expect(norm(' Al_sg225.ncmat ; temp = 20C;bragg=0')).toBe(
+    'Al_sg225.ncmat;coh_elas=0;temp=293.15',
+  );
+  // The last value of a parameter is used, also if it is the default:
+  expect(norm('Al_sg225.ncmat;temp=100K;temp=200K')).toBe(
+    'Al_sg225.ncmat;temp=200',
+  );
+  expect(norm('Al_sg225.ncmat;vdoslux=5;vdoslux=3')).toBe(
+    'Al_sg225.ncmat;vdoslux=3',
+  );
+  // Parameters after several phases apply to all of them:
+  expect(norm('phases<0.5*Al_sg225.ncmat&0.5*Be_sg194.ncmat>;temp=300K')).toBe(
+    'phases<0.5*Al_sg225.ncmat&0.5*Be_sg194.ncmat>;temp=300',
+  );
+  expect(norm('Al_sg225.ncmat;density=2.0gcm3;temp=300K')).toBe(
+    'Al_sg225.ncmat;temp=300;density=2gcm3',
+  );
+  expect(() => norm('Al_sg225.ncmat;temp=abc')).toThrow(/temp/);
+});
+
 test('MiniMC simulation', () => {
   const run = () =>
     core.miniMC('Al_sg225.ncmat', '1.8Aa pencil on 1cm sphere 1e4 times', [

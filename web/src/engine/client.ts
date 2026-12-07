@@ -29,6 +29,13 @@ interface Pending {
   reject: (error: Error) => void;
 }
 
+const quickCalls: (keyof EngineCalls)[] = [
+  'buildInfo',
+  'listMaterials',
+  'cfgParams',
+  'normaliseCfg',
+];
+
 export function createEngine(): StoppableEngine {
   const worker = new Worker(new URL('./worker.ts', import.meta.url), {
     type: 'module',
@@ -54,7 +61,8 @@ export function createEngine(): StoppableEngine {
   };
 
   // Requests are sent to the worker one at a time, so that those still
-  // waiting here can be cancelled.
+  // waiting here can be cancelled. Those which take no time go first, as
+  // they should not wait for long calculations.
   const call = <K extends keyof EngineCalls>(method: K): StoppableEngine[K] =>
     ((...args: unknown[]) => {
       const signal =
@@ -65,7 +73,8 @@ export function createEngine(): StoppableEngine {
           pending.set(id, { resolve, reject });
           worker.postMessage({ id, method, args } satisfies Request);
         });
-      return queue.add(send, signal as AbortSignal | undefined);
+      const quick = quickCalls.includes(method);
+      return queue.add(send, signal as AbortSignal | undefined, quick);
     }) as StoppableEngine[K];
 
   return {
@@ -73,6 +82,8 @@ export function createEngine(): StoppableEngine {
     listMaterials: call('listMaterials'),
     crossSections: call('crossSections'),
     dump: call('dump'),
+    cfgParams: call('cfgParams'),
+    normaliseCfg: call('normaliseCfg'),
     miniMC: call('miniMC'),
     stop: () => {
       worker.terminate();

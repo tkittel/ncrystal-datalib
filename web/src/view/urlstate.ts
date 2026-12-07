@@ -18,17 +18,28 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-// The cfg-string is kept in the address of the page (after the #), so
-// that links to a given material can be shared.
+// What is shown is kept in the address of the page (after the #), so that
+// links to it can be shared: the cfg-string, and which view of it.
 
-const key = 'cfg';
+export const views = ['xs', 'sim', 'validation', 'info'] as const;
+export type View = (typeof views)[number];
 
-export function readCfgFromUrl(): string | undefined {
-  const params = new URLSearchParams(location.hash.slice(1));
-  return params.get(key) || undefined;
+export interface UrlState {
+  cfg?: string;
+  view: View;
 }
 
-export function writeCfgToUrl(cfgstr: string): void {
-  if (readCfgFromUrl() === cfgstr) return;
-  location.hash = new URLSearchParams({ [key]: cfgstr }).toString();
+export function readUrl(): UrlState {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const view = views.find((v) => v === params.get('view')) ?? 'xs';
+  const cfg = params.get('cfg');
+  return cfg ? { cfg, view } : { view };
+}
+
+export function writeUrl(cfg: string, view: View): void {
+  const now = readUrl();
+  if (now.cfg === cfg && now.view === view) return;
+  const params = new URLSearchParams({ cfg });
+  if (view !== 'xs') params.set('view', view);
+  location.hash = params.toString();
 }

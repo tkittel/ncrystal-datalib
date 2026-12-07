@@ -117,8 +117,15 @@ export async function drawPlot(el: HTMLElement, spec: PlotSpec): Promise<void> {
           },
         }),
   };
-  const config = { responsive: true, displaylogo: false };
+  const config = { displaylogo: false };
   await (await loadPlotly()).react(el, traces, layout, config);
+}
+
+// Fits the plot in the element (if any) to the size of the element.
+export async function resizePlot(el: HTMLElement): Promise<void> {
+  const lib = await loadPlotly();
+  if (el.offsetWidth > 0 && el.classList.contains('js-plotly-plot'))
+    lib.Plots.resize(el);
 }
 
 // Releases what a plot in the element uses.

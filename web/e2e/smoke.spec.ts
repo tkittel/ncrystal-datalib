@@ -56,8 +56,14 @@ test('browse materials, plot cross sections, report errors', async ({
   await cfg.fill('Al_sg225.ncmat;temp=10C');
   await cfg.press('Enter');
   await expect(plot).toHaveAttribute('data-drawn', '3');
-  await page.getByText('Material information').click();
+  // Other views of the material are in tabs, and in the address:
+  const tab = (name: string) => page.getByRole('tab', { name });
+  await tab('Information').click();
   await expect(page.getByTestId('dump')).toContainText('283.15');
+  await expect(page).toHaveURL(/temp%3D10C&view=info$/);
+  await expect(plot).toHaveCount(0);
+  await tab('Cross sections').click();
+  await expect(page).toHaveURL(/temp%3D10C$/);
 
   // Switch between wavelength and energy:
   await page.getByLabel('energy').check();
@@ -83,6 +89,39 @@ test('the cfg-string can be given in the address', async ({ page }) => {
   );
 });
 
+test('parameters of the cfg-string can be edited', async ({ page }) => {
+  await page.goto('./#cfg=Al_sg225.ncmat%3Bbragg%3D0');
+  const cfg = page.getByTestId('cfg-input');
+  const plot = page.getByTestId('xs-plot');
+  const panel = page.getByTestId('cfg-params');
+  const summary = panel.locator('summary').first();
+  await expect(summary).toHaveText('Parameters (1 set)');
+  await summary.click();
+
+  // Values are checked and brought to standard form by NCrystal:
+  const coh = panel.getByLabel('coh_elas', { exact: true });
+  await expect(coh).not.toBeChecked();
+  await panel.getByLabel('temp').fill('20C');
+  await panel.getByLabel('temp').press('Enter');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=293.15');
+  await expect(plot).toContainText('temp=293.15');
+  await expect(panel.getByLabel('temp')).toHaveValue('293.15');
+  await expect(panel).toContainText('Units: K [default], C, F.');
+
+  await panel.getByLabel('temp').fill('warm');
+  await panel.getByLabel('temp').press('Enter');
+  await expect(panel.locator('.problem')).toContainText('invalid value "warm"');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=293.15');
+
+  // Back to default values:
+  await coh.check();
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;temp=293.15');
+  await expect(summary).toHaveText('Parameters (1 set)');
+  await panel.getByRole('button', { name: 'Reset' }).click();
+  await expect(cfg).toHaveValue('Al_sg225.ncmat');
+  await expect(summary).toHaveText('Parameters');
+});
+
 test('validation plots compare with measured data', async ({ page }) => {
   await page.goto('./');
   const list = page.getByTestId('material-list');
@@ -92,6 +131,10 @@ test('validation plots compare with measured data', async ({ page }) => {
   // A material with measured data, at a temperature not in its plots:
   await page.goto('./#cfg=Al_sg225.ncmat%3Btemp%3D250K');
   const section = page.getByTestId('validation');
+  const tab = page.getByRole('tab', { name: 'Validation' });
+  await expect(section).toHaveCount(0);
+  await tab.click();
+  await expect(page).toHaveURL(/view=validation$/);
   const plot = section.getByTestId('validation-plot').first();
   await expect(plot).toHaveAttribute('data-drawn', '1');
   await expect(plot).toContainText('Al_sg225.ncmat;temp=250K');
@@ -100,9 +143,10 @@ test('validation plots compare with measured data', async ({ page }) => {
   await expect(source).toHaveAttribute('href', /exfor_json/);
   await expect(section).toContainText('CC BY 4.0');
 
-  // Materials without measured data have no such section:
-  await page.goto('./#cfg=C_sg227_Diamond.ncmat');
+  // Materials without measured data have no such view:
+  await page.goto('./#cfg=C_sg227_Diamond.ncmat&view=validation');
   await expect(page.getByTestId('xs-plot')).toContainText('Diamond');
+  await expect(tab).toHaveCount(0);
   await expect(section).toHaveCount(0);
 });
 
@@ -143,12 +187,12 @@ test('materials can be composed from a formula', async ({ page }) => {
     'data-state',
     'done',
   );
-  await page.getByText('Material information').click();
+  await page.getByRole('tab', { name: 'Information' }).click();
   await expect(page.getByTestId('dump')).toContainText('B4C');
 });
 
 test('simulations of neutrons on a sample', async ({ page }) => {
-  await page.goto('./#cfg=Al_sg225.ncmat');
+  await page.goto('./#cfg=Al_sg225.ncmat&view=sim');
   const section = page.getByTestId('minimc');
   const status = section.getByTestId('minimc-status');
   const run = section.getByRole('button', { name: 'Run simulation' });
@@ -177,9 +221,17 @@ test('simulations of neutrons on a sample', async ({ page }) => {
   await expect(status).toContainText('nonsense');
   await expect(plot).toBeVisible();
 
+  // Results stay when looking at other views:
+  await page.getByRole('tab', { name: 'Cross sections' }).click();
+  await expect(page.getByTestId('xs-plot')).toContainText('Total');
+  await expect(plot).toBeHidden();
+  await page.getByRole('tab', { name: 'Simulation' }).click();
+  await expect(plot).toContainText('Energy loss (eV)');
+
   // Results are for the material shown:
-  await page.goto('./#cfg=Al_sg225.ncmat%3Btemp%3D100K');
-  await expect(page.getByTestId('xs-plot')).toContainText('temp=100K');
+  await page.getByTestId('cfg-input').fill('Al_sg225.ncmat;temp=100K');
+  await page.getByTestId('cfg-input').press('Enter');
+  await expect(page).toHaveURL(/temp%3D100K&view=sim$/);
   await expect(plot).toHaveCount(0);
 
   // A long simulation can be stopped, and nothing runs afterwards:

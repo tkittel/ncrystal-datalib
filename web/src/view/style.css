@@ -88,6 +88,15 @@ header p {
   color: var(--accent);
 }
 
+.views {
+  margin-top: 0.75rem;
+}
+
+.views button {
+  flex: 0 0 auto;
+  padding: 0.5rem 1rem;
+}
+
 .materials {
   display: flex;
   flex: 1;
@@ -238,13 +247,6 @@ pre {
   font-size: 0.65rem;
 }
 
-.minimc,
-.validation {
-  margin-top: 1.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--border);
-}
-
 .minimc h2,
 .validation h2 {
   font-size: 1.1rem;
@@ -379,4 +381,69 @@ pre {
 .problem {
   margin: 0 0 0.5rem;
   color: #b3261e;
+}
+
+.params {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.params .hint {
+  margin: 0.5rem 0;
+  color: var(--muted);
+}
+
+.params .group {
+  margin: 0 0 0.5rem 1rem;
+}
+
+.params .group > summary {
+  font-weight: 600;
+}
+
+.param {
+  display: grid;
+  grid-template-columns: 7rem 12rem 4rem 1fr;
+  gap: 0.2rem 0.6rem;
+  align-items: start;
+  padding: 0.3rem 0 0.3rem 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.param[data-set="true"] label {
+  font-weight: 600;
+}
+
+.param input:not([type="checkbox"]) {
+  width: 100%;
+  padding: 0.2rem 0.3rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+}
+
+.param input[type="checkbox"] {
+  justify-self: start;
+}
+
+.param button {
+  grid-column: 3;
+  padding: 0.1rem 0.3rem;
+  font: inherit;
+  font-size: 0.75rem;
+}
+
+.param .about {
+  grid-column: 4;
+  max-width: 45rem;
+  color: var(--muted);
+}
+
+.param .about p,
+.param .about details {
+  margin: 0;
+}
+
+.param .about summary {
+  color: inherit;
+  font-weight: normal;
 }

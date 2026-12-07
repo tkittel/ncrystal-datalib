@@ -23,6 +23,7 @@
 
 import type {
   BuildInfo,
+  CfgParamGroup,
   CrossSections,
   EngineCalls,
   Histogram,
@@ -55,6 +56,17 @@ interface RawMiniMC {
     >;
     metadata: { provided: { weight: number }; tallied: { weight: number } };
   };
+}
+// Result of the "matcfg doc" JSON query (only the fields used here).
+interface RawCfgDoc {
+  group_description: string;
+  parameters: {
+    name: string;
+    type: string;
+    allowed_input_units?: string | null;
+    default_value_str?: string;
+    description: string;
+  }[];
 }
 interface RawTallyDoc {
   hists: Record<string, { short_descr: string; unit: string }>;
@@ -126,6 +138,24 @@ export class Core implements EngineCalls {
     return this.#withString(cfgstr, (cfgptr) =>
       this.#takeString(this.#mod._ncweb_dump(cfgptr)),
     );
+  }
+
+  cfgParams(): CfgParamGroup[] {
+    const doc = this.#query(['matcfg', 'doc', 'json']) as RawCfgDoc[];
+    return doc.map((group) => ({
+      title: group.group_description,
+      params: group.parameters.map((p) => ({
+        name: p.name,
+        type: p.type,
+        units: p.allowed_input_units ?? null,
+        defaultValue: p.default_value_str ?? null,
+        description: p.description,
+      })),
+    }));
+  }
+
+  normaliseCfg(cfgstr: string): string {
+    return this.#query(['matcfg', 'normalise', cfgstr]) as string;
   }
 
   miniMC(cfgstr: string, scenario: string, tallies: string[]): MiniMCResult {

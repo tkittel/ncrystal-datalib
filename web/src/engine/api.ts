@@ -81,6 +81,24 @@ export interface MiniMCResult {
   tallies: MiniMCTally[];
 }
 
+// A parameter of cfg-strings, as documented by NCrystal.
+export interface CfgParam {
+  name: string;
+  // Kind of value, e.g. "boolean" or "floating point number". Those of type
+  // "pseudo" are other ways of setting the actual parameters.
+  type: string;
+  // Units accepted in values (e.g. "K [default], C, F"), if any.
+  units: string | null;
+  // The default value as written in a cfg-string, if there is one.
+  defaultValue: string | null;
+  description: string;
+}
+
+export interface CfgParamGroup {
+  title: string;
+  params: CfgParam[];
+}
+
 // The calls, as they are carried out next to the NCrystal module. Errors
 // from NCrystal (e.g. for a bad cfg-string) are thrown as Error objects.
 export interface EngineCalls {
@@ -90,6 +108,11 @@ export interface EngineCalls {
   crossSections(cfgstr: string, ekin: Float64Array): CrossSections;
   // Text describing the material, like the output of "nctool --dump".
   dump(cfgstr: string): string;
+  // Documentation of the parameters of cfg-strings.
+  cfgParams(): CfgParamGroup[];
+  // The cfg-string in the standard form of NCrystal: one value for each
+  // parameter set, with standard names and units, in a fixed order.
+  normaliseCfg(cfgstr: string): string;
   // MiniMC simulation of a scenario (e.g. "1.8Aa pencil on 1cm sphere", see
   // the NCrystal documentation), counting the given quantities.
   miniMC(cfgstr: string, scenario: string, tallies: string[]): MiniMCResult;

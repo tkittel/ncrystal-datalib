@@ -17,7 +17,8 @@
 //  limitations under the License.                                            //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
-// Carries out tasks one at a time, in the order they were added.
+// Carries out tasks one at a time, in the order they were added (except
+// for those asked to go first).
 
 interface Task {
   run: () => Promise<unknown>;
@@ -31,7 +32,12 @@ export class TaskQueue {
 
   // Adds a task, returning its result. If the signal is aborted before the
   // task has started, the task is dropped and the result is an "AbortError".
-  add<T>(run: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  // With first, the task goes before those waiting.
+  add<T>(
+    run: () => Promise<T>,
+    signal?: AbortSignal,
+    first = false,
+  ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const cancelled = () =>
         reject(new DOMException('The request was cancelled', 'AbortError'));
@@ -43,7 +49,8 @@ export class TaskQueue {
         this.#waiting.splice(i, 1);
         cancelled();
       });
-      this.#waiting.push(task);
+      if (first) this.#waiting.unshift(task);
+      else this.#waiting.push(task);
       this.#next();
     });
   }

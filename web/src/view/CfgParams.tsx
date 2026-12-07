@@ -1,0 +1,171 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import { useEffect, useState } from 'preact/hooks';
+import type { CfgParam, CfgParamGroup, Engine } from '../engine/api';
+import {
+  editableGroups,
+  isEnabled,
+  parseCfg,
+  splitDescription,
+  typedValue,
+  withParam,
+} from '../model/cfgparams';
+
+interface Props {
+  engine: Engine;
+  // The cfg-string currently shown on the page.
+  cfg: string;
+  onChange: (cfg: string) => void;
+}
+
+// The parameters of the cfg-string, with their documentation from NCrystal.
+// Changing one gives a new cfg-string.
+export function CfgParams({ engine, cfg, onChange }: Props) {
+  const [groups, setGroups] = useState<CfgParamGroup[]>([]);
+  // The cfg-string in standard form (if it is valid):
+  const [normalised, setNormalised] = useState<string>();
+  // The parameter last changed, and what was wrong with its value:
+  const [problem, setProblem] = useState<{ name: string; message: string }>();
+
+  useEffect(() => {
+    engine.cfgParams().then((g) => setGroups(editableGroups(g)));
+  }, [engine]);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    setProblem(undefined);
+    engine.normaliseCfg(cfg, abort.signal).then(
+      (n) => abort.signal.aborted || setNormalised(n),
+      () => abort.signal.aborted || setNormalised(undefined),
+    );
+    return () => abort.abort();
+  }, [engine, cfg]);
+
+  if (normalised === undefined) return null;
+  const { params } = parseCfg(normalised);
+
+  const change = (name: string, value: string | null) => {
+    if ((params.get(name) ?? null) === value) return;
+    engine.normaliseCfg(withParam(normalised, name, value)).then(
+      (next) => {
+        setProblem(undefined);
+        setNormalised(next);
+        onChange(next);
+      },
+      (e: Error) => setProblem({ name, message: e.message }),
+    );
+  };
+
+  return (
+    <details class="params" data-testid="cfg-params">
+      <summary>
+        Parameters
+        {params.size > 0 && ` (${params.size} set)`}
+      </summary>
+      <p class="hint">
+        The parameters which can follow the name of the data in a cfg-string.
+        Empty fields have their default values.
+      </p>
+      {groups.map((group, i) => (
+        <details key={group.title} class="group" open={i < 2}>
+          <summary>{group.title}</summary>
+          {group.params.map((p) => (
+            <ParamRow
+              key={`${p.name}=${params.get(p.name)}`}
+              param={p}
+              value={params.get(p.name)}
+              problem={problem?.name === p.name ? problem.message : undefined}
+              onChange={(value) => change(p.name, value)}
+            />
+          ))}
+        </details>
+      ))}
+    </details>
+  );
+}
+
+interface RowProps {
+  param: CfgParam;
+  // The value in the cfg-string, if the parameter is set there.
+  value: string | undefined;
+  problem: string | undefined;
+  onChange: (value: string | null) => void;
+}
+
+function ParamRow({ param, value, problem, onChange }: RowProps) {
+  const [draft, setDraft] = useState(value ?? '');
+  const [first, rest] = splitDescription(param.description);
+  const id = `param-${param.name}`;
+  const flag = param.type === 'boolean';
+  const enabled = isEnabled(param, value);
+
+  return (
+    <div class="param" data-set={value !== undefined}>
+      <label for={id}>
+        <code>{param.name}</code>
+      </label>
+      {flag ? (
+        <input
+          id={id}
+          type="checkbox"
+          checked={enabled}
+          onChange={(ev) =>
+            onChange(typedValue(param, ev.currentTarget.checked ? '1' : '0'))
+          }
+        />
+      ) : (
+        <input
+          id={id}
+          spellcheck={false}
+          autocomplete="off"
+          placeholder={param.defaultValue || 'not set'}
+          value={draft}
+          onInput={(ev) => setDraft(ev.currentTarget.value)}
+          onBlur={() => onChange(typedValue(param, draft))}
+          onKeyDown={(ev) => {
+            if (ev.key === 'Enter') onChange(typedValue(param, draft));
+          }}
+        />
+      )}
+      {value !== undefined && (
+        <button
+          type="button"
+          title="Back to the default value"
+          onClick={() => onChange(null)}
+        >
+          Reset
+        </button>
+      )}
+      <div class="about">
+        {problem && <p class="problem">{problem}</p>}
+        {rest ? (
+          <details>
+            <summary>{first}</summary>
+            {rest}
+          </details>
+        ) : (
+          first
+        )}
+        {param.units && <p>Units: {param.units}.</p>}
+      </div>
+    </div>
+  );
+}

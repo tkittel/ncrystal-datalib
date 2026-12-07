@@ -81,3 +81,18 @@ test('waiting tasks can be cancelled', async () => {
   await expect(queue.add(b.run, abort.signal)).rejects.toThrow('cancelled');
   expect(log).toEqual(['start a', 'start c']);
 });
+
+test('a task can go before those waiting', async () => {
+  const queue = new TaskQueue();
+  const log: string[] = [];
+  const [a, b, c] = ['a', 'b', 'c'].map((name) => gate(log, name));
+  queue.add(a?.run as never);
+  queue.add(b?.run as never);
+  queue.add(c?.run as never, undefined, true);
+  for (const g of [a, c, b]) {
+    await settle();
+    g?.release();
+  }
+  await settle();
+  expect(log).toEqual(['start a', 'start c', 'start b']);
+});

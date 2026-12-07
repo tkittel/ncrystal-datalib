@@ -99,9 +99,9 @@ export function MiniMCSection({ cfg, createEngine }: Props) {
       <h2>Simulated experiment</h2>
       <p class="intro">
         NCrystal's MiniMC sends a beam of neutrons onto a sample of the
-        material, and counts the neutrons leaving it. Unlike the cross sections
-        above, this includes the effects of scattering several times in the
-        sample, and of absorption.
+        material, and counts the neutrons leaving it. Unlike the cross sections,
+        this includes the effects of scattering several times in the sample, and
+        of absorption.
       </p>
       <form
         class="scenario"

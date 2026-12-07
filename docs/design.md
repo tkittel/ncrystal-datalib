@@ -15,6 +15,8 @@ Short record of what has been decided, and why. Details live in the code.
 - A worker handles one request at a time. Requests wait in a queue on the
   page side, where those which are no longer needed (e.g. for a material
   the user has left) are cancelled, so that they do not delay new ones.
+  Requests which take no time (e.g. checking a cfg-string) go to the front
+  of the queue.
 - The JSON queries can change between NCrystal versions. The website
   therefore builds against one pinned NCrystal commit, and the NCrystal
   repository and commit are parameters of the build (see
@@ -42,6 +44,14 @@ Short record of what has been decided, and why. Details live in the code.
   writing one.
 - Composing a cfg-string from a form is done in the model layer, and
   tested against NCrystal.
+- The parameter panel takes the list of parameters and their documentation
+  from NCrystal, and lets NCrystal check each change and write the resulting
+  cfg-string in its standard form. The website thus knows nothing about
+  single parameters, and follows NCrystal as they change.
+- What is shown for a material is split into views (cross sections,
+  simulation, validation, information), of which one is shown at a time.
+  The view is part of the address of the page, like the cfg-string. Only
+  the view shown is calculated.
 
 ## Simulations
 
