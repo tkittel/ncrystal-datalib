@@ -677,3 +677,44 @@ pre {
 .kernel .plot {
   height: 30rem;
 }
+
+.userfiles {
+  padding: 0.75rem;
+  overflow-y: auto;
+  font-size: 0.85rem;
+}
+
+.userfiles .hint {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.userfiles .add {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.userfiles .add input {
+  display: block;
+  max-width: 100%;
+  margin-top: 0.3rem;
+  font: inherit;
+}
+
+.userfiles ul {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.userfiles li {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.userfiles .remove {
+  flex: none;
+  font-size: 0.75rem;
+}

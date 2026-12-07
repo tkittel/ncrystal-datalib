@@ -249,8 +249,24 @@ async function drawField(el: PlotElement): Promise<void> {
   await (await loadPlotly()).relayout(el, { images: [image] } as never);
 }
 
+// The drawing under way in each element, if any. Plotly fails when a plot
+// is removed in the middle of that, so removal waits for it.
+const drawing = new WeakMap<HTMLElement, Promise<void>>();
+
 // Draws the plot in the element, replacing any earlier plot there.
-export async function drawPlot(
+export function drawPlot(
+  el: HTMLElement,
+  spec: PlotSpec,
+  theme: Theme,
+): Promise<void> {
+  const done = (drawing.get(el) ?? Promise.resolve())
+    .catch(() => {})
+    .then(() => draw(el, spec, theme));
+  drawing.set(el, done);
+  return done;
+}
+
+async function draw(
   el: HTMLElement,
   spec: PlotSpec,
   theme: Theme,
@@ -345,6 +361,7 @@ export async function resizePlot(el: HTMLElement): Promise<void> {
 
 // Releases what a plot in the element uses.
 export async function removePlot(el: HTMLElement): Promise<void> {
+  await drawing.get(el)?.catch(() => {});
   fieldStates.delete(el);
   (await loadPlotly()).purge(el);
 }

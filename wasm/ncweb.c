@@ -141,6 +141,14 @@ EMSCRIPTEN_KEEPALIVE const char* ncweb_textdata( const char* name )
   return s_data[0];
 }
 
+EMSCRIPTEN_KEEPALIVE int ncweb_register( const char* name, const char* data )
+{
+  // Makes the text in data available as a data file of the given name (in
+  // place of any earlier one of that name), for use in cfg-strings.
+  ncrystal_register_in_mem_file_data( name, data );
+  return ncweb_check();
+}
+
 EMSCRIPTEN_KEEPALIVE const char* ncweb_hklindices( const char* cfgstr,
                                                    int idx )
 {

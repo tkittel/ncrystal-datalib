@@ -356,3 +356,26 @@ test('scattering kernel', () => {
   expect(() => core.kernel(water, 1)).toThrow(/No scattering kernel/);
   expect(() => core.kernel(water, 7)).toThrow(/No scattering kernel/);
 });
+
+test('data files can be registered', () => {
+  const text = core.dataText('stdlib::Al_sg225.ncmat');
+  expect(() => core.dataText('mine.ncmat')).toThrow(/mine/);
+  core.registerData('mine.ncmat', text);
+  expect(core.dataText('mine.ncmat')).toBe(text);
+  const options = { maxPlanes: 1, regularisedVdos: false };
+  expect(core.materialInfo('mine.ncmat', options).structure?.a).toBeCloseTo(
+    4.04958,
+  );
+  // A file of the same name takes its place:
+  core.registerData('mine.ncmat', text.replace(/cubic\s+[\d.]+/, 'cubic 5'));
+  expect(core.materialInfo('mine.ncmat', options).structure?.a).toBe(5);
+  // The library is not affected by files with the names of its own:
+  core.registerData(
+    'Al_sg225.ncmat',
+    text.replace(/cubic\s+[\d.]+/, 'cubic 5'),
+  );
+  expect(core.materialInfo('Al_sg225.ncmat', options).structure?.a).toBe(5);
+  expect(
+    core.materialInfo('stdlib::Al_sg225.ncmat', options).structure?.a,
+  ).toBeCloseTo(4.04958);
+});

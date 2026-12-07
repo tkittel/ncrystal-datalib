@@ -22,7 +22,12 @@ import { render } from 'preact';
 import { createEngine } from './engine/client';
 import { App } from './view/App';
 import './view/style.css';
+import { restoreUserFiles } from './view/userfiles';
 
 const root = document.getElementById('app');
-if (root)
-  render(<App engine={createEngine()} createEngine={createEngine} />, root);
+if (root) {
+  const engine = createEngine();
+  // (before anything else is asked of the engine, which may need the files)
+  restoreUserFiles(engine);
+  render(<App engine={engine} createEngine={createEngine} />, root);
+}

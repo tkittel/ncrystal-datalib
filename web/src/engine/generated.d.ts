@@ -40,6 +40,7 @@ declare module '*/generated/ncrystal.mjs' {
       absn: number,
     ): number;
     _ncweb_textdata(name: number): number;
+    _ncweb_register(name: number, data: number): number;
     _ncweb_hklindices(cfgstr: number, idx: number): number;
     _ncweb_kernel(
       cfgstr: number,

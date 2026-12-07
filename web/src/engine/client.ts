@@ -36,6 +36,11 @@ const quickCalls: (keyof EngineCalls)[] = [
   'normaliseCfg',
 ];
 
+// The data files registered, which all engines get: those in use, each
+// with its call registering a file, and those created later.
+const registered = new Map<string, string>();
+const registering = new Set<StoppableEngine['registerData']>();
+
 export function createEngine(): StoppableEngine {
   const worker = new Worker(new URL('./worker.ts', import.meta.url), {
     type: 'module',
@@ -77,12 +82,22 @@ export function createEngine(): StoppableEngine {
       return queue.add(send, signal as AbortSignal | undefined, quick);
     }) as StoppableEngine[K];
 
+  const register = call('registerData');
+  for (const [name, text] of registered) register(name, text).catch(() => {});
+  registering.add(register);
+
   return {
     buildInfo: call('buildInfo'),
     listMaterials: call('listMaterials'),
     crossSections: call('crossSections'),
     dump: call('dump'),
     materialInfo: call('materialInfo'),
+    registerData: async (name, text, signal) => {
+      registered.set(name, text);
+      const others = [...registering].filter((r) => r !== register);
+      for (const other of others) other(name, text).catch(() => {});
+      await register(name, text, signal);
+    },
     dataText: call('dataText'),
     planeIndices: call('planeIndices'),
     kernel: call('kernel'),
@@ -90,6 +105,7 @@ export function createEngine(): StoppableEngine {
     normaliseCfg: call('normaliseCfg'),
     miniMC: call('miniMC'),
     stop: () => {
+      registering.delete(register);
       worker.terminate();
       failAll(new DOMException('The calculation was stopped', 'AbortError'));
     },

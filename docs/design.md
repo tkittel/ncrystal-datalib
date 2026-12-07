@@ -117,6 +117,12 @@ Short record of what has been decided, and why. Details live in the code.
 - Data files are shown in full with their section headings and comments
   marked. They are fetched when asked for, and long ones are cut off at
   first, as some hold kernels of several megabytes.
+- Users can add NCMAT files of their own, which are registered with
+  NCrystal as in-memory files and then used by name like any other. They
+  never leave the browser: the page has no server to send them to. They are
+  kept in the storage of the browser, so that addresses of the page naming
+  them still work the next time. All workers running NCrystal get them,
+  also those started later.
 
 ## Simulations
 

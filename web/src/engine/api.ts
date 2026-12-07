@@ -232,6 +232,10 @@ export interface EngineCalls {
   dump(cfgstr: string): string;
   // Properties of the material.
   materialInfo(cfgstr: string, options: MaterialInfoOptions): MaterialInfo;
+  // Makes a text available as a data file of the given name, for use in
+  // cfg-strings, in place of any earlier one of that name. Engines share
+  // these files: all of them get it, also those created later.
+  registerData(name: string, text: string): void;
   // The contents of a data file (or of what NCrystal uses in place of one,
   // for names like "solid::Al/2.7gcm3"). The name is as in a cfg-string.
   dataText(name: string): string;

@@ -419,6 +419,14 @@ export class Core implements EngineCalls {
     return (sg as { hm: string }).hm;
   }
 
+  registerData(name: string, text: string): void {
+    this.#withString(name, (nameptr) =>
+      this.#withString(text, (textptr) => {
+        if (!this.#mod._ncweb_register(nameptr, textptr)) throw this.#error();
+      }),
+    );
+  }
+
   dataText(name: string): string {
     return this.#withString(name, (ptr) =>
       this.#staticString(this.#mod._ncweb_textdata(ptr)),

@@ -43,12 +43,22 @@ import { InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
 import { MiniMCSection } from './MiniMCSection';
 import { setThemeChoice, type ThemeChoice, useTheme } from './theme';
+import { UserFiles } from './UserFiles';
 import { readUrl, sameList, type View, writeUrl } from './urlstate';
+import { useUserFiles } from './userfiles';
 import { ValidationSection } from './ValidationSection';
 import { type XsOptions, XsSection } from './XsSection';
 
 const defaultCfg = libraryCfg('Al_sg225.ncmat');
 const ekinGrid = xsEnergyGrid();
+
+// What the side of the page offers for choosing a material.
+const tabs = [
+  { tab: 'library', label: 'Data library' },
+  { tab: 'compose', label: 'Compose' },
+  { tab: 'files', label: 'Own files' },
+] as const;
+type Tab = (typeof tabs)[number]['tab'];
 
 const mainViews: { view: View; label: string }[] = [
   { view: 'xs', label: 'Cross sections' },
@@ -83,12 +93,15 @@ export function App({ engine, createEngine }: Props) {
     xvar: 'wavelength',
     quantity: 'scatter',
   });
-  const [tab, setTab] = useState<'library' | 'compose'>('library');
+  const [tab, setTab] = useState<Tab>('library');
   // The latest results stay shown while new ones are calculated:
   const [shown, setShown] = useState<Shown>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string>();
   const { theme, choice } = useTheme();
+  // Results are calculated again when the user's own data files change,
+  // as a file can take the place of one with the same name:
+  const { version: dataVersion } = useUserFiles();
 
   useEffect(() => {
     engine.buildInfo().then(setInfo);
@@ -133,7 +146,7 @@ export function App({ engine, createEngine }: Props) {
         setBusy(false);
       });
     return () => abort.abort();
-  }, [engine, cfg]);
+  }, [engine, cfg, dataVersion]);
 
   const state = busy ? 'busy' : error ? 'error' : 'done';
   // The data file of the cfg-string (if it is not a more complex one), by
@@ -176,15 +189,15 @@ export function App({ engine, createEngine }: Props) {
       </header>
       <aside class="sidebar">
         <div class="tabs" role="tablist">
-          {(['library', 'compose'] as const).map((t) => (
+          {tabs.map((t) => (
             <button
-              key={t}
+              key={t.tab}
               type="button"
               role="tab"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
+              aria-selected={tab === t.tab}
+              onClick={() => setTab(t.tab)}
             >
-              {t === 'library' ? 'Data library' : 'Compose'}
+              {t.label}
             </button>
           ))}
         </div>
@@ -195,8 +208,10 @@ export function App({ engine, createEngine }: Props) {
             validated={validated}
             onSelect={(name) => setCfg(libraryCfg(name))}
           />
-        ) : (
+        ) : tab === 'compose' ? (
           <Composer onSelect={setCfg} />
+        ) : (
+          <UserFiles engine={engine} selected={material} onSelect={setCfg} />
         )}
       </aside>
       <main>
@@ -239,6 +254,7 @@ export function App({ engine, createEngine }: Props) {
         </p>
         {shown && current === 'xs' && (
           <XsSection
+            key={dataVersion}
             engine={engine}
             ekin={ekinGrid}
             cfg={shown.cfg}
@@ -259,6 +275,7 @@ export function App({ engine, createEngine }: Props) {
         )}
         {shown && current === 'validation' && (
           <ValidationSection
+            key={dataVersion}
             engine={engine}
             material={material}
             cfg={shown.cfg}
@@ -266,6 +283,7 @@ export function App({ engine, createEngine }: Props) {
         )}
         {shown && current === 'info' && (
           <InfoSection
+            key={dataVersion}
             engine={engine}
             cfg={shown.cfg}
             entry={materials.find((m) => m.name === libraryName(shown.cfg))}

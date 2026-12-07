@@ -401,3 +401,67 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   await expect(ncmat.locator('.comment').first()).toContainText('#');
   await expect(ncmat).toContainText('@DYNINFO');
 });
+
+test('data files of the user', async ({ page }) => {
+  const ncmat = (a: number) =>
+    [
+      'NCMAT v7',
+      '# A made-up material',
+      '@CELL',
+      `  cubic ${a}`,
+      '@SPACEGROUP',
+      '  225',
+      '@ATOMPOSITIONS',
+      '  Al 0 0 0',
+      '  Al 0 1/2 1/2',
+      '  Al 1/2 0 1/2',
+      '  Al 1/2 1/2 0',
+      '@DYNINFO',
+      '  element Al',
+      '  fraction 1',
+      '  type vdosdebye',
+      '  debye_temp 410',
+      '',
+    ].join('\n');
+  const file = (name: string, text: string) => ({
+    name,
+    mimeType: 'text/plain',
+    buffer: Buffer.from(text),
+  });
+
+  await page.goto('./');
+  const plot = page.getByTestId('xs-plot');
+  await expect(plot).toHaveAttribute('data-drawn', '1');
+  await page.getByRole('tab', { name: 'Own files' }).click();
+  const input = page.getByTestId('userfile-input');
+  const list = page.getByTestId('userfile-list').getByRole('listitem');
+
+  // Other files are turned down:
+  await input.setInputFiles(file('notes.txt', 'Not a data file'));
+  await expect(page.locator('.userfiles')).toContainText(
+    'notes.txt is not in the NCMAT format.',
+  );
+  await expect(list).toHaveCount(0);
+
+  // A file added is shown at once:
+  await input.setInputFiles(file('my made-up.ncmat', ncmat(4)));
+  await expect(list).toHaveCount(1);
+  await expect(page.getByTestId('cfg-input')).toHaveValue('my_made-up.ncmat');
+  await expect(plot).toContainText('my_made-up.ncmat');
+  await page.getByRole('tab', { name: 'Information' }).click();
+  const props = page.getByTestId('properties');
+  await expect(props).toContainText('= 4 Å');
+
+  // A new file of the same name takes its place:
+  await input.setInputFiles(file('my made-up.ncmat', ncmat(5)));
+  await expect(props).toContainText('= 5 Å');
+  await expect(list).toHaveCount(1);
+
+  // The files are still there the next time:
+  await page.reload();
+  await expect(props).toContainText('= 5 Å');
+  await page.getByRole('tab', { name: 'Own files' }).click();
+  await expect(list).toHaveCount(1);
+  await page.getByRole('button', { name: 'Remove my_made-up.ncmat' }).click();
+  await expect(list).toHaveCount(0);
+});
