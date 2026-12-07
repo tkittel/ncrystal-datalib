@@ -1,0 +1,65 @@
+{
+ "subentry": "11795003",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "SLOW NEUTRON VELOCITY SPECTROMETER STUDIES OF CU, NI, BI, FE, SN, AND CALCITE.",
+  "authors": [
+   {
+    "name": "W.W.Havens Jr"
+   },
+   {
+    "name": "L.J.Rainwater"
+   },
+   {
+    "name": "C.S.Wu"
+   },
+   {
+    "name": "J.R.Dunning"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,PR,73,963,4805)",
+    "free_txt": [],
+    "publication_year": "1948",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(50-SN-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "50-SN-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(50-SN-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA"],
+  "units": ["EV", "B"],
+  "data": [
+   [0.0105, 0.0119, 0.013, 0.015, 0.0175, 0.0205, 0.0245, 0.0296, 0.0367, 0.0467, 0.061, 0.083, 0.12, 0.185, 0.325, 0.735, 0.795, 0.85, 0.9, 0.98, 1.025, 1.1, 1.22, 1.57, 1.72, 1.93, 2.1, 2.4, 2.72, 3.09, 3.2, 3.45, 3.7, 3.98, 4.3, 4.67, 5.03, 5.5, 6.02, 6.6, 7.25, 8.0, 9.0, 10.1, 11.3, 13.0, 14.75, 17.1, 20.1, 23.9, 28.7, 35.2],
+   [3.44, 3.52, 3.68, 3.79, 3.91, 4.02, 4.29, 4.44, 4.57, 4.76, 4.81, 4.87, 4.9, 4.92, 4.9, 4.89, 5.12, 5.0, 4.85, 5.15, 4.85, 5.0, 5.21, 5.12, 4.8, 4.71, 4.8, 4.73, 4.82, 4.75, 4.8, 4.75, 4.89, 4.8, 4.8, 4.82, 4.78, 4.91, 4.91, 4.7, 4.62, 4.7, 4.8, 4.7, 4.69, 4.72, 4.72, 4.61, 4.7, 4.6, 4.7, 5.08]
+  ]
+ }
+}

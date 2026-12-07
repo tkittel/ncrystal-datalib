@@ -14,4 +14,27 @@ exfor = "11714003"
 exfor = "11732002"
 
 [[plot.data]]
+exfor = "11732014"
+
+[[plot.data]]
+exfor = "11732016"
+
+[[plot.data]]
 literature = "santisteban2001_fe"
+
+[[plot]]
+kind = "total_xs"
+cfg = ["temp=100K", "temp=300K", "temp=1100K"]
+
+[[plot.data]]
+exfor = "11714004"
+
+[[plot.data]]
+exfor = "11714003"
+
+[[plot.data]]
+exfor = "11714002"
+
+# EXFOR data which is not used:
+# - 31794002: values a factor of 9 below all other data (the energies or
+#   cross sections in EXFOR seem to be wrong).

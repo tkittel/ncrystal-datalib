@@ -8,3 +8,7 @@ xmax = 200
 
 [[plot.data]]
 exfor = "21992009"
+
+# EXFOR data which is not used:
+# - 11361007: values three times those expected for barium (the sample is
+#   not described).

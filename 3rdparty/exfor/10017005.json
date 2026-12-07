@@ -1,0 +1,64 @@
+{
+ "subentry": "10017005",
+ "entry_last_updated": "2011-12-15",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "Slow-neutron cross sections of He, Ne, Ar and Kr.",
+  "authors": [
+   {
+    "name": "D.C.Rorer"
+   },
+   {
+    "name": "B.M.Ecker"
+   },
+   {
+    "name": "R.O.Akyuz"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,NP/A,133,410,196908)",
+    "free_txt": [],
+    "publication_year": "1969",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(36-KR-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "36-KR-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(36-KR-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "DATA-ERR", "FLAG"],
+  "units": ["EV", "B", "B", "NO-DIM"],
+  "data": [
+   [0.0747, 0.1871, 0.3643, 0.5834, 0.835, 0.9805, 1.0745, 1.2263, 1.2965, 2.5904, 3.2174, 4.151, 5.002, 6.1946],
+   [20.8066, 15.443, 13.3391, 12.1116, 10.9686, 10.6714, 10.427, 10.1288, 10.0502, 8.6659, 8.3616, 8.2, 7.7809, 7.4649],
+   [0.0005, 0.0017, 0.0012, 0.0012, 0.0013, 0.0013, 0.001, 0.0012, 0.0016, 0.0016, 0.0019, 0.0017, 0.0018, 0.0016],
+   [9.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 6.0, 1.0, 1.0, 1.0, 1.0]
+  ]
+ }
+}

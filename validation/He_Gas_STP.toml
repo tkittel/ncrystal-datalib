@@ -1,0 +1,12 @@
+# Validation of He_Gas_STP.ncmat against measured total cross sections.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
+comment = "NCrystal uses a scattering length of 3.265 fm for helium. A more recent measurement (Haun et al., Phys. Rev. Lett. 124, 012501 (2020)) gave 3.098 fm, corresponding to a 10% lower cross section."
+
+[[plot.data]]
+exfor = "21227002"
+
+# EXFOR data which is not used:
+# - 11085002: liquid helium.

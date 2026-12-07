@@ -6,3 +6,15 @@ cfg = [""]
 
 [[plot.data]]
 exfor = "30468008"
+
+[[plot.data]]
+exfor = "11635006"
+
+[[plot.data]]
+exfor = "21144003"
+
+[[plot.data]]
+exfor = "30726002"
+
+# EXFOR data which is not used:
+# - 14225003: a zirconia (ZrO2) crystal of unknown composition.

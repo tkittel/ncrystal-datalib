@@ -6,3 +6,12 @@ cfg = [""]
 
 [[plot.data]]
 exfor = "21227008"
+
+[[plot.data]]
+exfor = "10017004"
+
+[[plot.data]]
+exfor = "11150006"
+
+# EXFOR data which is not used:
+# - 22546003: liquid argon.

@@ -7,6 +7,7 @@ cfg = ["", "bragg=0"]
 [[plot.data]]
 exfor = "31503002"
 divide_by = 3
+note = "vitreous silica (not a crystal)"
 
 [[plot.data]]
 exfor = "11586002"
@@ -15,3 +16,8 @@ divide_by = 3
 [[plot.data]]
 exfor = "20603002"
 divide_by = 3
+
+[[plot.data]]
+exfor = "14225002"
+divide_by = 3
+note = "single crystal (called Si2O3 in EXFOR)"

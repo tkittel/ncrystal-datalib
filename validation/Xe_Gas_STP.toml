@@ -6,3 +6,9 @@ cfg = [""]
 
 [[plot.data]]
 exfor = "21227014"
+
+[[plot.data]]
+exfor = "11868013"
+
+# EXFOR data which is not used:
+# - 31675002: values three times above other data.

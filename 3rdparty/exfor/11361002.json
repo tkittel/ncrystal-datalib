@@ -1,0 +1,56 @@
+{
+ "subentry": "11361002",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "",
+  "authors": [
+   {
+    "name": "W.W.Havens Jr"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(W,HAVENS,52)",
+    "free_txt": [],
+    "publication_year": "1952",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(6-C-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "6-C-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(6-C-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA"],
+  "units": ["EV", "B"],
+  "data": [
+   [0.062, 0.068, 0.0745, 0.0825, 0.091, 0.127, 0.145, 0.166, 0.193, 0.223, 0.266, 0.322, 0.4, 0.51, 0.67, 0.84, 0.915, 0.965, 1.13, 1.33, 1.59, 2.12, 3.04, 3.8, 5.48, 8.0, 9.1],
+   [5.1, 5.0, 4.9, 4.71, 4.73, 4.9, 4.8, 4.69, 4.7, 4.7, 4.91, 4.69, 4.78, 4.79, 4.8, 4.79, 4.8, 4.81, 4.79, 4.73, 4.73, 4.69, 4.75, 4.75, 4.7, 4.71, 4.75]
+  ]
+ }
+}

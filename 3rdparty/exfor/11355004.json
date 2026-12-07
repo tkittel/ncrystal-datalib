@@ -1,0 +1,62 @@
+{
+ "subentry": "11355004",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "",
+  "authors": [
+   {
+    "name": "H.Palevsky"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(W,PALEVSKY,54)",
+    "free_txt": [],
+    "publication_year": "1954",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(50-SN-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "50-SN-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(50-SN-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": {
+  "heads": ["TEMP"],
+  "units": ["DEG-K"],
+  "data": [
+   [478.0]
+  ]
+ },
+ "data": {
+  "heads": ["EN", "DATA"],
+  "units": ["MEV", "B"],
+  "data": [
+   [6.72e-10, 7.39e-10, 8.23e-10, 9.19e-10, 1.03e-09, 1.17e-09, 1.33e-09, 1.54e-09, 1.79e-09, 2.11e-09, 2.52e-09, 3.06e-09],
+   [3.99, 3.82, 3.62, 3.4, 3.3, 3.12, 3.01, 2.87, 2.69, 2.6, 2.57, 2.54]
+  ]
+ }
+}

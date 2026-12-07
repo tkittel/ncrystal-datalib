@@ -1,0 +1,57 @@
+{
+ "subentry": "30232002",
+ "entry_last_updated": "2009-04-17",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "The total cross section of gold measured with a crystal spectrometer and quartz filters",
+  "authors": [
+   {
+    "name": "R.Fulfaro"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(P,INDC-6,15,197006)",
+    "free_txt": [" Short progress report"],
+    "publication_year": "1970",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(79-AU-197(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "79-AU-197",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(79-AU-197(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "DATA-ERR"],
+  "units": ["EV", "B", "B"],
+  "data": [
+   [0.0093, 0.0104, 0.0114, 0.0134, 0.0153, 0.0172, 0.0201, 0.0231],
+   [158.8, 158.9, 155.7, 135.8, 127.3, 126.1, 114.9, 106.9],
+   [2.9, 3.5, 3.8, 1.8, 1.2, 2.0, 1.4, 1.1]
+  ]
+ }
+}

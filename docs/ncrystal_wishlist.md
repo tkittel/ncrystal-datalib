@@ -37,6 +37,19 @@ handle IDs) covered creating a process and evaluating its cross sections at
 many energies (with results as arrays, like `ncrystal_fill_jsonarray`), a
 JavaScript client would need no C code of its own.
 
+## Scattering length of helium
+
+The internal database has a coherent scattering length of 3.26548 fm for
+natural helium. A neutron interferometry measurement gave 3.0982(25) fm for
+He-4 (Haun et al., Phys. Rev. Lett. 124, 012501 (2020),
+[arXiv:1910.14155](https://arxiv.org/abs/1910.14155)), in agreement with
+earlier transmission measurements. That is a 10% lower scattering cross
+section, which is also what the measured total cross sections in
+[the validation plot](../validation/He_Gas_STP.toml) show (13% below
+NCrystal).
+
+Suggested: update the value.
+
 ## Testing this website from NCrystal's CI
 
 The build here takes the NCrystal repository and commit as parameters, so

@@ -6,3 +6,9 @@ cfg = [""]
 
 [[plot.data]]
 exfor = "21227011"
+
+[[plot.data]]
+exfor = "10017005"
+
+[[plot.data]]
+exfor = "21201006"

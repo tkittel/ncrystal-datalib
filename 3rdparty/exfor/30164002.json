@@ -1,0 +1,67 @@
+{
+ "subentry": "30164002",
+ "entry_last_updated": "2008-06-05",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "79-Au-197, total neutron cross section energy range 0.0245-0.0053 eV",
+  "authors": [
+   {
+    "name": "F.G.Bianchini"
+   },
+   {
+    "name": "M.Abreu"
+   },
+   {
+    "name": "L.Q.Amaral"
+   },
+   {
+    "name": "O.W.Martins"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(R,IEA-78,196411)",
+    "free_txt": [" Sigma versus energy, graph"],
+    "publication_year": "1964",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(79-AU-197(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "79-AU-197",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(79-AU-197(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "DATA-ERR", "FLAG"],
+  "units": ["EV", "B", "B", "NO-DIM"],
+  "data": [
+   [0.0245, 0.018, 0.018, 0.018, 0.0145, 0.0125, 0.0125, 0.0125, 0.0125, 0.0125, 0.0105, 0.0089, 0.0089, 0.0089, 0.00675, 0.0053, 0.0053, 0.0053],
+   [100.0, 113.0, 121.0, 117.0, 137.0, 147.0, 149.0, 141.0, 139.0, 144.0, 155.0, 166.0, 160.0, 163.0, 195.0, 203.0, 212.0, 207.0],
+   [4.0, 5.0, 5.0, 5.0, 5.0, 7.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 6.0, 6.0, 6.0, 9.0, 8.0, 8.0],
+   [100.0, 1.0, 2.0, 99.0, 100.0, 1.0, 2.0, 3.0, 4.0, 99.0, 100.0, 1.0, 2.0, 99.0, 100.0, 1.0, 2.0, 99.0]
+  ]
+ }
+}

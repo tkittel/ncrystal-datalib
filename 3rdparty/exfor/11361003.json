@@ -1,0 +1,56 @@
+{
+ "subentry": "11361003",
+ "entry_last_updated": "2023-05-23",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "",
+  "authors": [
+   {
+    "name": "W.W.Havens Jr"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(W,HAVENS,52)",
+    "free_txt": [],
+    "publication_year": "1952",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(13-AL-27(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "13-AL-27",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(13-AL-27(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA"],
+  "units": ["EV", "B"],
+  "data": [
+   [0.083, 0.12, 0.185, 0.325, 0.74],
+   [1.52, 1.6, 1.56, 1.54, 1.52]
+  ]
+ }
+}

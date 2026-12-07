@@ -3,9 +3,19 @@
 [[plot]]
 kind = "total_xs"
 cfg = [""]
+comment = "Resonances in the eV region are not modelled."
 
 [[plot.data]]
 exfor = "11762003"
 
 [[plot.data]]
 exfor = "11139004"
+
+[[plot.data]]
+exfor = "31550002"
+
+[[plot.data]]
+exfor = "11947002"
+
+[[plot.data]]
+exfor = "30852002"

@@ -1,0 +1,74 @@
+{
+ "subentry": "20105007",
+ "entry_last_updated": "2007-03-07",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "-Slow neutron cross sections for helium-3, boron and gold.-",
+  "authors": [
+   {
+    "name": "J.Als-Nielsen"
+   },
+   {
+    "name": "O.Dietrich"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,PR,133,B925,196402)",
+    "free_txt": ["  Main reference"],
+    "publication_year": "1964",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(J,JNE,21,373,196704)",
+    "free_txt": [" Revised isotopic composition", " for B-10 in the mol boron standard."],
+    "publication_year": "1967",
+    "doi": null,
+    "pointer": "0"
+   },
+   {
+    "x4_code": "(P,EANDC(E)-21,1,1963)",
+    "free_txt": [" Progress report."],
+    "publication_year": "1963",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(79-AU-197(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "79-AU-197",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(79-AU-197(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": " TOTAL CROSS SECTION.",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "ERR-T"],
+  "units": ["MEV", "B", "B"],
+  "data": [
+   [3.028e-10, 4.99e-10, 6.495e-10, 7.772e-10, 1.0036e-09, 1.3958e-09, 2.0259e-09, 3.054e-09, 5.313e-09, 1.0058e-08, 1.9782e-08, 5.118e-08, 1.0047e-07, 1.9954e-07, 5.0524e-07, 1.0252e-06, 1.9592e-06, 1.1036e-05],
+   [900.8, 698.3, 611.5, 559.9, 491.6, 417.2, 344.9, 279.8, 217.4, 162.2, 116.4, 76.7, 57.5, 44.7, 33.1, 30.8, 34.3, 17.8],
+   [9.0, 0.8, 1.4, 0.7, 1.1, 0.5, 0.4, 0.4, 0.3, 0.1, 0.2, 0.2, 0.2, 0.2, 0.4, 0.2, 0.2, 0.1]
+  ]
+ }
+}

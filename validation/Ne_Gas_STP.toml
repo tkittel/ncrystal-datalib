@@ -6,3 +6,9 @@ cfg = [""]
 
 [[plot.data]]
 exfor = "21227005"
+
+[[plot.data]]
+exfor = "10017003"
+
+# EXFOR data which is not used:
+# - 22546002: liquid neon.

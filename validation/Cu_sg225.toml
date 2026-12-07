@@ -16,3 +16,35 @@ exfor = "22505003"
 
 [[plot.data]]
 exfor = "30362002"
+
+[[plot.data]]
+exfor = "11791002"
+
+[[plot.data]]
+exfor = "13733008"
+note = "powder"
+
+[[plot.data]]
+exfor = "22505002"
+note = "300 K"
+
+[[plot.data]]
+exfor = "31579004"
+
+[[plot.data]]
+exfor = "11795002"
+
+# Single crystals, in which there is no Bragg diffraction for most neutron
+# directions:
+[[plot]]
+kind = "total_xs"
+cfg = ["bragg=0"]
+comment = "Measurements on single crystals are compared with a curve without Bragg diffraction (bragg=0)."
+
+[[plot.data]]
+exfor = "13733006"
+note = "single crystal"
+
+[[plot.data]]
+exfor = "13733007"
+note = "single crystal"

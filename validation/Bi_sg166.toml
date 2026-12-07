@@ -15,3 +15,42 @@ exfor = "21278022"
 
 [[plot.data]]
 exfor = "21278023"
+
+[[plot.data]]
+exfor = "12243002"
+
+[[plot.data]]
+exfor = "11795004"
+
+[[plot.data]]
+exfor = "32848002"
+
+[[plot.data]]
+exfor = "32911002"
+
+[[plot.data]]
+exfor = "32911004"
+
+# Single crystals, in which there is no Bragg diffraction for most neutron
+# directions:
+[[plot]]
+kind = "total_xs"
+cfg = ["bragg=0", "bragg=0;temp=77K"]
+comment = "Measurements on single crystals are compared with curves without Bragg diffraction (bragg=0)."
+
+[[plot.data]]
+exfor = "12675002"
+note = "single crystal"
+
+[[plot.data]]
+exfor = "12675003"
+note = "single crystal"
+
+[[plot.data]]
+exfor = "13761011"
+note = "single crystal"
+
+# EXFOR data which is not used:
+# - 40932002: liquid bismuth.
+# - 13733010: cast sample, far from both the curves with and without Bragg
+#   diffraction (presumably it had few and large grains).

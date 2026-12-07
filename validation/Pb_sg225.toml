@@ -13,3 +13,20 @@ note = "(unknown crystal orientation)"
 
 [[plot.data]]
 exfor = "30528007"
+
+[[plot.data]]
+exfor = "20756002"
+note = "thick sample (block or pellets)"
+
+[[plot.data]]
+exfor = "20756006"
+note = "thick sample (block or pellets)"
+
+[[plot.data]]
+exfor = "11361009"
+
+[[plot.data]]
+exfor = "32912002"
+
+# EXFOR data which is not used:
+# - 20756003, 20756004, 20756005: liquid lead.

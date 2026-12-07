@@ -1,0 +1,64 @@
+{
+ "subentry": "22505002",
+ "entry_last_updated": "2018-09-17",
+ "entry_number_of_revisions": "5",
+ "bib_record": {
+  "title": "Total cross sections of Er and Cu (at 300deg(K) and 77deg(K)).",
+  "authors": [
+   {
+    "name": "K.Knorr"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(P,EANDC(E)-066,29,1966)",
+    "free_txt": [],
+    "publication_year": "1966",
+    "doi": null,
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(29-CU-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "29-CU-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(29-CU-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "  at 300deg(K)",
+   "pointer": "0"
+  }
+ },
+ "entry_common": {
+  "heads": ["EN-NRM", "MONIT"],
+  "units": ["EV", "B"],
+  "data": [
+   [0.0253],
+   [97.8]
+  ]
+ },
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "DATA-ERR"],
+  "units": ["MEV", "B", "PER-CENT"],
+  "data": [
+   [3.48e-10, 4.97e-10, 6.63e-10, 9.58e-10, 1.618e-09],
+   [34.23, 27.96, 24.23, 20.21, 15.68],
+   [3.0, 3.0, 3.0, 1.5, 1.5]
+  ]
+ }
+}

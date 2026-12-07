@@ -23,11 +23,12 @@ from ncdatalib.errors import DataError
 from ncdatalib.normalise import exfor_series
 
 def record( heads, units, data, *, common = None, entry_common = None,
-            reaction = '(13-AL-27(N,TOT),,SIG)' ):
+            reaction = '(13-AL-27(N,TOT),,SIG)', reactions = None ):
     def table( t ):
         return t and { 'heads' : t[0], 'units' : t[1], 'data' : t[2] }
     return { 'subentry' : '12345002',
-             'reactions' : { '0' : { 'x4_code' : reaction } },
+             'reactions' : { pointer : { 'x4_code' : code } for pointer, code
+                             in ( reactions or { '0' : reaction } ).items() },
              'entry_common' : table( entry_common ),
              'common' : table( common ),
              'data' : table( ( heads, units, data ) ) }
@@ -39,11 +40,18 @@ def test_units():
     assert s.ekin == pytest.approx( [ 0.001, 0.025 ] )
     assert s.xs == pytest.approx( [ 1.5, 2.0 ] )
     assert s.xs_err is None
+    s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'MICRO-EV', 'B' ],
+                               [ [ 2.0 ], [ 3.0 ] ] ) )
+    assert s.ekin == pytest.approx( [ 2e-6 ] )
 
 def test_wavelength():
     s, = exfor_series( record( [ 'WVE-LN', 'DATA' ], [ 'ANGSTROM', 'B' ],
                                [ [ 1.8 ], [ 3.0 ] ] ) )
     # 1.8 angstrom is the wavelength of a 25.25 meV neutron:
+    assert s.ekin == pytest.approx( [ 0.02525 ], rel = 1e-3 )
+    # Wavelengths are also found in the energy column:
+    s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'ANGSTROM', 'B' ],
+                               [ [ 1.8 ], [ 3.0 ] ] ) )
     assert s.ekin == pytest.approx( [ 0.02525 ], rel = 1e-3 )
 
 def test_errors():
@@ -58,6 +66,29 @@ def test_errors():
                                common = ( [ 'DATA-ERR' ], [ 'PER-CENT' ],
                                           [ [ 5.0 ] ] ) ) )
     assert s.xs_err == pytest.approx( [ 0.5, 1.0 ] )
+
+def test_unused_columns():
+    # Columns which are not needed for the comparison are ignored:
+    heads = [ 'EN', 'EN-RSL', 'DATA', 'ERR-SYS', 'FLAG' ]
+    units = [ 'EV', 'EV', 'B', 'B', 'NO-DIM' ]
+    data = [ [ 1.0 ], [ 0.1 ], [ 5.0 ], [ 0.2 ], [ 1.0 ] ]
+    s, = exfor_series( record( heads, units, data ) )
+    assert ( s.ekin, s.xs, s.xs_err ) == ( [ 1.0 ], [ 5.0 ], None )
+
+def test_several_quantities():
+    # Of a table which also has another quantity, the columns of the cross
+    # section are used:
+    reactions = { '1' : '(13-AL-27(N,TOT),,TRN)',
+                  '2' : '(13-AL-27(N,TOT),,SIG)' }
+    heads = [ 'EN', 'DATA      1', 'DATA-ERR  1', 'DATA      2', 'DATA-ERR  2' ]
+    units = [ 'EV', 'NO-DIM', 'NO-DIM', 'B', 'B' ]
+    data = [ [ 1.0 ], [ 0.9 ], [ 0.01 ], [ 5.0 ], [ 0.2 ] ]
+    s, = exfor_series( record( heads, units, data, reactions = reactions ) )
+    assert ( s.ekin, s.xs, s.xs_err ) == ( [ 1.0 ], [ 5.0 ], [ 0.2 ] )
+    # It is not known which to use of several cross sections:
+    reactions['1'] = reactions['2']
+    with pytest.raises( DataError, match = 'not a single total' ):
+        exfor_series( record( heads, units, data, reactions = reactions ) )
 
 def test_temperatures():
     # One series per temperature, and points without a value are skipped:

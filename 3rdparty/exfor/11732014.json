@@ -1,0 +1,60 @@
+{
+ "subentry": "11732014",
+ "entry_last_updated": "2021-11-08",
+ "entry_number_of_revisions": "4",
+ "bib_record": {
+  "title": "Slow Neutron Velocity Spectrometer Studies. IV. Au, Ag, Br, Fe, Co, Ni, Zn",
+  "authors": [
+   {
+    "name": "W.W.Havens Jr"
+   },
+   {
+    "name": "L.J.Rainwater"
+   }
+  ],
+  "references": [
+   {
+    "x4_code": "(J,PR,83,1123,1951)",
+    "free_txt": ["#doi:10.1103/PhysRev.83.1123"],
+    "publication_year": "1951",
+    "doi": "10.1103/PhysRev.83.1123",
+    "pointer": "0"
+   }
+  ]
+ },
+ "reactions": {
+  "0": {
+   "x4_code": "(26-FE-0(N,TOT),,SIG)",
+   "math_expression": null,
+   "children": [
+    {
+     "target": "26-FE-0",
+     "process": "N,TOT",
+     "sf49": ",,SIG",
+     "sf4": null,
+     "sf5": null,
+     "sf6": "SIG",
+     "sf7": null,
+     "sf8": null,
+     "sf9": null,
+     "operator": null,
+     "x4_code": "(26-FE-0(N,TOT),,SIG)"
+    }
+   ],
+   "operator": null,
+   "free_text": "",
+   "pointer": "0"
+  }
+ },
+ "entry_common": null,
+ "common": null,
+ "data": {
+  "heads": ["EN", "DATA", "DATA-ERR"],
+  "units": ["EV", "B", "B"],
+  "data": [
+   [0.03, 0.021, 0.0198, 0.0187, 0.0181, 0.0172, 0.0168, 0.0163, 0.0156, 0.0137, 0.0123, 0.0122, 0.012, 0.0115, 0.0113, 0.0109, 0.0105, 0.0102, 0.0098, 0.0096, 0.0092, 0.0091, 0.0089, 0.0087, 0.0084, 0.0081, 0.008, 0.0077],
+   [12.929, 12.82, 12.633, 12.819, 13.193, 13.888, 14.208, 15.197, 14.849, 11.508, 12.336, 12.977, 13.645, 13.511, 14.045, 14.633, 14.846, 14.125, 14.311, 13.536, 13.937, 14.204, 15.299, 14.604, 15.753, 15.94, 17.142, 16.661],
+   [0.134, 0.187, 0.187, 0.134, 0.187, 0.16, 0.107, 0.24, 0.267, 0.214, 0.24, 0.187, 0.16, 0.134, 0.214, 0.16, 0.187, 0.24, 0.267, 0.187, 0.16, 0.187, 0.241, 0.214, 0.241, 0.214, 0.267, 0.187]
+  ]
+ }
+}

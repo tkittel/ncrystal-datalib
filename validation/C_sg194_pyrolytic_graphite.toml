@@ -3,6 +3,46 @@
 [[plot]]
 kind = "total_xs"
 cfg = [""]
+xmin = 1e-7
+
+[[plot.data]]
+exfor = "14181002"
+note = "polycrystalline"
+
+[[plot.data]]
+exfor = "13733003"
+
+[[plot.data]]
+exfor = "11361002"
+
+[[plot.data]]
+exfor = "23721003"
+note = "nuclear grade IG-43"
+
+[[plot.data]]
+exfor = "23721004"
+note = "isostatically pressed"
+
+[[plot.data]]
+exfor = "23721005"
+note = "nuclear grade Y597"
+
+[[plot.data]]
+exfor = "21016002"
+note = "pyrolytic graphite"
+
+# EXFOR data which is not used:
+# - 13761002, 21149002: oriented samples (the site only handles materials
+#   without orientation so far).
+# - 21016004: thin foil of electro-graphite, with cross sections of up to
+#   4000 barn at the lowest energies.
+# - 20311002: glassy carbon containing hydrogen.
+# - 23721002: two cross sections in one table, without a statement of the
+#   difference between them.
+
+[[plot]]
+kind = "total_xs"
+cfg = [""]
 ymin = 0.1
 
 [[plot.data]]

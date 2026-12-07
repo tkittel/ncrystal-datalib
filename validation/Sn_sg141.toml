@@ -12,3 +12,9 @@ exfor = "30592002"
 
 [[plot.data]]
 exfor = "11355003"
+
+[[plot.data]]
+exfor = "11355004"
+
+[[plot.data]]
+exfor = "11795003"

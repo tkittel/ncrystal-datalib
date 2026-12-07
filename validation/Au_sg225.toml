@@ -3,6 +3,7 @@
 [[plot]]
 kind = "total_xs"
 cfg = [""]
+xmin = 1e-6
 comment = "Resonances in the eV region are not modelled."
 
 [[plot.data]]
@@ -13,3 +14,39 @@ exfor = "11762005"
 
 [[plot.data]]
 exfor = "11198003"
+
+[[plot.data]]
+exfor = "21017014"
+
+[[plot.data]]
+exfor = "21323002"
+
+[[plot.data]]
+exfor = "30164002"
+
+[[plot.data]]
+exfor = "20105007"
+
+[[plot.data]]
+exfor = "21178004"
+
+[[plot.data]]
+exfor = "30165002"
+
+[[plot.data]]
+exfor = "30232002"
+
+[[plot.data]]
+exfor = "11211004"
+
+[[plot.data]]
+exfor = "20823002"
+
+[[plot.data]]
+exfor = "12029005"
+
+[[plot.data]]
+exfor = "12241002"
+
+# EXFOR data which is not used:
+# - 14688002: has a negative neutron energy.

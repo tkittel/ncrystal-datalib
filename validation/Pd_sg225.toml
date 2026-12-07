@@ -9,3 +9,10 @@ exfor = "11926003"
 
 [[plot.data]]
 exfor = "31092002"
+
+[[plot.data]]
+exfor = "11926004"
+
+# EXFOR data which is not used:
+# - 30838002, 31666002, 31666003: thin samples, with values away from
+#   resonances far above other data, and depending on the sample thickness.

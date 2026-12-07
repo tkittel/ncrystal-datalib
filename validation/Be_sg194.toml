@@ -6,6 +6,58 @@ cfg = [""]
 
 [[plot.data]]
 exfor = "40207005"
+note = "hot pressed, 60 um grains"
 
 [[plot.data]]
 exfor = "11204003"
+
+[[plot.data]]
+exfor = "13733002"
+note = "sintered"
+
+[[plot.data]]
+exfor = "32767002"
+
+[[plot.data]]
+exfor = "11258002"
+
+[[plot.data]]
+exfor = "40207002"
+note = "pressed, 600 um grains, cut normal to axis"
+
+[[plot.data]]
+exfor = "40207003"
+note = "pressed, 600 um grains, cut along axis"
+
+[[plot.data]]
+exfor = "40207004"
+note = "hot pressed, 200-300 um grains"
+
+[[plot]]
+kind = "total_xs"
+cfg = ["temp=100K", "temp=300K", "temp=440K", "temp=573K", "temp=773K", "temp=973K"]
+
+[[plot.data]]
+exfor = "11204005"
+
+[[plot.data]]
+exfor = "11204004"
+
+[[plot.data]]
+exfor = "21657002"
+
+[[plot.data]]
+exfor = "21657003"
+
+[[plot.data]]
+exfor = "21657004"
+
+[[plot.data]]
+exfor = "21657005"
+
+# EXFOR data which is not used:
+# - 13874002: thin sample with large scatter, about 25% above the other data.
+# - 11258003, 11258004: thick samples (8.3 and 12.5 g/cm2), about 40% below
+#   the other data, unlike the thin sample of the same work (11258002).
+# - 31178002: imperfect single crystals, far from both the curves with and
+#   without Bragg diffraction.

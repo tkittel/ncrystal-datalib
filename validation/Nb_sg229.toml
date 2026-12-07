@@ -12,6 +12,23 @@ note = "norm?"
 exfor = "11751005"
 
 [[plot.data]]
+exfor = "11751021"
+
+[[plot.data]]
+exfor = "10404006"
+
+[[plot.data]]
+exfor = "31668002"
+
+[[plot.data]]
+exfor = "23605002"
+note = "3 mm sample"
+
+[[plot.data]]
+exfor = "23605003"
+note = "10 mm sample"
+
+[[plot.data]]
 exfor = "30591003"
 
 [[plot.data]]

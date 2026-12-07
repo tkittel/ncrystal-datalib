@@ -10,6 +10,9 @@ exfor = "11732005"
 [[plot.data]]
 exfor = "30547002"
 
+[[plot.data]]
+exfor = "30217002"
+
 [[plot]]
 kind = "total_xs"
 cfg = ["bragg=0"]
