@@ -21,20 +21,22 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { PlotSpec } from '../model/plot';
 import { drawPlot, removePlot, resizePlot } from './plotadapter';
+import { useTheme } from './theme';
 
 // Shows a plot. The data-drawn attribute counts the drawings done, so
 // that tests can see when the plot is ready.
 export function PlotView({ spec, testid }: { spec: PlotSpec; testid: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const ndrawn = useRef(0);
+  const { theme } = useTheme();
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    drawPlot(el, spec).then(() => {
+    drawPlot(el, spec, theme).then(() => {
       el.dataset.drawn = String(++ndrawn.current);
     });
-  }, [spec]);
+  }, [spec, theme]);
 
   // The plot follows the size of its element (which is also how a plot
   // drawn while hidden gets its size when shown):

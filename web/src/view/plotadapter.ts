@@ -23,23 +23,57 @@
 
 import type { Data, Layout, LayoutAxis } from 'plotly.js';
 import type { Axis, PlotSpec } from '../model/plot';
+import type { Theme } from './theme';
 
-const colours = [
-  '#222222',
-  '#1f77b4',
-  '#d62728',
-  '#2ca02c',
-  '#ff7f0e',
-  '#9467bd',
-  '#8c564b',
-  '#e377c2',
-  '#17becf',
-  '#7f7f7f',
-  '#bcbd22',
-  '#003f8c',
-  '#8c0046',
-  '#00704a',
-];
+// Colours of plots on light and on dark pages. The curves take theirs in
+// order: first that of text, then hues of which neighbours can be told
+// apart also with impaired colour vision.
+const palettes = {
+  light: {
+    text: '#1c1f23',
+    grid: '#e4e6ea',
+    axis: '#b6bcc5',
+    legend: 'rgba(255,255,255,0.7)',
+    curves: [
+      '#222222',
+      '#257de0',
+      '#f47230',
+      '#00b894',
+      '#f2a600',
+      '#ee7fac',
+      '#008a17',
+      '#6a4ce2',
+      '#ec4647',
+      '#17becf',
+      '#8c564b',
+      '#003f8c',
+      '#7f7f7f',
+      '#8c0046',
+    ],
+  },
+  dark: {
+    text: '#e4e7eb',
+    grid: '#2c3138',
+    axis: '#4a515c',
+    legend: 'rgba(21,24,28,0.7)',
+    curves: [
+      '#e6e6e6',
+      '#338ced',
+      '#e76624',
+      '#00a888',
+      '#d28e05',
+      '#e24d8b',
+      '#0aac23',
+      '#9887ef',
+      '#eb6263',
+      '#22b8d6',
+      '#b5836f',
+      '#7fb2f5',
+      '#c9a27a',
+      '#c26bd6',
+    ],
+  },
+};
 
 // Plotly is large, so it is only loaded when the first plot is drawn.
 let plotly: Promise<typeof import('plotly.js-basic-dist-min').default>;
@@ -48,7 +82,8 @@ function loadPlotly() {
   return plotly;
 }
 
-function axisLayout(axis: Axis): Partial<LayoutAxis> {
+function axisLayout(axis: Axis, theme: Theme): Partial<LayoutAxis> {
+  const { grid, axis: line } = palettes[theme];
   // Plotly wants the range of a logarithmic axis as exponents. It chooses
   // the limits which are null.
   const log = axis.scale === 'log';
@@ -62,13 +97,22 @@ function axisLayout(axis: Axis): Partial<LayoutAxis> {
     title: { text: axis.label },
     type: axis.scale,
     exponentformat: 'power',
+    gridcolor: grid,
+    linecolor: line,
+    zerolinecolor: line,
     ...(axis.scale === 'log' ? { dtick: decades < 2 ? 'D2' : 1 } : {}),
     ...(range ? { range } : {}),
   };
 }
 
 // Draws the plot in the element, replacing any earlier plot there.
-export async function drawPlot(el: HTMLElement, spec: PlotSpec): Promise<void> {
+export async function drawPlot(
+  el: HTMLElement,
+  spec: PlotSpec,
+  theme: Theme,
+): Promise<void> {
+  const palette = palettes[theme];
+  const colours = palette.curves;
   const traces: Data[] = spec.curves.map((c, i) => {
     const colour = colours[i % colours.length];
     return {
@@ -103,9 +147,13 @@ export async function drawPlot(el: HTMLElement, spec: PlotSpec): Promise<void> {
   });
   const layout: Partial<Layout> = {
     title: { text: spec.title },
-    xaxis: axisLayout(spec.x),
-    yaxis: axisLayout(spec.y),
+    xaxis: axisLayout(spec.x, theme),
+    yaxis: axisLayout(spec.y, theme),
     margin: { t: 50, r: 20 },
+    // (the page shows through)
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    font: { color: palette.text },
     ...(spec.legend === 'beside'
       ? {}
       : {
@@ -113,7 +161,7 @@ export async function drawPlot(el: HTMLElement, spec: PlotSpec): Promise<void> {
             x: 1,
             xanchor: 'right',
             y: 1,
-            bgcolor: 'rgba(255,255,255,0.7)',
+            bgcolor: palette.legend,
           },
         }),
   };

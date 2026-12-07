@@ -18,13 +18,30 @@
 /*                                                                            */
 /******************************************************************************/
 
+/* Colours, for light and dark pages (see theme.ts for which applies). */
 :root {
+  --bg: #ffffff;
+  --fg: #1c1f23;
   --border: #d0d4da;
   --muted: #5c6470;
   --accent: #1f5fa8;
   --selected: #e3eefb;
+  --error: #b3261e;
+  color-scheme: light;
   font-family: system-ui, sans-serif;
-  color: #1c1f23;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+:root[data-theme="dark"] {
+  --bg: #15181c;
+  --fg: #e4e7eb;
+  --border: #3a4049;
+  --muted: #9aa3ae;
+  --accent: #6fb0f5;
+  --selected: #24364d;
+  --error: #f2867f;
+  color-scheme: dark;
 }
 
 * {
@@ -52,7 +69,19 @@ header {
 
 header h1 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.4rem;
+}
+
+/* (the size and position which put the name in the logo in line with text) */
+header h1 img {
+  height: 0.979em;
+  vertical-align: -0.166em;
+}
+
+header select {
+  margin-left: auto;
+  font: inherit;
+  font-size: 0.85rem;
 }
 
 header p {
@@ -286,7 +315,7 @@ main {
 }
 
 .status[data-state="error"] {
-  color: #b3261e;
+  color: var(--error);
 }
 
 .plot {
@@ -393,7 +422,7 @@ pre {
 }
 
 .sources strong {
-  color: #1c1f23;
+  color: var(--fg);
 }
 
 .composer {
@@ -464,7 +493,7 @@ pre {
 
 .problem {
   margin: 0 0 0.5rem;
-  color: #b3261e;
+  color: var(--error);
 }
 
 .params {
@@ -566,7 +595,7 @@ pre {
   position: sticky;
   top: 0;
   max-width: 9rem;
-  background: #fff;
+  background: var(--bg);
   font-weight: 600;
   vertical-align: bottom;
 }

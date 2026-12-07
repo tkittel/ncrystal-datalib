@@ -328,3 +328,27 @@ test('curves of several cfg-strings can be compared', async ({ page }) => {
   await page.getByRole('button', { name: 'Drop all' }).click();
   await expect(kept).toHaveCount(0);
 });
+
+test('light and dark colours', async ({ page }) => {
+  // The page follows the system, unless a choice is made:
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('./');
+  const html = page.locator('html');
+  const logo = page.getByRole('img', { name: 'NCrystal' });
+  const plot = page.getByTestId('xs-plot');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(logo).toHaveAttribute('src', /compact-dark/);
+  await expect(plot).toHaveAttribute('data-drawn', '1');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(logo).not.toHaveAttribute('src', /dark/);
+  // Plots are drawn again in the other colours:
+  await expect(plot).toHaveAttribute('data-drawn', '2');
+  await page.getByLabel('Colours of the page').selectOption('Dark');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  // The choice is remembered:
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await page.getByLabel('Colours of the page').selectOption('system');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+});

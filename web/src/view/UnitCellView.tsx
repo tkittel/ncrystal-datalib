@@ -30,6 +30,7 @@ import {
   turn,
   type Vec3,
 } from '../model/unitcell';
+import { type Theme, useTheme } from './theme';
 
 // Radians turned per pixel dragged, and per press of an arrow key.
 const perPixel = 0.01;
@@ -157,6 +158,12 @@ function atomImage(kind: number, cuts: Vec3[], radius: number, ratio: number) {
   return canvas;
 }
 
+// Colours of the cell axes (with their names) and of its other edges.
+const inks = {
+  light: { axis: '#2b3138', edge: '#8d949e' },
+  dark: { axis: '#e4e7eb', edge: '#79818c' },
+};
+
 // Draws the scene on the canvas, for a size given in CSS pixels.
 function draw(
   canvas: HTMLCanvasElement,
@@ -165,9 +172,11 @@ function draw(
   zoom: number,
   width: number,
   height: number,
+  theme: Theme,
 ) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+  const ink = inks[theme];
   // Sharp also on screens with more than one pixel per CSS pixel:
   const ratio = devicePixelRatio || 1;
   canvas.width = Math.round(width * ratio);
@@ -181,14 +190,14 @@ function draw(
   ctx.textBaseline = 'middle';
   for (const s of projectScene(scene, rotation, width, height, zoom)) {
     if (s.type === 'line') {
-      ctx.strokeStyle = s.axis ? '#2b3138' : '#8d949e';
+      ctx.strokeStyle = s.axis ? ink.axis : ink.edge;
       ctx.lineWidth = s.axis ? 2 : 1;
       ctx.beginPath();
       ctx.moveTo(s.x1, s.y1);
       ctx.lineTo(s.x2, s.y2);
       ctx.stroke();
     } else if (s.type === 'label') {
-      ctx.fillStyle = '#2b3138';
+      ctx.fillStyle = ink.axis;
       ctx.fillText(s.text, s.x, s.y);
     } else {
       const image = atomImage(s.kind, s.cuts, s.r, ratio);
@@ -206,6 +215,7 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
   const dragged = useRef<{ x: number; y: number } | null>(null);
   const [rotation, setRotation] = useState(initialRotation);
   const [zoom, setZoom] = useState(1);
+  const { theme } = useTheme();
   const [size, setSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
@@ -221,9 +231,9 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas || !size.width || !size.height) return;
-    draw(canvas, scene, rotation, zoom, size.width, size.height);
+    draw(canvas, scene, rotation, zoom, size.width, size.height, theme);
     canvas.dataset.drawn = String(++ndrawn.current);
-  }, [scene, rotation, zoom, size]);
+  }, [scene, rotation, zoom, size, theme]);
 
   const turnBy = (right: number, down: number) =>
     setRotation((r) => turn(r, right, down));

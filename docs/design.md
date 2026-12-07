@@ -38,6 +38,11 @@ Short record of what has been decided, and why. Details live in the code.
   layer, and can be replaced without touching the rest.
 - Static data files (the validation data) are loaded by a small `data`
   module, at the same level as the engine.
+- Colours are CSS variables with values for light and dark pages. The page
+  follows the system unless the reader chooses, which is remembered in the
+  browser. Plots and drawings are told which applies, and are drawn again
+  when it changes. The colours of curves are taken in a fixed order, in
+  which neighbours can also be told apart with impaired colour vision.
 
 ## Materials
 

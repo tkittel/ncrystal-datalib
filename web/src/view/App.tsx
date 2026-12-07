@@ -19,6 +19,8 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useEffect, useState } from 'preact/hooks';
+import logoLight from '../assets/ncrystal-logo-compact.svg';
+import logoDark from '../assets/ncrystal-logo-compact-dark.svg';
 import { loadValidationIndex } from '../data/validation';
 import type {
   BuildInfo,
@@ -40,6 +42,7 @@ import { CopyButton } from './CopyButton';
 import { InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
 import { MiniMCSection } from './MiniMCSection';
+import { setThemeChoice, type ThemeChoice, useTheme } from './theme';
 import { readUrl, sameList, type View, writeUrl } from './urlstate';
 import { ValidationSection } from './ValidationSection';
 import { type XsOptions, XsSection } from './XsSection';
@@ -85,6 +88,7 @@ export function App({ engine, createEngine }: Props) {
   const [shown, setShown] = useState<Shown>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string>();
+  const { theme, choice } = useTheme();
 
   useEffect(() => {
     engine.buildInfo().then(setInfo);
@@ -148,13 +152,27 @@ export function App({ engine, createEngine }: Props) {
   return (
     <>
       <header>
-        <h1>NCrystal data library</h1>
+        <h1>
+          <img src={theme === 'dark' ? logoDark : logoLight} alt="NCrystal" />{' '}
+          data library
+        </h1>
         <p data-testid="buildinfo">
           Early preview.
           {info && ` NCrystal ${info.version}`}
           {info?.commit && ` (${info.commit.slice(0, 8)})`}
           {info?.patches.length ? ', with changes not yet in NCrystal' : ''}
         </p>
+        <select
+          aria-label="Colours of the page"
+          value={choice}
+          onChange={(ev) =>
+            setThemeChoice(ev.currentTarget.value as ThemeChoice)
+          }
+        >
+          <option value="system">Colours of the system</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
       </header>
       <aside class="sidebar">
         <div class="tabs" role="tablist">
