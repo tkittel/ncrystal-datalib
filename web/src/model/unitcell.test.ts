@@ -25,6 +25,8 @@ import {
   initialRotation,
   kindHue,
   projectScene,
+  Seen,
+  seeCutSphere,
   turn,
   type Vec3,
 } from './unitcell';
@@ -66,30 +68,81 @@ test('axes of the cell', () => {
 });
 
 test('atoms on the boundary of the cell are drawn at each place', () => {
-  const scene = cellScene(cubic, [{ label: 'Al', positions: fcc }]);
-  expect(scene.kinds).toEqual([{ label: 'Al', count: 4 }]);
+  const scene = cellScene(cubic, [{ label: 'Al', mass: 27, positions: fcc }]);
+  // Nearest neighbours are half a face diagonal apart:
+  const radius = 0.22 * 4 * Math.SQRT1_2;
+  expect(scene.kinds).toMatchObject([{ label: 'Al', count: 4 }]);
+  expect(scene.kinds[0]?.radius).toBeCloseTo(radius, 12);
+  expect(scene.size).toBeCloseTo(2 * Math.sqrt(3) + radius, 12);
   // 8 corners and 6 faces:
   expect(scene.atoms).toHaveLength(14);
   expectVec(scene.atoms[0]?.position, [-2, -2, -2]);
-  // Nearest neighbours are half a face diagonal apart:
-  expect(scene.radius).toBeCloseTo(0.22 * 4 * Math.SQRT1_2, 12);
-  expect(scene.size).toBeCloseTo(2 * Math.sqrt(3) + scene.radius, 12);
+  // Only the parts inside the cell are there: an eighth at a corner, and
+  // a half on a face.
+  const [corner, opposite] = [scene.atoms[0], scene.atoms[7]];
+  expect(corner?.cuts).toHaveLength(3);
+  expectVec(corner?.cuts[0], [1, 0, 0]);
+  expectVec(corner?.cuts[1], [0, 1, 0]);
+  expectVec(corner?.cuts[2], [0, 0, 1]);
+  expectVec(opposite?.position, [2, 2, 2]);
+  expectVec(opposite?.cuts[0], [-1, 0, 0]);
+  const face = scene.atoms[8];
+  expectVec(face?.position, [-2, 0, 0]);
+  expect(face?.cuts).toHaveLength(1);
+  expectVec(face?.cuts[0], [1, 0, 0]);
+
+  // The edges stop at the atoms on the corners:
   expect(scene.edges).toHaveLength(12);
-  expect(scene.edges.flatMap((e) => e.axis ?? [])).toEqual(['a', 'b', 'c']);
-  expectVec(scene.edges[0]?.from, [-2, -2, -2]);
-  expectVec(scene.edges[0]?.to, [2, -2, -2]);
+  expect(scene.edges.filter((e) => e.axis)).toHaveLength(3);
+  expectVec(scene.edges[0]?.from, [-2 + radius, -2, -2]);
+  expectVec(scene.edges[0]?.to, [2 - radius, -2, -2]);
+  expect(scene.axes.map((x) => x.name)).toEqual(['a', 'b', 'c']);
+  expectVec(scene.axes[1]?.end, [-2, 2, -2]);
+  expectVec(scene.axes[1]?.direction, [0, 1, 0]);
 });
 
-test('atoms inside the cell are drawn once', () => {
+test('atoms inside the cell are drawn once, and whole', () => {
   const scene = cellScene(cubic, [
-    { label: 'Cs', positions: [[0.5, 0.5, 0.5]] },
+    { label: 'Cs', mass: 133, positions: [[0.5, 0.5, 0.5]] },
     // Positions outside the cell, or within rounding of its boundary:
-    { label: 'Cl', positions: [[1.25, -0.25, 0.999999999]] },
+    { label: 'Cl', mass: 35, positions: [[1.25, -0.25, 0.999999999]] },
   ]);
   expect(scene.atoms.map((a) => a.kind)).toEqual([0, 1, 1]);
   expectVec(scene.atoms[0]?.position, [0, 0, 0]);
   expectVec(scene.atoms[1]?.position, [-1, 1, -2]);
   expectVec(scene.atoms[2]?.position, [-1, 1, 2]);
+  expect(scene.atoms.map((a) => a.cuts.length)).toEqual([0, 1, 1]);
+  expectVec(scene.atoms[2]?.cuts[0], [0, 0, -1]);
+  // No atoms on the edges:
+  expect(scene.edges).toHaveLength(12);
+  expectVec(scene.edges[0]?.to, [2, -2, -2]);
+});
+
+test('heavier atoms are drawn larger, and none touch', () => {
+  const cell = { ...cubic, a: 3, b: 3, c: 3 };
+  const scene = cellScene(cell, [
+    { label: 'U', mass: 216, positions: [[0, 0, 0]] },
+    { label: 'H', mass: 1, positions: [[0.5, 0.5, 0.5]] },
+    { label: 'O', mass: 8, positions: [[0.5, 0, 0]] },
+  ]);
+  const [u, h, o] = scene.kinds.map((k) => k.radius);
+  if (!u || !h || !o) throw new Error('No radii');
+  expect(u / h).toBeCloseTo(6, 12);
+  expect(o / h).toBeCloseTo(2, 12);
+  // U and O are closest, 1.5 apart:
+  expect(u + o).toBeCloseTo(0.44 * 1.5, 12);
+  // An atom on an edge splits it:
+  expect(scene.edges).toHaveLength(12 + 4);
+  expectVec(scene.edges[0]?.from, [-1.5 + u, -1.5, -1.5]);
+  expectVec(scene.edges[0]?.to, [-o, -1.5, -1.5]);
+  expectVec(scene.edges[1]?.from, [o, -1.5, -1.5]);
+
+  // A lone atom is no larger than a real one could be:
+  const big = { ...cubic, a: 20, b: 20, c: 20 };
+  const lone = cellScene(big, [
+    { label: 'X', mass: 50, positions: [[0.5, 0.5, 0.5]] },
+  ]);
+  expect(lone.kinds[0]?.radius).toBeCloseTo(1, 12);
 });
 
 test('turning the scene', () => {
@@ -115,10 +168,11 @@ test('turning the scene', () => {
 });
 
 test('the scene on the screen', () => {
-  const scene = cellScene(cubic, [{ label: 'Al', positions: fcc }]);
+  const scene = cellScene(cubic, [{ label: 'Al', mass: 27, positions: fcc }]);
   const sprites = projectScene(scene, initialRotation(), 400, 300);
-  expect(sprites.filter((s) => s.type === 'atom')).toHaveLength(14);
-  expect(sprites.filter((s) => s.type === 'line')).toHaveLength(12 * 16);
+  const atoms = sprites.flatMap((s) => (s.type === 'atom' ? s : []));
+  expect(atoms).toHaveLength(14);
+  expect(sprites.filter((s) => s.type === 'line').length).toBeGreaterThan(50);
   expect(
     sprites.flatMap((s) => (s.type === 'label' ? s.text : [])).sort(),
   ).toEqual(['a', 'b', 'c']);
@@ -136,8 +190,13 @@ test('the scene on the screen', () => {
     expect(s.y + r).toBeLessThan(300);
   }
   // Nearer atoms look larger:
-  const atoms = sprites.flatMap((s) => (s.type === 'atom' ? s : []));
   expect(atoms.at(-1)?.r).toBeGreaterThan(atoms[0]?.r ?? 0);
+  // Cuts are unit vectors as seen on the screen. The nearest corner is cut
+  // by the three faces towards the viewer, and the farthest by those away:
+  for (const a of atoms)
+    for (const m of a.cuts) expect(Math.hypot(...m)).toBeCloseTo(1, 12);
+  expect(atoms.at(-1)?.cuts.map((m) => m[2] < 0)).toEqual([true, true, true]);
+  expect(atoms[0]?.cuts.map((m) => m[2] > 0)).toEqual([true, true, true]);
   // Zooming is about the centre of the screen:
   const zoomed = projectScene(scene, initialRotation(), 400, 300, 2);
   const near = atoms.at(-1);
@@ -153,6 +212,50 @@ test('the scene on the screen', () => {
     };
   expect(label('c').y).toBeLessThan(label('a').y);
   expect(label('b').x).toBeGreaterThan(label('a').x);
+});
+
+test('what is seen of a cut sphere', () => {
+  const normal: Vec3 = [0, 0, 0];
+  const see = (u: number, v: number, cuts: Vec3[]) =>
+    seeCutSphere(u, v, cuts, 0.05, normal);
+  // A whole sphere:
+  expect(see(0, 0, [])).toBe(Seen.sphere);
+  expect(normal).toEqual([0, 0, 1]);
+  expect(see(0.6, 0, [])).toBe(Seen.sphere);
+  expectVec(normal, [0.6, 0, 0.8]);
+  expect(see(0.8, 0.7, [])).toBe(Seen.nothing);
+
+  // The right half, seen from the side: nothing to the left.
+  const right: Vec3 = [1, 0, 0];
+  expect(see(0.5, 0.2, [right])).toBe(Seen.sphere);
+  expect(see(-0.5, 0.2, [right])).toBe(Seen.nothing);
+  // The far half: its flat face is seen, all over the disc.
+  const far: Vec3 = [0, 0, -1];
+  expect(see(-0.5, 0.2, [far])).toBe(Seen.cut);
+  expectVec(normal, [0, 0, 1]);
+  // The near half looks like the whole sphere:
+  expect(see(-0.5, 0.2, [[0, 0, 1]])).toBe(Seen.sphere);
+  // A half tilted away from the viewer: its face is seen on one side, and
+  // the sphere beyond the face on the other.
+  const tilted: Vec3 = [Math.SQRT1_2, 0, -Math.SQRT1_2];
+  expect(see(-0.5, 0, [tilted])).toBe(Seen.cut);
+  expectVec(normal, [-Math.SQRT1_2, 0, Math.SQRT1_2]);
+  expect(see(0.9, 0, [tilted])).toBe(Seen.sphere);
+  expect(see(-0.9, 0, [tilted])).toBe(Seen.nothing);
+
+  // A quarter, with both faces towards the viewer: the crease between
+  // them runs up the middle.
+  const left: Vec3 = [-Math.SQRT1_2, 0, -Math.SQRT1_2];
+  expect(see(-0.3, 0.5, [tilted, left])).toBe(Seen.cut);
+  expectVec(normal, [-Math.SQRT1_2, 0, Math.SQRT1_2]);
+  expect(see(0.3, 0.5, [tilted, left])).toBe(Seen.cut);
+  expectVec(normal, [Math.SQRT1_2, 0, Math.SQRT1_2]);
+  expect(see(0.01, 0.5, [tilted, left])).toBe(Seen.crease);
+  // Its opposite quarter hides the crease behind the sphere:
+  const opposite = [tilted, left].map((m): Vec3 => [-m[0], -m[1], -m[2]]);
+  expect(see(0.01, 0.5, opposite)).toBe(Seen.sphere);
+  // An eighth of which nothing is there along the line of sight:
+  expect(see(0.5, 0.5, [right, [-1, 0, 0]])).toBe(Seen.nothing);
 });
 
 test('colours of the kinds of atoms differ', () => {

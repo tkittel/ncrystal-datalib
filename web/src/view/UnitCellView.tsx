@@ -25,7 +25,10 @@ import {
   kindHue,
   projectScene,
   type Rotation,
+  Seen,
+  seeCutSphere,
   turn,
+  type Vec3,
 } from '../model/unitcell';
 
 // Radians turned per pixel dragged, and per press of an arrow key.
@@ -33,6 +36,126 @@ const perPixel = 0.01;
 const perKey = 0.1;
 // Factor of one step larger or smaller.
 const zoomStep = 1.25;
+
+// Red, green and blue (0-255) of the colour for a kind of atom.
+function kindRgb(kind: number): [number, number, number] {
+  // (from hue, saturation 0.6 and lightness 0.52)
+  const hue = kindHue(kind) / 60;
+  const chroma = (1 - Math.abs(2 * 0.52 - 1)) * 0.6;
+  const x = chroma * (1 - Math.abs((hue % 2) - 1));
+  const sector = Math.floor(hue) % 6;
+  const rgb = [
+    [chroma, x, 0],
+    [x, chroma, 0],
+    [0, chroma, x],
+    [0, x, chroma],
+    [x, 0, chroma],
+    [chroma, 0, x],
+  ][sector] ?? [0, 0, 0];
+  const base = 0.52 - chroma / 2;
+  const [r, g, b] = rgb.map((v) => Math.round(255 * (v + base)));
+  return [r ?? 0, g ?? 0, b ?? 0];
+}
+
+// The light comes from the upper left, in front. The other direction is
+// the one halfway to the viewer, which gives the highlight.
+const light = [-0.45, 0.55, 0.7].map((x) => x / Math.hypot(0.45, 0.55, 0.7));
+const halfway = [light[0] ?? 0, light[1] ?? 0, (light[2] ?? 0) + 1].map(
+  (x, _, v) => x / Math.hypot(...v),
+);
+// Colour of the creases (as the edges of the cell).
+const creaseRgb = [0x6d, 0x74, 0x7e] as const;
+
+// A picture of a sphere of a kind of atom, of the given size in pixels:
+// the part inside the cuts, or all of it without cuts. The width of the
+// creases is given as a fraction of the radius.
+function sphereImage(
+  canvas: HTMLCanvasElement,
+  kind: number,
+  cuts: Vec3[],
+  size: number,
+  crease: number,
+) {
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const image = ctx.createImageData(size, size);
+  const data = image.data;
+  const [red, green, blue] = kindRgb(kind);
+  const [lx, ly, lz] = light as Vec3;
+  const [hx, hy, hz] = halfway as Vec3;
+  const normal: Vec3 = [0, 0, 1];
+  for (let py = 0; py < size; py++) {
+    const v = 1 - (2 * (py + 0.5)) / size;
+    // (only the part of the row within the disc)
+    const reach = Math.sqrt(Math.max(0, 1 - v * v));
+    const first = Math.max(0, Math.floor(((1 - reach) * size) / 2));
+    for (let px = first; px < size - first; px++) {
+      const u = (2 * (px + 0.5)) / size - 1;
+      const seen = seeCutSphere(u, v, cuts, crease, normal);
+      if (seen === Seen.nothing) continue;
+      const i = 4 * (py * size + px);
+      data[i + 3] = 255;
+      if (seen === Seen.crease) {
+        data[i] = creaseRgb[0];
+        data[i + 1] = creaseRgb[1];
+        data[i + 2] = creaseRgb[2];
+        continue;
+      }
+      const [nx, ny, nz] = normal;
+      const lit = Math.max(0, nx * lx + ny * ly + nz * lz);
+      // Brightness of the colour, and white added to it:
+      let shade: number;
+      let white: number;
+      if (seen === Seen.sphere) {
+        // Darker towards the rim, which sets the sphere off:
+        shade = (0.5 + 0.7 * lit) * (0.75 + 0.25 * Math.sqrt(nz));
+        white = 0.6 * Math.max(0, nx * hx + ny * hy + nz * hz) ** 40;
+      } else {
+        // Cut faces are flat and pale:
+        shade = 0.55 + 0.4 * lit;
+        white = 0.45;
+      }
+      const f = shade * (1 - white);
+      const w = 255 * white;
+      // (the pixel data clamps values to 0-255)
+      data[i] = red * f + w;
+      data[i + 1] = green * f + w;
+      data[i + 2] = blue * f + w;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+// Pictures of whole spheres, by kind and size, which serve for all such
+// atoms. Cut ones differ with each atom and each turn, and share a canvas.
+const wholeSpheres = new Map<string, HTMLCanvasElement>();
+let cutSphere: HTMLCanvasElement | undefined;
+
+// The picture for an atom of the given radius in CSS pixels, on a screen
+// with the given number of pixels to each of those. Pictures have twice the
+// resolution of the screen or more, so that their outlines come out smooth
+// when drawn, unless that makes them large: cut spheres are made anew each
+// time the cell is turned.
+function atomImage(kind: number, cuts: Vec3[], radius: number, ratio: number) {
+  const wanted = Math.min(320, Math.max(16, 4 * radius * ratio));
+  if (cuts.length) {
+    cutSphere ??= document.createElement('canvas');
+    // (creases as wide as the edges of the cell)
+    sphereImage(cutSphere, kind, cuts, Math.ceil(wanted), 0.6 / radius);
+    return cutSphere;
+  }
+  const size = 2 ** Math.ceil(Math.log2(wanted));
+  const key = `${kind}:${size}`;
+  let canvas = wholeSpheres.get(key);
+  if (!canvas) {
+    canvas = document.createElement('canvas');
+    sphereImage(canvas, kind, cuts, size, 0);
+    wholeSpheres.set(key, canvas);
+  }
+  return canvas;
+}
 
 // Draws the scene on the canvas, for a size given in CSS pixels.
 function draw(
@@ -51,6 +174,7 @@ function draw(
   canvas.height = Math.round(height * ratio);
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingQuality = 'high';
   ctx.lineCap = 'round';
   ctx.font = 'italic 600 15px system-ui, sans-serif';
   ctx.textAlign = 'center';
@@ -67,26 +191,8 @@ function draw(
       ctx.fillStyle = '#2b3138';
       ctx.fillText(s.text, s.x, s.y);
     } else {
-      // A sphere lit from the upper left:
-      const hue = kindHue(s.kind);
-      const shade = ctx.createRadialGradient(
-        s.x - 0.35 * s.r,
-        s.y - 0.35 * s.r,
-        0.1 * s.r,
-        s.x,
-        s.y,
-        s.r,
-      );
-      shade.addColorStop(0, `hsl(${hue} 75% 85%)`);
-      shade.addColorStop(0.55, `hsl(${hue} 60% 52%)`);
-      shade.addColorStop(1, `hsl(${hue} 60% 33%)`);
-      ctx.fillStyle = shade;
-      ctx.strokeStyle = `hsl(${hue} 60% 25%)`;
-      ctx.lineWidth = 0.5;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, 2 * Math.PI);
-      ctx.fill();
-      ctx.stroke();
+      const image = atomImage(s.kind, s.cuts, s.r, ratio);
+      ctx.drawImage(image, s.x - s.r, s.y - s.r, 2 * s.r, 2 * s.r);
     }
   }
 }

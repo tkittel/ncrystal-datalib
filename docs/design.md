@@ -78,9 +78,15 @@ Short record of what has been decided, and why. Details live in the code.
   positions of all atoms come from existing queries of NCrystal: one
   position per set of symmetry-related ones (`["info","sites",...]`), which
   `["sgsym","positions",...]` expands. Colours only tell the kinds of atoms
-  of a material apart, and sizes are set by the distances between atoms:
-  tables of conventional colours and radii of the elements would have to be
-  taken from elsewhere.
+  of a material apart, and sizes follow the cube root of the mass, scaled
+  by the distances between atoms: tables of conventional colours and radii
+  of the elements would have to be taken from elsewhere.
+- Atoms on the boundary of the cell are drawn as their parts inside it
+  (halves, quarters, eighths), so that what is drawn adds up to the contents
+  of the cell. Such a part is drawn pixel by pixel, by following the line
+  of sight through the sphere and the planes cutting it, which is exact
+  for any cell angles. Whole spheres are drawn from pictures made the same
+  way once.
 
 ## Simulations
 

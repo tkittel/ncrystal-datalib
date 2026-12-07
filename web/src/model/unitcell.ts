@@ -33,10 +33,11 @@ export interface Cell {
   gamma: number;
 }
 
-// The atoms of one kind, with their positions in the cell as fractions of
-// the cell axes.
+// The atoms of one kind, with their mass (u) and their positions in the cell
+// as fractions of the cell axes.
 export interface CellAtoms {
   label: string;
+  mass: number;
   positions: Vec3[];
 }
 
@@ -71,18 +72,23 @@ export function cellAxes(cell: Cell): [Vec3, Vec3, Vec3] {
 // What to draw. Positions are in angstrom, relative to the centre of the
 // cell.
 export interface CellScene {
-  // The kinds of atoms, with the number of each in the cell.
-  kinds: { label: string; count: number }[];
+  // The kinds of atoms, with the number of each in the cell and the radius
+  // of the spheres drawn for them. Radii follow the cube root of the mass
+  // (as for balls of one density), and are scaled to keep the spheres well
+  // apart: they are thus not the sizes of the atoms.
+  kinds: { label: string; count: number; radius: number }[];
   // The atoms drawn, each with the index of its kind. Those on the faces,
-  // edges and corners of the cell are shared with the neighbouring cells,
-  // and are drawn at all such places of this cell.
-  atoms: { kind: number; position: Vec3 }[];
-  // The 12 edges of the cell. Those along the cell axes (from their common
-  // corner) are marked with the name of the axis.
-  edges: { from: Vec3; to: Vec3; axis?: 'a' | 'b' | 'c' }[];
-  // Radius of the spheres drawn for atoms. This is set by the smallest
-  // distance between atoms, and is thus not the size of any atom.
-  radius: number;
+  // edges and corners of the cell are shared with the neighbouring cells.
+  // They are drawn at all such places of this cell, each time as the part
+  // of the sphere inside the cell: cuts holds, for each face which the atom
+  // is on, the direction from that face into the cell (unit vectors).
+  atoms: { kind: number; position: Vec3; cuts: Vec3[] }[];
+  // The edges of the cell, apart from where they run inside atoms (those
+  // are cut along them). The edges along the cell axes, from their common
+  // corner, are marked.
+  edges: { from: Vec3; to: Vec3; axis: boolean }[];
+  // The cell axes: where they end, and their directions (unit vectors).
+  axes: { name: 'a' | 'b' | 'c'; end: Vec3; direction: Vec3 }[];
   // Radius of a sphere around the centre which holds everything.
   size: number;
 }
@@ -91,13 +97,25 @@ export interface CellScene {
 // the axis) are taken to be on it.
 const onBoundary = 1e-6;
 
+// Share of the distance between two atoms taken up by their spheres, at
+// most, and the largest radius of a sphere (angstrom).
+const fill = 0.44;
+const maxRadius = 1;
+
 export function cellScene(cell: Cell, atoms: CellAtoms[]): CellScene {
   const axes = cellAxes(cell);
   const [a, b, c] = axes;
   const place = (f: Vec3): Vec3 =>
     add(add(mul(a, f[0] - 0.5), mul(b, f[1] - 0.5)), mul(c, f[2] - 0.5));
+  // The directions into the cell from its faces through the origin:
+  const inward = [cross(b, c), cross(c, a), cross(a, b)].map((n, i) =>
+    mul(n, Math.sign(dot(n, axes[i] ?? n)) / norm(n)),
+  );
 
-  const drawn: CellScene['atoms'] = [];
+  // Fractional coordinates are exactly 0 or 1 on the boundary, and never
+  // so inside.
+  const drawn: { kind: number; frac: Vec3; position: Vec3; cuts: Vec3[] }[] =
+    [];
   atoms.forEach((kind, k) => {
     for (const pos of kind.positions) {
       // Each coordinate within [0,1), and also at 1 if it is at 0:
@@ -108,50 +126,89 @@ export function cellScene(cell: Cell, atoms: CellAtoms[]): CellScene {
       });
       for (const x of options[0] ?? [])
         for (const y of options[1] ?? [])
-          for (const z of options[2] ?? [])
-            drawn.push({ kind: k, position: place([x, y, z]) });
+          for (const z of options[2] ?? []) {
+            const frac: Vec3 = [x, y, z];
+            const cuts = inward.flatMap((n, i) =>
+              frac[i] === 0 ? [n] : frac[i] === 1 ? [mul(n, -1)] : [],
+            );
+            drawn.push({ kind: k, frac, position: place(frac), cuts });
+          }
     }
   });
 
-  // Spheres are kept well apart: both those drawn, and those of an atom
-  // and its copies in the neighbouring cells.
-  let dmin = Math.min(cell.a, cell.b, cell.c);
+  // Spheres are kept apart: both those drawn, and those of an atom and its
+  // copies in the neighbouring cells.
+  const weights = atoms.map((k) => Math.cbrt(k.mass > 0 ? k.mass : 1));
+  const heaviest = Math.max(...weights, 1e-99);
+  let scale = Math.min(
+    maxRadius / heaviest,
+    (fill * Math.min(cell.a, cell.b, cell.c)) / (2 * heaviest),
+  );
   for (let i = 0; i < drawn.length; i++)
     for (let j = 0; j < i; j++) {
-      const p = drawn[i]?.position;
-      const q = drawn[j]?.position;
-      if (p && q) dmin = Math.min(dmin, norm(sub(p, q)));
+      const p = drawn[i];
+      const q = drawn[j];
+      if (!p || !q) continue;
+      const w = (weights[p.kind] ?? 0) + (weights[q.kind] ?? 0);
+      scale = Math.min(scale, (fill * norm(sub(p.position, q.position))) / w);
     }
-  const radius = Math.min(0.8, Math.max(0.15, 0.22 * dmin));
+  const radii = weights.map((w) => scale * w);
 
-  const corner = (i: number, j: number, k: number) => place([i, j, k]);
   const edges: CellScene['edges'] = [];
-  const names = ['a', 'b', 'c'] as const;
-  for (const axis of [0, 1, 2] as const)
+  for (const axis of [0, 1, 2] as const) {
+    const [j, k] = [(axis + 1) % 3, (axis + 2) % 3] as [number, number];
+    const length = norm(axes[axis]);
     for (const u of [0, 1])
       for (const v of [0, 1]) {
-        const from: Vec3 = [0, 0, 0];
-        from[(axis + 1) % 3] = u;
-        from[(axis + 2) % 3] = v;
-        const to: Vec3 = [...from];
-        to[axis] = 1;
-        edges.push({
-          from: corner(...from),
-          to: corner(...to),
-          ...(u === 0 && v === 0 ? { axis: names[axis] } : {}),
-        });
+        const at = (t: number) => {
+          const frac: Vec3 = [0, 0, 0];
+          frac[axis] = t;
+          frac[j] = u;
+          frac[k] = v;
+          return place(frac);
+        };
+        // The stretches inside atoms on the edge are left out:
+        const inside = drawn
+          .filter((d) => d.frac[j] === u && d.frac[k] === v)
+          .map((d) => {
+            const half = (radii[d.kind] ?? 0) / length;
+            return [d.frac[axis] - half, d.frac[axis] + half] as const;
+          })
+          .sort((p, q) => p[0] - q[0]);
+        let start = 0;
+        const keep = (to: number) => {
+          if (to > start)
+            edges.push({ from: at(start), to: at(to), axis: u + v === 0 });
+        };
+        for (const [lo, hi] of inside) {
+          keep(Math.min(lo, 1));
+          start = Math.max(start, hi);
+        }
+        keep(1);
       }
-  const reach = Math.max(
-    ...[0, 1].flatMap((i) =>
-      [0, 1].flatMap((j) => [0, 1].map((k) => norm(corner(i, j, k)))),
-    ),
+  }
+  const corners = [0, 1].flatMap((i) =>
+    [0, 1].flatMap((j) => [0, 1].map((k) => place([i, j, k]))),
   );
+  const names = ['a', 'b', 'c'] as const;
   return {
-    kinds: atoms.map((k) => ({ label: k.label, count: k.positions.length })),
-    atoms: drawn,
+    kinds: atoms.map((k, i) => ({
+      label: k.label,
+      count: k.positions.length,
+      radius: radii[i] ?? 0,
+    })),
+    atoms: drawn.map(({ kind, position, cuts }) => ({ kind, position, cuts })),
     edges,
-    radius,
-    size: reach + radius,
+    axes: axes.map((axis, i) => {
+      const frac: Vec3 = [0, 0, 0];
+      frac[i] = 1;
+      return {
+        name: names[i] ?? 'a',
+        end: place(frac),
+        direction: mul(axis, 1 / norm(axis)),
+      };
+    }),
+    size: Math.max(...corners.map(norm)) + Math.max(...radii, 0),
   };
 }
 
@@ -198,9 +255,18 @@ export function turn(
 }
 
 // Something to draw on the screen (in pixels, y downwards). Depth is the
-// distance towards the viewer from the centre of the scene (angstrom).
+// distance towards the viewer from the centre of the scene (angstrom). The
+// cuts of an atom are given with respect to the screen as seen at the atom:
+// x to the right, y upwards and z towards the viewer.
 export type Sprite = { depth: number } & (
-  | { type: 'atom'; kind: number; x: number; y: number; r: number }
+  | {
+      type: 'atom';
+      kind: number;
+      x: number;
+      y: number;
+      r: number;
+      cuts: Vec3[];
+    }
   | {
       type: 'line';
       x1: number;
@@ -228,23 +294,37 @@ export function projectScene(
   const nearest = distance / (distance - scene.size);
   const fit = (0.5 * Math.min(width, height)) / (1.2 * nearest * scene.size);
   const scale = zoom * fit;
+  const turned = (p: Vec3): Vec3 => [
+    dot(rotation[0], p),
+    dot(rotation[1], p),
+    dot(rotation[2], p),
+  ];
   const see = (p: Vec3) => {
-    const depth = dot(rotation[2], p);
+    const [px, py, depth] = turned(p);
     const f = (scale * distance) / (distance - depth);
-    return {
-      x: width / 2 + f * dot(rotation[0], p),
-      y: height / 2 - f * dot(rotation[1], p),
-      f,
-      depth,
-    };
+    return { x: width / 2 + f * px, y: height / 2 - f * py, f, depth };
   };
 
-  const sprites: Sprite[] = scene.atoms.map(({ kind, position }) => {
+  const sprites: Sprite[] = scene.atoms.map(({ kind, position, cuts }) => {
     const { x, y, f, depth } = see(position);
-    return { type: 'atom', kind, x, y, r: f * scene.radius, depth };
+    const r = f * (scene.kinds[kind]?.radius ?? 0);
+    if (!cuts.length) return { type: 'atom', kind, x, y, r, cuts, depth };
+    // With perspective, the line of sight differs from atom to atom:
+    const [px, py, pz] = turned(position);
+    const toViewer: Vec3 = [-px, -py, distance - pz];
+    const ez = mul(toViewer, 1 / norm(toViewer));
+    const ex0 = sub([1, 0, 0], mul(ez, ez[0]));
+    const ex = mul(ex0, 1 / norm(ex0));
+    const ey = cross(ez, ex);
+    const local = cuts.map((m): Vec3 => {
+      const t = turned(m);
+      return [dot(t, ex), dot(t, ey), dot(t, ez)];
+    });
+    return { type: 'atom', kind, x, y, r, cuts: local, depth };
   });
-  const pieces = 16;
+  const pieceLength = scene.size / 8;
   for (const { from, to, axis } of scene.edges) {
+    const pieces = Math.max(1, Math.ceil(norm(sub(to, from)) / pieceLength));
     const step = mul(sub(to, from), 1 / pieces);
     for (let i = 0; i < pieces; i++) {
       const p = see(add(from, mul(step, i)));
@@ -255,21 +335,75 @@ export function projectScene(
         y1: p.y,
         x2: q.x,
         y2: q.y,
-        axis: axis !== undefined,
+        axis,
         depth: (p.depth + q.depth) / 2,
       });
     }
-    if (axis) {
-      // The name of the axis goes beyond its end, clear of an atom there:
-      const along = mul(step, 1 / norm(step));
-      const beyond = scene.radius + 0.07 * scene.size;
-      const { x, y, depth } = see(add(to, mul(along, beyond)));
-      sprites.push({ type: 'label', text: axis, x, y, depth });
-    }
+  }
+  // The name of an axis goes beyond its end, clear of an atom there:
+  const beyond =
+    Math.max(...scene.kinds.map((k) => k.radius), 0) + 0.07 * scene.size;
+  for (const { name, end, direction } of scene.axes) {
+    const { x, y, depth } = see(add(end, mul(direction, beyond)));
+    sprites.push({ type: 'label', text: name, x, y, depth });
   }
   // (names are drawn last, so that they can always be read)
   const order = (s: Sprite) => (s.type === 'label' ? 1 : 0);
   return sprites.sort((s, t) => order(s) - order(t) || s.depth - t.depth);
+}
+
+// What is seen of an atom at a point of its disc on the screen.
+export const Seen = { nothing: 0, sphere: 1, cut: 2, crease: 3 } as const;
+
+// Looks at a sphere of unit radius, of which only the part on the inner
+// side of each cut is there (planes through the centre, given by their
+// directions inwards), at the point (u, v) of its disc: u to the right, v
+// upwards. The result tells what is seen: nothing, the surface of the
+// sphere, the flat face of a cut, or a crease: where two such faces meet,
+// to within the given distance. The direction which the surface seen faces
+// is written to normal (z towards the viewer).
+export function seeCutSphere(
+  u: number,
+  v: number,
+  cuts: Vec3[],
+  crease: number,
+  normal: Vec3,
+): number {
+  const h2 = 1 - u * u - v * v;
+  if (h2 <= 0) return Seen.nothing;
+  // Along the line of sight, what is there lies between two heights:
+  let top = Math.sqrt(h2);
+  let bottom = -top;
+  let face = -1;
+  for (let i = 0; i < cuts.length; i++) {
+    const m = cuts[i] as Vec3;
+    const s = m[0] * u + m[1] * v;
+    if (m[2] > 1e-9) bottom = Math.max(bottom, -s / m[2]);
+    else if (m[2] < -1e-9) {
+      const t = -s / m[2];
+      if (t < top) {
+        top = t;
+        face = i;
+      }
+    } else if (s < 0) return Seen.nothing;
+  }
+  if (top < bottom) return Seen.nothing;
+  if (face < 0) {
+    normal[0] = u;
+    normal[1] = v;
+    normal[2] = top;
+    return Seen.sphere;
+  }
+  const m = cuts[face] as Vec3;
+  normal[0] = -m[0];
+  normal[1] = -m[1];
+  normal[2] = -m[2];
+  for (let i = 0; i < cuts.length; i++) {
+    const o = cuts[i] as Vec3;
+    if (i !== face && o[0] * u + o[1] * v + o[2] * top < crease)
+      return Seen.crease;
+  }
+  return Seen.cut;
 }
 
 // The colour for a kind of atom, as the angle of its hue (degrees). The

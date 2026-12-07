@@ -236,6 +236,6 @@ test('scene of the unit cell', () => {
   const [x] = crystal.atoms;
   if (!x) throw new Error('No atoms');
   const scene = unitCellScene({ ...crystal, atoms: [x] });
-  expect(scene?.kinds).toEqual([{ label: 'X', count: 2 }]);
+  expect(scene?.kinds).toMatchObject([{ label: 'X', count: 2 }]);
   expect(scene?.atoms).toHaveLength(9);
 });
