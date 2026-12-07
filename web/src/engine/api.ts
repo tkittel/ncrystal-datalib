@@ -21,12 +21,16 @@
 // The NCrystal features used by the website. The rest of the code only knows
 // NCrystal through the Engine interface below.
 
-// An entry in the NCrystal standard data library.
+// An entry in the NCrystal standard data library, or a data file of a
+// plugin in use.
 export interface MaterialEntry {
+  // For a data file of a plugin: "plugins::<plugin>/<file>".
   name: string;
   // First line of the comments at the top of the data.
   description: string;
   comments: string[];
+  // The plugin which the data file belongs to, if any.
+  plugin?: string;
 }
 
 // Cross sections in barn per atom, at the given neutron energies in eV.
@@ -45,6 +49,34 @@ export interface BuildInfo {
   emscripten: string;
   // Changes to NCrystal which the build applied to these sources.
   patches: string[];
+  // The plugins in the plugin database of NCrystal.
+  plugins: PluginInfo[];
+}
+
+// A data file of a plugin.
+export interface PluginFile {
+  name: string;
+  // In bytes.
+  size: number;
+  // The comments at the top of the data.
+  comments: string[];
+}
+
+// A plugin of NCrystal: code which adds physics, data files, or both.
+export interface PluginInfo {
+  name: string;
+  description: string;
+  // Where its sources were fetched from.
+  repo: string;
+  subdir: string | null;
+  commit: string | null;
+  // Whether it has code (which is then in the module).
+  code: boolean;
+  files: PluginFile[];
+  // Whether its licence is with its data files (as the file LICENSE).
+  licence: boolean;
+  // Why it can not be used, if so (e.g. its code did not compile).
+  problem: string | null;
 }
 
 // Counts in bins of equal width between xmin and xmax.
@@ -234,6 +266,12 @@ export interface EngineCalls {
   crossSections(cfgstr: string, ekin: Float64Array): CrossSections;
   // Text describing the material, like the output of "nctool --dump".
   dump(cfgstr: string, verbosity: DumpVerbosity): string;
+  // Switches on the plugins named, which must be all that are wanted from
+  // now on. Names of plugins which are not known or can not be used are
+  // passed over. A plugin which is on can not be switched off: that needs
+  // a new start of NCrystal. (The engine of client.ts does this as needed,
+  // and for all engines at once.)
+  usePlugins(names: string[]): void;
   // Properties of the material.
   materialInfo(cfgstr: string, options: MaterialInfoOptions): MaterialInfo;
   // Makes a text available as a data file of the given name, for use in

@@ -20,9 +20,15 @@
 ################################################################################
 
 # Builds the WebAssembly module used by the website: NCrystal plus the small C
-# layer in ncweb.c. Must be configured with Emscripten (emcmake), and needs an
-# NCrystal installation built with Emscripten as well. Normally invoked by
-# the build.py script next to this file.
+# layer in ncweb.c, and the code of NCrystal plugins. Must be configured with
+# Emscripten (emcmake), and needs an NCrystal installation built with
+# Emscripten as well. Normally invoked by the build.py script next to this
+# file.
+#
+# Plugins are given as NCWEB_PLUGINS: a list of "<name>=<directory>", where
+# the directory is laid out like <ncrystalrepo>/examples/plugin. Each becomes
+# a target ncwebplugin_<name>, so that one which does not compile can be found
+# and left out. Only those named in NCWEB_PLUGINS_LINKED go into the module.
 
 cmake_minimum_required(VERSION 3.25...3.31)
 project(ncweb LANGUAGES C CXX)
@@ -36,9 +42,65 @@ find_package(NCrystal REQUIRED)
 #Stack size: the NCrystal MiniMC needs more than the 64KB default.
 set( ncweb_stack_size "1MB" )
 
-add_executable( ncrystal "${PROJECT_SOURCE_DIR}/ncweb.c" )
+set( NCWEB_PLUGINS "" CACHE STRING "Plugins, as a list of <name>=<directory>" )
+set( NCWEB_PLUGINS_LINKED "" CACHE STRING "Names of plugins put in the module" )
+
+add_executable(
+  ncrystal
+  "${PROJECT_SOURCE_DIR}/ncweb.c"
+  "${PROJECT_SOURCE_DIR}/ncweb_plugins.cc"
+)
 set_target_properties( ncrystal PROPERTIES LINKER_LANGUAGE CXX SUFFIX ".mjs" )
-target_compile_options( ncrystal PRIVATE -Wall -Wextra -pedantic -Werror )
+target_include_directories( ncrystal PRIVATE "${PROJECT_BINARY_DIR}/generated" )
+
+#The code of plugins is like that of dynamic plugins, but the three C functions
+#which NCrystal looks for in a shared library get the name of the plugin added,
+#so that all plugins fit in one module.
+set( ncweb_table_decl "" )
+set( ncweb_table_rows "" )
+foreach( entry ${NCWEB_PLUGINS} )
+  if ( NOT "${entry}" MATCHES "^([A-Za-z0-9_]+)=(.+)$" )
+    message( FATAL_ERROR "Invalid entry in NCWEB_PLUGINS: ${entry}" )
+  endif()
+  set( name "${CMAKE_MATCH_1}" )
+  set( dir "${CMAKE_MATCH_2}" )
+  file( GLOB srcs LIST_DIRECTORIES false "${dir}/src/*.cc" )
+  set( lib "ncwebplugin_${name}" )
+  add_library( ${lib} OBJECT EXCLUDE_FROM_ALL ${srcs} )
+  target_compile_definitions(
+    ${lib} PRIVATE
+    "NCPLUGIN_NAME=${name}"
+    "NCRYSTAL_NO_CMATH_CONSTANTS"
+    "ncplugin_register=ncplugin_register_${name}"
+    "ncplugin_getname=ncplugin_getname_${name}"
+    "ncplugin_getncversion=ncplugin_getncversion_${name}"
+  )
+  target_compile_options( ${lib} PRIVATE -fwasm-exceptions )
+  target_link_libraries( ${lib} PRIVATE NCrystal::NCrystal )
+  target_include_directories( ${lib} PRIVATE "${dir}/src" )
+  if ( "${name}" IN_LIST NCWEB_PLUGINS_LINKED )
+    target_link_libraries( ncrystal PRIVATE ${lib} )
+    string( APPEND ncweb_table_decl "  void ncplugin_register_${name}();\n" )
+    string(
+      APPEND ncweb_table_rows
+      "  { \"${name}\", ncplugin_register_${name} },\n"
+    )
+  endif()
+endforeach()
+file(
+  CONFIGURE OUTPUT "${PROJECT_BINARY_DIR}/generated/ncweb_plugins_table.hh"
+  CONTENT "// Written by CMakeLists.txt: the plugins compiled into the module.
+extern \"C\" {
+${ncweb_table_decl}}
+static const struct { const char* name; void (*regfct)(); }
+ncweb_plugins_table[] = {
+${ncweb_table_rows}  { nullptr, nullptr }
+};
+"
+)
+target_compile_options(
+  ncrystal PRIVATE -Wall -Wextra -pedantic -Werror -fwasm-exceptions
+)
 target_link_libraries( ncrystal PRIVATE NCrystal::NCrystal )
 target_link_options(
   ncrystal PRIVATE

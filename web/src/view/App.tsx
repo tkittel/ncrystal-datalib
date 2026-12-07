@@ -42,6 +42,7 @@ import { CopyButton } from './CopyButton';
 import { InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
 import { MiniMCSection } from './MiniMCSection';
+import { Plugins } from './Plugins';
 import { setThemeChoice, type ThemeChoice, useTheme } from './theme';
 import { UserFiles } from './UserFiles';
 import { readUrl, sameList, type View, writeUrl } from './urlstate';
@@ -57,6 +58,7 @@ const tabs = [
   { tab: 'library', label: 'Data library' },
   { tab: 'compose', label: 'Compose' },
   { tab: 'files', label: 'Own files' },
+  { tab: 'plugins', label: 'Plugins' },
 ] as const;
 type Tab = (typeof tabs)[number]['tab'];
 
@@ -87,6 +89,7 @@ export function App({ engine, createEngine }: Props) {
   const [cfg, setCfg] = useState(() => readUrl().cfg ?? defaultCfg);
   const [view, setView] = useState<View>(() => readUrl().view);
   const [kept, setKept] = useState(() => readUrl().kept);
+  const [plugins, setPlugins] = useState(() => readUrl().plugins);
   const [draft, setDraft] = useState(cfg);
   const [xsOptions, setXsOptions] = useState<XsOptions>({
     xvar: 'wavelength',
@@ -100,17 +103,29 @@ export function App({ engine, createEngine }: Props) {
   const { theme, choice } = useTheme();
   // Results are calculated again when the user's own data files change,
   // as a file can take the place of one with the same name:
-  const { version: dataVersion } = useUserFiles();
+  // ... and when the plugins in use change, which can add both physics
+  // and data files:
+  const { version: filesVersion } = useUserFiles();
+  const pluginsUsed = plugins.join(' ');
+  const dataVersion = `${filesVersion} ${pluginsUsed}`;
+
+  // (This comes before all else which is asked of the engine here. What
+  // the views inside have asked already is asked again by the engine.)
+  useEffect(() => {
+    const names = pluginsUsed ? pluginsUsed.split(' ') : [];
+    engine.usePlugins(names);
+    engine.listMaterials().then(setMaterials);
+  }, [engine, pluginsUsed]);
 
   useEffect(() => {
     engine.buildInfo().then(setInfo);
-    engine.listMaterials().then(setMaterials);
     loadValidationIndex().then((names) => setValidated(new Set(names)));
     const onHashChange = () => {
       const url = readUrl();
       setCfg(url.cfg ?? defaultCfg);
       setView(url.view);
       setKept((now) => (sameList(now, url.kept) ? now : url.kept));
+      setPlugins((now) => (sameList(now, url.plugins) ? now : url.plugins));
     };
     addEventListener('hashchange', onHashChange);
     return () => removeEventListener('hashchange', onHashChange);
@@ -158,7 +173,10 @@ export function App({ engine, createEngine }: Props) {
   );
   const current = offered.some((v) => v.view === view) ? view : 'xs';
 
-  useEffect(() => writeUrl(cfg, view, kept), [cfg, view, kept]);
+  useEffect(
+    () => writeUrl(cfg, view, kept, plugins),
+    [cfg, view, kept, plugins],
+  );
 
   return (
     <>
@@ -209,8 +227,15 @@ export function App({ engine, createEngine }: Props) {
           />
         ) : tab === 'compose' ? (
           <Composer onSelect={setCfg} />
-        ) : (
+        ) : tab === 'files' ? (
           <UserFiles engine={engine} selected={material} onSelect={setCfg} />
+        ) : (
+          <Plugins
+            plugins={info?.plugins}
+            used={plugins}
+            onUse={setPlugins}
+            onBrowse={() => setTab('library')}
+          />
         )}
       </aside>
       <main>

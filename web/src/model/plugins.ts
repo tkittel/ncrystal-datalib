@@ -1,0 +1,94 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+// What is told about the plugins of NCrystal.
+
+import type { PluginInfo } from '../engine/api';
+
+// Where the sources of a plugin can be read: at the commit which was built,
+// if that is known.
+export function pluginSourceUrl(plugin: PluginInfo): string {
+  if (!plugin.commit) return plugin.repo;
+  const subdir = plugin.subdir ? `/${plugin.subdir}` : '';
+  return `${plugin.repo}/tree/${plugin.commit}${subdir}`;
+}
+
+// A size in bytes, for reading.
+export function formatSize(bytes: number): string {
+  if (bytes < 1000) return `${bytes} bytes`;
+  const units = ['kB', 'MB', 'GB'];
+  let value = bytes / 1000;
+  let i = 0;
+  while (value >= 999.5 && i < units.length - 1) {
+    value /= 1000;
+    i++;
+  }
+  return `${value < 9.95 ? value.toFixed(1) : value.toFixed(0)} ${units[i]}`;
+}
+
+// What a plugin offers, in a few words.
+export function pluginOffer(plugin: PluginInfo): string {
+  const n = plugin.files.length;
+  const size = plugin.files.reduce((sum, f) => sum + f.size, 0);
+  const files = `${n} data file${n === 1 ? '' : 's'} (${formatSize(size)})`;
+  if (!n) return plugin.code ? 'Physics' : 'Nothing';
+  return plugin.code ? `Physics and ${files}` : files;
+}
+
+// A piece of a text: plain, or an address to link to.
+export interface TextPart {
+  text: string;
+  url?: string;
+}
+
+// The paragraphs of a text (separated by empty lines), each cut into
+// pieces at the addresses in it. Punctuation after an address is not part
+// of it.
+export function textWithLinks(text: string): TextPart[][] {
+  return text
+    .split(/\n\s*\n/)
+    .filter((par) => par.trim())
+    .map((par) => {
+      const parts: TextPart[] = [];
+      let last = 0;
+      for (const m of par.matchAll(/https?:\/\/[^\s<>"]+/g)) {
+        const url = m[0].replace(/[).,;:]+$/, '');
+        if (m.index > last) parts.push({ text: par.slice(last, m.index) });
+        parts.push({ text: url, url });
+        last = m.index + url.length;
+      }
+      if (last < par.length) parts.push({ text: par.slice(last) });
+      return parts;
+    });
+}
+
+// The names of plugins asked for which can be used, in the order of the
+// list of plugins.
+export function usablePlugins(all: PluginInfo[], asked: string[]): string[] {
+  return all
+    .filter((p) => !p.problem && asked.includes(p.name))
+    .map((p) => p.name);
+}
+
+// For the list of materials: the name of a data file of a plugin without
+// what tells that it is of a plugin ("plugins::<plugin>/<file>").
+export function pluginFileName(name: string): string {
+  return name.replace(/^plugins::[^/]*\//, '');
+}

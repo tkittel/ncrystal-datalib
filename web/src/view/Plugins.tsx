@@ -1,0 +1,124 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import type { PluginInfo } from '../engine/api';
+import {
+  pluginOffer,
+  pluginSourceUrl,
+  textWithLinks,
+  usablePlugins,
+} from '../model/plugins';
+
+interface Props {
+  // All plugins known, or nothing while that is not known yet.
+  plugins: PluginInfo[] | undefined;
+  // Names of those in use.
+  used: string[];
+  onUse: (names: string[]) => void;
+  // Called to go to the list of materials, where the data files of the
+  // plugins in use are.
+  onBrowse: () => void;
+}
+
+// The plugins of NCrystal, each of which can be put to use or not.
+export function Plugins({ plugins, used, onUse, onBrowse }: Props) {
+  if (!plugins) return <p class="status">Loading...</p>;
+  const usable = usablePlugins(plugins, used);
+  const toggle = (name: string) =>
+    onUse(
+      usable.includes(name)
+        ? usable.filter((n) => n !== name)
+        : usablePlugins(plugins, [...usable, name]),
+    );
+  const nfiles = plugins
+    .filter((p) => usable.includes(p.name))
+    .reduce((n, p) => n + p.files.length, 0);
+
+  return (
+    <div class="plugins">
+      <p class="hint">
+        Plugins add physics or data files to NCrystal. They are made and looked
+        after by their authors, not as part of NCrystal: those here are the ones
+        in the list of plugins which NCrystal keeps. The plugins in use are part
+        of the address of the page.
+      </p>
+      {nfiles > 0 && (
+        <p class="hint">
+          The {nfiles} data files of the plugins in use are in the list of
+          materials. In cfg-strings they are{' '}
+          <code>plugins::&lt;plugin&gt;/&lt;file&gt;</code>.{' '}
+          <button type="button" onClick={onBrowse}>
+            Show the list
+          </button>
+        </p>
+      )}
+      <ul data-testid="plugin-list">
+        {plugins.map((p) => (
+          <li key={p.name} class={p.problem ? 'unusable' : undefined}>
+            <label class="use">
+              <input
+                type="checkbox"
+                checked={usable.includes(p.name)}
+                disabled={!!p.problem}
+                onChange={() => toggle(p.name)}
+              />
+              <span class="name">{p.name}</span>
+            </label>
+            <p class="offer">
+              {p.problem
+                ? `Can not be used here. ${p.problem}.`
+                : pluginOffer(p)}
+            </p>
+            {textWithLinks(p.description).map((par, i) => (
+              <p key={i} class="description">
+                {par.map((part, j) =>
+                  part.url ? (
+                    <a key={j} href={part.url} target="_blank" rel="noopener">
+                      {part.text}
+                    </a>
+                  ) : (
+                    part.text
+                  ),
+                )}
+              </p>
+            ))}
+            <p class="source">
+              <a href={pluginSourceUrl(p)} target="_blank" rel="noopener">
+                Sources
+              </a>
+              {p.licence && (
+                <>
+                  {' · '}
+                  <a
+                    href={`plugins/${p.name}/LICENSE`}
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    Licence
+                  </a>
+                </>
+              )}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

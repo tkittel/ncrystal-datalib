@@ -191,6 +191,8 @@ export class Core implements EngineCalls {
   readonly #mod: NCWebModule;
   readonly #buildInfo: BuildInfo;
   #tallyDoc?: RawTallyDoc;
+  // Names of the plugins switched on.
+  readonly #plugins = new Set<string>();
 
   constructor(mod: NCWebModule, buildInfo: BuildInfo) {
     this.#mod = mod;
@@ -207,13 +209,48 @@ export class Core implements EngineCalls {
 
   listMaterials(): MaterialEntry[] {
     const entries = this.#query(['util', 'browsedb', 'stdlib', 'cheap']);
-    return (entries as BrowseEntry[])
+    const describe = (comments: string[]) =>
+      comments.find((line) => line.trim())?.trim() ?? '';
+    const stdlib = (entries as BrowseEntry[])
       .filter((e) => !e.hidden)
       .map((e) => ({
         name: e.name,
-        description: e.comments.find((line) => line.trim())?.trim() ?? '',
+        description: describe(e.comments),
         comments: e.comments,
       }));
+    // The data files of plugins are not read for this (some are large):
+    // what the build noted of them is enough.
+    const ofPlugins = this.#buildInfo.plugins
+      .filter((p) => this.#plugins.has(p.name))
+      .flatMap((p) =>
+        p.files.map((f) => ({
+          name: `plugins::${p.name}/${f.name}`,
+          description: describe(f.comments),
+          comments: f.comments,
+          plugin: p.name,
+        })),
+      );
+    return [...stdlib, ...ofPlugins];
+  }
+
+  usePlugins(names: string[]): void {
+    const dropped = [...this.#plugins].find((name) => !names.includes(name));
+    if (dropped)
+      throw new Error(`Plugin ${dropped} is in use and can not be dropped`);
+    // In the order of the database, whatever the order asked for:
+    const wanted = this.#buildInfo.plugins.filter(
+      (p) => names.includes(p.name) && !p.problem,
+    );
+    for (const p of wanted) {
+      if (this.#plugins.has(p.name)) continue;
+      const files = p.files.map((f) => f.name).join('\n');
+      this.#withString(p.name, (nameptr) =>
+        this.#withString(files, (filesptr) => {
+          if (!this.#mod._ncweb_plugin(nameptr, filesptr)) throw this.#error();
+        }),
+      );
+      this.#plugins.add(p.name);
+    }
   }
 
   crossSections(cfgstr: string, ekin: Float64Array): CrossSections {

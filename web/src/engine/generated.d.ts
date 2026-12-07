@@ -51,6 +51,8 @@ declare module '*/generated/ncrystal.mjs' {
       beta: number,
       sab: number,
     ): number;
+    _ncweb_has_plugin(name: number): number;
+    _ncweb_plugin(name: number, files: number): number;
     UTF8ToString(ptr: number): string;
     stringToNewUTF8(str: string): number;
     // Must be looked up anew after each call, since it is replaced when the
@@ -60,6 +62,10 @@ declare module '*/generated/ncrystal.mjs' {
   export default function createModule(options?: {
     locateFile?: (path: string) => string;
     wasmBinary?: ArrayBufferView | ArrayBuffer;
+    // Gives the text of a data file of a plugin, or null if it can not be
+    // had. It is called when NCrystal needs the file, and must answer at
+    // once.
+    pluginData?: (plugin: string, file: string) => string | null;
   }): Promise<NCWebModule>;
 }
 

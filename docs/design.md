@@ -131,6 +131,37 @@ Short record of what has been decided, and why. Details live in the code.
   kept in the storage of the browser, so that addresses of the page naming
   them still work the next time. All workers running NCrystal get them,
   also those started later.
+- The plugins in the plugin database of NCrystal
+  (`devel/plugin_database.yml` in its sources) can be put to use, each
+  with a tick box. That list is the curation: nothing here adds to it.
+  The build fetches the latest sources of each plugin and notes the commit
+  in `buildinfo.json`, so the page can tell and link what it runs.
+- NCrystal loads plugins as shared libraries, which a WebAssembly module
+  of this kind can not do. Instead the code of all plugins is compiled
+  into the one module, with the three C functions which NCrystal looks for
+  renamed after the plugin, and a plugin is registered through
+  `loadBuiltinPlugin` when it is put to use (`ncweb_plugins.cc`). This
+  needs no change to NCrystal. Each plugin is compiled as a target of its
+  own, and one which does not compile or link is left out with a note of
+  why, so that a plugin which falls behind NCrystal does not break the
+  build.
+- NCrystal can not take a plugin out again. So when the plugins in use
+  change, all workers start anew with the plugins wanted, and what was
+  asked of them and not yet answered is asked again. The views need not
+  know.
+- The data files of plugins (also plugins with code have them) are not in
+  the module, since some are tens of megabytes: they are files of the
+  website, fetched one at a time when NCrystal asks for them. NCrystal can
+  not wait for an answer in the way browsers usually give one, so the
+  worker fetches them with a request which holds it up until the answer
+  is there, which is allowed and harmless in a worker. NCrystal sees them
+  under their usual names (`plugins::<plugin>/<file>`), so cfg-strings
+  with them also work elsewhere: a small factory of our own takes the
+  place of the one in NCrystal, which looks in directories on disk. The
+  list of materials shows them from what the build noted of them, without
+  fetching them.
+- The plugins in use are part of the address of the page, as a cfg-string
+  can depend on them.
 
 ## Simulations
 

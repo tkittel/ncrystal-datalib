@@ -495,3 +495,78 @@ test('data files of the user', async ({ page }) => {
   await page.getByRole('button', { name: 'Remove my_made-up.ncmat' }).click();
   await expect(list).toHaveCount(0);
 });
+
+test('plugins of NCrystal', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+
+  await page.goto('./');
+  const plot = page.getByTestId('xs-plot');
+  const cfg = page.getByTestId('cfg-input');
+  const status = page.getByTestId('status');
+  await expect(plot).toHaveAttribute('data-drawn', '1');
+  await expect(page.getByTestId('material-list')).not.toContainText('dummy');
+
+  // The plugins known are listed, with what they are and where from. (Only
+  // the examples of NCrystal itself are sure to be in every build.)
+  await page.getByRole('tab', { name: 'Plugins' }).click();
+  const plugins = page.getByTestId('plugin-list').getByRole('listitem');
+  const example = plugins.filter({ hasText: 'DummyDataPlugin' });
+  await expect(example).toContainText(
+    /^DummyDataPlugin1 data file \(\d+ bytes\)/,
+  );
+  await expect(example).toContainText('only provides a static set of NCMAT');
+  await expect(example.getByRole('link', { name: 'Sources' })).toHaveAttribute(
+    'href',
+    /^https:\/\/github\.com\//,
+  );
+  const useData = page.getByLabel('DummyDataPlugin', { exact: true });
+  const useCode = page.getByLabel('DummyPlugin', { exact: true });
+  await expect(useData).not.toBeChecked();
+
+  // The data files of a plugin in use are in the list of materials:
+  await useData.check();
+  await expect(page).toHaveURL(/plugin=DummyDataPlugin$/);
+  await page.getByRole('button', { name: 'Show the list' }).click();
+  await page.getByPlaceholder('Search materials').fill('dummy');
+  const entry = page.getByTestId('material-list').getByRole('button');
+  await expect(entry).toHaveCount(1);
+  await expect(entry).toContainText('DummyDataPlugin');
+  await entry.click();
+  await expect(cfg).toHaveValue('plugins::DummyDataPlugin/dummy.ncmat');
+  await expect(plot).toContainText('plugins::DummyDataPlugin/dummy.ncmat');
+  await expect(status).toHaveAttribute('data-state', 'done');
+  // ... and the data itself can be read:
+  await page.getByRole('tab', { name: 'Information' }).click();
+  await page.getByText('Data of plugins::DummyDataPlugin/dummy.ncmat').click();
+  await expect(page.getByTestId('ncmat')).toContainText('NCMAT v');
+  await page.getByRole('tab', { name: 'Cross sections' }).click();
+
+  // The physics of a plugin is only there while it is in use: that of the
+  // example gives its data file 6 barn of incoherent elastic scattering.
+  await cfg.fill('plugins::DummyPlugin/somefile.ncmat');
+  await cfg.press('Enter');
+  await expect(status).toHaveAttribute('data-state', 'error');
+  await expect(status).toContainText('DummyPlugin/somefile.ncmat');
+  await page.getByRole('tab', { name: 'Plugins' }).click();
+  await useCode.check();
+  await expect(status).toHaveAttribute('data-state', 'done');
+  await expect(plot).toContainText('Incoherent elastic scattering');
+  await expect(page).toHaveURL(/plugin=DummyPlugin&plugin=DummyDataPlugin$/);
+  await useCode.uncheck();
+  await expect(status).toHaveAttribute('data-state', 'error');
+  await expect(page).toHaveURL(/plugin=DummyDataPlugin$/);
+
+  // The plugins in use are part of the address:
+  await page.goto(
+    './#cfg=plugins%3A%3ADummyPlugin%2Fsomefile.ncmat&plugin=DummyPlugin',
+  );
+  await page.reload();
+  await expect(plot).toContainText('plugins::DummyPlugin/somefile.ncmat');
+  await expect(status).toHaveAttribute('data-state', 'done');
+  await page.getByRole('tab', { name: 'Plugins' }).click();
+  await expect(useCode).toBeChecked();
+  await expect(useData).not.toBeChecked();
+
+  expect(problems).toEqual([]);
+});

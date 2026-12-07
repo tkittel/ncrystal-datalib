@@ -27,6 +27,8 @@ import type { Request, Response } from './worker';
 interface Pending {
   resolve: (result: never) => void;
   reject: (error: Error) => void;
+  // What was asked, to ask again if the worker is started anew.
+  request: Request;
 }
 
 const quickCalls: (keyof EngineCalls)[] = [
@@ -41,29 +43,54 @@ const quickCalls: (keyof EngineCalls)[] = [
 const registered = new Map<string, string>();
 const registering = new Set<StoppableEngine['registerData']>();
 
+// The plugins in use, which is the same for all engines. Plugins can not be
+// switched off in NCrystal, so when they change each engine starts its
+// worker anew (the functions here do that).
+let plugins: string[] = [];
+const restarting = new Set<() => void>();
+
+// The data files of plugins are next to the page:
+const pluginsUrl = () => new URL('plugins/', document.baseURI).href;
+
 export function createEngine(): StoppableEngine {
-  const worker = new Worker(new URL('./worker.ts', import.meta.url), {
-    type: 'module',
-  });
   const pending = new Map<number, Pending>();
   const queue = new TaskQueue();
   let nextId = 0;
 
-  worker.onmessage = (ev: MessageEvent<Response>) => {
-    const p = pending.get(ev.data.id);
-    pending.delete(ev.data.id);
-    if (!p) return;
-    if (ev.data.ok) p.resolve(ev.data.result as never);
-    else p.reject(new Error(ev.data.error));
-  };
   const failAll = (error: Error) => {
     for (const p of pending.values()) p.reject(error);
     pending.clear();
   };
-  worker.onerror = (ev) => {
-    // The worker failed as a whole (e.g. the module could not be loaded).
-    failAll(new Error(ev.message || 'NCrystal could not be started'));
+  const start = () => {
+    const worker = new Worker(new URL('./worker.ts', import.meta.url), {
+      type: 'module',
+    });
+    worker.onmessage = (ev: MessageEvent<Response>) => {
+      const p = pending.get(ev.data.id);
+      pending.delete(ev.data.id);
+      if (ev.data.ok) p?.resolve(ev.data.result as never);
+      else if (p) p.reject(new Error(ev.data.error));
+      else console.error(`NCrystal could not be set up: ${ev.data.error}`);
+    };
+    worker.onerror = (ev) => {
+      // The worker failed as a whole (e.g. the module could not be loaded).
+      failAll(new Error(ev.message || 'NCrystal could not be started'));
+    };
+    // Before anything else, it gets the plugins and data files in use, and
+    // then what was asked of the worker before it and not yet answered:
+    const setUp = (method: keyof EngineCalls, args: unknown[]) =>
+      worker.postMessage({ id: -1, method, args, pluginsUrl: pluginsUrl() });
+    setUp('usePlugins', [plugins]);
+    for (const [name, text] of registered) setUp('registerData', [name, text]);
+    for (const p of pending.values()) worker.postMessage(p.request);
+    return worker;
   };
+  let worker = start();
+  const restart = () => {
+    worker.terminate();
+    worker = start();
+  };
+  restarting.add(restart);
 
   // Requests are sent to the worker one at a time, so that those still
   // waiting here can be cancelled. Those which take no time go first, as
@@ -74,16 +101,15 @@ export function createEngine(): StoppableEngine {
         args.at(-1) instanceof AbortSignal ? args.pop() : undefined;
       const send = () =>
         new Promise((resolve, reject) => {
-          const id = nextId++;
-          pending.set(id, { resolve, reject });
-          worker.postMessage({ id, method, args } satisfies Request);
+          const request: Request = { id: nextId++, method, args };
+          pending.set(request.id, { resolve, reject, request });
+          worker.postMessage(request);
         });
       const quick = quickCalls.includes(method);
       return queue.add(send, signal as AbortSignal | undefined, quick);
     }) as StoppableEngine[K];
 
   const register = call('registerData');
-  for (const [name, text] of registered) register(name, text).catch(() => {});
   registering.add(register);
 
   return {
@@ -91,6 +117,12 @@ export function createEngine(): StoppableEngine {
     listMaterials: call('listMaterials'),
     crossSections: call('crossSections'),
     dump: call('dump'),
+    usePlugins: async (names) => {
+      const wanted = [...new Set(names)].sort();
+      if (wanted.join() === plugins.join()) return;
+      plugins = wanted;
+      for (const r of restarting) r();
+    },
     materialInfo: call('materialInfo'),
     registerData: async (name, text, signal) => {
       registered.set(name, text);
@@ -106,6 +138,7 @@ export function createEngine(): StoppableEngine {
     miniMC: call('miniMC'),
     stop: () => {
       registering.delete(register);
+      restarting.delete(restart);
       worker.terminate();
       failAll(new DOMException('The calculation was stopped', 'AbortError'));
     },

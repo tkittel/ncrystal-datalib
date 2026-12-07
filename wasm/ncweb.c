@@ -37,17 +37,23 @@
 
 static char* s_errmsg = NULL;
 
+void ncweb_seterror( const char* msg )
+{
+  // Keeps the message of an error for ncweb_error. (Not static, as it is
+  // also used in ncweb_plugins.cc.)
+  free( s_errmsg );
+  s_errmsg = (char*)malloc( strlen(msg) + 1 );
+  if ( s_errmsg )
+    strcpy( s_errmsg, msg );
+}
+
 static int ncweb_check( void )
 {
   // Returns 1 if the last NCrystal call succeeded. Otherwise keeps the error
   // message for ncweb_error, clears the NCrystal error and returns 0.
   if ( !ncrystal_error() )
     return 1;
-  const char* msg = ncrystal_lasterror();
-  free( s_errmsg );
-  s_errmsg = (char*)malloc( strlen(msg) + 1 );
-  if ( s_errmsg )
-    strcpy( s_errmsg, msg );
+  ncweb_seterror( ncrystal_lasterror() );
   ncrystal_clearerror();
   return 0;
 }
@@ -247,11 +253,7 @@ EMSCRIPTEN_KEEPALIVE int ncweb_kernel( const char* cfgstr, unsigned idyninfo,
   }
   if ( !found && !failed ) {
     // (no NCrystal error to report, so one of our own)
-    free( s_errmsg );
-    const char* msg = "No scattering kernel for this entry";
-    s_errmsg = (char*)malloc( strlen(msg) + 1 );
-    if ( s_errmsg )
-      strcpy( s_errmsg, msg );
+    ncweb_seterror( "No scattering kernel for this entry" );
   }
   ncrystal_unref( &info );
   ncweb_check();

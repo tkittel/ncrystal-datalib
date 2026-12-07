@@ -75,6 +75,12 @@ test('searches for gases', () => {
 
 test('cfg-strings of library files', () => {
   expect(libraryCfg('Al_sg225.ncmat')).toBe('stdlib::Al_sg225.ncmat');
+  expect(libraryCfg('plugins::WaterData/H2O_T300K.ncmat')).toBe(
+    'plugins::WaterData/H2O_T300K.ncmat',
+  );
+  expect(libraryName('plugins::WaterData/H2O_T300K.ncmat;temp=300K')).toBe(
+    'plugins::WaterData/H2O_T300K.ncmat',
+  );
   expect(libraryName('stdlib::Al_sg225.ncmat;temp=20C')).toBe('Al_sg225.ncmat');
   expect(libraryName(' Al_sg225.ncmat ; temp=20C')).toBe('Al_sg225.ncmat');
   expect(libraryName('solid::Al/2.7gcm3')).toBe('solid::Al/2.7gcm3');

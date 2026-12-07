@@ -44,9 +44,10 @@ jobs:
       run: |
         python3 -m pip install "ruff>=0.16.10,<0.17"
         python3 -m ruff check
+    #(PyYAML is for wasm/build.py, which reads the plugin database of NCrystal)
     - name: Test the Python code
       run: |
-        python3 -m pip install "pytest>=9,<10"
+        python3 -m pip install "pytest>=9,<10" "pyyaml>=6,<7"
         python3 -m pytest tests
     - name: Check the validation data
       run: ./devel/bin/ncdatalibtool check

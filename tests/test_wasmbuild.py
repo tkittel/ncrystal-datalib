@@ -1,0 +1,159 @@
+
+################################################################################
+##                                                                            ##
+##  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   ##
+##                                                                            ##
+##  Copyright 2015-2026 NCrystal developers                                   ##
+##                                                                            ##
+##  Licensed under the Apache License, Version 2.0 (the "License");           ##
+##  you may not use this file except in compliance with the License.          ##
+##  You may obtain a copy of the License at                                   ##
+##                                                                            ##
+##      http://www.apache.org/licenses/LICENSE-2.0                            ##
+##                                                                            ##
+##  Unless required by applicable law or agreed to in writing, software       ##
+##  distributed under the License is distributed on an "AS IS" BASIS,         ##
+##  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  ##
+##  See the License for the specific language governing permissions and       ##
+##  limitations under the License.                                            ##
+##                                                                            ##
+
+"""Tests of how wasm/build.py reads plugins (the building itself is tested by
+the tests of the website, which use the module)."""
+
+import importlib.util
+import pathlib
+
+import pytest
+
+@pytest.fixture(scope='module')
+def build():
+    # (not a module which can be imported, and it needs PyYAML)
+    pytest.importorskip('yaml')
+    path = pathlib.Path(__file__).parent.parent / 'wasm' / 'build.py'
+    spec = importlib.util.spec_from_file_location( 'wasmbuild', path )
+    mod = importlib.util.module_from_spec( spec )
+    spec.loader.exec_module( mod )
+    return mod
+
+database = """
+#A comment.
+
+WithCode:
+  github_repo_key: "someone/ncplugin-WithCode"
+  description: |
+    A plugin with
+    code.
+
+    See https://example.org/doc.
+
+DataOnly:
+  is_on_pypi: true
+  github_repo_key: "someone/extras"
+  repo_subdir: "pypkgs/ncrystal-plugin-DataOnly"
+  description: |
+    Data files.
+"""
+
+ncmat = """NCMAT v7
+# A material.
+#
+#   With details.
+@DENSITY
+  1 g_per_cm3
+# Not a comment at the top.
+"""
+
+def write( path, text = '' ):
+    path.parent.mkdir( parents = True, exist_ok = True )
+    path.write_text( text )
+
+def plugins( build, tmp_path ):
+    write( tmp_path / 'devel' / 'plugin_database.yml', database )
+    return build.read_plugin_database( tmp_path )
+
+def test_database( build, tmp_path ):
+    code, data = plugins( build, tmp_path )
+    assert code.name == 'WithCode'
+    assert code.repo == 'https://github.com/someone/ncplugin-WithCode'
+    assert code.subdir is None
+    assert code.description == ( 'A plugin with code.\n\n'
+                                 'See https://example.org/doc.' )
+    assert data.name == 'DataOnly'
+    assert data.subdir == 'pypkgs/ncrystal-plugin-DataOnly'
+    assert data.description == 'Data files.'
+
+def test_plugin_with_code( build, tmp_path ):
+    p = plugins( build, tmp_path )[0]
+    p.dir = tmp_path / 'withcode'
+    write( p.dir / 'ncplugin_name.txt', 'WithCode\n' )
+    write( p.dir / 'src' / 'NCPluginBoilerPlate.cc' )
+    write( p.dir / 'data' / 'b.ncmat', ncmat )
+    write( p.dir / 'data' / 'a.ncmat', ncmat )
+    write( p.dir / 'data' / 'notes.txt' )
+    build.inspect_plugin( p )
+    assert p.problem is None
+    assert p.code
+    assert [ f.name for f in p.files ] == [ 'a.ncmat', 'b.ncmat' ]
+    info = p.info()
+    assert info['code'] is True
+    assert info['problem'] is None
+    assert info['files'][0] == { 'name' : 'a.ncmat', 'size' : len(ncmat),
+                                 'comments' : [ ' A material.', '',
+                                                '   With details.' ] }
+    # Another kind of data files can be named in the CMake file:
+    write( p.dir / 'CMakeLists.txt',
+           'set( ncplugin_data_file_pattern "data/*.txt" )\n' )
+    build.inspect_plugin( p )
+    assert [ f.name for f in p.files ] == [ 'notes.txt' ]
+    assert p.info()['files'][0]['comments'] == []
+
+def test_plugin_with_data_only( build, tmp_path ):
+    p = plugins( build, tmp_path )[1]
+    p.dir = tmp_path / 'dataonly'
+    pkg = p.dir / 'src' / 'ncrystal_plugin_DataOnly'
+    write( pkg / '__init__.py' )
+    write( pkg / 'data' / 'a.ncmat', ncmat )
+    write( pkg / 'data' / '.hidden' )
+    write( pkg / 'data' / 'a name with spaces.ncmat', ncmat )
+    build.inspect_plugin( p )
+    assert p.problem is None
+    assert not p.code
+    assert [ f.name for f in p.files ] == [ 'a.ncmat' ]
+
+def test_plugins_left_out( build, tmp_path ):
+    code, data = plugins( build, tmp_path )
+    # A plugin under another name than in the database:
+    code.dir = tmp_path / 'withcode'
+    write( code.dir / 'ncplugin_name.txt', 'Other\n' )
+    write( code.dir / 'data' / 'a.ncmat', ncmat )
+    build.inspect_plugin( code )
+    assert 'name differs' in code.problem
+    # ... and one which is laid out in a way of its own:
+    data.dir = tmp_path / 'dataonly'
+    write( data.dir / 'README.md' )
+    build.inspect_plugin( data )
+    assert 'layout' in data.problem
+    # What is left out has nothing to offer, but tells why:
+    for p in ( code, data ):
+        info = p.info()
+        assert info['problem'] == p.problem
+        assert not info['code']
+        assert info['files'] == []
+        assert not info['licence']
+
+def test_data_and_licence_for_the_website( build, tmp_path ):
+    code, data = plugins( build, tmp_path )
+    code.dir = tmp_path / 'withcode'
+    write( code.dir / 'ncplugin_name.txt', 'WithCode' )
+    write( code.dir / 'data' / 'a.ncmat', ncmat )
+    write( code.dir / 'LICENSE', 'A licence.' )
+    build.inspect_plugin( code )
+    data.problem = 'Its sources could not be fetched'
+    out = tmp_path / 'out'
+    write( out / 'Old' / 'old.ncmat' )
+    build.write_plugin_data( [ code, data ], out )
+    found = sorted( str(f.relative_to(out)) for f in out.rglob('*')
+                    if f.is_file() )
+    assert found == [ 'WithCode/LICENSE', 'WithCode/a.ncmat' ]
+    assert code.info()['licence'] is True

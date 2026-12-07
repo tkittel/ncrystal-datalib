@@ -21,6 +21,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { MaterialEntry } from '../engine/api';
 import { searchesForGas, searchMaterials } from '../model/materials';
+import { pluginFileName } from '../model/plugins';
 
 interface Props {
   materials: MaterialEntry[];
@@ -33,7 +34,8 @@ interface Props {
   onCompose: () => void;
 }
 
-// Searchable list of the materials in the standard data library.
+// Searchable list of the materials in the standard data library, and of
+// the data files of the plugins in use.
 export function MaterialList({
   materials,
   selected,
@@ -79,7 +81,12 @@ export function MaterialList({
               onClick={() => onSelect(m.name)}
             >
               <span class="name">
-                {m.name}
+                {pluginFileName(m.name)}
+                {m.plugin && (
+                  <span class="badge" title={`From the plugin ${m.plugin}`}>
+                    {m.plugin}
+                  </span>
+                )}
                 {validated.has(m.name) && (
                   <span class="badge" title="Has validation plots">
                     validation

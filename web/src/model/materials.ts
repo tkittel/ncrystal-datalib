@@ -83,9 +83,11 @@ export function searchesForGas(search: string): boolean {
 // instead (which matters where cfg-strings are copied to other places).
 const stdlibPrefix = 'stdlib::';
 
-// The cfg-string of a data file in the standard data library.
+// The cfg-string of an entry in the list of materials: a data file in the
+// standard data library, or one which already tells where it is from (as
+// the data files of plugins do).
 export function libraryCfg(name: string): string {
-  return stdlibPrefix + name;
+  return name.includes('::') ? name : stdlibPrefix + name;
 }
 
 // The cfg-string without the prefix of the standard data library.
