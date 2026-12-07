@@ -26,8 +26,9 @@ A `[[plot]]` table defines one plot:
 - `kind`: `"total_xs"` is the only kind for now. It compares total cross
   sections per atom with measurements, as a function of neutron energy.
 - `cfg`: the NCrystal curves to show. Each entry is either cfg-string
-  parameters for the material of the file (`""` for none), or a complete
-  cfg-string including a file name.
+  parameters for the material of the file (`""` for none), which is taken
+  from the standard data library (`stdlib::`), or a complete cfg-string
+  including a file name.
 - `comment` (optional): text shown below the plot.
 - `xmin`, `xmax` (eV), `ymin`, `ymax` (barn), all optional: limits of the
   axes. Without them, energies from 1e-5 to 10 eV are shown, and the cross

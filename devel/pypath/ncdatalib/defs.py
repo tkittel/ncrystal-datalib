@@ -66,10 +66,12 @@ class MaterialDef:
 
     def cfgstr( self, cfg ):
         # The full cfg-string of an entry in the cfg list of a plot: either
-        # parameters for the material, or a complete cfg-string.
+        # parameters for the material (which is taken from the standard data
+        # library), or a complete cfg-string.
         if '.ncmat' in cfg:
             return cfg
-        return f'{self.material};{cfg}' if cfg else self.material
+        base = f'stdlib::{self.material}'
+        return f'{base};{cfg}' if cfg else base
 
 def _take( table, key, kind, default = None, *, required = False ):
     # Removes and returns an item of a table, checking its type.

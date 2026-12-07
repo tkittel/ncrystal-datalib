@@ -45,8 +45,15 @@ Short record of what has been decided, and why. Details live in the code.
   address of the page holds. The list of data files and the forms for
   composed materials (`gasmix::`, `solid::`, `freegas::`) are just ways of
   writing one.
+- Cfg-strings for data files of the library carry the `stdlib::` prefix,
+  so that they mean the same when copied to a place where other files have
+  the same names. Cfg-strings without it are accepted as well.
 - Composing a cfg-string from a form is done in the model layer, and
   tested against NCrystal.
+- Curves of several cfg-strings are compared by keeping cfg-strings while
+  moving on to others (as with several cfg-strings given to `nctool`). The
+  plot then shows one cross section for each of them, named by how the
+  cfg-strings differ. Those kept are part of the address of the page.
 - The parameter panel takes the list of parameters and their documentation
   from NCrystal, and lets NCrystal check each change and write the resulting
   cfg-string in its standard form. The website thus knows nothing about
@@ -65,6 +72,15 @@ Short record of what has been decided, and why. Details live in the code.
   our own in `ncweb.c`, so that NCrystal can adopt them as they are. Only
   the lattice planes with the largest spacings are asked for, as some
   materials have tens of thousands of them.
+- The unit cell is drawn by code of our own on a plain canvas: spheres and
+  lines sorted by depth are all it takes, which is not worth a 3D library.
+  What to draw and where is worked out in the model layer. The
+  positions of all atoms come from existing queries of NCrystal: one
+  position per set of symmetry-related ones (`["info","sites",...]`), which
+  `["sgsym","positions",...]` expands. Colours only tell the kinds of atoms
+  of a material apart, and sizes are set by the distances between atoms:
+  tables of conventional colours and radii of the elements would have to be
+  taken from elsewhere.
 
 ## Simulations
 

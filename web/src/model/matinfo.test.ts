@@ -28,6 +28,7 @@ import {
   hasVdos,
   isVoid,
   summaryRows,
+  unitCellScene,
   vdosPlot,
 } from './matinfo';
 
@@ -75,8 +76,17 @@ const crystal: MaterialInfo = {
     atomsPerCell: 8,
   },
   atoms: [
-    { ...atom('X'), count: 2, debyeTemp: 400, msd: 0.005 },
-    { ...atom('Y'), count: 6, debyeTemp: null, msd: null },
+    {
+      ...atom('X'),
+      count: 2,
+      debyeTemp: 400,
+      msd: 0.005,
+      positions: [
+        [0, 0, 0],
+        [0.5, 0.5, 0.5],
+      ],
+    },
+    { ...atom('Y'), count: 6, debyeTemp: null, msd: null, positions: null },
   ],
   braggThreshold: 4,
   dynamics: [
@@ -217,4 +227,15 @@ test('phonon spectra', () => {
   expect(y.x[y.x.length - 1]).toBeCloseTo(25.852, 3);
   expect(y.y[y.y.length - 1]).toBe(0);
   expect(area(y.x, y.y)).toBeCloseTo(1, 2);
+});
+
+test('scene of the unit cell', () => {
+  expect(unitCellScene(gas)).toBeNull();
+  // Not without the positions of all atoms:
+  expect(unitCellScene(crystal)).toBeNull();
+  const [x] = crystal.atoms;
+  if (!x) throw new Error('No atoms');
+  const scene = unitCellScene({ ...crystal, atoms: [x] });
+  expect(scene?.kinds).toEqual([{ label: 'X', count: 2 }]);
+  expect(scene?.atoms).toHaveLength(9);
 });

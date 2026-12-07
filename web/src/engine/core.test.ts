@@ -103,6 +103,12 @@ test('material information', () => {
   expect(al.structure?.a).toBeCloseTo(4.04958, 5);
   expect(al.atoms).toMatchObject([{ label: 'Al', count: 4 }]);
   expect(al.atoms[0]?.debyeTemp).toBeGreaterThan(300);
+  expect(al.atoms[0]?.positions?.map((p) => p.join(' ')).sort()).toEqual([
+    '0 0 0',
+    '0 0.5 0.5',
+    '0.5 0 0.5',
+    '0.5 0.5 0',
+  ]);
   // The planes with the largest d-spacing are (111), with a/sqrt(3):
   expect(al.planes?.total).toBeGreaterThan(100);
   expect(al.planes?.first).toHaveLength(3);
@@ -133,6 +139,24 @@ test('material information', () => {
   expect(energy[0]).toBeCloseTo(dyn.dynamics.energy[0] ?? 0, 4);
   const steps = energy.slice(1).map((e, i) => e - (energy[i] ?? 0));
   expect(Math.max(...steps) / Math.min(...steps)).toBeCloseTo(1, 6);
+});
+
+test('positions of the atoms in the unit cell', () => {
+  const cfg = 'stdlib::Al2O3_sg167_Corundum.ncmat';
+  const { atoms, structure } = core.materialInfo(cfg, options);
+  expect(structure?.setting).toBe('167:h');
+  expect(atoms.map((a) => [a.label, a.count, a.positions?.length])).toEqual([
+    ['O', 18, 18],
+    ['Al', 12, 12],
+  ]);
+  // All different, and within the cell:
+  const all = atoms.flatMap((a) => a.positions ?? []);
+  expect(new Set(all.map((p) => p.join(' '))).size).toBe(30);
+  for (const p of all)
+    for (const x of p) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThan(1);
+    }
 });
 
 test('information on other kinds of materials', () => {

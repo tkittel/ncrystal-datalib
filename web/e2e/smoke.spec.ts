@@ -47,10 +47,12 @@ test('browse materials, plot cross sections, report errors', async ({
   await page.getByLabel('Search materials').fill('corundum');
   await expect(items).toHaveCount(1);
   await items.click();
-  await expect(cfg).toHaveValue('Al2O3_sg167_Corundum.ncmat');
+  // (cfg-strings of the library say so)
+  await expect(cfg).toHaveValue('stdlib::Al2O3_sg167_Corundum.ncmat');
   await expect(plot).toHaveAttribute('data-drawn', '2');
-  await expect(plot).toContainText('Al2O3_sg167_Corundum.ncmat');
-  await expect(page).toHaveURL(/#cfg=Al2O3_sg167_Corundum\.ncmat$/);
+  await expect(plot).toContainText('stdlib::Al2O3_sg167_Corundum.ncmat');
+  await expect(page).toHaveURL(/#cfg=stdlib%3A%3AAl2O3_sg167_Corundum\.ncmat$/);
+  await expect(items).toHaveClass(/selected/);
 
   // Edit the cfg-string:
   await cfg.fill('Al_sg225.ncmat;temp=10C');
@@ -64,6 +66,16 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(props).toContainText('283.15 K (10 °C)');
   await expect(props).toContainText('F m -3 m (number 225)');
   await expect(page.getByTestId('atoms')).toContainText('phonon spectrum');
+  // The unit cell, with the atoms at its 8 corners and on its 6 faces:
+  const cell = page.getByTestId('unitcell');
+  await expect(cell).toHaveAttribute('data-atoms', '14');
+  await expect(cell).toHaveAttribute('data-drawn', '1');
+  await expect(page.getByTestId('unitcell-legend')).toHaveText(
+    'Al: 4 in the cell',
+  );
+  await cell.focus();
+  await cell.press('ArrowRight');
+  await expect(cell).toHaveAttribute('data-drawn', '2');
   const vdos = page.getByTestId('vdos-plot');
   await expect(vdos).toHaveAttribute('data-drawn', '1');
   await page.getByLabel(/As regularised by NCrystal/).check();
@@ -260,4 +272,59 @@ test('simulations of neutrons on a sample', async ({ page }) => {
   await expect(run).toBeVisible();
   await expect(stop).toHaveCount(0);
   await expect(plot).toHaveCount(0);
+});
+
+test('cfg-strings can be copied', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('./#cfg=stdlib%3A%3ABe_sg194.ncmat%3Btemp%3D100K');
+  await expect(page.getByTestId('xs-plot')).toHaveAttribute('data-drawn', '1');
+  const copy = page.locator('form.cfg').getByTestId('copy');
+  await copy.click();
+  await expect(copy).toHaveText('Copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    'stdlib::Be_sg194.ncmat;temp=100K',
+  );
+  await expect(copy).toHaveText('Copy');
+});
+
+test('curves of several cfg-strings can be compared', async ({ page }) => {
+  await page.goto('./');
+  const plot = page.getByTestId('xs-plot');
+  const cfg = page.getByTestId('cfg-input');
+  const keep = page.getByTestId('keep');
+  const kept = page.getByTestId('kept').getByRole('listitem');
+  await expect(plot).toContainText('Coherent elastic scattering');
+
+  // Keep the curve, and change the temperature:
+  await keep.click();
+  await expect(keep).toBeDisabled();
+  await expect(kept).toHaveCount(1);
+  await expect(plot).toContainText('Coherent elastic scattering');
+  await cfg.fill('stdlib::Al_sg225.ncmat;temp=600K');
+  await cfg.press('Enter');
+  await expect(plot).toContainText('temp=600K');
+  await expect(plot).toContainText('no further parameters');
+  await expect(plot).toContainText(
+    'stdlib::Al_sg225.ncmat: scattering cross section',
+  );
+  await expect(plot).not.toContainText('Coherent elastic scattering');
+  await page.getByLabel('total').check();
+  await expect(plot).toContainText('total cross section');
+
+  // The curves kept are in the address:
+  await keep.click();
+  await expect(kept).toHaveCount(2);
+  await expect(page).toHaveURL(
+    /&keep=stdlib%3A%3AAl_sg225\.ncmat&keep=stdlib%3A%3AAl_sg225\.ncmat%3Btemp%3D600K$/,
+  );
+  await page.reload();
+  await expect(kept).toHaveCount(2);
+  await expect(plot).toContainText('temp=600K');
+
+  // Dropping them brings back the plot of the one cfg-string:
+  await kept.first().getByRole('button', { name: 'Drop' }).click();
+  await expect(kept).toHaveCount(1);
+  await expect(plot).toContainText('Coherent elastic scattering');
+  await page.getByRole('button', { name: 'Drop all' }).click();
+  await expect(kept).toHaveCount(0);
 });

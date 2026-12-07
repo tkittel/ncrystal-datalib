@@ -19,7 +19,12 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from 'vitest';
-import { filterMaterials } from './materials';
+import {
+  filterMaterials,
+  libraryCfg,
+  libraryName,
+  withoutStdlib,
+} from './materials';
 
 const entries = [
   { name: 'Al_sg225.ncmat', description: 'Aluminium (Al, fcc)', comments: [] },
@@ -38,4 +43,15 @@ test('words must all match, in name or description', () => {
   expect(names('AL fcc')).toEqual(['Al_sg225.ncmat']);
   expect(names('beryllium sg194')).toEqual(['Be_sg194.ncmat']);
   expect(names('nosuch')).toEqual([]);
+});
+
+test('cfg-strings of library files', () => {
+  expect(libraryCfg('Al_sg225.ncmat')).toBe('stdlib::Al_sg225.ncmat');
+  expect(libraryName('stdlib::Al_sg225.ncmat;temp=20C')).toBe('Al_sg225.ncmat');
+  expect(libraryName(' Al_sg225.ncmat ; temp=20C')).toBe('Al_sg225.ncmat');
+  expect(libraryName('solid::Al/2.7gcm3')).toBe('solid::Al/2.7gcm3');
+  expect(withoutStdlib(' stdlib::Be_sg194.ncmat;bragg=0')).toBe(
+    'Be_sg194.ncmat;bragg=0',
+  );
+  expect(withoutStdlib('Be_sg194.ncmat')).toBe('Be_sg194.ncmat');
 });

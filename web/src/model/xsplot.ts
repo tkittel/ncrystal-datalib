@@ -21,6 +21,7 @@
 // Cross section plots.
 
 import type { CrossSections } from '../engine/api';
+import { splitCfg } from './cfgparams';
 import type { PlotSpec } from './plot';
 import { ekin2wl } from './units';
 
@@ -58,34 +59,54 @@ export interface ScatterComponent {
   scatter: Float64Array;
 }
 
+// Axes for cross sections against either neutron energy (logarithmic axes)
+// or wavelength (linear axes), given the x values and the curves.
+function xsAxes(
+  xvar: XVar,
+  x: ArrayLike<number>,
+  curves: ArrayLike<number>[],
+  ylabel: string,
+): Pick<PlotSpec, 'x' | 'y'> {
+  if (xvar === 'energy')
+    return {
+      x: { label: 'Neutron energy (eV)', scale: 'log' },
+      y: { label: ylabel, scale: 'log' },
+    };
+  // By wavelength, the grid extends to very long wavelengths, so only a
+  // range of typical interest is shown at first:
+  const wlmax = 12;
+  let ymax = 0;
+  for (const y of curves)
+    for (let i = 0; i < y.length; i++)
+      if ((x[i] ?? 0) <= wlmax) ymax = Math.max(ymax, y[i] ?? 0);
+  return {
+    x: { label: 'Neutron wavelength (Å)', scale: 'linear', range: [0, wlmax] },
+    y: { label: ylabel, scale: 'linear', range: [0, 1.05 * ymax] },
+  };
+}
+
+function xValues(xs: CrossSections, xvar: XVar): Float64Array {
+  return xvar === 'energy' ? xs.ekin : xs.ekin.map(ekin2wl);
+}
+
+function totalXs(xs: CrossSections): Float64Array {
+  return xs.scatter.map((v, i) => v + (xs.absorption[i] ?? 0));
+}
+
 // Plot of total, scattering and absorption cross sections, against either
-// neutron energy (logarithmic axes) or wavelength (linear axes). The parts
-// of the scattering are included, except for those which are zero.
+// neutron energy or wavelength. The parts of the scattering are included,
+// except for those which are zero.
 export function xsPlot(
   xs: CrossSections,
   xvar: XVar,
   title: string,
   components: ScatterComponent[] = [],
 ): PlotSpec {
-  const byEnergy = xvar === 'energy';
-  const x = byEnergy ? xs.ekin : xs.ekin.map(ekin2wl);
-  const total = xs.scatter.map((v, i) => v + (xs.absorption[i] ?? 0));
-  const ylabel = 'Cross section (barn per atom)';
-  // By wavelength, the grid extends to very long wavelengths, so only a
-  // range of typical interest is shown at first:
-  const wlmax = 12;
-  const ymax = total.reduce(
-    (m, v, i) => ((x[i] ?? 0) <= wlmax ? Math.max(m, v) : m),
-    0,
-  );
+  const x = xValues(xs, xvar);
+  const total = totalXs(xs);
   return {
     title,
-    x: byEnergy
-      ? { label: 'Neutron energy (eV)', scale: 'log' }
-      : { label: 'Neutron wavelength (Å)', scale: 'linear', range: [0, wlmax] },
-    y: byEnergy
-      ? { label: ylabel, scale: 'log' }
-      : { label: ylabel, scale: 'linear', range: [0, 1.05 * ymax] },
+    ...xsAxes(xvar, x, [total], 'Cross section (barn per atom)'),
     curves: [
       { label: 'Total', x, y: total, style: 'line' },
       { label: 'Scattering', x, y: xs.scatter, style: 'line' },
@@ -99,5 +120,71 @@ export function xsPlot(
           style: 'line' as const,
         })),
     ],
+  };
+}
+
+// The cross sections which can be compared between cfg-strings.
+export const xsQuantities = [
+  { quantity: 'scatter', label: 'Scattering' },
+  { quantity: 'absorption', label: 'Absorption' },
+  { quantity: 'total', label: 'Total' },
+] as const;
+export type XsQuantity = (typeof xsQuantities)[number]['quantity'];
+
+// What cfg-strings have in common (the parts found in all of them), and
+// the rest of each. Without anything in common, the rests are the complete
+// cfg-strings.
+export function splitCommon(cfgs: string[]): {
+  common: string;
+  rest: string[];
+} {
+  const parts = cfgs.map((cfg) =>
+    splitCfg(cfg)
+      .map((p) => p.trim())
+      .filter(Boolean),
+  );
+  const shared = (parts[0] ?? []).filter((p) =>
+    parts.every((other) => other.includes(p)),
+  );
+  return {
+    common: shared.join(';'),
+    rest: parts.map((ps) => ps.filter((p) => !shared.includes(p)).join(';')),
+  };
+}
+
+// The cross sections of a cfg-string.
+export interface CfgXs {
+  cfg: string;
+  xs: CrossSections;
+}
+
+// Plot comparing a cross section between cfg-strings. What the cfg-strings
+// have in common goes in the title, so that the curves are named by their
+// differences.
+export function comparisonPlot(
+  curves: CfgXs[],
+  xvar: XVar,
+  quantity: XsQuantity,
+): PlotSpec {
+  const { common, rest } = splitCommon(curves.map((c) => c.cfg));
+  const name = xsQuantities.find((q) => q.quantity === quantity)?.label;
+  const what = `${name} cross section`;
+  const lines = curves.map(({ xs }, i) => ({
+    label: rest[i] || 'no further parameters',
+    x: xValues(xs, xvar),
+    y: quantity === 'total' ? totalXs(xs) : xs[quantity],
+    style: 'line' as const,
+  }));
+  return {
+    title: common ? `${common}: ${what.toLowerCase()}` : what,
+    ...xsAxes(
+      xvar,
+      lines[0]?.x ?? [],
+      lines.map((l) => l.y),
+      `${what} (barn per atom)`,
+    ),
+    curves: lines,
+    // Long names would cover the curves:
+    legend: lines.some((l) => l.label.length > 30) ? 'beside' : 'inside',
   };
 }

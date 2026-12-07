@@ -18,7 +18,7 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { loadValidationIndex } from '../data/validation';
 import type {
   BuildInfo,
@@ -27,24 +27,24 @@ import type {
   MaterialEntry,
   StoppableEngine,
 } from '../engine/api';
+import { libraryCfg, libraryName } from '../model/materials';
 import {
   componentCfg,
   type ScatterComponent,
   scatterComponents,
-  type XVar,
   xsEnergyGrid,
-  xsPlot,
 } from '../model/xsplot';
 import { CfgParams } from './CfgParams';
 import { Composer } from './Composer';
+import { CopyButton } from './CopyButton';
 import { InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
 import { MiniMCSection } from './MiniMCSection';
-import { PlotView } from './PlotView';
-import { readUrl, type View, writeUrl } from './urlstate';
+import { readUrl, sameList, type View, writeUrl } from './urlstate';
 import { ValidationSection } from './ValidationSection';
+import { type XsOptions, XsSection } from './XsSection';
 
-const defaultCfg = 'Al_sg225.ncmat';
+const defaultCfg = libraryCfg('Al_sg225.ncmat');
 const ekinGrid = xsEnergyGrid();
 
 const mainViews: { view: View; label: string }[] = [
@@ -74,8 +74,12 @@ export function App({ engine, createEngine }: Props) {
   const [validated, setValidated] = useState(new Set<string>());
   const [cfg, setCfg] = useState(() => readUrl().cfg ?? defaultCfg);
   const [view, setView] = useState<View>(() => readUrl().view);
+  const [kept, setKept] = useState(() => readUrl().kept);
   const [draft, setDraft] = useState(cfg);
-  const [xvar, setXvar] = useState<XVar>('wavelength');
+  const [xsOptions, setXsOptions] = useState<XsOptions>({
+    xvar: 'wavelength',
+    quantity: 'scatter',
+  });
   const [tab, setTab] = useState<'library' | 'compose'>('library');
   // The latest results stay shown while new ones are calculated:
   const [shown, setShown] = useState<Shown>();
@@ -87,8 +91,10 @@ export function App({ engine, createEngine }: Props) {
     engine.listMaterials().then(setMaterials);
     loadValidationIndex().then((names) => setValidated(new Set(names)));
     const onHashChange = () => {
-      setCfg(readUrl().cfg ?? defaultCfg);
-      setView(readUrl().view);
+      const url = readUrl();
+      setCfg(url.cfg ?? defaultCfg);
+      setView(url.view);
+      setKept((now) => (sameList(now, url.kept) ? now : url.kept));
     };
     addEventListener('hashchange', onHashChange);
     return () => removeEventListener('hashchange', onHashChange);
@@ -125,22 +131,19 @@ export function App({ engine, createEngine }: Props) {
     return () => abort.abort();
   }, [engine, cfg]);
 
-  const plot = useMemo(
-    () => shown && xsPlot(shown.xs, xvar, shown.cfg, shown.components),
-    [shown, xvar],
-  );
   const state = busy ? 'busy' : error ? 'error' : 'done';
-  // The data file of the cfg-string (if it is not a more complex one):
-  const material = cfg.split(';')[0]?.trim();
+  // The data file of the cfg-string (if it is not a more complex one), by
+  // its name in the library:
+  const material = libraryName(cfg);
   // The views on offer, of which the first is shown if the one asked for
   // is not among them:
-  const hasValidation = material !== undefined && validated.has(material);
+  const hasValidation = validated.has(material);
   const offered = mainViews.filter(
     (v) => v.view !== 'validation' || hasValidation,
   );
   const current = offered.some((v) => v.view === view) ? view : 'xs';
 
-  useEffect(() => writeUrl(cfg, view), [cfg, view]);
+  useEffect(() => writeUrl(cfg, view, kept), [cfg, view, kept]);
 
   return (
     <>
@@ -172,7 +175,7 @@ export function App({ engine, createEngine }: Props) {
             materials={materials}
             selected={material}
             validated={validated}
-            onSelect={setCfg}
+            onSelect={(name) => setCfg(libraryCfg(name))}
           />
         ) : (
           <Composer onSelect={setCfg} />
@@ -196,6 +199,7 @@ export function App({ engine, createEngine }: Props) {
             onInput={(ev) => setDraft(ev.currentTarget.value)}
           />
           <button type="submit">Show</button>
+          <CopyButton text={draft} />
         </form>
         <CfgParams engine={engine} cfg={cfg} onChange={setCfg} />
         <div class="tabs views" role="tablist">
@@ -215,24 +219,19 @@ export function App({ engine, createEngine }: Props) {
           {state === 'busy' && 'Calculating...'}
           {state === 'error' && `Error: ${error}`}
         </p>
-        {current === 'xs' && (
-          <>
-            <fieldset class="xvar">
-              <legend>Plot cross sections against</legend>
-              {(['wavelength', 'energy'] as const).map((v) => (
-                <label key={v}>
-                  <input
-                    type="radio"
-                    name="xvar"
-                    checked={xvar === v}
-                    onChange={() => setXvar(v)}
-                  />
-                  {v}
-                </label>
-              ))}
-            </fieldset>
-            {plot && <PlotView spec={plot} testid="xs-plot" />}
-          </>
+        {shown && current === 'xs' && (
+          <XsSection
+            engine={engine}
+            ekin={ekinGrid}
+            cfg={shown.cfg}
+            xs={shown.xs}
+            components={shown.components}
+            kept={kept}
+            onKept={setKept}
+            onSelect={setCfg}
+            options={xsOptions}
+            onOptions={setXsOptions}
+          />
         )}
         {/* Kept when not shown, so that its results stay: */}
         {shown && (
@@ -240,7 +239,7 @@ export function App({ engine, createEngine }: Props) {
             <MiniMCSection cfg={shown.cfg} createEngine={createEngine} />
           </div>
         )}
-        {shown && current === 'validation' && material && (
+        {shown && current === 'validation' && (
           <ValidationSection
             engine={engine}
             material={material}
@@ -251,9 +250,7 @@ export function App({ engine, createEngine }: Props) {
           <InfoSection
             engine={engine}
             cfg={shown.cfg}
-            entry={materials.find(
-              (m) => m.name === shown.cfg.split(';')[0]?.trim(),
-            )}
+            entry={materials.find((m) => m.name === libraryName(shown.cfg))}
             dump={shown.dump}
           />
         )}

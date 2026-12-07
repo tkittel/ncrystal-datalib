@@ -22,6 +22,7 @@
 
 import type { Dynamics, MaterialInfo } from '../engine/api';
 import type { Curve, PlotSpec } from './plot';
+import { type CellScene, cellScene } from './unitcell';
 import { wl2ekin } from './units';
 
 // Boltzmann constant (eV/K).
@@ -246,4 +247,15 @@ export function vdosPlot(info: MaterialInfo, title: string): PlotSpec | null {
     y: { label: 'Density of states (1/meV)', scale: 'linear' },
     curves,
   };
+}
+
+// What to draw for the unit cell of a crystal, if the positions of all its
+// atoms are known.
+export function unitCellScene(info: MaterialInfo): CellScene | null {
+  if (!info.structure || info.atoms.length === 0) return null;
+  const kinds = info.atoms.flatMap(({ label, positions }) =>
+    positions ? { label, positions } : [],
+  );
+  if (kinds.length !== info.atoms.length) return null;
+  return cellScene(info.structure, kinds);
 }

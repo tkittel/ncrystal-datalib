@@ -27,9 +27,12 @@ import {
   hasVdos,
   isVoid,
   summaryRows,
+  unitCellScene,
   vdosPlot,
 } from '../model/matinfo';
+import { CopyButton } from './CopyButton';
 import { PlotView } from './PlotView';
+import { UnitCellView } from './UnitCellView';
 
 // Number of families of lattice planes to list.
 const maxPlanes = 100;
@@ -68,7 +71,7 @@ export function InfoSection({ engine, cfg, entry, dump }: Props) {
     <section class="info" data-testid="info">
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
       {!info && !error && <p class="status">Calculating...</p>}
-      {info && <Material info={info} title={cfg} vdos={vdos} />}
+      {info && <Material info={info} cfg={cfg} vdos={vdos} />}
       {entry && (
         <>
           <h2>Notes in the data file</h2>
@@ -92,15 +95,17 @@ export function InfoSection({ engine, cfg, entry, dump }: Props) {
 
 interface MaterialProps {
   info: MaterialInfo;
-  title: string;
+  // The cfg-string of the material (or of the phase).
+  cfg: string;
   // Which form of the phonon spectra is shown, and how to change it.
   vdos: { regularised: boolean; set: (regularised: boolean) => void };
 }
 
 // The properties of a material, or of one of its phases.
-function Material({ info, title, vdos }: MaterialProps) {
+function Material({ info, cfg, vdos }: MaterialProps) {
   const atoms = useMemo(() => atomRows(info), [info]);
-  const vdosSpec = useMemo(() => vdosPlot(info, title), [info, title]);
+  const vdosSpec = useMemo(() => vdosPlot(info, cfg), [info, cfg]);
+  const scene = useMemo(() => unitCellScene(info), [info]);
   const inCrystal = atoms.some((a) => a.count !== null);
   const optional = (x: number | null, digits?: number) =>
     x === null ? '' : formatNumber(x, digits);
@@ -166,6 +171,18 @@ function Material({ info, title, vdos }: MaterialProps) {
         </table>
       </div>
 
+      {scene && (
+        <>
+          <h3>Unit cell</h3>
+          <p class="hint">
+            Drag to turn it. Atoms on the faces, edges and corners of the cell
+            are shared with the neighbouring cells, and drawn at each such
+            place. The spheres do not show the sizes of the atoms.
+          </p>
+          <UnitCellView scene={scene} />
+        </>
+      )}
+
       {hasVdos(info) && (
         <>
           <h3>Phonon spectra</h3>
@@ -203,16 +220,23 @@ function Material({ info, title, vdos }: MaterialProps) {
           {isVoid(phase.info) ? (
             <p>Empty space.</p>
           ) : (
-            <Material
-              info={phase.info}
-              title={`${title} (phase ${i + 1})`}
-              vdos={vdos}
-            />
+            <>
+              <p class="phasecfg">
+                On its own: <code>{phaseCfg(cfg, i)}</code>
+                <CopyButton text={phaseCfg(cfg, i)} />
+              </p>
+              <Material info={phase.info} cfg={phaseCfg(cfg, i)} vdos={vdos} />
+            </>
           )}
         </section>
       ))}
     </>
   );
+}
+
+// The cfg-string of a phase of a material.
+function phaseCfg(cfg: string, phase: number): string {
+  return `${cfg};phasechoice=${phase}`;
 }
 
 function Planes({ planes }: { planes: NonNullable<MaterialInfo['planes']> }) {

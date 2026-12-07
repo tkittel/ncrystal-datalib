@@ -49,7 +49,8 @@ def test_load( tmp_path ):
     assert m.material == 'Al_sg225.ncmat'
     plot, = m.plots
     assert [ m.cfgstr( c ) for c in plot.cfg ] == [
-        'Al_sg225.ncmat', 'Al_sg225.ncmat;temp=77K', 'Al_sg225.ncmat;bragg=0' ]
+        'stdlib::Al_sg225.ncmat', 'stdlib::Al_sg225.ncmat;temp=77K',
+        'Al_sg225.ncmat;bragg=0' ]
     assert ( plot.xmin, plot.xmax ) == ( 1e-4, None )
     assert ( plot.ymin, plot.ymax ) == ( None, 50.0 )
     assert plot.data == [

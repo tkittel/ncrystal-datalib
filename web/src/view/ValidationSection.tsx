@@ -26,6 +26,7 @@ import {
   type ValidationPlot,
 } from '../data/validation';
 import type { Engine } from '../engine/api';
+import { withoutStdlib } from '../model/materials';
 import {
   type CfgCurve,
   seriesLabels,
@@ -102,7 +103,12 @@ function ComparisonPlot({ engine, material, plot, cfg }: PlotProps) {
   useEffect(() => {
     const abort = new AbortController();
     const grid = validationGrid(plot);
-    const cfgs = plot.cfgs.includes(cfg) ? plot.cfgs : [...plot.cfgs, cfg];
+    // (the same cfg-string with and without the prefix of the library is
+    // one curve)
+    const known = plot.cfgs.some(
+      (c) => withoutStdlib(c) === withoutStdlib(cfg),
+    );
+    const cfgs = known ? plot.cfgs : [...plot.cfgs, cfg];
     Promise.all(
       cfgs.map(async (c) => ({
         cfg: c,

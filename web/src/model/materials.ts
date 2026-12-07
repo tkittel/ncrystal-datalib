@@ -18,7 +18,7 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-// Selection of entries in the list of materials.
+// The entries in the list of materials, and their cfg-strings.
 
 import type { MaterialEntry } from '../engine/api';
 
@@ -34,4 +34,28 @@ export function filterMaterials(
     const text = `${e.name} ${e.description}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
+}
+
+// In cfg-strings, data files of the standard data library are marked with
+// this prefix. Files with those names from elsewhere are then not used
+// instead (which matters where cfg-strings are copied to other places).
+const stdlibPrefix = 'stdlib::';
+
+// The cfg-string of a data file in the standard data library.
+export function libraryCfg(name: string): string {
+  return stdlibPrefix + name;
+}
+
+// The cfg-string without the prefix of the standard data library.
+export function withoutStdlib(cfg: string): string {
+  const trimmed = cfg.trim();
+  return trimmed.startsWith(stdlibPrefix)
+    ? trimmed.slice(stdlibPrefix.length)
+    : trimmed;
+}
+
+// The name of the data file of a cfg-string, as in the list of materials
+// (for cfg-strings which are not of several phases or otherwise composed).
+export function libraryName(cfg: string): string {
+  return withoutStdlib(cfg.split(';')[0] ?? '').trim();
 }

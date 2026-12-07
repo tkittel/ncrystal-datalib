@@ -19,7 +19,13 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from 'vitest';
-import { componentCfg, xsEnergyGrid, xsPlot } from './xsplot';
+import {
+  comparisonPlot,
+  componentCfg,
+  splitCommon,
+  xsEnergyGrid,
+  xsPlot,
+} from './xsplot';
 
 test('energy grid', () => {
   const grid = xsEnergyGrid(1e-5, 10, 7);
@@ -72,4 +78,62 @@ test('parts of the scattering', () => {
     'Part A',
   ]);
   expect(Array.from(plot.curves[3]?.y ?? [])).toEqual([0, 3]);
+});
+
+test('what cfg-strings have in common', () => {
+  expect(
+    splitCommon(['A.ncmat', 'A.ncmat;temp=100K', ' A.ncmat ; temp=600K;']),
+  ).toEqual({ common: 'A.ncmat', rest: ['', 'temp=100K', 'temp=600K'] });
+  expect(
+    splitCommon(['A.ncmat;bragg=0;temp=20', 'A.ncmat;temp=30;bragg=0']),
+  ).toEqual({ common: 'A.ncmat;bragg=0', rest: ['temp=20', 'temp=30'] });
+  expect(splitCommon(['A.ncmat;temp=20', 'B.ncmat;temp=20'])).toEqual({
+    common: 'temp=20',
+    rest: ['A.ncmat', 'B.ncmat'],
+  });
+  // Semicolons inside phases do not split:
+  expect(
+    splitCommon(['phases<0.5*A.ncmat;temp=20&0.5*B.ncmat>', 'A.ncmat;temp=20']),
+  ).toEqual({
+    common: '',
+    rest: ['phases<0.5*A.ncmat;temp=20&0.5*B.ncmat>', 'A.ncmat;temp=20'],
+  });
+  expect(splitCommon(['A.ncmat'])).toEqual({ common: 'A.ncmat', rest: [''] });
+});
+
+test('plot comparing cfg-strings', () => {
+  const ekin = Float64Array.of(0.01, 1);
+  const curves = [
+    {
+      cfg: 'A.ncmat',
+      xs: {
+        ekin,
+        scatter: Float64Array.of(2, 3),
+        absorption: Float64Array.of(0.5, 0.05),
+      },
+    },
+    {
+      cfg: 'A.ncmat;temp=100K',
+      xs: {
+        ekin,
+        scatter: Float64Array.of(1, 4),
+        absorption: Float64Array.of(0.5, 0.05),
+      },
+    },
+  ];
+  const scatter = comparisonPlot(curves, 'energy', 'scatter');
+  expect(scatter.title).toBe('A.ncmat: scattering cross section');
+  expect(scatter.y.label).toBe('Scattering cross section (barn per atom)');
+  expect(scatter.curves.map((c) => c.label)).toEqual([
+    'no further parameters',
+    'temp=100K',
+  ]);
+  expect(Array.from(scatter.curves[1]?.y ?? [])).toEqual([1, 4]);
+  expect(scatter.legend).toBe('inside');
+
+  const total = comparisonPlot(curves, 'wavelength', 'total');
+  expect(Array.from(total.curves[0]?.y ?? [])).toEqual([2.5, 3.05]);
+  expect(total.curves[0]?.x[1]).toBeCloseTo(0.28601, 5);
+  // The range covers all curves:
+  expect(total.y.range?.[1]).toBeCloseTo(1.05 * 4.05, 12);
 });

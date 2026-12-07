@@ -180,6 +180,90 @@ main {
   font: inherit;
 }
 
+.unitcell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.unitcell canvas {
+  width: min(100%, 34rem);
+  height: 26rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.unitcell canvas:active {
+  cursor: grabbing;
+}
+
+.unitcell ul {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.unitcell button {
+  margin-right: 0.4rem;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.unitcell .swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+}
+
+.phasecfg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.copy {
+  min-width: 5.5em;
+}
+
+.compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+}
+
+.compare button {
+  font: inherit;
+}
+
+.compare ul {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compare li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.compare .entry {
+  width: auto;
+  font-family: ui-monospace, monospace;
+}
+
 .xvar {
   display: flex;
   gap: 1rem;

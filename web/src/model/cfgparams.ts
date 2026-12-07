@@ -32,20 +32,27 @@ export interface ParsedCfg {
   params: Map<string, string>;
 }
 
-export function parseCfg(normalised: string): ParsedCfg {
+// The parts of a cfg-string between its semicolons: the data part, and
+// then the parameters.
+export function splitCfg(cfg: string): string[] {
   // Semicolons inside the brackets of "phases<...>" belong to the phases:
   const items: string[] = [];
   let depth = 0;
   let start = 0;
-  for (let i = 0; i <= normalised.length; i++) {
-    const ch = normalised[i];
+  for (let i = 0; i <= cfg.length; i++) {
+    const ch = cfg[i];
     if (ch === '<') depth++;
     else if (ch === '>') depth--;
     else if (ch === undefined || (ch === ';' && depth === 0)) {
-      items.push(normalised.slice(start, i));
+      items.push(cfg.slice(start, i));
       start = i + 1;
     }
   }
+  return items;
+}
+
+export function parseCfg(normalised: string): ParsedCfg {
+  const items = splitCfg(normalised);
   const params = new Map<string, string>();
   for (const item of items.slice(1)) {
     const i = item.indexOf('=');

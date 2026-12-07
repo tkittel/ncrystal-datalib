@@ -19,7 +19,8 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 // What is shown is kept in the address of the page (after the #), so that
-// links to it can be shared: the cfg-string, and which view of it.
+// links to it can be shared: the cfg-string, which view of it, and the
+// cfg-strings whose curves are kept for comparison.
 
 export const views = ['xs', 'sim', 'validation', 'info'] as const;
 export type View = (typeof views)[number];
@@ -27,19 +28,26 @@ export type View = (typeof views)[number];
 export interface UrlState {
   cfg?: string;
   view: View;
+  kept: string[];
 }
 
 export function readUrl(): UrlState {
   const params = new URLSearchParams(location.hash.slice(1));
   const view = views.find((v) => v === params.get('view')) ?? 'xs';
   const cfg = params.get('cfg');
-  return cfg ? { cfg, view } : { view };
+  const kept = params.getAll('keep');
+  return cfg ? { cfg, view, kept } : { view, kept };
 }
 
-export function writeUrl(cfg: string, view: View): void {
+export function writeUrl(cfg: string, view: View, kept: string[]): void {
   const now = readUrl();
-  if (now.cfg === cfg && now.view === view) return;
+  if (now.cfg === cfg && now.view === view && sameList(now.kept, kept)) return;
   const params = new URLSearchParams({ cfg });
   if (view !== 'xs') params.set('view', view);
+  for (const k of kept) params.append('keep', k);
   location.hash = params.toString();
+}
+
+export function sameList(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
 }

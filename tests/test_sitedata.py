@@ -55,7 +55,7 @@ def test_write( tmp_path ):
     assert data['material'] == matdefs[1].material
     plot = data['plots'][0]
     assert plot['kind'] == 'total_xs'
-    assert plot['cfgs'][0] == matdefs[1].material
+    assert plot['cfgs'][0] == f'stdlib::{matdefs[1].material}'
     assert ( plot['xmin'], plot['xmax'] ) == ( 1e-4, 1.0 )
     dataset = plot['datasets'][0]
     assert dataset['divide_by'] == 3
