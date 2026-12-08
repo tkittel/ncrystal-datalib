@@ -51,6 +51,15 @@ jobs:
         python3 -m pytest tests
     - name: Check the validation data
       run: ./devel/bin/ncdatalibtool check
+    #(ccache, kept between runs, saves compiling unchanged sources again)
+    - name: Install ccache
+      run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ccache
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      #(where ccache keeps its files by default)
+      with:
+        path: ~/.cache/ccache
+        key: ccache-${{ github.run_id }}
+        restore-keys: ccache-
     - name: Install Emscripten
       run: |
         set -eux
@@ -62,11 +71,14 @@ jobs:
       env:
         NCRYSTAL_REPO: ${{ inputs.ncrystal_repo }}
         NCRYSTAL_REF: ${{ inputs.ncrystal_ref }}
+        CCACHE_MAXSIZE: 1G
       run: |
         set -eu
         source "${RUNNER_TEMP}/emsdk/emsdk_env.sh"
         set -x
+        ccache --zero-stats
         ./wasm/build.py ${NCRYSTAL_REPO:+--repo "${NCRYSTAL_REPO}"} ${NCRYSTAL_REF:+--ref "${NCRYSTAL_REF}"}
+        ccache --show-stats
     - name: Install the dependencies of the website
       working-directory: web
       run: npm ci
@@ -83,8 +95,8 @@ jobs:
       working-directory: web
       run: |
         set -eux
-        npx playwright install --with-deps chromium
-        npm run e2e
+        npx playwright install --only-shell chromium
+        npm run e2e -- --workers 4
     - name: Upload results of failed browser tests
       if: failure()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

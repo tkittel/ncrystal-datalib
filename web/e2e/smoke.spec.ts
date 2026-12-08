@@ -54,6 +54,8 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(page.getByTestId('buildinfo')).toContainText(
     /NCrystal \d+\.\d+\.\d+/,
   );
+  // (the commit of this site, as it is built from a git checkout)
+  await expect(page.getByTestId('site-commit')).toHaveText(/^[0-9a-f]{7}$/);
   const items = page.getByTestId('material-list').getByRole('button');
   expect(await items.count()).toBeGreaterThan(100);
 

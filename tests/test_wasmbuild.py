@@ -229,9 +229,10 @@ def test_trying_out_plugins( build, tmp_path, monkeypatch ):
     p = build.Plugin( 'WithCode', { 'github_repo_key': 'someone/x',
                                     'description': 'Text.' } )
     p.files = [ tmp_path / 'data' / 'a.ncmat' ]
-    cmds = []
+    cmds, files = [], []
     def fakerun( cmd, **_ ):
         cmds.append( cmd )
+        files.append( build.json.loads( pathlib.Path( cmd[3] ).read_text() ) )
         return build.subprocess.CompletedProcess( cmd, 1 if '--test' in cmd
                                                   else 0 )
     monkeypatch.setenv( 'EMSDK_NODE', 'node' )
@@ -240,5 +241,6 @@ def test_trying_out_plugins( build, tmp_path, monkeypatch ):
     assert not build.starts( tmp_path, [ p ], test = True )
     assert cmds[0][-1] == 'WithCode'
     assert cmds[1][-2:] == [ '--test', 'WithCode' ]
-    files = build.json.loads( pathlib.Path( cmds[0][3] ).read_text() )
-    assert files == { 'WithCode': { 'a.ncmat': str( p.files[0] ) } }
+    assert files[0] == { 'WithCode': { 'a.ncmat': str( p.files[0] ) } }
+    # (the files telling the data files are gone afterwards)
+    assert not list( tmp_path.glob('*.json') )

@@ -18,12 +18,33 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
+import { execSync } from 'node:child_process';
 import { defineConfig } from 'vitest/config';
+
+// The commit of this repository which the site is built from, and where it
+// can be seen (when built on GitHub).
+function siteCommit(): string {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA;
+  try {
+    return execSync('git rev-parse HEAD', {
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+      .toString()
+      .trim();
+  } catch {
+    return '';
+  }
+}
+const { GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repo } = process.env;
 
 export default defineConfig({
   // Relative paths, so the site works at any address:
   base: './',
   worker: { format: 'es' },
+  define: {
+    __SITE_COMMIT__: JSON.stringify(siteCommit()),
+    __SITE_REPO__: JSON.stringify(server && repo ? `${server}/${repo}` : ''),
+  },
   // (data in 3rdparty/ is used by the sources)
   server: { fs: { allow: ['..'] } },
   // (The limit avoids a warning about the size of the plot library.)

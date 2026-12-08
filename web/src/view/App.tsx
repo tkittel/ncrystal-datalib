@@ -217,8 +217,25 @@ export function App({ engine, createEngine }: Props) {
           </a>
         </h1>
         <p data-testid="buildinfo">
-          Early preview.
-          {info && ` NCrystal ${info.version}`}
+          Early preview
+          {__SITE_COMMIT__ && (
+            <>
+              , version{' '}
+              {__SITE_REPO__ ? (
+                <a
+                  href={`${__SITE_REPO__}/commit/${__SITE_COMMIT__}`}
+                  data-testid="site-commit"
+                >
+                  {__SITE_COMMIT__.slice(0, 7)}
+                </a>
+              ) : (
+                <span data-testid="site-commit">
+                  {__SITE_COMMIT__.slice(0, 7)}
+                </span>
+              )}
+            </>
+          )}
+          .{info && ` NCrystal ${info.version}`}
           {info?.commit && ` (${info.commit.slice(0, 8)})`}
           {info?.patches.length ? ', with changes not yet in NCrystal' : ''}
         </p>

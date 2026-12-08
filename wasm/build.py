@@ -34,12 +34,14 @@ be fetched or built is left out, and the reason is noted in buildinfo.json.
 """
 
 import argparse
+import concurrent.futures
 import json
 import os
 import pathlib
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 import tomllib
 
@@ -130,15 +132,17 @@ def cmake_configure( srcdir, blddir, *cfgargs ):
     run( 'emcmake', 'cmake', '-S', srcdir, '-B', blddir,
          '-DCMAKE_BUILD_TYPE=Release', *cfgargs )
 
-def cmake_build( blddir, jobs, target = None ):
+def cmake_build( blddir, jobs, *targets, keep_going = False ):
+    ninja = blddir.joinpath('build.ninja').exists()
     run( 'cmake', '--build', blddir, '--parallel',
          *( [ jobs ] if jobs else [] ),
-         *( [ '--target', target ] if target else [] ) )
+         *( [ '--target', *targets ] if targets else [] ),
+         *( [ '--', '-k0' if ninja else '-k' ] if keep_going else [] ) )
 
-def builds( blddir, jobs, target = None ):
-    # Whether the target can be built (errors are printed, but do not stop).
+def builds( blddir, jobs, *targets, keep_going = False ):
+    # Whether the targets can be built (errors are printed, but do not stop).
     try:
-        cmake_build( blddir, jobs, target )
+        cmake_build( blddir, jobs, *targets, keep_going = keep_going )
     except subprocess.CalledProcessError:
         return False
     return True
@@ -230,21 +234,28 @@ def fetch_repo( repo, target, attempts = 3 ):
 
 def fetch_plugins( plugins, ncrystal_src, ncrystal_repo, ncrystal_commit,
                    target ):
-    fetched = {}
+    # (the examples in NCrystal itself are in the sources at hand)
+    def own( p ):
+        return p.repo.endswith('/mctools/ncrystal')
+    def repodir( repo ):
+        return target / repo.split('/',3)[3].replace('/','_')
+    repos = sorted( { p.repo for p in plugins if not p.problem
+                      and not own( p ) } )
+    with concurrent.futures.ThreadPoolExecutor( 8 ) as pool:
+        ok = list( pool.map( lambda r: fetch_repo( r, repodir( r ) ),
+                             repos ) )
+    fetched = { r: repodir( r ) if good else None
+                for r, good in zip( repos, ok, strict = True ) }
     for p in plugins:
         if p.problem:
             continue
-        if p.repo.endswith('/mctools/ncrystal'):
-            # The examples in NCrystal itself: use the sources at hand.
+        if own( p ):
             # (the commit is only told if it is known which repository
             # it is in)
             root = ncrystal_src
             p.commit = ncrystal_commit if ncrystal_repo else None
             p.repo = ncrystal_repo or p.repo
         else:
-            if p.repo not in fetched:
-                d = target / p.repo.split('/',3)[3].replace('/','_')
-                fetched[p.repo] = d if fetch_repo( p.repo, d ) else None
             root = fetched[p.repo]
             if not root:
                 p.problem = 'Its sources could not be fetched'
@@ -300,9 +311,12 @@ def starts( blddir, plugins, test = False, timeout = 300 ):
     if not node:
         warn( 'The plugins were not tried out, as node was not found' )
         return True
-    files = blddir / 'checkplugins.json'
-    files.write_text( json.dumps( { p.name: { f.name: str(f) for f in p.files }
-                                    for p in plugins } ) )
+    # (a file of its own, as several can run at once)
+    with tempfile.NamedTemporaryFile( 'w', suffix = '.json', dir = blddir,
+                                      delete = False ) as fh:
+        json.dump( { p.name: { f.name: str(f) for f in p.files }
+                     for p in plugins }, fh )
+    files = pathlib.Path( fh.name )
     cmd = [ node, str( wasmdir / 'checkplugins.mjs' ),
             str( blddir / 'ncrystal.mjs' ), str( files ),
             *( [ '--test' ] if test else [] ), *( p.name for p in plugins ) ]
@@ -312,6 +326,8 @@ def starts( blddir, plugins, test = False, timeout = 300 ):
                                    timeout = timeout ).returncode
     except subprocess.TimeoutExpired:
         return False
+    finally:
+        files.unlink()
 
 def largest_working( plugins, works ):
     # The plugins which work together: all of them if they do, and else
@@ -354,8 +370,13 @@ def build_module( plugins, bld, jobs, prefix ):
     leave_out( [ p for p in wanted if p not in candidates ],
                'Its code could not be set up for building' )
     configure( candidates, [] )
-    compiled = [ p for p in candidates
-                 if builds( blddir, jobs, f'ncwebplugin_{p.name}' ) ]
+    # (all at once, past failures, and then one at a time to find those
+    # which fail, which then only redoes what failed)
+    targets = [ f'ncwebplugin_{p.name}' for p in candidates ]
+    if targets:
+        builds( blddir, jobs, *targets, keep_going = True )
+    compiled = [ p for p, t in zip( candidates, targets, strict = True )
+                 if builds( blddir, jobs, t ) ]
     leave_out( [ p for p in candidates if p not in compiled ],
                'Its code could not be compiled for the web' )
     linked = largest_working( compiled, links )
@@ -369,9 +390,14 @@ def build_module( plugins, bld, jobs, prefix ):
                                    lambda used: starts( blddir, used ) )
         problem = 'Its code does not start in the web module'
         if started == linked:
-            # (each on its own, as when it is the only plugin in use)
-            started = [ p for p in linked
-                        if starts( blddir, [ p ], test = True ) ]
+            # (each on its own, as when it is the only plugin in use, and
+            # several at once)
+            with concurrent.futures.ThreadPoolExecutor(
+                    os.cpu_count() ) as pool:
+                passed = list( pool.map(
+                    lambda p: starts( blddir, [ p ], test = True ), linked ) )
+            started = [ p for p, ok in zip( linked, passed, strict = True )
+                        if ok ]
             problem = 'Its own test does not pass in the web module'
         if started == linked:
             break
@@ -399,6 +425,11 @@ def write_plugin_data( plugins, outdir ):
 def main():
     args = parse_args()
     emversion = check_emscripten( args.emscripten )
+    if shutil.which('ccache'):
+        # Unchanged sources are then not compiled again. (the version of
+        # Emscripten tells the compiler, wherever it is installed)
+        os.environ.setdefault( 'EM_COMPILER_WRAPPER', 'ccache' )
+        os.environ.setdefault( 'CCACHE_COMPILERCHECK', f'string:{emversion}' )
     bld = args.builddir.resolve()
     if args.src:
         src, repo, ref = args.src.resolve(), None, None
