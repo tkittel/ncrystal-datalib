@@ -314,7 +314,7 @@ export function App({ engine, createEngine }: Props) {
         )}
         {cfg && pluginsOfCfg(cfg).length > 0 && (
           <p class="warning" data-testid="plugin-warning">
-            <strong>Warning:</strong> provided by the plugin
+            <strong>Warning:</strong> this material is provided by the plugin
             {pluginsOfCfg(cfg).length > 1 ? 's ' : ' '}
             {pluginsOfCfg(cfg).join(', ')}, not by NCrystal itself.
           </p>

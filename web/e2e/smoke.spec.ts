@@ -605,7 +605,7 @@ test('plugins of NCrystal', async ({ page }) => {
   await expect(file).toHaveClass(/selected/);
   await expect(changed).toHaveCount(0);
   await expect(page.getByTestId('plugin-warning')).toHaveText(
-    'Warning: provided by the plugin DummyDataPlugin, not by NCrystal itself.',
+    'Warning: this material is provided by the plugin DummyDataPlugin, not by NCrystal itself.',
   );
 
   // ... and in the list of materials:
