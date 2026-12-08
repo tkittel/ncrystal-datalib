@@ -323,6 +323,10 @@ button.link {
   width: 7rem;
 }
 
+.phases .unused {
+  opacity: 0.6;
+}
+
 .phases code {
   overflow-wrap: anywhere;
 }

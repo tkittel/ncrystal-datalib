@@ -26,31 +26,35 @@ import { splitCfg } from './cfgparams';
 
 export interface Phase {
   cfg: string;
-  // As typed (a number, or empty while not given).
+  // As typed (a number, or empty while not given; 0 leaves the phase out).
   fraction: string;
 }
 
-// The cfg-string of the phases, or what is wrong with them.
+// The cfg-string of the phases, or what is wrong with them. Phases with a
+// fraction of 0 are left out (so several can be tried in turn), and a
+// single phase left is the cfg-string itself.
 export function phasesCfg(
   phases: Phase[],
 ): { cfg: string } | { problem: string } {
-  if (phases.length < 2) return { problem: 'At least two phases are needed.' };
   for (const [i, p] of phases.entries()) {
-    const n = i + 1;
-    const cfg = p.cfg.trim();
-    if (!cfg) return { problem: `Phase ${n} has no cfg-string.` };
-    if (/[<>&]/.test(cfg))
-      return { problem: `Phase ${n} can not itself have phases.` };
     const f = Number(p.fraction);
-    if (p.fraction.trim() === '' || !(f > 0 && f <= 1))
-      return { problem: `Phase ${n} needs a fraction above 0 and at most 1.` };
+    if (p.fraction.trim() === '' || !(f >= 0 && f <= 1))
+      return { problem: `Phase ${i + 1} needs a fraction from 0 to 1.` };
+    if (!f) continue;
+    const cfg = p.cfg.trim();
+    if (!cfg) return { problem: `Phase ${i + 1} has no cfg-string.` };
+    if (/[<>&]/.test(cfg))
+      return { problem: `Phase ${i + 1} can not itself have phases.` };
   }
-  const sum = phases.reduce((s, p) => s + Number(p.fraction), 0);
+  const used = phases.filter((p) => Number(p.fraction) > 0);
+  if (!used.length) return { problem: 'No phase has a fraction above 0.' };
+  const sum = used.reduce((s, p) => s + Number(p.fraction), 0);
   if (Math.abs(sum - 1) > 1e-6)
     return {
       problem: `The fractions add up to ${Number(sum.toPrecision(6))}, not 1.`,
     };
-  const parts = phases.map((p) => `${Number(p.fraction)}*${p.cfg.trim()}`);
+  if (used.length === 1) return { cfg: used[0]?.cfg.trim() ?? '' };
+  const parts = used.map((p) => `${Number(p.fraction)}*${p.cfg.trim()}`);
   return { cfg: `phases<${parts.join('&')}>` };
 }
 
@@ -71,16 +75,18 @@ export function splitPhases(cfg: string): Phase[] | undefined {
   });
 }
 
-// The fractions made to add up to 1: those not given share what the others
-// leave (if they leave anything), and otherwise all are scaled.
+// The fractions made to add up to 1: those not given (empty) share what the
+// others leave (if they leave anything), and otherwise all are scaled.
+// Those of 0 stay 0.
 export function fillFractions(phases: Phase[]): Phase[] {
   const given = (p: Phase) => Number(p.fraction) > 0;
   const sum = phases.filter(given).reduce((s, p) => s + Number(p.fraction), 0);
-  const open = phases.filter((p) => !given(p)).length;
+  const empty = (p: Phase) => p.fraction.trim() === '';
+  const open = phases.filter(empty).length;
   const round = (x: number) => String(Number(x.toPrecision(6)));
   if (open && sum < 1)
     return phases.map((p) =>
-      given(p) ? p : { ...p, fraction: round((1 - sum) / open) },
+      empty(p) ? { ...p, fraction: round((1 - sum) / open) } : p,
     );
   if (!sum) return phases;
   // (the last takes what the rounding of the others leaves)

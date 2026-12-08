@@ -33,8 +33,23 @@ test('cfg-string of phases', () => {
   ).toEqual({ cfg: `phases<0.7*${al}&0.3*${cu}>` });
   const problem = (phases: { cfg: string; fraction: string }[]) =>
     'problem' in phasesCfg(phases) ? phasesCfg(phases) : undefined;
-  expect(problem([{ cfg: al, fraction: '1' }])).toEqual({
-    problem: 'At least two phases are needed.',
+  // (phases of fraction 0 are left out, a single one is the cfg-string)
+  expect(
+    phasesCfg([
+      { cfg: al, fraction: '0' },
+      { cfg: '', fraction: '0' },
+      { cfg: cu, fraction: '1' },
+    ]),
+  ).toEqual({ cfg: cu });
+  expect(
+    phasesCfg([
+      { cfg: al, fraction: '0.5' },
+      { cfg: `phases<1*${al}>`, fraction: '0' },
+      { cfg: cu, fraction: '0.5' },
+    ]),
+  ).toEqual({ cfg: `phases<0.5*${al}&0.5*${cu}>` });
+  expect(problem([{ cfg: al, fraction: '0' }])).toEqual({
+    problem: 'No phase has a fraction above 0.',
   });
   expect(
     problem([
@@ -47,7 +62,7 @@ test('cfg-string of phases', () => {
       { cfg: al, fraction: '' },
       { cfg: al, fraction: '1' },
     ]),
-  ).toEqual({ problem: 'Phase 1 needs a fraction above 0 and at most 1.' });
+  ).toEqual({ problem: 'Phase 1 needs a fraction from 0 to 1.' });
   expect(
     problem([
       { cfg: `phases<1*${al}>`, fraction: '0.5' },
@@ -77,4 +92,6 @@ test('fractions made to add up to 1', () => {
     '0.333334',
   ]);
   expect(fractions(['', ''])).toEqual(['0.5', '0.5']);
+  expect(fractions(['2', '0', '2'])).toEqual(['0.5', '0', '0.5']);
+  expect(fractions(['0.5', '0', ''])).toEqual(['0.5', '0', '0.5']);
 });

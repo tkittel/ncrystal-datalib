@@ -52,7 +52,7 @@ export function PhasesPanel({ phases, onPhases, onShow }: Props) {
         </thead>
         <tbody>
           {phases.map((p, i) => (
-            <tr key={i}>
+            <tr key={i} class={Number(p.fraction) > 0 ? undefined : 'unused'}>
               <td class="wide">
                 <input
                   aria-label={`cfg-string of phase ${i + 1}`}
@@ -97,7 +97,7 @@ export function PhasesPanel({ phases, onPhases, onShow }: Props) {
       <div class="buttons">
         <button
           type="button"
-          disabled={'cfg' in result || phases.length < 2}
+          disabled={'cfg' in result}
           onClick={() => onPhases(fillFractions(phases))}
         >
           Make the fractions add up to 1

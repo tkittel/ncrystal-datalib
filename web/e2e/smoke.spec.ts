@@ -291,18 +291,23 @@ test('materials of several phases', async ({ page }) => {
   await expect(panel).toHaveCount(0);
   await add.click();
   await expect(panel.getByTestId('phases-problem')).toHaveText(
-    'At least two phases are needed.',
+    'No phase has a fraction above 0.',
   );
   // (cfg-strings can come from anywhere, here typed in)
   await cfg.fill('Cu_sg225.ncmat;temp=200K');
   await add.click();
-  await panel.getByLabel('volume fraction of phase 1').fill('0.7');
+  // (phases start with a fraction of 0, which leaves them out)
+  await cfg.fill('Fe_sg229_Iron-alpha.ncmat');
+  await add.click();
+  await panel.getByLabel('volume fraction of phase 1').fill('7');
+  await panel.getByLabel('volume fraction of phase 2').fill('3');
   await panel
     .getByRole('button', { name: 'Make the fractions add up to 1' })
     .click();
-  await expect(panel.getByLabel('volume fraction of phase 2')).toHaveValue(
-    '0.3',
+  await expect(panel.getByLabel('volume fraction of phase 1')).toHaveValue(
+    '0.7',
   );
+  await expect(panel.getByLabel('volume fraction of phase 3')).toHaveValue('0');
   const result = 'phases<0.7*Al_sg225.ncmat&0.3*Cu_sg225.ncmat;temp=200K>';
   await expect(panel.getByTestId('phases-cfg')).toHaveText(result);
   await expect(page).toHaveURL(/phase=0\.7/);
@@ -324,7 +329,10 @@ test('materials of several phases', async ({ page }) => {
   await expect(panel.getByLabel('cfg-string of phase 2')).toHaveValue(
     'Cu_sg225.ncmat;temp=200K',
   );
-  await panel.getByRole('button', { name: 'Remove' }).first().click();
+  await panel
+    .getByRole('button', { name: 'Remove', exact: true })
+    .first()
+    .click();
   await expect(panel.getByLabel('cfg-string of phase 2')).toHaveCount(0);
 });
 

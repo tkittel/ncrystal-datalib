@@ -377,7 +377,7 @@ export function App({ engine, createEngine }: Props) {
               title="Add the cfg-string to a material of several phases"
               disabled={!draft.trim()}
               onClick={() =>
-                setPhases([...phases, { cfg: draft.trim(), fraction: '' }])
+                setPhases([...phases, { cfg: draft.trim(), fraction: '0' }])
               }
             >
               Add as a phase
