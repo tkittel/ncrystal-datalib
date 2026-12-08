@@ -241,16 +241,28 @@ export class Core implements EngineCalls {
     const wanted = this.#buildInfo.plugins.filter(
       (p) => names.includes(p.name) && !p.problem,
     );
+    // One which fails does not keep the others from being switched on:
+    const failed: string[] = [];
     for (const p of wanted) {
       if (this.#plugins.has(p.name)) continue;
       const files = p.files.map((f) => f.name).join('\n');
-      this.#withString(p.name, (nameptr) =>
-        this.#withString(files, (filesptr) => {
-          if (!this.#mod._ncweb_plugin(nameptr, filesptr)) throw this.#error();
-        }),
-      );
-      this.#plugins.add(p.name);
+      try {
+        this.#withString(p.name, (nameptr) =>
+          this.#withString(files, (filesptr) => {
+            // (the module and what the build noted could be out of step)
+            if (p.code && !this.#mod._ncweb_has_plugin(nameptr))
+              throw new Error('its code is not in the module');
+            if (!this.#mod._ncweb_plugin(nameptr, filesptr))
+              throw this.#error();
+          }),
+        );
+        this.#plugins.add(p.name);
+      } catch (e) {
+        failed.push(`${p.name} (${e instanceof Error ? e.message : e})`);
+      }
     }
+    if (failed.length)
+      throw new Error(`Plugins could not be switched on: ${failed.join(', ')}`);
   }
 
   crossSections(cfgstr: string, ekin: Float64Array): CrossSections {

@@ -142,6 +142,73 @@ def test_plugins_left_out( build, tmp_path ):
         assert info['files'] == []
         assert not info['licence']
 
+def test_entries_which_make_no_sense( build, tmp_path ):
+    write( tmp_path / 'devel' / 'plugin_database.yml', """
+Bad-Name:
+  github_repo_key: "someone/some"
+NoRepo:
+  description: Something.
+BadRepo:
+  github_repo_key: "someone/some/../../other"
+Outside:
+  github_repo_key: "someone/some"
+  repo_subdir: "../elsewhere"
+JustText: some text
+Fine:
+  github_repo_key: "someone/some"
+  repo_subdir: /a/b/
+""" )
+    found = { p.name : p for p in build.read_plugin_database( tmp_path ) }
+    assert 'name' in found['Bad-Name'].problem
+    for name in ( 'NoRepo', 'BadRepo', 'Outside', 'JustText' ):
+        assert 'does not tell where' in found[name].problem
+    assert found['Fine'].problem is None
+    assert found['Fine'].subdir == 'a/b'
+    assert found['Fine'].description == ''
+    # They are not fetched:
+    build.fetch_plugins( [ p for p in found.values() if p.problem ],
+                         tmp_path, None, None, tmp_path / 'fetched' )
+    assert not ( tmp_path / 'fetched' ).exists()
+
+def test_no_database( build, tmp_path, capsys ):
+    assert build.read_plugin_database( tmp_path ) == []
+    assert 'No plugins' in capsys.readouterr().out
+    for text in ( '- a\n- list\n', 'a: [unclosed\n', '' ):
+        write( tmp_path / 'devel' / 'plugin_database.yml', text )
+        assert build.read_plugin_database( tmp_path ) == []
+
+def test_plugin_without_code_or_data( build, tmp_path ):
+    code, data = plugins( build, tmp_path )
+    # Named as one with code, but with data files only:
+    code.dir = tmp_path / 'withcode'
+    write( code.dir / 'ncplugin_name.txt', 'WithCode' )
+    write( code.dir / 'data' / 'a.ncmat', ncmat )
+    build.inspect_plugin( code )
+    assert code.problem is None
+    assert not code.code
+    assert len( code.files ) == 1
+    # Files from outside the plugin are not taken:
+    write( tmp_path / 'other.ncmat', ncmat )
+    write( code.dir / 'CMakeLists.txt',
+           'set( ncplugin_data_file_pattern "../*.ncmat" )\n' )
+    build.inspect_plugin( code )
+    assert 'neither code nor data' in code.problem
+    data.dir = tmp_path / 'dataonly'
+    write( data.dir / 'src' / 'ncrystal_plugin_DataOnly' / 'data' / 'x.py' )
+    build.inspect_plugin( data )
+    assert 'neither code nor data' in data.problem
+
+def test_largest_working( build ):
+    # All if they work together, else those which work when added in turn:
+    tried = []
+    def works( names ):
+        tried.append( list(names) )
+        return 'b' not in names and not { 'c', 'd' } <= set( names )
+    assert build.largest_working( [ 'a', 'c' ], works ) == [ 'a', 'c' ]
+    assert tried == [ [ 'a', 'c' ] ]
+    assert build.largest_working( list('abcde'), works ) == list('ace')
+    assert build.largest_working( [], works ) == []
+
 def test_data_and_licence_for_the_website( build, tmp_path ):
     code, data = plugins( build, tmp_path )
     code.dir = tmp_path / 'withcode'

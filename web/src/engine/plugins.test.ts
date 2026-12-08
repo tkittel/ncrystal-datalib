@@ -25,7 +25,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import type { BuildInfo } from './api';
+import type { BuildInfo, PluginInfo } from './api';
 import { Core } from './core';
 import createModule from './generated/ncrystal.mjs';
 
@@ -55,7 +55,7 @@ const dummy = 'plugins::DummyDataPlugin/dummy.ncmat';
 test('the build knows the plugins of the database', () => {
   const names = info.plugins.map((p) => p.name);
   expect(names).toContain('DummyPlugin');
-  expect(names).toContain('WaterData');
+  expect(names).toContain('DummyDataPlugin');
   for (const p of info.plugins) {
     expect(p.description, p.name).not.toBe('');
     expect(p.repo, p.name).toMatch(/^https:\/\/github\.com\//);
@@ -123,6 +123,25 @@ test('plugins are added, but can not be dropped', async () => {
   const all = ['DummyDataPlugin', 'DummyPlugin', 'NoSuchPlugin', ...unusable];
   core.usePlugins(all);
   expect(core.listMaterials().filter((e) => e.plugin)).toHaveLength(2);
+});
+
+test('a plugin which fails does not keep others from being used', async () => {
+  // (the build leaves out plugins which do not start, so one is made up
+  // here: the module does not have its code, and its data can not be had)
+  const broken = {
+    ...(info.plugins.find((p) => p.name === 'DummyPlugin') as PluginInfo),
+    name: 'Bad::Name',
+  };
+  const mod = await createModule({
+    wasmBinary: readFileSync(new URL('ncrystal.wasm', generated)),
+  });
+  const plugins = [broken, ...info.plugins];
+  const core = new Core(mod, { ...info, plugins });
+  expect(() => core.usePlugins(['Bad::Name', 'DummyDataPlugin'])).toThrow(
+    /could not be switched on: Bad::Name/,
+  );
+  const used = core.listMaterials().flatMap((e) => e.plugin ?? []);
+  expect(used).toEqual(['DummyDataPlugin']);
 });
 
 test('all plugins which were built can be used together', async () => {

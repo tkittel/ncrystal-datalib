@@ -35,6 +35,7 @@ be fetched or built is left out, and the reason is noted in buildinfo.json.
 
 import argparse
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -50,6 +51,12 @@ reporoot = wasmdir.parent
 def run( *cmd, cwd = None ):
     print( '==>', ' '.join( str(e) for e in cmd ), flush = True )
     subprocess.run( [ str(e) for e in cmd ], cwd = cwd, check = True )
+
+def warn( msg ):
+    # (shown with the run on GitHub, where the output is rarely read)
+    print( f'WARNING: {msg}', flush = True )
+    if os.environ.get('GITHUB_ACTIONS'):
+        print( f'::warning::{msg}', flush = True )
 
 def capture( *cmd, cwd = None ):
     return subprocess.run( [ str(e) for e in cmd ], cwd = cwd, check = True,
@@ -140,12 +147,17 @@ class Plugin:
     """A plugin in the plugin database of NCrystal."""
 
     def __init__( self, name, entry ):
-        self.name = name
+        # Nothing in an entry is relied on: one which can not be made sense
+        # of gives a plugin which is left out.
+        entry = entry if isinstance( entry, dict ) else {}
+        self.name = str( name )
         # (paragraphs are separated by empty lines)
-        pars = re.split( r'\n\s*\n', entry.get('description','').strip() )
-        self.description = '\n\n'.join( ' '.join(p.split()) for p in pars )
-        self.repo = 'https://github.com/' + entry['github_repo_key']
-        self.subdir = entry.get('repo_subdir') or None
+        pars = re.split( r'\n\s*\n', str( entry.get('description') or '' ) )
+        self.description = '\n\n'.join( ' '.join(p.split()) for p in pars
+                                         if p.strip() )
+        key = str( entry.get('github_repo_key') or '' )
+        self.repo = 'https://github.com/' + key
+        self.subdir = str( entry.get('repo_subdir') or '' ).strip('/') or None
         self.commit = None
         # Directory with its sources, once fetched:
         self.dir = None
@@ -157,6 +169,12 @@ class Plugin:
         self.licence = False
         # Why it is left out, if it is:
         self.problem = None
+        if not re.fullmatch( r'[A-Za-z][A-Za-z0-9_]*', self.name ):
+            # (it becomes part of the names of C functions and of files)
+            self.problem = 'Its name can not be used here'
+        elif ( not re.fullmatch( r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', key )
+               or '..' in ( self.subdir or '' ).split('/') ):
+            self.problem = 'The plugin database does not tell where it is'
 
     def info( self ):
         ok = not self.problem
@@ -181,8 +199,17 @@ def file_info( path ):
              'comments' : comments }
 
 def read_plugin_database( src ):
-    text = src.joinpath('devel','plugin_database.yml').read_text()
-    return [ Plugin(k,v) for k,v in yaml.safe_load(text).items() ]
+    # Without a database which can be read, there are no plugins.
+    path = src.joinpath('devel','plugin_database.yml')
+    try:
+        db = yaml.safe_load( path.read_text() )
+    except ( OSError, yaml.YAMLError ) as e:
+        warn( f'No plugins, as their database could not be read: {e}' )
+        return []
+    if not isinstance( db, dict ):
+        warn( 'No plugins, as their database is not as expected' )
+        return []
+    return [ Plugin(k,v) for k,v in db.items() ]
 
 def fetch_repo( repo, target, attempts = 3 ):
     # The latest state of the default branch (without history).
@@ -205,6 +232,8 @@ def fetch_plugins( plugins, ncrystal_src, ncrystal_repo, ncrystal_commit,
                    target ):
     fetched = {}
     for p in plugins:
+        if p.problem:
+            continue
         if p.repo.endswith('/mctools/ncrystal'):
             # The examples in NCrystal itself: use the sources at hand.
             # (the commit is only told if it is known which repository
@@ -222,7 +251,10 @@ def fetch_plugins( plugins, ncrystal_src, ncrystal_repo, ncrystal_commit,
                 continue
             p.commit = capture( 'git', 'rev-parse', 'HEAD', cwd = root )
         p.dir = root / p.subdir if p.subdir else root
-        inspect_plugin( p )
+        if p.dir.is_dir():
+            inspect_plugin( p )
+        else:
+            p.problem = 'The layout of its sources is not recognised'
 
 def inspect_plugin( p ):
     # Plugins are laid out like the examples in the NCrystal repository:
@@ -234,55 +266,106 @@ def inspect_plugin( p ):
         if namefile.read_text().split() != [ p.name ]:
             p.problem = 'Its name differs from that in the plugin database'
             return
-        p.code = True
+        # (one without code is like one with data files only)
+        p.code = any( ( p.dir / 'src' ).glob('*.cc') )
         pattern = 'data/*.ncmat'
         cmakefile = p.dir / 'CMakeLists.txt'
         if cmakefile.is_file():
             m = re.search( r'set\(\s*ncplugin_data_file_pattern\s+"([^"]*)"',
-                           cmakefile.read_text() )
+                           cmakefile.read_text( errors = 'replace' ) )
             pattern = m.group(1) if m else pattern
-        found = p.dir.glob( pattern ) if pattern else []
+        try:
+            found = list( p.dir.glob( pattern ) ) if pattern else []
+        except ( ValueError, NotImplementedError ):
+            found = []
     elif datadir.is_dir():
         found = datadir.iterdir()
     else:
         p.problem = 'The layout of its sources is not recognised'
         return
+    inside = p.dir.resolve()
     p.files = sorted( f for f in found if f.is_file()
+                      and f.resolve().is_relative_to( inside )
                       and re.fullmatch( r'[A-Za-z0-9][A-Za-z0-9_.+-]*', f.name )
                       and f.suffix != '.py' )
+    if not p.code and not p.files:
+        p.problem = 'It has neither code nor data files'
+
+def starts( blddir, plugins, timeout = 300 ):
+    # Whether the module just built works with these plugins switched on
+    # (see checkplugins.mjs). Without node this can not be told, and is
+    # taken to be so.
+    node = os.environ.get('EMSDK_NODE') or shutil.which('node')
+    if not node:
+        warn( 'The plugins were not tried out, as node was not found' )
+        return True
+    cmd = [ node, str( wasmdir / 'checkplugins.mjs' ),
+            str( blddir / 'ncrystal.mjs' ), *( p.name for p in plugins ) ]
+    print( '==>', ' '.join( cmd ), flush = True )
+    try:
+        return not subprocess.run( cmd, check = False,
+                                   timeout = timeout ).returncode
+    except subprocess.TimeoutExpired:
+        return False
+
+def largest_working( plugins, works ):
+    # The plugins which work together: all of them if they do, and else
+    # those found by adding one at a time and keeping what works.
+    if works( plugins ):
+        return list( plugins )
+    kept = []
+    for p in plugins:
+        if works( [ *kept, p ] ):
+            kept.append( p )
+    return kept
 
 def build_module( plugins, bld, jobs, prefix ):
-    # Builds the module with the code of as many plugins as possible.
+    # Builds the module with the code of as many plugins as possible: a
+    # plugin whose code does not compile, link or start is left out.
     blddir = bld / 'ncweb_bld'
-    candidates = [ p for p in plugins if p.code and not p.problem ]
-    def configure( linked ):
+    def configure( candidates, linked ):
         cmake_configure( wasmdir, blddir,
                          f'-DNCrystal_DIR={prefix}/lib/cmake/NCrystal',
                          '-DNCWEB_PLUGINS=' + ';'.join( f'{p.name}={p.dir}'
                                                         for p in candidates ),
                          '-DNCWEB_PLUGINS_LINKED=' + ';'.join( p.name for p
                                                                in linked ) )
-    configure( [] )
-    good = []
-    for p in candidates:
-        if builds( blddir, jobs, f'ncwebplugin_{p.name}' ):
-            good.append( p )
-        else:
-            p.problem = 'Its code could not be compiled for the web'
-    configure( good )
-    if builds( blddir, jobs ):
-        return
-    # Something does not link. Add the plugins one at a time, to find those
-    # which can not be linked with the rest:
-    linked = []
-    for p in good:
-        configure( [ *linked, p ] )
-        if builds( blddir, jobs ):
-            linked.append( p )
-        else:
-            p.problem = 'Its code could not be linked for the web'
-    configure( linked )
-    cmake_build( blddir, jobs )
+    def configures( candidates ):
+        try:
+            configure( candidates, [] )
+        except subprocess.CalledProcessError:
+            return False
+        return True
+    def links( linked ):
+        configure( candidates, linked )
+        return builds( blddir, jobs )
+    def leave_out( dropped, problem ):
+        for p in dropped:
+            p.problem = problem
+
+    wanted = [ p for p in plugins if p.code and not p.problem ]
+    candidates = largest_working( wanted, configures )
+    leave_out( [ p for p in wanted if p not in candidates ],
+               'Its code could not be set up for building' )
+    configure( candidates, [] )
+    compiled = [ p for p in candidates
+                 if builds( blddir, jobs, f'ncwebplugin_{p.name}' ) ]
+    leave_out( [ p for p in candidates if p not in compiled ],
+               'Its code could not be compiled for the web' )
+    linked = largest_working( compiled, links )
+    leave_out( [ p for p in compiled if p not in linked ],
+               'Its code could not be linked for the web' )
+    while True:
+        # (the last build above need not have been of these)
+        configure( candidates, linked )
+        cmake_build( blddir, jobs )
+        started = largest_working( linked,
+                                   lambda used: starts( blddir, used ) )
+        if started == linked:
+            break
+        leave_out( [ p for p in linked if p not in started ],
+                   'Its code does not start in the web module' )
+        linked = started
 
 def write_plugin_data( plugins, outdir ):
     # Data files are fetched by the website one at a time, when needed. The
@@ -351,9 +434,11 @@ def main():
     outdir.joinpath('buildinfo.json').write_text( json.dumps(info, indent=2)
                                                   + '\n' )
     for p in plugins:
-        print( f'Plugin {p.name}:', p.problem or
-               ( 'code and ' if p.code else '' )
-               + f'{len(p.files)} data files' )
+        if p.problem:
+            warn( f'Plugin {p.name} is left out. {p.problem}.' )
+        else:
+            print( f'Plugin {p.name}:', ( 'code and ' if p.code else '' )
+                   + f'{len(p.files)} data files' )
     print( f'Wrote NCrystal {version} WebAssembly module to {outdir}' )
 
 if __name__ == '__main__':

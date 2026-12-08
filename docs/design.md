@@ -141,10 +141,15 @@ Short record of what has been decided, and why. Details live in the code.
   into the one module, with the three C functions which NCrystal looks for
   renamed after the plugin, and a plugin is registered through
   `loadBuiltinPlugin` when it is put to use (`ncweb_plugins.cc`). This
-  needs no change to NCrystal. Each plugin is compiled as a target of its
-  own, and one which does not compile or link is left out with a note of
-  why, so that a plugin which falls behind NCrystal does not break the
-  build.
+  needs no change to NCrystal.
+- Plugins are made by others and change without notice, so nothing about
+  them may break the build or the website. Each is compiled as a target of
+  its own, the module is linked with as many as will link together, and
+  the module is then run (with node) to see that each of them can be
+  switched on and NCrystal still works. A plugin which fails at any of
+  this, which can not be fetched, or whose entry in the database makes no
+  sense, is left out with a note of why, shown on the website and as a
+  warning of the build.
 - NCrystal can not take a plugin out again. So when the plugins in use
   change, all workers start anew with the plugins wanted, and what was
   asked of them and not yet answered is asked again. The views need not
