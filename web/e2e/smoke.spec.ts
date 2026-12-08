@@ -433,6 +433,34 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   await expect(page.getByTestId('kernel-grid')).toContainText(
     /Tabulated at \d+ values of α and \d+ of β, for 293.15 K/,
   );
+  // Zooming in can be undone one step at a time:
+  const back = page.getByRole('button', { name: 'Zoom out a step' });
+  await expect(back).toHaveCount(0);
+  await kernel.scrollIntoViewIfNeeded();
+  const area = await kernel.locator('.nsewdrag').first().boundingBox();
+  if (!area) throw new Error('No plot area');
+  const at = (f: number) => [area.x + f * area.width, area.y + f * area.height];
+  // (the labels of the α axis, in any order)
+  const ticks = async () =>
+    (await kernel.locator('.xtick').allTextContents()).sort();
+  const before = await ticks();
+  for (const [f0, f1] of [
+    [0.1, 0.5],
+    [0.2, 0.6],
+  ]) {
+    const [x0 = 0, y0 = 0] = at(f0 as number);
+    const [x1 = 0, y1 = 0] = at(f1 as number);
+    await page.mouse.move(x0, y0);
+    await page.mouse.down();
+    await page.mouse.move(x1, y1, { steps: 5 });
+    await page.mouse.up();
+  }
+  await expect(back).toBeVisible();
+  await back.click();
+  await back.click();
+  await expect(back).toHaveCount(0);
+  await expect.poll(ticks).toEqual(before);
+
   await page.getByLabel('Neutron energies (meV)').fill('5');
   await expect(kernel).toHaveAttribute('data-drawn', '2');
   await expect(kernel).toContainText('5 meV');

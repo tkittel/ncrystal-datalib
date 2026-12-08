@@ -21,17 +21,17 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Engine, Kernel, MaterialInfo } from '../engine/api';
 import {
+  defaultEnergies,
   type KernelColours,
   kernelColours,
   kernelEntries,
   kernelPlot,
   parseEnergies,
 } from '../model/kernelplot';
+import { dataNames } from '../model/materials';
 import { formatNumber } from '../model/matinfo';
+import { customSections } from '../model/ncmat';
 import { PlotView } from './PlotView';
-
-// Neutron energies (meV) of which the reach is shown at first.
-const defaultEnergies = '1, 25.3, 200, 1000';
 
 interface Props {
   engine: Engine;
@@ -44,12 +44,21 @@ interface Props {
 export function KernelSection({ engine, cfg, info }: Props) {
   const entries = useMemo(() => kernelEntries(info), [info]);
   const [chosen, setChosen] = useState(0);
-  const [energyText, setEnergyText] = useState(defaultEnergies);
+  // (other materials can have other energies at first)
+  const energiesAtFirst = defaultEnergies(info.temperature ?? 293.15).join(
+    ', ',
+  );
+  const [energyText, setEnergyText] = useState(energiesAtFirst);
+  useEffect(() => setEnergyText(energiesAtFirst), [energiesAtFirst]);
   const [logAlpha, setLogAlpha] = useState(false);
-  const [colours, setColours] = useState<KernelColours>('rank');
+  const [whole, setWhole] = useState(false);
+  const [colours, setColours] = useState<KernelColours>('log10');
   // The kernel, with what it is of:
   const [result, setResult] = useState<{ key: string; kernel: Kernel }>();
   const [error, setError] = useState<string>();
+  // Sections of the data with data for plugins, which can scatter in ways
+  // which the kernel does not show:
+  const [custom, setCustom] = useState<string[]>([]);
   const entry = entries[Math.min(chosen, entries.length - 1)];
   const index = entry?.index;
   const key = `${index} ${cfg}`;
@@ -68,6 +77,19 @@ export function KernelSection({ engine, cfg, info }: Props) {
     return () => abort.abort();
   }, [engine, cfg, index]);
 
+  useEffect(() => {
+    const abort = new AbortController();
+    setCustom([]);
+    // (the standard library has no such sections)
+    const names = dataNames(cfg).filter((n) => !n.startsWith('stdlib::'));
+    Promise.all(names.map((n) => engine.dataText(n, abort.signal))).then(
+      (texts) =>
+        abort.signal.aborted || setCustom(texts.flatMap(customSections)),
+      () => {},
+    );
+    return () => abort.abort();
+  }, [engine, cfg]);
+
   const spec = useMemo(() => {
     const atom = index === undefined ? undefined : info.dynamics[index];
     if (!result || !atom || result.key !== key) return undefined;
@@ -75,8 +97,9 @@ export function KernelSection({ engine, cfg, info }: Props) {
       energies: parseEnergies(energyText),
       logAlpha,
       colours,
+      whole,
     });
-  }, [result, key, info, index, cfg, energyText, logAlpha, colours]);
+  }, [result, key, info, index, cfg, energyText, logAlpha, colours, whole]);
 
   if (!entry) return null;
   const { kernel } = result ?? {};
@@ -91,8 +114,20 @@ export function KernelSection({ engine, cfg, info }: Props) {
         definitions divide by. Each curve encloses what neutrons of one energy
         can reach, with forward scattering on its low-α side and backward
         scattering on the other. The dashed line shows scattering on a free atom
-        at rest. Drag in the plot to look closer.
+        at rest. At first the plot shows what neutrons of the highest energy
+        given can reach, which can be much less than the whole table. Drag in
+        the plot to look closer.
       </p>
+      {custom.length > 0 && (
+        <p class="notice" data-testid="kernel-custom">
+          The data of this material also has data for a plugin (
+          {custom.join(', ')}). With it, a plugin can calculate scattering in
+          its own way, which is not shown here: what is shown is the kernel
+          which NCrystal itself makes from the dynamics in the data (the
+          @DYNINFO sections). The plugin may use it for part of the scattering,
+          or not at all.
+        </p>
+      )}
       <div class="options">
         {entries.length > 1 && (
           <label>
@@ -132,6 +167,14 @@ export function KernelSection({ engine, cfg, info }: Props) {
           Logarithmic α axis
         </label>
         <label>
+          <input
+            type="checkbox"
+            checked={whole}
+            onChange={(ev) => setWhole(ev.currentTarget.checked)}
+          />
+          Whole table
+        </label>
+        <label>
           Colours{' '}
           <select
             value={colours}
@@ -147,6 +190,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
           </select>
         </label>
       </div>
+      <p class="hint">{kernelColours.find((c) => c.id === colours)?.note}</p>
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
       {!spec && !error && <p class="status">Calculating...</p>}
       {spec && kernel && (
@@ -155,8 +199,10 @@ export function KernelSection({ engine, cfg, info }: Props) {
           <p class="hint" data-testid="kernel-grid">
             Tabulated at {kernel.alpha.length} values of α and{' '}
             {kernel.beta.length} of β, for {formatNumber(kernel.temperature, 6)}{' '}
-            K. Each point of the table is shown in its colour, and those with
-            values of zero, or below what the colours cover, are left empty.
+            K. Each point of the table is shown as it is, without smoothing: the
+            area nearest to it has its colour. Points with the value zero, or
+            below the lowest colour, are left blank. The colours are fitted to
+            the part shown at first.
           </p>
         </>
       )}

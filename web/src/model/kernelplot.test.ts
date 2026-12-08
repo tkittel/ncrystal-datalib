@@ -22,6 +22,7 @@ import { expect, test } from 'vitest';
 import type { Kernel, MaterialInfo } from '../engine/api';
 import { logScale, rankScale } from './colourscale';
 import {
+  defaultEnergies,
   type KernelPlotOptions,
   kernelEntries,
   kernelPlot,
@@ -94,6 +95,7 @@ test('plot of a kernel', () => {
     energies: [kT, 4 * kT],
     logAlpha: false,
     colours: 'log10',
+    whole: true,
   };
   const atom = { label: 'Al', mass: 10 * neutronMass };
   const spec = kernelPlot(kernel, atom, 'title', options);
@@ -122,9 +124,35 @@ test('plot of a kernel with logarithmic alpha', () => {
     energies: [],
     logAlpha: true,
     colours: 'linear',
+    whole: false,
   };
   const spec = kernelPlot(kernel, atom, 'title', options);
   expect(spec.x).toEqual({ label: 'α', scale: 'log', range: [0.5, 40] });
   expect(spec.curves[0]?.x[0]).toBeCloseTo(0.5);
   expect(spec.curves).toHaveLength(1);
+});
+
+test('plot of the part of a kernel which neutrons reach', () => {
+  const kT = 1000 * kBoltzmann * 300;
+  const atom = { label: 'Al', mass: 10 * neutronMass };
+  const spec = kernelPlot(kernel, atom, 'title', {
+    energies: [kT, 4 * kT],
+    logAlpha: false,
+    colours: 'log10',
+    whole: false,
+  });
+  // Neutrons of 4 kT reach alpha = (3 + 2)^2 at beta = 5 (the end of the
+  // table), and lose at most 4 kT:
+  expect(spec.x.range?.[1]).toBeCloseTo(25, 1);
+  expect(spec.y.range?.[0]).toBeCloseTo(-4, 6);
+  expect(spec.y.range?.[1]).toBeCloseTo(5, 6);
+  // The colours are fitted to the points in that part:
+  expect(spec.field?.scale).toEqual(logScale([0.1, 2, 0, 0.3], 10));
+  // ... but the line of the free atom goes on beyond it:
+  expect(Array.from(spec.curves[0]?.x ?? []).at(-1)).toBeCloseTo(40);
+});
+
+test('energies shown at first', () => {
+  expect(defaultEnergies(293.15)).toEqual([1, 25.3, 200, 1000]);
+  expect(defaultEnergies(1.3).every((e) => e <= 10)).toBe(true);
 });

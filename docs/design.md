@@ -124,14 +124,25 @@ Short record of what has been decided, and why. Details live in the code.
   interpolation, so that the table is seen as it is.
 - The values of a kernel span tens of powers of ten, with a few far above
   the rest (the narrow peak of liquids at small energy transfers), so no
-  single scale of colours suits all of them. By default each colour gets
-  the same number of table points, which shows detail at all magnitudes
-  whatever the kernel, at the price of an uneven scale. Logarithmic and
-  linear scales can be chosen instead, and end above the bulk of the
+  single scale of colours suits all of them. The default is logarithmic
+  over ten powers of ten; three powers of ten pick out the sharp lines of
+  excitations, thirty the faint outskirts. Linear colours, and colours
+  giving each the same number of table points, can be chosen too. Scales
+  are fitted to the part shown at first and end above the bulk of the
   values rather than at the largest. The colours run through many hues,
   from close to the colour of the page to far from it, since steps in hue
   are told apart more easily than steps in lightness alone. Curves on top
   are outlined in the colour of the page, so that they show on any colour.
+- Tables often reach far beyond what neutrons of interest can reach, so
+  the plot first shows the part reached by the highest energy given, and
+  the whole table on request. For cold materials the energies offered at
+  first are multiples of kT rather than fixed values.
+- Some data files hold `@CUSTOM_` sections for a plugin, whose physics
+  may differ from NCrystal's kernel made from `@DYNINFO` (the dispersion
+  of superfluid helium is one). The kernel view says so, rather than let
+  the plot pass for what the plugin computes.
+- Plots remember their zooms, and a button steps back one zoom at a time,
+  since Plotly itself only offers a reset to the start.
 - Data files are shown in full with their section headings and comments
   marked. They are fetched when asked for, and long ones are cut off at
   first, as some hold kernels of several megabytes.

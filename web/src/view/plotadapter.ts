@@ -198,8 +198,55 @@ const fieldStates = new WeakMap<HTMLElement, FieldState>();
 
 type PlotElement = HTMLElement & {
   layout: Partial<Layout>;
-  on(event: 'plotly_relayout', handler: () => void): void;
+  on(
+    event: 'plotly_relayout',
+    handler: (change: Record<string, unknown>) => void,
+  ): void;
 };
+
+// The views zoomed from, so that the reader can go back one step at a time
+// (the plot library only goes back all the way). A view is the ranges of
+// the axes. Drawing the plot anew forgets them.
+interface ZoomState {
+  // The view shown, and those before it.
+  current?: unknown[];
+  earlier: unknown[][];
+  // Called with the number of steps back there are.
+  onChange?: (steps: number) => void;
+  // Set while going back, which is not a step of its own.
+  restoring: boolean;
+}
+const zoomStates = new WeakMap<HTMLElement, ZoomState>();
+
+function viewOf(el: PlotElement): unknown[] {
+  const { xaxis, yaxis } = el.layout;
+  return [[...(xaxis?.range ?? [])], [...(yaxis?.range ?? [])]];
+}
+
+function followZoom(el: PlotElement, change: Record<string, unknown>): void {
+  const state = zoomStates.get(el);
+  if (!state) return;
+  const zoomed = Object.keys(change).some((k) =>
+    /^[xy]axis\.(range|autorange)/.test(k),
+  );
+  if (!zoomed) return;
+  if (!state.restoring && state.current) state.earlier.push(state.current);
+  state.restoring = false;
+  state.current = viewOf(el);
+  state.onChange?.(state.earlier.length);
+}
+
+// Goes back to the view shown before the last zoom, if any.
+export async function zoomBack(el: HTMLElement): Promise<void> {
+  const state = zoomStates.get(el);
+  const view = state?.earlier.pop() as [unknown[], unknown[]] | undefined;
+  if (!state || !view) return;
+  state.restoring = true;
+  await (await loadPlotly()).relayout(el, {
+    'xaxis.range': view[0],
+    'yaxis.range': view[1],
+  } as never);
+}
 
 async function drawField(el: PlotElement): Promise<void> {
   const state = fieldStates.get(el);
@@ -254,14 +301,17 @@ async function drawField(el: PlotElement): Promise<void> {
 const drawing = new WeakMap<HTMLElement, Promise<void>>();
 
 // Draws the plot in the element, replacing any earlier plot there.
+// onZoom is told how many steps back to earlier views there are (see
+// zoomBack), whenever that changes.
 export function drawPlot(
   el: HTMLElement,
   spec: PlotSpec,
   theme: Theme,
+  onZoom?: (steps: number) => void,
 ): Promise<void> {
   const done = (drawing.get(el) ?? Promise.resolve())
     .catch(() => {})
-    .then(() => draw(el, spec, theme));
+    .then(() => draw(el, spec, theme, onZoom));
   drawing.set(el, done);
   return done;
 }
@@ -270,6 +320,7 @@ async function draw(
   el: HTMLElement,
   spec: PlotSpec,
   theme: Theme,
+  onZoom?: (steps: number) => void,
 ): Promise<void> {
   const palette = palettes[theme];
   const colours = palette.curves;
@@ -344,6 +395,15 @@ async function draw(
   // The field is drawn now, and again whenever the view changes (which
   // also happens when the picture itself is put in):
   const plot = el as PlotElement;
+  if (!zoomStates.has(el))
+    plot.on('plotly_relayout', (c) => followZoom(plot, c));
+  zoomStates.set(el, {
+    current: viewOf(plot),
+    earlier: [],
+    onChange: onZoom,
+    restoring: false,
+  });
+  onZoom?.(0);
   if (spec.field && !fieldStates.has(el))
     plot.on('plotly_relayout', () => drawField(plot));
   if (spec.field || fieldStates.has(el)) {
@@ -363,5 +423,6 @@ export async function resizePlot(el: HTMLElement): Promise<void> {
 export async function removePlot(el: HTMLElement): Promise<void> {
   await drawing.get(el)?.catch(() => {});
   fieldStates.delete(el);
+  zoomStates.delete(el);
   (await loadPlotly()).purge(el);
 }

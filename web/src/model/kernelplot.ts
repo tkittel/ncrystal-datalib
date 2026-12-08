@@ -31,19 +31,51 @@ import {
 import type { Curve, PlotSpec } from './plot';
 import { kBoltzmann, neutronMass } from './units';
 
-// The ways to give colours to the values of a kernel.
+// The ways to give colours to the values of a kernel, with what they show
+// best.
 export const kernelColours = [
-  { id: 'rank', label: 'the same number of table points for each colour' },
-  { id: 'log10', label: 'logarithmic, over 10 powers of ten' },
-  { id: 'log30', label: 'logarithmic, over 30 powers of ten' },
-  { id: 'linear', label: 'linear' },
+  {
+    id: 'log3',
+    label: 'logarithmic, 3 powers of ten',
+    note:
+      'Each power of ten gets the same share of the colours. Shows where the' +
+      ' kernel is largest, such as the sharp lines of excitations.',
+  },
+  {
+    id: 'log10',
+    label: 'logarithmic, 10 powers of ten',
+    note: 'Each power of ten gets the same share of the colours.',
+  },
+  {
+    id: 'log30',
+    label: 'logarithmic, 30 powers of ten',
+    note: 'Also shows the faint outskirts of the kernel.',
+  },
+  {
+    id: 'linear',
+    label: 'linear',
+    note: 'Shows only the largest values, in proportion to each other.',
+  },
+  {
+    id: 'rank',
+    label: 'spread over the table',
+    note:
+      'Each colour is given to equally many points of the table, from the' +
+      ' smallest values to the largest. This shows detail at all magnitudes,' +
+      ' but steps in colour are not steps of equal size in value.',
+  },
 ] as const;
 export type KernelColours = (typeof kernelColours)[number]['id'];
 
-function colourScale(sab: Float64Array, colours: KernelColours): ColourScale {
+function colourScale(
+  sab: ArrayLike<number>,
+  colours: KernelColours,
+): ColourScale {
   switch (colours) {
     case 'rank':
       return rankScale(sab);
+    case 'log3':
+      return logScale(sab, 3);
     case 'log10':
       return logScale(sab, 10);
     case 'log30':
@@ -104,12 +136,49 @@ export function kinematicCurve(
   return { alpha, beta };
 }
 
+// Neutron energies (meV) of which the reach is shown at first, for a kernel
+// at the given temperature (K): the usual ones, but lower ones for cold
+// materials, as the usual ones reach far beyond where their kernels have
+// their features.
+export function defaultEnergies(temperature: number): number[] {
+  if (temperature >= 50) return [1, 25.3, 200, 1000];
+  // Rounded multiples of kT:
+  const kT = 1000 * kBoltzmann * temperature;
+  return [1, 4, 10, 20].map((f) => Number((f * kT).toPrecision(1)));
+}
+
 export interface KernelPlotOptions {
   // Neutron energies (meV) to show the reach of.
   energies: number[];
   // Whether alpha is on a logarithmic axis.
   logAlpha: boolean;
   colours: KernelColours;
+  // Whether to show the whole table, or only what neutrons of the highest
+  // of the energies can reach (if any are given).
+  whole: boolean;
+}
+
+interface KernelPart {
+  alphaMax: number;
+  betaMin: number;
+  betaMax: number;
+}
+
+// The part of a kernel which neutrons of energy e (in units of kT) can
+// reach, within the limits of the kernel (undefined if none).
+export function reachPart(
+  e: number,
+  limits: KernelPart,
+): KernelPart | undefined {
+  const curve = kinematicCurve(e, limits);
+  const alpha = curve.alpha.filter((a) => !Number.isNaN(a));
+  const beta = curve.beta.filter((b) => !Number.isNaN(b));
+  if (!alpha.length) return undefined;
+  return {
+    alphaMax: Math.max(...alpha),
+    betaMin: Math.max(limits.betaMin, -e),
+    betaMax: Math.max(...beta),
+  };
 }
 
 // The plot of a kernel of a kind of atom with the given mass (u).
@@ -119,23 +188,30 @@ export function kernelPlot(
   title: string,
   options: KernelPlotOptions,
 ): PlotSpec {
-  const { alpha, beta, sab } = kernel;
+  const { alpha, beta } = kernel;
   const kT = kBoltzmann * kernel.temperature;
-  const alphaMax = alpha.at(-1) ?? 1;
-  const betaMin = beta[0] ?? -1;
-  const betaMax = beta.at(-1) ?? 1;
+  const limits = {
+    alphaMax: alpha.at(-1) ?? 1,
+    betaMin: beta[0] ?? -1,
+    betaMax: beta.at(-1) ?? 1,
+  };
+  const highest = Math.max(0, ...options.energies);
+  const shown =
+    (!options.whole && highest > 0
+      ? reachPart(highest / (1000 * kT), limits)
+      : undefined) ?? limits;
+  const { alphaMax, betaMin, betaMax } = shown;
   // A logarithmic axis starts at the lowest alpha above zero:
   const alphaMin = options.logAlpha ? (alpha.find((a) => a > 0) ?? 1) : 0;
-  const limits = { alphaMax, betaMin, betaMax };
   // Scattering on a free atom at rest gives beta = -alpha/A, with A the
   // mass of the atom in units of the neutron mass:
   const massRatio = atom.mass / neutronMass;
   const n = 200;
   const recoil = Array.from({ length: n + 1 }, (_, i) =>
     options.logAlpha
-      ? alphaMin * (alphaMax / alphaMin) ** (i / n)
-      : (alphaMax * i) / n,
-  ).filter((a) => -a / massRatio >= betaMin);
+      ? alphaMin * (limits.alphaMax / alphaMin) ** (i / n)
+      : (limits.alphaMax * i) / n,
+  ).filter((a) => -a / massRatio >= limits.betaMin);
   const curves: Curve[] = [
     {
       label: 'Free atom at rest',
@@ -166,9 +242,23 @@ export function kernelPlot(
       label: 'S(α,β)',
       x: alpha,
       y: beta,
-      values: sab,
-      scale: colourScale(sab, options.colours),
+      values: kernel.sab,
+      // (fitted to what is shown, as the rest can be very different)
+      scale: colourScale(valuesWithin(kernel, shown), options.colours),
     },
     legend: 'below',
   };
+}
+
+// The values of a kernel at the points of its table within the given part.
+function valuesWithin(kernel: Kernel, part: KernelPart): number[] {
+  const { alpha, beta, sab } = kernel;
+  const values: number[] = [];
+  beta.forEach((b, j) => {
+    if (b < part.betaMin || b > part.betaMax) return;
+    alpha.forEach((a, i) => {
+      if (a <= part.alphaMax) values.push(sab[j * alpha.length + i] ?? 0);
+    });
+  });
+  return values;
 }

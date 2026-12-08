@@ -64,3 +64,9 @@ export function firstLines(
     total: lines.length,
   };
 }
+
+// The names of the custom sections of NCMAT data (such as
+// "@CUSTOM_SUPERFLUIDHE"), which hold data for plugins.
+export function customSections(text: string): string[] {
+  return [...text.matchAll(/^@CUSTOM_\w+/gm)].map((m) => m[0]);
+}

@@ -18,22 +18,24 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PlotSpec } from '../model/plot';
-import { drawPlot, removePlot, resizePlot } from './plotadapter';
+import { drawPlot, removePlot, resizePlot, zoomBack } from './plotadapter';
 import { useTheme } from './theme';
 
-// Shows a plot. The data-drawn attribute counts the drawings done, so
-// that tests can see when the plot is ready.
+// Shows a plot, with a button to go back from zooming one step at a time.
+// The data-drawn attribute counts the drawings done, so that tests can see
+// when the plot is ready.
 export function PlotView({ spec, testid }: { spec: PlotSpec; testid: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const ndrawn = useRef(0);
   const { theme } = useTheme();
+  const [steps, setSteps] = useState(0);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    drawPlot(el, spec, theme).then(() => {
+    drawPlot(el, spec, theme, setSteps).then(() => {
       el.dataset.drawn = String(++ndrawn.current);
     });
   }, [spec, theme]);
@@ -51,5 +53,19 @@ export function PlotView({ spec, testid }: { spec: PlotSpec; testid: string }) {
     };
   }, []);
 
-  return <div class="plot" data-testid={testid} ref={ref} />;
+  return (
+    <div class="plotview">
+      <div class="plot" data-testid={testid} ref={ref} />
+      {steps > 0 && (
+        <button
+          type="button"
+          class="zoomback"
+          title="Back to the view before the last zoom (a double click shows all)"
+          onClick={() => ref.current && zoomBack(ref.current)}
+        >
+          Zoom out a step
+        </button>
+      )}
+    </div>
+  );
 }

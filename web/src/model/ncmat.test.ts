@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from 'vitest';
-import { firstLines, ncmatSpans } from './ncmat';
+import { customSections, firstLines, ncmatSpans } from './ncmat';
 
 const text = [
   'NCMAT v7 # the version',
@@ -63,4 +63,11 @@ test('first lines', () => {
   expect(firstLines('a\nb\nc\n', 2)).toEqual({ text: 'a\nb\n', total: 3 });
   expect(firstLines('a\nb\n', 2)).toEqual({ text: 'a\nb\n', total: 2 });
   expect(firstLines('a', 2)).toEqual({ text: 'a', total: 1 });
+});
+
+test('custom sections', () => {
+  const text =
+    'NCMAT v7\n# @CUSTOM_NOT\n@DENSITY\n 1 g_per_cm3\n@CUSTOM_ABC\n 1\n';
+  expect(customSections(text)).toEqual(['@CUSTOM_ABC']);
+  expect(customSections('NCMAT v7\n')).toEqual([]);
 });
