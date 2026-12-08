@@ -53,9 +53,9 @@ add_executable(
 set_target_properties( ncrystal PROPERTIES LINKER_LANGUAGE CXX SUFFIX ".mjs" )
 target_include_directories( ncrystal PRIVATE "${PROJECT_BINARY_DIR}/generated" )
 
-#The code of plugins is like that of dynamic plugins, but the three C functions
-#which NCrystal looks for in a shared library get the name of the plugin added,
-#so that all plugins fit in one module.
+#The code of plugins is compiled as static plugins (NCPLUGIN_STATIC, see
+#NCPluginBoilerplate.hh of NCrystal): the only C function of each is then
+#ncplugin_register_<name>, so that all plugins fit in one module.
 set( ncweb_table_decl "" )
 set( ncweb_table_rows "" )
 foreach( entry ${NCWEB_PLUGINS} )
@@ -70,10 +70,8 @@ foreach( entry ${NCWEB_PLUGINS} )
   target_compile_definitions(
     ${lib} PRIVATE
     "NCPLUGIN_NAME=${name}"
+    "NCPLUGIN_STATIC"
     "NCRYSTAL_NO_CMATH_CONSTANTS"
-    "ncplugin_register=ncplugin_register_${name}"
-    "ncplugin_getname=ncplugin_getname_${name}"
-    "ncplugin_getncversion=ncplugin_getncversion_${name}"
   )
   target_compile_options( ${lib} PRIVATE -fwasm-exceptions )
   target_link_libraries( ${lib} PRIVATE NCrystal::NCrystal )

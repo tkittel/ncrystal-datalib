@@ -29,6 +29,10 @@
 // usual: as "plugins::<name of plugin>/<name of file>".
 //
 // Plugins can not be switched off again: start the module afresh for that.
+//
+// Plugins can come with test functions of their own. These are not run when
+// a plugin is switched on, but can be asked for (the build of the module
+// does so).
 
 #include "NCrystal/factories/NCDataSources.hh"
 #include "NCrystal/factories/NCFactImpl.hh"
@@ -39,6 +43,8 @@
 #include <map>
 #include <set>
 #include <string>
+#include <utility>
+#include <vector>
 
 // The plugins compiled into the module (written by CMakeLists.txt):
 #include "ncweb_plugins_table.hh"
@@ -65,6 +71,14 @@ namespace {
   std::map<std::string,std::set<std::string>>& dataFiles()
   {
     static std::map<std::string,std::set<std::string>> db;
+    return db;
+  }
+
+  // The test functions which the plugins switched on came with, by plugin.
+  using TestFcts = std::vector<std::pair<std::string,NC::voidfct_t>>;
+  std::map<std::string,TestFcts>& testFcts()
+  {
+    static std::map<std::string,TestFcts> db;
     return db;
   }
 
@@ -142,9 +156,15 @@ namespace {
     for ( auto& loaded : NC::Plugins::loadedPlugins() )
       if ( loaded.pluginName == name )
         return;
-    for ( auto e = ncweb_plugins_table; e->name; ++e )
-      if ( name == e->name )
-        NC::Plugins::loadBuiltinPlugin( name, e->regfct );
+    for ( auto e = ncweb_plugins_table; e->name; ++e ) {
+      if ( name != e->name )
+        continue;
+      // Test functions registered meanwhile are those of this plugin:
+      auto nbefore = NC::Plugins::getRegisteredPluginTestFunctions().size();
+      NC::Plugins::loadBuiltinPlugin( name, e->regfct );
+      auto all = NC::Plugins::getRegisteredPluginTestFunctions();
+      testFcts()[name].assign( all.begin() + nbefore, all.end() );
+    }
   }
 
 }
@@ -172,6 +192,27 @@ extern "C" {
       return 0;
     }
     return 1;
+  }
+
+  EMSCRIPTEN_KEEPALIVE int ncweb_plugin_test( const char* name )
+  {
+    // Runs the test functions which the named plugin came with (it must
+    // have been switched on). Returns how many there were, or -1 if one of
+    // them failed.
+    int n = 0;
+    try {
+      auto it = testFcts().find( name );
+      if ( it != testFcts().end() ) {
+        for ( auto& e : it->second ) {
+          e.second();
+          ++n;
+        }
+      }
+    } catch ( std::exception& e ) {
+      ncweb_seterror( e.what() );
+      return -1;
+    }
+    return n;
   }
 
 }

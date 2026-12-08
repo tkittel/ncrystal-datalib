@@ -138,18 +138,21 @@ Short record of what has been decided, and why. Details live in the code.
   in `buildinfo.json`, so the page can tell and link what it runs.
 - NCrystal loads plugins as shared libraries, which a WebAssembly module
   of this kind can not do. Instead the code of all plugins is compiled
-  into the one module, with the three C functions which NCrystal looks for
-  renamed after the plugin, and a plugin is registered through
-  `loadBuiltinPlugin` when it is put to use (`ncweb_plugins.cc`). This
-  needs no change to NCrystal.
+  into the one module as static plugins, and a plugin is registered
+  through `loadBuiltinPlugin` when it is put to use (`ncweb_plugins.cc`).
+  The static kind is a small addition to NCrystal
+  (`wasm/patches/static-plugins.patch`): the usual kind has three C
+  functions of the same names in all plugins, so two do not fit in one
+  module.
 - Plugins are made by others and change without notice, so nothing about
   them may break the build or the website. Each is compiled as a target of
   its own, the module is linked with as many as will link together, and
-  the module is then run (with node) to see that each of them can be
-  switched on and NCrystal still works. A plugin which fails at any of
-  this, which can not be fetched, or whose entry in the database makes no
-  sense, is left out with a note of why, shown on the website and as a
-  warning of the build.
+  the module is then run (with node) to see that they can all be switched
+  on with NCrystal still working for an ordinary material, and that each
+  passes the test functions which it comes with. A plugin which fails at
+  any of this, which can not be fetched, or whose entry in the database
+  makes no sense, is left out with a note of why, shown on the website and
+  as a warning of the build.
 - NCrystal can not take a plugin out again. So when the plugins in use
   change, all workers start anew with the plugins wanted, and what was
   asked of them and not yet answered is asked again. The views need not

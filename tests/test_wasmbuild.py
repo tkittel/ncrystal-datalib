@@ -224,3 +224,21 @@ def test_data_and_licence_for_the_website( build, tmp_path ):
                     if f.is_file() )
     assert found == [ 'WithCode/LICENSE', 'WithCode/a.ncmat' ]
     assert code.info()['licence'] is True
+
+def test_trying_out_plugins( build, tmp_path, monkeypatch ):
+    p = build.Plugin( 'WithCode', { 'github_repo_key': 'someone/x',
+                                    'description': 'Text.' } )
+    p.files = [ tmp_path / 'data' / 'a.ncmat' ]
+    cmds = []
+    def fakerun( cmd, **_ ):
+        cmds.append( cmd )
+        return build.subprocess.CompletedProcess( cmd, 1 if '--test' in cmd
+                                                  else 0 )
+    monkeypatch.setenv( 'EMSDK_NODE', 'node' )
+    monkeypatch.setattr( build.subprocess, 'run', fakerun )
+    assert build.starts( tmp_path, [ p ] )
+    assert not build.starts( tmp_path, [ p ], test = True )
+    assert cmds[0][-1] == 'WithCode'
+    assert cmds[1][-2:] == [ '--test', 'WithCode' ]
+    files = build.json.loads( pathlib.Path( cmds[0][3] ).read_text() )
+    assert files == { 'WithCode': { 'a.ncmat': str( p.files[0] ) } }

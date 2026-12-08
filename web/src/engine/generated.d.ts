@@ -53,6 +53,7 @@ declare module '*/generated/ncrystal.mjs' {
     ): number;
     _ncweb_has_plugin(name: number): number;
     _ncweb_plugin(name: number, files: number): number;
+    _ncweb_plugin_test(name: number): number;
     UTF8ToString(ptr: number): string;
     stringToNewUTF8(str: string): number;
     // Must be looked up anew after each call, since it is replaced when the

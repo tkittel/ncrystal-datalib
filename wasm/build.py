@@ -291,16 +291,21 @@ def inspect_plugin( p ):
     if not p.code and not p.files:
         p.problem = 'It has neither code nor data files'
 
-def starts( blddir, plugins, timeout = 300 ):
-    # Whether the module just built works with these plugins switched on
-    # (see checkplugins.mjs). Without node this can not be told, and is
-    # taken to be so.
+def starts( blddir, plugins, test = False, timeout = 300 ):
+    # Whether the module just built works with these plugins switched on,
+    # or with test whether their own test functions then pass (see
+    # checkplugins.mjs). Without node this can not be told, and is taken to
+    # be so.
     node = os.environ.get('EMSDK_NODE') or shutil.which('node')
     if not node:
         warn( 'The plugins were not tried out, as node was not found' )
         return True
+    files = blddir / 'checkplugins.json'
+    files.write_text( json.dumps( { p.name: { f.name: str(f) for f in p.files }
+                                    for p in plugins } ) )
     cmd = [ node, str( wasmdir / 'checkplugins.mjs' ),
-            str( blddir / 'ncrystal.mjs' ), *( p.name for p in plugins ) ]
+            str( blddir / 'ncrystal.mjs' ), str( files ),
+            *( [ '--test' ] if test else [] ), *( p.name for p in plugins ) ]
     print( '==>', ' '.join( cmd ), flush = True )
     try:
         return not subprocess.run( cmd, check = False,
@@ -321,7 +326,8 @@ def largest_working( plugins, works ):
 
 def build_module( plugins, bld, jobs, prefix ):
     # Builds the module with the code of as many plugins as possible: a
-    # plugin whose code does not compile, link or start is left out.
+    # plugin whose code does not compile, link or start, or which does not
+    # pass its own test functions, is left out.
     blddir = bld / 'ncweb_bld'
     def configure( candidates, linked ):
         cmake_configure( wasmdir, blddir,
@@ -361,10 +367,15 @@ def build_module( plugins, bld, jobs, prefix ):
         cmake_build( blddir, jobs )
         started = largest_working( linked,
                                    lambda used: starts( blddir, used ) )
+        problem = 'Its code does not start in the web module'
+        if started == linked:
+            # (each on its own, as when it is the only plugin in use)
+            started = [ p for p in linked
+                        if starts( blddir, [ p ], test = True ) ]
+            problem = 'Its own test does not pass in the web module'
         if started == linked:
             break
-        leave_out( [ p for p in linked if p not in started ],
-                   'Its code does not start in the web module' )
+        leave_out( [ p for p in linked if p not in started ], problem )
         linked = started
 
 def write_plugin_data( plugins, outdir ):
