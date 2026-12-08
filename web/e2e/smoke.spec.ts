@@ -134,7 +134,7 @@ test('browse materials, plot cross sections, report errors', async ({
     });
   }
   await expect(orbit).toContainText('is one of 4 in the cell');
-  await expect(orbit).toContainText('All Al atoms are on this site.');
+  await expect(orbit).toContainText('These are all atoms of the cell');
   await cell.click({ position: { x: 5, y: 5 } });
   await expect(orbit).toHaveCount(0);
   const vdos = page.getByTestId('vdos-plot');

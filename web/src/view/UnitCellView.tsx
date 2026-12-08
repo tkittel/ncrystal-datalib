@@ -417,9 +417,13 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
         >
           Reset
         </button>
+        {pickedAtom ? (
+          <Orbit scene={scene} atom={pickedAtom} />
+        ) : (
+          <p class="hint orbit">Click an atom to see its site.</p>
+        )}
         <CellParameters cell={scene.cell} />
       </div>
-      {pickedAtom && <Orbit scene={scene} atom={pickedAtom} />}
     </div>
   );
 }
@@ -427,18 +431,22 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
 // What the atom picked shares with the others of its site.
 function Orbit(props: { scene: CellScene; atom: CellScene['atoms'][number] }) {
   const { kind, site, frac } = props.atom;
-  const k = props.scene.kinds[kind];
+  const { kinds } = props.scene;
+  const k = kinds[kind];
   if (!k) return null;
   const n = k.sites[site] ?? 0;
   const where = frac.map((x) => Number(x.toFixed(4))).join(', ');
+  const total = kinds.reduce((sum, other) => sum + other.count, 0);
   return (
     <p class="hint orbit" data-testid="orbit">
       The {k.label} atom at ({where}) is one of {n} in the cell which the
-      symmetry operations of the space group turn into each other (one site, or
-      orbit, of multiplicity {n}).{' '}
-      {k.sites.length > 1
-        ? `The ${k.count} ${k.label} atoms are on ${k.sites.length} such sites.`
-        : `All ${k.label} atoms are on this site.`}{' '}
+      symmetry operations of the space group turn into each other: a site (or
+      orbit) of multiplicity {n}.{' '}
+      {n === total
+        ? 'These are all atoms of the cell, so none fade.'
+        : k.sites.length > 1
+          ? `The ${k.count} ${k.label} atoms are on ${k.sites.length} sites.`
+          : `All ${k.label} atoms are on this site.`}{' '}
       Click elsewhere to see all atoms again.
     </p>
   );
