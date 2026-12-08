@@ -177,7 +177,12 @@ Short record of what has been decided, and why. Details live in the code.
   with them also work elsewhere: a small factory of our own takes the
   place of the one in NCrystal, which looks in directories on disk. The
   list of materials shows them from what the build noted of them, without
-  fetching them.
+  fetching them: when plugins are in use, under a heading per plugin above
+  the standard library. They are also listed under each plugin in use in
+  the list of plugins, to be shown from there.
+- Putting a plugin to use does not change the material shown, but it is
+  calculated again, as plugins can change the physics of any material. A
+  note says so, so that it is not taken for a material of the plugin.
 - The plugins in use are part of the address of the page, as a cfg-string
   can depend on them.
 
