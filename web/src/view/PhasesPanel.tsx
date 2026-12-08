@@ -18,35 +18,77 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
+import { useEffect, useState } from 'preact/hooks';
+import type { Engine } from '../engine/api';
 import { fillFractions, type Phase, phasesCfg } from '../model/phases';
 import { CopyButton } from './CopyButton';
 
 interface Props {
+  // Finds the densities of the phases.
+  engine: Engine;
   phases: Phase[];
   onPhases: (phases: Phase[]) => void;
+  // Whether the fractions are by mass rather than by volume.
+  byMass: boolean;
+  onByMass: (byMass: boolean) => void;
   // Called with the cfg-string of all phases together.
   onShow: (cfg: string) => void;
 }
 
 // Puts together a material of several phases, from cfg-strings made
 // anywhere on the page.
-export function PhasesPanel({ phases, onPhases, onShow }: Props) {
-  const result = phasesCfg(phases);
+export function PhasesPanel(props: Props) {
+  const { engine, phases, onPhases, byMass, onShow } = props;
+  // The densities (g/cm3) of the phases, or why there is none:
+  const [densities, setDensities] = useState(
+    () => new Map<string, number | string>(),
+  );
+  // (found one at a time, as each can take a while)
+  const next = byMass
+    ? phases
+        .filter((p) => Number(p.fraction) > 0)
+        .map((p) => p.cfg.trim())
+        .find((c) => c && !/[<>&]/.test(c) && !densities.has(c))
+    : undefined;
+  useEffect(() => {
+    if (next === undefined) return;
+    let stop = false;
+    const found = (v: number | string) =>
+      stop || setDensities((d) => new Map(d).set(next, v));
+    engine.materialInfo(next, { maxPlanes: 0 }).then(
+      (info) => found(info.density),
+      (e: Error) => found(e.message),
+    );
+    return () => {
+      stop = true;
+    };
+  }, [engine, next]);
+  const result = phasesCfg(phases, byMass ? densities : undefined);
   const change = (i: number, p: Partial<Phase>) =>
     onPhases(phases.map((q, j) => (i === j ? { ...q, ...p } : q)));
   return (
     <section class="phases" data-testid="phases">
       <h3>Phases</h3>
       <p class="hint">
-        A material of several phases, each taking up a fraction of the volume.
-        Add more with "Add as a phase" above, from a cfg-string made anywhere on
-        the page.
+        A material of several phases, each taking up a fraction of the volume
+        (or of the mass). Add more with "Add as a phase" above, from a
+        cfg-string made anywhere on the page. Phases with a fraction of 0 are
+        left out.
       </p>
+      <label class="option">
+        <input
+          type="checkbox"
+          checked={byMass}
+          onChange={(ev) => props.onByMass(ev.currentTarget.checked)}
+        />
+        Fractions by mass (NCrystal takes fractions by volume, which are
+        calculated from the densities of the phases)
+      </label>
       <table>
         <thead>
           <tr>
             <th>cfg-string</th>
-            <th>Volume fraction</th>
+            <th>{byMass ? 'Mass fraction' : 'Volume fraction'}</th>
             <th />
           </tr>
         </thead>
@@ -65,7 +107,7 @@ export function PhasesPanel({ phases, onPhases, onShow }: Props) {
               <td>
                 <input
                   class="fraction"
-                  aria-label={`volume fraction of phase ${i + 1}`}
+                  aria-label={`fraction of phase ${i + 1}`}
                   inputMode="decimal"
                   value={p.fraction}
                   onInput={(ev) =>
@@ -100,7 +142,7 @@ export function PhasesPanel({ phases, onPhases, onShow }: Props) {
           disabled={'cfg' in result}
           onClick={() => onPhases(fillFractions(phases))}
         >
-          Make the fractions add up to 1
+          Rescale fractions so they add up to 1
         </button>
         <button
           type="button"

@@ -71,6 +71,30 @@ test('cfg-string of phases', () => {
   ).toEqual({ problem: 'Phase 1 can not itself have phases.' });
 });
 
+test('fractions by mass', () => {
+  const phases = [
+    { cfg: al, fraction: '0.5' },
+    { cfg: cu, fraction: '0.5' },
+  ];
+  const densities = new Map<string, number | string>([[al, 2]]);
+  expect(phasesCfg(phases, densities)).toEqual({
+    problem: 'Finding the densities of the phases...',
+  });
+  // (equal masses take up volumes in the inverse ratio of the densities)
+  densities.set(cu, 6);
+  expect(phasesCfg(phases, densities)).toEqual({
+    cfg: `phases<0.75*${al}&0.25*${cu}>`,
+  });
+  densities.set(cu, 7);
+  expect(phasesCfg(phases, densities)).toEqual({
+    cfg: `phases<0.777778*${al}&0.222222*${cu}>`,
+  });
+  densities.set(cu, 'Unknown material');
+  expect(phasesCfg(phases, densities)).toEqual({
+    problem: 'Phase 2: Unknown material',
+  });
+});
+
 test('phases of a cfg-string', () => {
   expect(splitPhases(`phases<0.7*${al}&0.3*${cu}>;temp=100K`)).toEqual([
     { cfg: `${al};temp=100K`, fraction: '0.7' },

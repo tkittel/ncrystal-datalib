@@ -222,7 +222,9 @@ Short record of what has been decided, and why. Details live in the code.
   "Add as a phase" takes the cfg-string shown, and a panel above the views
   lists the phases with their volume fractions. Phases start with a
   fraction of 0, which leaves them out, so that more can be listed than
-  are used at a time. Its result is checked as
+  are used at a time. Fractions can also be given by mass: NCrystal takes
+  them by volume, so they are converted with the densities of the phases,
+  as NCrystal gives them. Its result is checked as
   typed for what can be seen without NCrystal (fractions adding up to 1),
   and by NCrystal once shown. The phases are kept in the address of the
   page, like the curves kept for comparison.

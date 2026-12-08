@@ -32,9 +32,12 @@ export interface Phase {
 
 // The cfg-string of the phases, or what is wrong with them. Phases with a
 // fraction of 0 are left out (so several can be tried in turn), and a
-// single phase left is the cfg-string itself.
+// single phase left is the cfg-string itself. With densities (g/cm3, or why
+// there is none, by cfg-string), the fractions are by mass and are turned
+// into the fractions by volume which NCrystal takes.
 export function phasesCfg(
   phases: Phase[],
+  densities?: Map<string, number | string>,
 ): { cfg: string } | { problem: string } {
   for (const [i, p] of phases.entries()) {
     const f = Number(p.fraction);
@@ -45,6 +48,9 @@ export function phasesCfg(
     if (!cfg) return { problem: `Phase ${i + 1} has no cfg-string.` };
     if (/[<>&]/.test(cfg))
       return { problem: `Phase ${i + 1} can not itself have phases.` };
+    const density = densities?.get(cfg);
+    if (typeof density === 'string')
+      return { problem: `Phase ${i + 1}: ${density}` };
   }
   const used = phases.filter((p) => Number(p.fraction) > 0);
   if (!used.length) return { problem: 'No phase has a fraction above 0.' };
@@ -54,8 +60,27 @@ export function phasesCfg(
       problem: `The fractions add up to ${Number(sum.toPrecision(6))}, not 1.`,
     };
   if (used.length === 1) return { cfg: used[0]?.cfg.trim() ?? '' };
-  const parts = used.map((p) => `${Number(p.fraction)}*${p.cfg.trim()}`);
+  let fractions = used.map((p) => Number(p.fraction));
+  if (densities) {
+    const rho = used.map((p) => densities.get(p.cfg.trim()));
+    if (rho.some((d) => typeof d !== 'number'))
+      return { problem: 'Finding the densities of the phases...' };
+    const volumes = fractions.map((m, i) => m / Number(rho[i]));
+    fractions = scaledToOne(volumes);
+  }
+  const parts = used.map((p, i) => `${fractions[i]}*${p.cfg.trim()}`);
   return { cfg: `phases<${parts.join('&')}>` };
+}
+
+const round = (x: number) => Number(x.toPrecision(6));
+
+// Positive numbers scaled to add up to 1, with 6 significant digits; the
+// last takes what the rounding of the others leaves.
+function scaledToOne(values: number[]): number[] {
+  const sum = values.reduce((s, v) => s + v, 0);
+  const scaled = values.map((v) => round(v / sum));
+  const others = scaled.slice(0, -1).reduce((s, v) => s + v, 0);
+  return [...scaled.slice(0, -1), Number((1 - others).toPrecision(12))];
 }
 
 // The phases of a cfg-string, if it has phases. Parameters after the

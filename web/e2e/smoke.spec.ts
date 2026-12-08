@@ -297,18 +297,25 @@ test('materials of several phases', async ({ page }) => {
   // (phases start with a fraction of 0, which leaves them out)
   await cfg.fill('Fe_sg229_Iron-alpha.ncmat');
   await add.click();
-  await panel.getByLabel('volume fraction of phase 1').fill('7');
-  await panel.getByLabel('volume fraction of phase 2').fill('3');
+  await panel.getByLabel('fraction of phase 1').fill('7');
+  await panel.getByLabel('fraction of phase 2').fill('3');
   await panel
-    .getByRole('button', { name: 'Make the fractions add up to 1' })
+    .getByRole('button', { name: 'Rescale fractions so they add up to 1' })
     .click();
-  await expect(panel.getByLabel('volume fraction of phase 1')).toHaveValue(
-    '0.7',
-  );
-  await expect(panel.getByLabel('volume fraction of phase 3')).toHaveValue('0');
+  await expect(panel.getByLabel('fraction of phase 1')).toHaveValue('0.7');
+  await expect(panel.getByLabel('fraction of phase 3')).toHaveValue('0');
   const result = 'phases<0.7*Al_sg225.ncmat&0.3*Cu_sg225.ncmat;temp=200K>';
   await expect(panel.getByTestId('phases-cfg')).toHaveText(result);
   await expect(page).toHaveURL(/phase=0\.7/);
+  // By mass, the phases take up volumes in inverse ratio to their densities
+  // (2.7 and 9 g/cm3):
+  const byMass = panel.getByLabel(/Fractions by mass/);
+  await byMass.check();
+  await expect(panel.getByTestId('phases-cfg')).toHaveText(
+    /^phases<0\.88\d*\*Al_sg225\.ncmat&0\.11\d*\*Cu/,
+  );
+  await expect(page).toHaveURL(/phasesby=mass/);
+  await byMass.uncheck();
   await panel.getByRole('button', { name: 'Show', exact: true }).click();
   await expect(cfg).toHaveValue(result);
   await expect(page.getByTestId('xs-plot')).toHaveAttribute('data-drawn', '1');

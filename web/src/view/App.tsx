@@ -113,6 +113,9 @@ export function App({ engine, createEngine }: Props) {
   const [kept, setKept] = useState(() => readUrl().kept);
   const [plugins, setPlugins] = useState(() => readUrl().plugins);
   const [phases, setPhases] = useState(() => readUrl().phases.map(urlPhase));
+  const [phasesByMass, setPhasesByMass] = useState(
+    () => readUrl().phasesByMass,
+  );
   const [draft, setDraft] = useState(cfg ?? '');
   const [xsOptions, setXsOptions] = useState<XsOptions>({
     xvar: 'wavelength',
@@ -157,6 +160,7 @@ export function App({ engine, createEngine }: Props) {
           ? now
           : url.phases.map(urlPhase),
       );
+      setPhasesByMass(url.phasesByMass);
     };
     addEventListener('hashchange', onHashChange);
     return () => removeEventListener('hashchange', onHashChange);
@@ -252,8 +256,9 @@ export function App({ engine, createEngine }: Props) {
   const xs = shown?.key === xsKey ? shown.xs : undefined;
 
   useEffect(
-    () => writeUrl(cfg, view, kept, plugins, phases.map(phaseUrl)),
-    [cfg, view, kept, plugins, phases],
+    () =>
+      writeUrl(cfg, view, kept, plugins, phases.map(phaseUrl), phasesByMass),
+    [cfg, view, kept, plugins, phases, phasesByMass],
   );
   const draftPhases = splitPhases(draft);
 
@@ -369,7 +374,13 @@ export function App({ engine, createEngine }: Props) {
           <button type="submit">Show</button>
           <CopyButton text={draft} />
           {draftPhases ? (
-            <button type="button" onClick={() => setPhases(draftPhases)}>
+            <button
+              type="button"
+              onClick={() => {
+                setPhases(draftPhases);
+                setPhasesByMass(false);
+              }}
+            >
               Edit the phases
             </button>
           ) : (
@@ -386,7 +397,14 @@ export function App({ engine, createEngine }: Props) {
           )}
         </form>
         {phases.length > 0 && (
-          <PhasesPanel phases={phases} onPhases={setPhases} onShow={setCfg} />
+          <PhasesPanel
+            engine={engine}
+            phases={phases}
+            onPhases={setPhases}
+            byMass={phasesByMass}
+            onByMass={setPhasesByMass}
+            onShow={setCfg}
+          />
         )}
         {!cfg && <Welcome version={info?.version} onSelect={setCfg} />}
         {cfg && missing.length > 0 && (
