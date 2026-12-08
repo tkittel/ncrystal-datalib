@@ -301,12 +301,14 @@ export function turn(
 // distance towards the viewer from the centre of the scene (angstrom). The
 // cuts of an atom are given with respect to the screen as seen at the atom:
 // x to the right, y upwards and z towards the viewer. An atom has the
-// index of the atom in the scene, and whether it is on the site picked.
+// index of the atom in the scene, and whether it is on the site picked
+// (ringed) or on another while one is picked (faint).
 export type Sprite = { depth: number } & (
   | {
       type: 'atom';
       atom: number;
       ringed: boolean;
+      faint: boolean;
       kind: number;
       x: number;
       y: number;
@@ -334,7 +336,7 @@ export interface SceneView {
   orthographic?: boolean;
   // Kinds of atoms (indices) which are not shown.
   hidden?: ReadonlySet<number>;
-  // A site picked, whose atoms get rings.
+  // A site picked, whose atoms get rings while the others fade.
   picked?: { kind: number; site: number };
 }
 
@@ -375,10 +377,12 @@ export function projectScene(
       const { x, y, f, depth } = see(position);
       const r = f * (scene.kinds[kind]?.radius ?? 0);
       const ringed = picked?.kind === kind && picked.site === site;
+      const faint = !!picked && !ringed;
       const common = {
         type: 'atom',
         atom,
         ringed,
+        faint,
         kind,
         x,
         y,

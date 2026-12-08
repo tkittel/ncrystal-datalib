@@ -207,7 +207,9 @@ function draw(
       ctx.fillText(s.text, s.x, s.y);
     } else {
       const image = atomImage(s.kind, s.cuts, s.r, ratio);
+      ctx.globalAlpha = s.faint ? 0.2 : 1;
       ctx.drawImage(image, s.x - s.r, s.y - s.r, 2 * s.r, 2 * s.r);
+      ctx.globalAlpha = 1;
       if (s.ringed) {
         ctx.strokeStyle = ink.ring;
         ctx.lineWidth = 2.5;
