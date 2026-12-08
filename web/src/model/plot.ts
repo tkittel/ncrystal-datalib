@@ -35,9 +35,13 @@ export interface Curve {
   y: ArrayLike<number>;
   // Uncertainties of the y values (for points).
   yerr?: ArrayLike<number>;
-  // With steps, each y value holds from its x value to the next one.
-  // Values which are not numbers (NaN) interrupt a line.
-  style: 'line' | 'dashes' | 'points' | 'steps';
+  // With steps, each y value holds from its x value to the next one, and a
+  // fill is steps with the area down to the curve before it (or to zero, for
+  // the first) filled. Values which are not numbers (NaN) interrupt a line.
+  style: 'line' | 'dashes' | 'points' | 'steps' | 'fill';
+  // A CSS colour, or "ink" for that of the text (by default, the curves
+  // take colours in turn).
+  colour?: string;
 }
 
 // Values on a grid of points, shown by colours behind the curves.

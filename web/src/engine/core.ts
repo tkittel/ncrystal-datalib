@@ -49,7 +49,12 @@ interface BrowseEntry {
 // Results of the "mmc" JSON queries (only the fields used here).
 interface RawHist {
   stats: { integral: number; minfilled: number; maxfilled: number };
-  bindata: { xmin: number; xmax: number; content: number[] };
+  bindata: {
+    xmin: number;
+    xmax: number;
+    content: number[];
+    errorsq?: number[] | null;
+  };
 }
 interface RawMiniMC {
   input: {
@@ -181,7 +186,8 @@ function dynamics(raw: RawDynInfo): Dynamics {
 }
 
 function histogram({ bindata }: RawHist): Histogram {
-  return { xmin: bindata.xmin, xmax: bindata.xmax, content: bindata.content };
+  const { xmin, xmax, content, errorsq } = bindata;
+  return { xmin, xmax, content, errors: errorsq?.map(Math.sqrt) ?? null };
 }
 
 export class Core implements EngineCalls {
@@ -589,6 +595,7 @@ export class Core implements EngineCalls {
     const { input, output } = raw as RawMiniMC;
     return {
       cfgstr,
+      scenario,
       geomcfg: input.geom.cfgstr,
       srccfg: input.src.cfgstr,
       geometry: input.geom.decoded.short_description,

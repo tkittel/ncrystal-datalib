@@ -51,13 +51,31 @@ export function withAngstrom(text: string): string {
   return text.replace(/Aa\b/g, 'Å');
 }
 
-const partLabels: Record<string, string> = {
-  NOSCAT: 'Not scattered',
-  SINGLESCAT_ELAS: 'Scattered once, elastically',
-  SINGLESCAT_INELAS: 'Scattered once, inelastically',
-  MULTISCAT_PUREELAS: 'Scattered several times, always elastically',
-  MULTISCAT_OTHER: 'Scattered several times, not always elastically',
-};
+// The parts of the neutrons leaving the sample, from the bottom of the
+// stack drawn to its top, with colours as in NCrystal's ncrystal_minimc.
+const parts = [
+  {
+    name: 'MULTISCAT_OTHER',
+    label: 'Scattered several times, not always elastically',
+    colour: 'orange',
+  },
+  {
+    name: 'SINGLESCAT_INELAS',
+    label: 'Scattered once, inelastically',
+    colour: 'orangered',
+  },
+  {
+    name: 'MULTISCAT_PUREELAS',
+    label: 'Scattered several times, always elastically',
+    colour: 'lightblue',
+  },
+  {
+    name: 'SINGLESCAT_ELAS',
+    label: 'Scattered once, elastically',
+    colour: 'blue',
+  },
+  { name: 'NOSCAT', label: 'Not scattered', colour: 'green' },
+];
 
 // Label of a quantity, e.g. "Scattering angle (degree)".
 export function quantityLabel(tally: MiniMCTally): string {
@@ -85,16 +103,20 @@ export function miniMCSummary(result: MiniMCResult): MiniMCSummary | null {
   };
 }
 
-// A histogram as a curve of steps, with a point at each bin edge.
-function steps(label: string, { xmin, xmax, content }: Histogram): Curve {
+// Bin edges of a histogram.
+function edges({ xmin, xmax, content }: Histogram): number[] {
   const n = content.length;
-  return {
-    label,
-    x: Array.from({ length: n + 1 }, (_, i) => xmin + ((xmax - xmin) * i) / n),
-    y: [...content, content[n - 1] ?? 0],
-    style: 'steps',
-  };
+  return Array.from(
+    { length: n + 1 },
+    (_, i) => xmin + ((xmax - xmin) * i) / n,
+  );
 }
+
+// Contents as steps, with a point at each bin edge.
+const steps = (content: number[]) => [...content, content.at(-1) ?? 0];
+
+const percent = (fraction: number) =>
+  `${+(100 * fraction).toPrecision(fraction < 0.1 ? 2 : 3)}%`;
 
 // Range of a logarithmic axis for bin contents: up to six decades below
 // the highest bin (a few neutrons of very low weight can be far below).
@@ -128,10 +150,52 @@ export function miniMCPlot(
       scale: logy ? 'log' : 'linear',
       ...(logy ? { range: logRange(tally.total.content) } : {}),
     },
-    curves: [
-      steps('All neutrons leaving the sample', tally.total),
-      ...tally.parts.map((p) => steps(partLabels[p.name] ?? p.name, p.hist)),
-    ],
+    curves: [...stack(result, tally), total(tally)],
     legend: 'beside',
   };
+}
+
+// The parts, stacked as filled areas (each drawn from the top of the one
+// below it).
+function stack(result: MiniMCResult, tally: MiniMCTally): Curve[] {
+  const x = edges(tally.total);
+  let top = tally.total.content.map(() => 0);
+  // (parts which NCrystal may add later go on top, in grey)
+  const known = new Set(parts.map((p) => p.name));
+  const others = tally.parts
+    .filter((p) => !known.has(p.name))
+    .map((p) => ({ name: p.name, label: p.name, colour: 'grey' }));
+  return [...parts, ...others].flatMap(({ name, label, colour }) => {
+    const part = tally.parts.find((p) => p.name === name);
+    if (!part || !(part.sum > 0)) return [];
+    top = top.map((v, i) => v + (part.hist.content[i] ?? 0));
+    return {
+      label: `${label} (${percent(part.sum / result.sent)})`,
+      x,
+      y: steps(top),
+      style: 'fill' as const,
+      colour,
+    };
+  });
+}
+
+// All neutrons leaving, as points with their uncertainties.
+function total(tally: MiniMCTally): Curve {
+  const h = tally.total;
+  const x = edges(h);
+  return {
+    label: 'All neutrons leaving the sample',
+    x: h.content.map((_, i) => ((x[i] ?? 0) + (x[i + 1] ?? 0)) / 2),
+    y: h.content,
+    ...(h.errors && { yerr: h.errors }),
+    style: 'points',
+    colour: 'ink',
+  };
+}
+
+// The same simulation with NCrystal's command-line tool, which plots the
+// quantity shown.
+export function miniMCCommand(result: MiniMCResult, tally: MiniMCTally) {
+  const quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
+  return `ncrystal_minimc ${quote(result.cfgstr)} ${quote(result.scenario)} --tally=${tally.name}`;
 }

@@ -400,11 +400,16 @@ test('simulations of neutrons on a sample', async ({ page }) => {
   );
   await expect(plot).toContainText('Scattering angle (degree)');
   await expect(plot).toContainText('Scattered once, elastically');
-  await expect(section).toContainText('sphere;r=0.005');
+  await expect(section.getByTestId('minimc-command')).toHaveText(
+    "ncrystal_minimc 'Al_sg225.ncmat' '1.8Aa pencil on 1cm sphere 1e5 times' --tally=theta",
+  );
 
   // Another quantity of the same simulation:
   await section.getByLabel('Show').selectOption({ label: 'Energy loss (eV)' });
   await expect(plot).toContainText('Energy loss (eV)');
+  await expect(section.getByTestId('minimc-command')).toContainText(
+    '--tally=de',
+  );
 
   // Errors are reported, and the earlier result stays:
   await section.getByTestId('scenario-input').fill('nonsense');

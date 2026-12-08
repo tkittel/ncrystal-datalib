@@ -84,6 +84,8 @@ export interface Histogram {
   xmin: number;
   xmax: number;
   content: number[];
+  // Uncertainties of the contents, if known.
+  errors: number[] | null;
 }
 
 // A quantity of the neutrons leaving the sample in a simulation.
@@ -103,6 +105,8 @@ export interface MiniMCTally {
 // Result of a MiniMC simulation, in which neutrons are sent onto a sample.
 export interface MiniMCResult {
   cfgstr: string;
+  // As given to NCrystal (also for its command-line tool ncrystal_minimc).
+  scenario: string;
   // The sample and the neutrons sent, as chosen by the scenario: MiniMC
   // cfg-strings, and descriptions like "sphere with radius 5mm" and "1.8Aa".
   geomcfg: string;

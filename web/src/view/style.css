@@ -412,6 +412,18 @@ button.link {
   margin: 0.75rem 0 0;
 }
 
+.command p {
+  margin: 0.5rem 0 0.25rem;
+}
+
+.command code {
+  display: inline-block;
+  margin-right: 0.5rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 4px;
+  background: var(--plotarea);
+}
+
 .unitcell {
   display: flex;
   flex-wrap: wrap;

@@ -21,6 +21,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MiniMCResult, StoppableEngine } from '../engine/api';
 import {
+  miniMCCommand,
   miniMCPlot,
   miniMCQuantities,
   miniMCSummary,
@@ -31,6 +32,7 @@ import {
   scenarioString,
   withAngstrom,
 } from '../model/minimc';
+import { CopyButton } from './CopyButton';
 import { PlotView } from './PlotView';
 
 interface Props {
@@ -207,11 +209,17 @@ export function MiniMCSection({ cfg, createEngine }: Props) {
             </label>
           </div>
           {spec && <PlotView spec={spec} testid="minimc-plot" />}
-          <p class="hint">
-            The same simulation can be run with NCrystal elsewhere, with the
-            MiniMC geometry <code>{result.geomcfg}</code> and source{' '}
-            <code>{result.srccfg}</code>.
-          </p>
+          {tally && (
+            <div class="command">
+              <p class="hint">
+                The same simulation on your own computer, with NCrystal:
+              </p>
+              <code data-testid="minimc-command">
+                {miniMCCommand(result, tally)}
+              </code>
+              <CopyButton text={miniMCCommand(result, tally)} what="command" />
+            </div>
+          )}
         </>
       )}
     </section>

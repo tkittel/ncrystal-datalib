@@ -335,12 +335,17 @@ async function draw(
   const colours = palette.curves;
   const width = spec.field ? 2 : 1.5;
   const traces: Data[] = spec.curves.flatMap((c, i): Data[] => {
-    const colour = colours[i % colours.length];
+    const colour =
+      c.colour === 'ink'
+        ? palette.text
+        : (c.colour ?? colours[i % colours.length]);
+    const fill = c.style === 'fill';
     const line = {
-      width,
-      ...(c.style === 'steps' ? { shape: 'hv' as const } : {}),
+      width: fill ? 0 : width,
+      ...(c.style === 'steps' || fill ? { shape: 'hv' as const } : {}),
       ...(c.style === 'dashes' ? { dash: 'dash' as const } : {}),
     };
+    const after = spec.curves[i - 1]?.style === 'fill';
     const trace: Data = {
       type: 'scatter',
       name: c.label,
@@ -352,6 +357,9 @@ async function draw(
             marker: { color: colour, size: 5, opacity: 0.6 },
           }
         : { mode: 'lines', line: { ...line, color: colour } }),
+      ...(fill
+        ? { fill: after ? 'tonexty' : 'tozeroy', fillcolor: colour }
+        : {}),
       ...(c.yerr
         ? {
             error_y: {
