@@ -20,7 +20,8 @@
 
 // What is shown is kept in the address of the page (after the #), so that
 // links to it can be shared: the cfg-string, which view of it, the
-// cfg-strings whose curves are kept for comparison, and the plugins in use.
+// cfg-strings whose curves are kept for comparison, the plugins in use, and
+// the phases being put together (as "fraction*cfg").
 // Only what differs from what the page shows at first is written, so the
 // address stays bare until something is chosen.
 
@@ -34,6 +35,7 @@ export interface UrlState {
   kept: string[];
   // Names of the plugins in use.
   plugins: string[];
+  phases: string[];
 }
 
 export function readUrl(): UrlState {
@@ -42,7 +44,9 @@ export function readUrl(): UrlState {
   const cfg = params.get('cfg');
   const kept = params.getAll('keep');
   const plugins = params.getAll('plugin');
-  return cfg ? { cfg, view, kept, plugins } : { view, kept, plugins };
+  const phases = params.getAll('phase');
+  const rest = { view, kept, plugins, phases };
+  return cfg ? { cfg, ...rest } : rest;
 }
 
 // No cfg-string is given when the page shows how to use it.
@@ -51,13 +55,15 @@ export function writeUrl(
   view: View,
   kept: string[],
   plugins: string[],
+  phases: string[],
 ): void {
   const now = readUrl();
   if (
     now.cfg === cfg &&
     now.view === view &&
     sameList(now.kept, kept) &&
-    sameList(now.plugins, plugins)
+    sameList(now.plugins, plugins) &&
+    sameList(now.phases, phases)
   )
     return;
   const params = new URLSearchParams();
@@ -65,6 +71,7 @@ export function writeUrl(
   if (view !== defaultView) params.set('view', view);
   for (const k of kept) params.append('keep', k);
   for (const p of plugins) params.append('plugin', p);
+  for (const p of phases) params.append('phase', p);
   const hash = params.toString();
   if (hash) location.hash = hash;
   // (setting location.hash to '' would leave a bare # behind)

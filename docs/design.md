@@ -216,6 +216,14 @@ Short record of what has been decided, and why. Details live in the code.
   note says so, so that it is not taken for a material of the plugin.
 - The plugins in use are part of the address of the page, as a cfg-string
   can depend on them.
+- Materials of several phases are put together from cfg-strings, not in a
+  form of their own: each phase can need any part of the page (a library
+  file, a composed material, a file of the user's own, parameters), so
+  "Add as a phase" takes the cfg-string shown, and a panel above the views
+  lists the phases with their volume fractions. Its result is checked as
+  typed for what can be seen without NCrystal (fractions adding up to 1),
+  and by NCrystal once shown. The phases are kept in the address of the
+  page, like the curves kept for comparison.
 
 ## Simulations
 

@@ -1,0 +1,80 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import { expect, test } from 'vitest';
+import { fillFractions, phasesCfg, splitPhases } from './phases';
+
+const al = 'Al_sg225.ncmat';
+const cu = 'Cu_sg225.ncmat;temp=200K';
+
+test('cfg-string of phases', () => {
+  expect(
+    phasesCfg([
+      { cfg: al, fraction: '0.7' },
+      { cfg: ` ${cu} `, fraction: '.30' },
+    ]),
+  ).toEqual({ cfg: `phases<0.7*${al}&0.3*${cu}>` });
+  const problem = (phases: { cfg: string; fraction: string }[]) =>
+    'problem' in phasesCfg(phases) ? phasesCfg(phases) : undefined;
+  expect(problem([{ cfg: al, fraction: '1' }])).toEqual({
+    problem: 'At least two phases are needed.',
+  });
+  expect(
+    problem([
+      { cfg: al, fraction: '0.5' },
+      { cfg: al, fraction: '0.4' },
+    ]),
+  ).toEqual({ problem: 'The fractions add up to 0.9, not 1.' });
+  expect(
+    problem([
+      { cfg: al, fraction: '' },
+      { cfg: al, fraction: '1' },
+    ]),
+  ).toEqual({ problem: 'Phase 1 needs a fraction above 0 and at most 1.' });
+  expect(
+    problem([
+      { cfg: `phases<1*${al}>`, fraction: '0.5' },
+      { cfg: al, fraction: '0.5' },
+    ]),
+  ).toEqual({ problem: 'Phase 1 can not itself have phases.' });
+});
+
+test('phases of a cfg-string', () => {
+  expect(splitPhases(`phases<0.7*${al}&0.3*${cu}>;temp=100K`)).toEqual([
+    { cfg: `${al};temp=100K`, fraction: '0.7' },
+    { cfg: `${cu};temp=100K`, fraction: '0.3' },
+  ]);
+  expect(splitPhases(al)).toBeUndefined();
+});
+
+test('fractions made to add up to 1', () => {
+  const fractions = (f: string[]) =>
+    fillFractions(f.map((fraction) => ({ cfg: al, fraction }))).map(
+      (p) => p.fraction,
+    );
+  expect(fractions(['0.5', '', ''])).toEqual(['0.5', '0.25', '0.25']);
+  expect(fractions(['2', '1', '1'])).toEqual(['0.5', '0.25', '0.25']);
+  expect(fractions(['1', '1', '1'])).toEqual([
+    '0.333333',
+    '0.333333',
+    '0.333334',
+  ]);
+  expect(fractions(['', ''])).toEqual(['0.5', '0.5']);
+});

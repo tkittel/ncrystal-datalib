@@ -30,6 +30,7 @@ import type {
   StoppableEngine,
 } from '../engine/api';
 import { libraryCfg, libraryName } from '../model/materials';
+import { type Phase, splitPhases } from '../model/phases';
 import { pluginsOfCfg } from '../model/plugins';
 import {
   componentCfg,
@@ -44,6 +45,7 @@ import { InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
 import { MiniMCSection } from './MiniMCSection';
 import { OverviewSection } from './OverviewSection';
+import { PhasesPanel } from './PhasesPanel';
 import { Plugins } from './Plugins';
 import { setThemeChoice, type ThemeChoice, useTheme } from './theme';
 import { UserFiles } from './UserFiles';
@@ -92,6 +94,14 @@ interface Props {
   createEngine: () => StoppableEngine;
 }
 
+// Phases are kept in the page address as "fraction*cfg":
+const phaseUrl = (p: Phase) => `${p.fraction}*${p.cfg}`;
+function urlPhase(text: string): Phase {
+  const star = text.indexOf('*');
+  if (star < 0) return { fraction: '', cfg: text };
+  return { fraction: text.slice(0, star), cfg: text.slice(star + 1) };
+}
+
 export function App({ engine, createEngine }: Props) {
   const [info, setInfo] = useState<BuildInfo>();
   const [materials, setMaterials] = useState<MaterialEntry[]>([]);
@@ -101,6 +111,7 @@ export function App({ engine, createEngine }: Props) {
   const [view, setView] = useState<View>(() => readUrl().view);
   const [kept, setKept] = useState(() => readUrl().kept);
   const [plugins, setPlugins] = useState(() => readUrl().plugins);
+  const [phases, setPhases] = useState(() => readUrl().phases.map(urlPhase));
   const [draft, setDraft] = useState(cfg ?? '');
   const [xsOptions, setXsOptions] = useState<XsOptions>({
     xvar: 'wavelength',
@@ -140,6 +151,11 @@ export function App({ engine, createEngine }: Props) {
       setView(url.view);
       setKept((now) => (sameList(now, url.kept) ? now : url.kept));
       setPlugins((now) => (sameList(now, url.plugins) ? now : url.plugins));
+      setPhases((now) =>
+        sameList(now.map(phaseUrl), url.phases)
+          ? now
+          : url.phases.map(urlPhase),
+      );
     };
     addEventListener('hashchange', onHashChange);
     return () => removeEventListener('hashchange', onHashChange);
@@ -235,9 +251,10 @@ export function App({ engine, createEngine }: Props) {
   const xs = shown?.key === xsKey ? shown.xs : undefined;
 
   useEffect(
-    () => writeUrl(cfg, view, kept, plugins),
-    [cfg, view, kept, plugins],
+    () => writeUrl(cfg, view, kept, plugins, phases.map(phaseUrl)),
+    [cfg, view, kept, plugins, phases],
   );
+  const draftPhases = splitPhases(draft);
 
   return (
     <>
@@ -350,7 +367,26 @@ export function App({ engine, createEngine }: Props) {
           />
           <button type="submit">Show</button>
           <CopyButton text={draft} />
+          {draftPhases ? (
+            <button type="button" onClick={() => setPhases(draftPhases)}>
+              Edit the phases
+            </button>
+          ) : (
+            <button
+              type="button"
+              title="Add the cfg-string to a material of several phases"
+              disabled={!draft.trim()}
+              onClick={() =>
+                setPhases([...phases, { cfg: draft.trim(), fraction: '' }])
+              }
+            >
+              Add as a phase
+            </button>
+          )}
         </form>
+        {phases.length > 0 && (
+          <PhasesPanel phases={phases} onPhases={setPhases} onShow={setCfg} />
+        )}
         {!cfg && <Welcome version={info?.version} onSelect={setCfg} />}
         {cfg && missing.length > 0 && (
           <MissingPlugins

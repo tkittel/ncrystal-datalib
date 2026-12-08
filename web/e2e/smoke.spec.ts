@@ -283,6 +283,51 @@ test('materials can be composed from a formula', async ({ page }) => {
   await expect(page.getByTestId('planes')).toHaveCount(0);
 });
 
+test('materials of several phases', async ({ page }) => {
+  await page.goto('./#cfg=Al_sg225.ncmat');
+  const cfg = page.getByTestId('cfg-input');
+  const add = page.getByRole('button', { name: 'Add as a phase' });
+  const panel = page.getByTestId('phases');
+  await expect(panel).toHaveCount(0);
+  await add.click();
+  await expect(panel.getByTestId('phases-problem')).toHaveText(
+    'At least two phases are needed.',
+  );
+  // (cfg-strings can come from anywhere, here typed in)
+  await cfg.fill('Cu_sg225.ncmat;temp=200K');
+  await add.click();
+  await panel.getByLabel('volume fraction of phase 1').fill('0.7');
+  await panel
+    .getByRole('button', { name: 'Make the fractions add up to 1' })
+    .click();
+  await expect(panel.getByLabel('volume fraction of phase 2')).toHaveValue(
+    '0.3',
+  );
+  const result = 'phases<0.7*Al_sg225.ncmat&0.3*Cu_sg225.ncmat;temp=200K>';
+  await expect(panel.getByTestId('phases-cfg')).toHaveText(result);
+  await expect(page).toHaveURL(/phase=0\.7/);
+  await panel.getByRole('button', { name: 'Show', exact: true }).click();
+  await expect(cfg).toHaveValue(result);
+  await expect(page.getByTestId('xs-plot')).toHaveAttribute('data-drawn', '1');
+  await expect(page.getByTestId('status')).not.toHaveAttribute(
+    'data-state',
+    'error',
+  );
+
+  // The phases are kept in the address, and those of a cfg-string can be
+  // edited:
+  await page.reload();
+  await expect(panel.getByTestId('phases-cfg')).toHaveText(result);
+  await panel.getByRole('button', { name: 'Remove all' }).click();
+  await expect(panel).toHaveCount(0);
+  await page.getByRole('button', { name: 'Edit the phases' }).click();
+  await expect(panel.getByLabel('cfg-string of phase 2')).toHaveValue(
+    'Cu_sg225.ncmat;temp=200K',
+  );
+  await panel.getByRole('button', { name: 'Remove' }).first().click();
+  await expect(panel.getByLabel('cfg-string of phase 2')).toHaveCount(0);
+});
+
 test('simulations of neutrons on a sample', async ({ page }) => {
   await page.goto('./#cfg=Al_sg225.ncmat&view=sim');
   const section = page.getByTestId('minimc');

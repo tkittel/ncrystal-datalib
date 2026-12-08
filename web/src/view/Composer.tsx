@@ -56,7 +56,8 @@ export function Composer(props: Props) {
     <div class="composer" data-testid="composer">
       <p class="hint">
         Materials without a data file: NCrystal composes these from a chemical
-        formula and a few numbers.
+        formula and a few numbers. For a material of several phases, use "Add as
+        a phase" next to the cfg-string.
       </p>
       <fieldset class="choice">
         {Object.entries(kinds).map(([k, label]) => (

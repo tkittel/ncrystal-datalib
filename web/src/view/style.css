@@ -285,6 +285,59 @@ button.link {
   font: inherit;
 }
 
+.phases {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.phases h3 {
+  margin: 0;
+}
+
+.phases table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.phases th {
+  text-align: left;
+  font-weight: normal;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.phases .wide {
+  width: 100%;
+}
+
+.phases input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.3rem;
+  font-family: ui-monospace, monospace;
+}
+
+.phases input.fraction {
+  width: 7rem;
+}
+
+.phases code {
+  overflow-wrap: anywhere;
+}
+
+.phases .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.phases button {
+  padding: 0.3rem 0.7rem;
+  font: inherit;
+}
+
 .unitcell {
   display: flex;
   flex-wrap: wrap;
