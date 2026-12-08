@@ -58,11 +58,10 @@ interface Props {
 export function InfoSection({ engine, cfg, entry }: Props) {
   const [info, setInfo] = useState<MaterialInfo>();
   const [error, setError] = useState<string>();
-  const [regularisedVdos, setRegularisedVdos] = useState(false);
 
   useEffect(() => {
     const abort = new AbortController();
-    const options = { maxPlanes, regularisedVdos };
+    const options = { maxPlanes };
     engine.materialInfo(cfg, options, abort.signal).then(
       (res) => {
         if (abort.signal.aborted) return;
@@ -72,14 +71,13 @@ export function InfoSection({ engine, cfg, entry }: Props) {
       (e: Error) => abort.signal.aborted || setError(e.message),
     );
     return () => abort.abort();
-  }, [engine, cfg, regularisedVdos]);
-  const vdos = { regularised: regularisedVdos, set: setRegularisedVdos };
+  }, [engine, cfg]);
 
   return (
     <section class="info" data-testid="info">
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
       {!info && !error && <p class="status">Calculating...</p>}
-      {info && <Material engine={engine} info={info} cfg={cfg} vdos={vdos} />}
+      {info && <Material engine={engine} info={info} cfg={cfg} />}
       {entry && (
         <>
           <h2>Notes in the data file</h2>
@@ -101,12 +99,10 @@ interface MaterialProps {
   info: MaterialInfo;
   // The cfg-string of the material (or of the phase).
   cfg: string;
-  // Which form of the phonon spectra is shown, and how to change it.
-  vdos: { regularised: boolean; set: (regularised: boolean) => void };
 }
 
 // The properties of a material, or of one of its phases.
-function Material({ engine, info, cfg, vdos }: MaterialProps) {
+function Material({ engine, info, cfg }: MaterialProps) {
   const atoms = useMemo(() => atomRows(info), [info]);
   const vdosSpec = useMemo(() => vdosPlot(info, cfg), [info, cfg]);
   const scene = useMemo(() => unitCellScene(info), [info]);
@@ -185,15 +181,6 @@ function Material({ engine, info, cfg, vdos }: MaterialProps) {
             as VDOS), from which the inelastic scattering is calculated. Each
             curve is shown with unit area.
           </p>
-          <label class="option">
-            <input
-              type="checkbox"
-              checked={vdos.regularised}
-              onChange={(ev) => vdos.set(ev.currentTarget.checked)}
-            />
-            As regularised by NCrystal: on a fine grid of equally spaced
-            energies, rather than as given in the data
-          </label>
           {vdosSpec ? (
             <PlotView spec={vdosSpec} testid="vdos-plot" />
           ) : (
@@ -232,7 +219,6 @@ function Material({ engine, info, cfg, vdos }: MaterialProps) {
                 engine={engine}
                 info={phase.info}
                 cfg={phaseCfg(cfg, i)}
-                vdos={vdos}
               />
             </>
           )}

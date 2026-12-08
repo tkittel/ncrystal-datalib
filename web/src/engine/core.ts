@@ -141,12 +141,9 @@ interface RawDynInfo {
   fraction: number;
   type: string;
   debyetemp?: number;
-  // Phonon spectrum as in the data (empty if not available), and on a
-  // regular grid of which the first and last energy are given:
+  // Phonon spectrum as in the data (empty if not available):
   vdos_orig_egrid?: number[];
   vdos_orig_density?: number[];
-  vdos_egrid?: [number, number];
-  vdos_density?: number[];
 }
 interface RawHKL {
   nhkl: number;
@@ -156,12 +153,11 @@ interface RawHKL {
 
 const statesOfMatter = ['solid', 'liquid', 'gas'] as const;
 
-function dynamics(raw: RawDynInfo, regularised: boolean): Dynamics {
+function dynamics(raw: RawDynInfo): Dynamics {
   switch (raw.type) {
     case 'vdos': {
-      const egrid = (regularised ? raw.vdos_egrid : raw.vdos_orig_egrid) ?? [];
-      const density =
-        (regularised ? raw.vdos_density : raw.vdos_orig_density) ?? [];
+      const egrid = raw.vdos_orig_egrid ?? [];
+      const density = raw.vdos_orig_density ?? [];
       const n = density.length;
       // The energies are those of all points, or the first and the last:
       const [e0 = 0, e1 = 0] = egrid;
@@ -373,10 +369,7 @@ export class Core implements EngineCalls {
       };
     const structure = query('structure') as RawStructure | null;
     const atominfos = (query('atominfos') as RawAtomInfo[] | null) ?? [];
-    const dyninfos = query(
-      'dyninfos',
-      ...(options.regularisedVdos ? ['vdosdata'] : []),
-    ) as RawDynInfo[];
+    const dyninfos = query('dyninfos') as RawDynInfo[];
     // At least one family of planes, since it gives the Bragg threshold:
     const hkl = query(
       'hkl',
@@ -421,7 +414,7 @@ export class Core implements EngineCalls {
       dynamics: dyninfos.map((d) => ({
         ...atom(d.displaylabel),
         fraction: d.fraction,
-        dynamics: dynamics(d, options.regularisedVdos),
+        dynamics: dynamics(d),
       })),
     };
   }

@@ -177,9 +177,6 @@ export type Dynamics =
 export interface MaterialInfoOptions {
   // The largest number of families of lattice planes to list.
   maxPlanes: number;
-  // Phonon spectra are given as in the data of the material, unless this is
-  // set: then they are given as NCrystal uses them, on a fine regular grid.
-  regularisedVdos: boolean;
 }
 
 // Properties of a material.

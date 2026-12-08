@@ -166,7 +166,7 @@ function Result({
   useEffect(() => {
     if (!cfg) return;
     const abort = new AbortController();
-    const options = { maxPlanes: 0, regularisedVdos: false };
+    const options = { maxPlanes: 0 };
     engine.materialInfo(cfg, options, abort.signal).then(
       () => abort.signal.aborted || setChecked({ cfg }),
       (e: Error) =>

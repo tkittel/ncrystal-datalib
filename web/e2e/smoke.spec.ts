@@ -120,8 +120,6 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(page.getByLabel('Orthographic view')).not.toBeChecked();
   const vdos = page.getByTestId('vdos-plot');
   await expect(vdos).toHaveAttribute('data-drawn', '1');
-  await page.getByLabel(/As regularised by NCrystal/).check();
-  await expect(vdos).toHaveAttribute('data-drawn', '2');
   await expect(page.getByTestId('planes').getByRole('row')).toHaveCount(101);
   await expect(page.getByTestId('comments')).toContainText('Aluminium');
   const dump = page.getByTestId('dump');

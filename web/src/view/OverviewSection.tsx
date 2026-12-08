@@ -47,7 +47,7 @@ export function OverviewSection(props: Props) {
 
   useEffect(() => {
     const abort = new AbortController();
-    const options = { maxPlanes: 0, regularisedVdos: false };
+    const options = { maxPlanes: 0 };
     engine.materialInfo(cfg, options, abort.signal).then(
       (res) => {
         if (abort.signal.aborted) return;

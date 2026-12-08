@@ -93,7 +93,7 @@ test('dump', () => {
   expect(full).not.toContain('left out for brevity');
 });
 
-const options = { maxPlanes: 10, regularisedVdos: false };
+const options = { maxPlanes: 10 };
 
 test('material information', () => {
   const al = core.materialInfo('Al_sg225.ncmat', { ...options, maxPlanes: 3 });
@@ -132,21 +132,10 @@ test('material information', () => {
   expect(dyn.dynamics.energy.at(-1)).toBeCloseTo(0.0398, 3);
   expect(al.phases).toEqual([]);
 
-  // The same spectrum as NCrystal uses it, on a fine regular grid:
-  const fine = core.materialInfo('Al_sg225.ncmat', {
-    maxPlanes: 0,
-    regularisedVdos: true,
-  });
-  expect(fine.planes).toEqual({ total: al.planes?.total, first: [] });
-  expect(fine.braggThreshold).toBe(al.braggThreshold);
-  const [reg] = fine.dynamics;
-  if (reg?.dynamics.model !== 'vdos') throw new Error('No phonon spectrum');
-  const { energy, density } = reg.dynamics;
-  expect(energy.length).toBeGreaterThan(5 * dyn.dynamics.energy.length);
-  expect(energy).toHaveLength(density.length);
-  expect(energy[0]).toBeCloseTo(dyn.dynamics.energy[0] ?? 0, 4);
-  const steps = energy.slice(1).map((e, i) => e - (energy[i] ?? 0));
-  expect(Math.max(...steps) / Math.min(...steps)).toBeCloseTo(1, 6);
+  // Without planes listed, their number and the Bragg threshold are known:
+  const none = core.materialInfo('Al_sg225.ncmat', { maxPlanes: 0 });
+  expect(none.planes).toEqual({ total: al.planes?.total, first: [] });
+  expect(none.braggThreshold).toBe(al.braggThreshold);
 });
 
 test('positions of the atoms in the unit cell', () => {
@@ -324,7 +313,7 @@ test('text of data files', () => {
 
 test('planes of a family', () => {
   const cfg = 'stdlib::Al_sg225.ncmat';
-  const info = core.materialInfo(cfg, { maxPlanes: 4, regularisedVdos: false });
+  const info = core.materialInfo(cfg, { maxPlanes: 4 });
   info.planes?.first.forEach((family, i) => {
     const members = core.planeIndices(cfg, i);
     // One of each pair of opposite planes:
@@ -370,7 +359,7 @@ test('data files can be registered', () => {
   expect(() => core.dataText('mine.ncmat')).toThrow(/mine/);
   core.registerData('mine.ncmat', text);
   expect(core.dataText('mine.ncmat')).toBe(text);
-  const options = { maxPlanes: 1, regularisedVdos: false };
+  const options = { maxPlanes: 1 };
   expect(core.materialInfo('mine.ncmat', options).structure?.a).toBeCloseTo(
     4.04958,
   );
