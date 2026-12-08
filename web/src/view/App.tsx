@@ -170,12 +170,18 @@ export function App({ engine, createEngine }: Props) {
   // set up a material, and the engine does one thing at a time, so the
   // other views do not wait for them, and the parts of the scattering come
   // after the total (each part is a material of its own to NCrystal).
+  // The plugins whose data the cfg-string uses, and those of them which are
+  // not in use: then nothing can be shown but that.
+  const cfgPlugins = cfg ? pluginsOfCfg(cfg) : [];
+  const missing = cfgPlugins.filter((p) => !plugins.includes(p));
+  const active = missing.length ? undefined : cfg;
+
   const needXs = current === 'overview' || current === 'xs';
-  const xsKey = `${cfg} ${dataVersion}`;
+  const xsKey = `${active} ${dataVersion}`;
   const shownKey = useRef('');
   useEffect(() => {
-    if (!cfg || !needXs) {
-      if (!cfg) setShown(undefined);
+    if (!active || !needXs) {
+      if (!active) setShown(undefined);
       setError(undefined);
       setBusy(false);
       return;
@@ -183,11 +189,11 @@ export function App({ engine, createEngine }: Props) {
     if (shownKey.current === xsKey) return;
     const abort = new AbortController();
     setBusy(true);
-    engine.crossSections(cfg, ekinGrid, abort.signal).then(
+    engine.crossSections(active, ekinGrid, abort.signal).then(
       (xs) => {
         if (abort.signal.aborted) return;
         shownKey.current = xsKey;
-        setShown({ key: xsKey, cfg, xs });
+        setShown({ key: xsKey, cfg: active, xs });
         setError(undefined);
         setBusy(false);
       },
@@ -199,7 +205,7 @@ export function App({ engine, createEngine }: Props) {
       },
     );
     return () => abort.abort();
-  }, [engine, cfg, xsKey, needXs]);
+  }, [engine, active, xsKey, needXs]);
 
   const [parts, setParts] = useState<{
     key: string;
@@ -225,7 +231,7 @@ export function App({ engine, createEngine }: Props) {
   const components = parts?.key === xsKey ? parts.list : [];
   // The cfg-string for the views, unless it is known to be bad, and its
   // cross sections once known:
-  const usable = cfg && !error ? cfg : undefined;
+  const usable = active && !error ? active : undefined;
   const xs = shown?.key === xsKey ? shown.xs : undefined;
 
   useEffect(
@@ -346,8 +352,17 @@ export function App({ engine, createEngine }: Props) {
           <CopyButton text={draft} />
         </form>
         {!cfg && <Welcome version={info?.version} onSelect={setCfg} />}
-        {cfg && <CfgParams engine={engine} cfg={cfg} onChange={setCfg} />}
-        {cfg && (
+        {cfg && missing.length > 0 && (
+          <MissingPlugins
+            missing={missing}
+            available={(info?.plugins ?? [])
+              .filter((p) => !p.problem)
+              .map((p) => p.name)}
+            onPlugins={() => setTab('plugins')}
+          />
+        )}
+        {active && <CfgParams engine={engine} cfg={active} onChange={setCfg} />}
+        {active && (
           <div class="tabs views" role="tablist">
             {offered.map((v) => (
               <button
@@ -362,14 +377,14 @@ export function App({ engine, createEngine }: Props) {
             ))}
           </div>
         )}
-        {cfg && pluginsOfCfg(cfg).length > 0 && (
+        {active && cfgPlugins.length > 0 && (
           <p class="warning" data-testid="plugin-warning">
             <strong>Warning:</strong> this material is provided by the plugin
-            {pluginsOfCfg(cfg).length > 1 ? 's ' : ' '}
-            {pluginsOfCfg(cfg).join(', ')}, not by NCrystal itself.
+            {cfgPlugins.length > 1 ? 's ' : ' '}
+            {cfgPlugins.join(', ')}, not by NCrystal itself.
           </p>
         )}
-        {cfg && pluginsChanged && (
+        {active && pluginsChanged && (
           <p class="notice" data-testid="plugins-changed">
             The plugins in use have changed, so the material below was
             calculated again (plugins can change the physics of any material).
@@ -432,5 +447,38 @@ export function App({ engine, createEngine }: Props) {
         )}
       </main>
     </>
+  );
+}
+
+// What is shown for a cfg-string with data of plugins which are not in use
+// (which can be all there is to tell, as NCrystal would only fail).
+function MissingPlugins(props: {
+  missing: string[];
+  // The plugins which can be used on this site.
+  available: string[];
+  onPlugins: () => void;
+}) {
+  const { missing, available } = props;
+  const unavailable = missing.filter((p) => !available.includes(p));
+  const plural = missing.length > 1;
+  return (
+    <div class="warning" data-testid="missing-plugins">
+      <p>
+        This cfg-string uses data of the plugin{plural ? 's' : ''}{' '}
+        <strong>{missing.join(', ')}</strong>, which {plural ? 'are' : 'is'} not
+        in use.{' '}
+        {unavailable.length === 0 ? (
+          <>
+            To show it, put {plural ? 'them' : 'it'} to use on the{' '}
+            <button type="button" class="link" onClick={props.onPlugins}>
+              Plugins
+            </button>{' '}
+            tab.
+          </>
+        ) : (
+          `This site can not use ${unavailable.join(', ')}.`
+        )}
+      </p>
+    </div>
   );
 }

@@ -218,6 +218,21 @@ main {
   background: color-mix(in srgb, #c62828 12%, transparent);
 }
 
+.warning p {
+  margin: 0;
+}
+
+/* A button which reads as a link, within text. */
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .welcome {
   max-width: 48rem;
   line-height: 1.5;

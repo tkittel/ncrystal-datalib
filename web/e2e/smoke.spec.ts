@@ -641,18 +641,31 @@ test('plugins of NCrystal', async ({ page }) => {
 
   // The physics of a plugin is only there while it is in use: that of the
   // example gives its data file 6 barn of incoherent elastic scattering.
+  // Without it, the page only tells so, and how to put it to use:
+  const missing = page.getByTestId('missing-plugins');
   await cfg.fill('plugins::DummyPlugin/somefile.ncmat');
   await cfg.press('Enter');
-  await expect(status).toHaveAttribute('data-state', 'error');
-  await expect(status).toContainText('DummyPlugin/somefile.ncmat');
-  await page.getByRole('tab', { name: 'Plugins' }).click();
+  await expect(missing).toContainText('plugin DummyPlugin, which is not in');
+  await expect(page.getByRole('tab', { name: 'Overview' })).toHaveCount(0);
+  await expect(status).toHaveText('');
+  await page.getByRole('tab', { name: 'Data library' }).click();
+  await missing.getByRole('button', { name: 'Plugins' }).click();
   await useCode.check();
+  await expect(missing).toHaveCount(0);
   await expect(status).toHaveAttribute('data-state', 'done');
   await expect(plot).toContainText('Incoherent elastic scattering');
   await expect(page).toHaveURL(/plugin=DummyPlugin&plugin=DummyDataPlugin$/);
   await useCode.uncheck();
-  await expect(status).toHaveAttribute('data-state', 'error');
+  await expect(missing).toBeVisible();
   await expect(page).toHaveURL(/plugin=DummyDataPlugin$/);
+  // ... also when it is one of several phases:
+  await cfg.fill(
+    'phases<0.5*Al_sg225.ncmat&0.5*plugins::DummyPlugin/somefile.ncmat>',
+  );
+  await cfg.press('Enter');
+  await expect(missing).toContainText('plugin DummyPlugin, which is not in');
+  // (the address follows soon after, and would replace the one set below)
+  await expect(page).toHaveURL(/phases/);
 
   // The plugins in use are part of the address:
   await page.goto(
