@@ -55,9 +55,9 @@ import {
 } from './urlstate';
 import { useUserFiles } from './userfiles';
 import { ValidationSection } from './ValidationSection';
+import { Welcome } from './Welcome';
 import { type XsOptions, XsSection } from './XsSection';
 
-const defaultCfg = libraryCfg('Al_sg225.ncmat');
 const ekinGrid = xsEnergyGrid();
 
 // What the side of the page offers for choosing a material.
@@ -94,11 +94,12 @@ export function App({ engine, createEngine }: Props) {
   const [info, setInfo] = useState<BuildInfo>();
   const [materials, setMaterials] = useState<MaterialEntry[]>([]);
   const [validated, setValidated] = useState(new Set<string>());
-  const [cfg, setCfg] = useState(() => readUrl().cfg ?? defaultCfg);
+  // (none at first: the page then shows how to use it)
+  const [cfg, setCfg] = useState<string | undefined>(() => readUrl().cfg);
   const [view, setView] = useState<View>(() => readUrl().view);
   const [kept, setKept] = useState(() => readUrl().kept);
   const [plugins, setPlugins] = useState(() => readUrl().plugins);
-  const [draft, setDraft] = useState(cfg);
+  const [draft, setDraft] = useState(cfg ?? '');
   const [xsOptions, setXsOptions] = useState<XsOptions>({
     xvar: 'wavelength',
     quantity: 'scatter',
@@ -130,7 +131,7 @@ export function App({ engine, createEngine }: Props) {
     loadValidationIndex().then((names) => setValidated(new Set(names)));
     const onHashChange = () => {
       const url = readUrl();
-      setCfg(url.cfg ?? defaultCfg);
+      setCfg(url.cfg);
       setView(url.view);
       setKept((now) => (sameList(now, url.kept) ? now : url.kept));
       setPlugins((now) => (sameList(now, url.plugins) ? now : url.plugins));
@@ -140,8 +141,14 @@ export function App({ engine, createEngine }: Props) {
   }, [engine]);
 
   useEffect(() => {
+    setDraft(cfg ?? '');
+    if (!cfg) {
+      setShown(undefined);
+      setError(undefined);
+      setBusy(false);
+      return;
+    }
     const abort = new AbortController();
-    setDraft(cfg);
     setBusy(true);
     // The parts of the scattering cost little once the total is known:
     const components = scatterComponents.map(async ({ comp, label }) => {
@@ -172,7 +179,7 @@ export function App({ engine, createEngine }: Props) {
   const state = busy ? 'busy' : error ? 'error' : 'done';
   // The data file of the cfg-string (if it is not a more complex one), by
   // its name in the library:
-  const material = libraryName(cfg);
+  const material = cfg ? libraryName(cfg) : '';
   // The views on offer, of which the first is shown if the one asked for
   // is not among them:
   const hasValidation = validated.has(material);
@@ -182,7 +189,7 @@ export function App({ engine, createEngine }: Props) {
   const current = offered.some((v) => v.view === view) ? view : defaultView;
 
   useEffect(
-    () => writeUrl(cfg, view, kept, plugins, defaultCfg),
+    () => writeUrl(cfg, view, kept, plugins),
     [cfg, view, kept, plugins],
   );
 
@@ -190,8 +197,18 @@ export function App({ engine, createEngine }: Props) {
     <>
       <header>
         <h1>
-          <img src={theme === 'dark' ? logoDark : logoLight} alt="NCrystal" />{' '}
-          data library
+          <a
+            href="./"
+            title="Back to the start"
+            onClick={(ev) => {
+              ev.preventDefault();
+              setCfg(undefined);
+              setView(defaultView);
+            }}
+          >
+            <img src={theme === 'dark' ? logoDark : logoLight} alt="NCrystal" />{' '}
+            data library
+          </a>
         </h1>
         <p data-testid="buildinfo">
           Early preview.
@@ -251,7 +268,7 @@ export function App({ engine, createEngine }: Props) {
           class="cfg"
           onSubmit={(ev) => {
             ev.preventDefault();
-            setCfg(draft.trim() || defaultCfg);
+            setCfg(draft.trim() || undefined);
           }}
         >
           <label for="cfg">cfg-string</label>
@@ -261,25 +278,29 @@ export function App({ engine, createEngine }: Props) {
             spellcheck={false}
             autocomplete="off"
             value={draft}
+            placeholder="choose a material, or type e.g. Al_sg225.ncmat;temp=200K"
             onInput={(ev) => setDraft(ev.currentTarget.value)}
           />
           <button type="submit">Show</button>
           <CopyButton text={draft} />
         </form>
-        <CfgParams engine={engine} cfg={cfg} onChange={setCfg} />
-        <div class="tabs views" role="tablist">
-          {offered.map((v) => (
-            <button
-              key={v.view}
-              type="button"
-              role="tab"
-              aria-selected={current === v.view}
-              onClick={() => setView(v.view)}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
+        {!cfg && <Welcome version={info?.version} onSelect={setCfg} />}
+        {cfg && <CfgParams engine={engine} cfg={cfg} onChange={setCfg} />}
+        {cfg && (
+          <div class="tabs views" role="tablist">
+            {offered.map((v) => (
+              <button
+                key={v.view}
+                type="button"
+                role="tab"
+                aria-selected={current === v.view}
+                onClick={() => setView(v.view)}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        )}
         <p class="status" data-testid="status" data-state={state}>
           {state === 'busy' && 'Calculating...'}
           {state === 'error' && `Error: ${error}`}

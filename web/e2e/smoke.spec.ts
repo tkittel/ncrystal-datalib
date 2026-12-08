@@ -29,11 +29,20 @@ test('browse materials, plot cross sections, report errors', async ({
     if (m.type() === 'error') problems.push(m.text());
   });
 
-  // The default material is shown at first, in the overview, with the
-  // address left as it is:
+  // At first the page tells how to use it, with the address left as it is:
   await page.goto('./');
   const plot = page.getByTestId('xs-plot');
   const cfg = page.getByTestId('cfg-input');
+  const welcome = page.getByTestId('welcome');
+  await expect(welcome).toContainText('How to use it');
+  await expect(page.getByRole('tab', { name: 'Overview' })).toHaveCount(0);
+  await expect(cfg).toHaveValue('');
+  expect(page.url()).not.toContain('#');
+
+  // An example shows a material, in the overview:
+  await welcome.getByRole('button', { name: 'Aluminium', exact: true }).click();
+  await expect(cfg).toHaveValue('stdlib::Al_sg225.ncmat');
+  await expect(welcome).toHaveCount(0);
   await expect(plot).toHaveAttribute('data-drawn', '1');
   await expect(plot).toContainText('Total');
   await expect(plot).toContainText('Coherent elastic scattering');
@@ -41,7 +50,7 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(page.getByTestId('overview')).toContainText('2.69');
   await expect(page.getByTestId('properties')).toContainText('F m -3 m');
   await expect(page.getByRole('tab').last()).toHaveText('Simulation');
-  expect(page.url()).not.toContain('#');
+  await expect(page).toHaveURL(/#cfg=stdlib%3A%3AAl_sg225\.ncmat$/);
   await expect(page.getByTestId('buildinfo')).toContainText(
     /NCrystal \d+\.\d+\.\d+/,
   );
@@ -135,6 +144,11 @@ test('browse materials, plot cross sections, report errors', async ({
   const status = page.getByTestId('status');
   await expect(status).toHaveAttribute('data-state', 'error');
   await expect(status).toContainText('nosuchfile.ncmat');
+
+  // The title of the page leads back to the start:
+  await page.getByRole('link', { name: /data library/ }).click();
+  await expect(welcome).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
 
   expect(problems).toEqual([]);
 });
@@ -336,7 +350,7 @@ test('cfg-strings can be copied', async ({ page, context }) => {
 });
 
 test('curves of several cfg-strings can be compared', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat');
   const plot = page.getByTestId('xs-plot');
   const cfg = page.getByTestId('cfg-input');
   const keep = page.getByTestId('keep');
@@ -381,7 +395,7 @@ test('curves of several cfg-strings can be compared', async ({ page }) => {
 test('light and dark colours', async ({ page }) => {
   // The page follows the system, unless a choice is made:
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.goto('./');
+  await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat');
   const html = page.locator('html');
   const logo = page.getByRole('img', { name: 'NCrystal' });
   const plot = page.getByTestId('xs-plot');
@@ -482,7 +496,7 @@ test('data files of the user', async ({ page }) => {
     buffer: Buffer.from(text),
   });
 
-  await page.goto('./');
+  await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat');
   const plot = page.getByTestId('xs-plot');
   await expect(plot).toHaveAttribute('data-drawn', '1');
   await page.getByRole('tab', { name: 'Own files' }).click();
@@ -523,7 +537,7 @@ test('plugins of NCrystal', async ({ page }) => {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
 
-  await page.goto('./');
+  await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat');
   const plot = page.getByTestId('xs-plot');
   const cfg = page.getByTestId('cfg-input');
   const status = page.getByTestId('status');

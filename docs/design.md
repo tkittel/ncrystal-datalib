@@ -79,8 +79,10 @@ Short record of what has been decided, and why. Details live in the code.
   sections and the main properties. The simulation comes last, as it is the
   most specialised. The view is part of the address of the page, like the
   cfg-string. Only the view shown is calculated.
-- The address only holds what differs from what the page shows at first,
-  so the page keeps its plain address until something is chosen.
+- On arrival no material is shown: the page introduces itself, tells how
+  to use it, and offers a few examples to start from. The title of the
+  page (logo included) leads back there. The address only holds what
+  differs from that, so it stays plain until something is chosen.
 - The information view shows the properties of the material as tables and
   plots, since the text printed by NCrystal (`nctool --dump`) is written for
   those who know NCrystal. That text is still available below them, with

@@ -45,24 +45,23 @@ export function readUrl(): UrlState {
   return cfg ? { cfg, view, kept, plugins } : { view, kept, plugins };
 }
 
-// The cfg-string shown when the address names none is defaultCfg.
+// No cfg-string is given when the page shows how to use it.
 export function writeUrl(
-  cfg: string,
+  cfg: string | undefined,
   view: View,
   kept: string[],
   plugins: string[],
-  defaultCfg: string,
 ): void {
   const now = readUrl();
   if (
-    (now.cfg ?? defaultCfg) === cfg &&
+    now.cfg === cfg &&
     now.view === view &&
     sameList(now.kept, kept) &&
     sameList(now.plugins, plugins)
   )
     return;
   const params = new URLSearchParams();
-  if (cfg !== defaultCfg) params.set('cfg', cfg);
+  if (cfg) params.set('cfg', cfg);
   if (view !== defaultView) params.set('view', view);
   for (const k of kept) params.append('keep', k);
   for (const p of plugins) params.append('plugin', p);
