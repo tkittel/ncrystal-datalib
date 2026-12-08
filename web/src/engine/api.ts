@@ -279,9 +279,10 @@ export interface EngineCalls {
   dump(cfgstr: string, verbosity: DumpVerbosity): string;
   // Switches on the plugins named, which must be all that are wanted from
   // now on. Names of plugins which are not known or can not be used are
-  // passed over. A plugin which is on can not be switched off: that needs
-  // a new start of NCrystal. (The engine of client.ts does this as needed,
-  // and for all engines at once.)
+  // passed over. If some fail to switch on, the others still are, and then
+  // an error names those which failed. A plugin which is on can not be
+  // switched off: that needs a new start of NCrystal. (The engine of
+  // client.ts does this as needed, and for all engines at once.)
   usePlugins(names: string[]): void;
   // Properties of the material.
   materialInfo(cfgstr: string, options: MaterialInfoOptions): MaterialInfo;

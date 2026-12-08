@@ -5,7 +5,9 @@ name: website
 # configured to be deployed by GitHub Actions).
 #
 # When run manually, another NCrystal repository or branch can be given, to
-# test the website against it (the result is then not published).
+# test the website against it (the result is then not published). The weekly
+# run tests against the tip of the NCrystal development branch in the same
+# way, to see early what an update of the commit in wasm/ncrystal.toml needs.
 
 on:
   push:
@@ -70,7 +72,7 @@ jobs:
     - name: Build NCrystal as WebAssembly
       env:
         NCRYSTAL_REPO: ${{ inputs.ncrystal_repo }}
-        NCRYSTAL_REF: ${{ inputs.ncrystal_ref }}
+        NCRYSTAL_REF: ${{ github.event_name == 'schedule' && 'tk_volatile' || inputs.ncrystal_ref }}
         CCACHE_MAXSIZE: 1G
       run: |
         set -eu
@@ -114,6 +116,7 @@ jobs:
     #Not for pull requests, and not for tests against another NCrystal:
     if: >-
       github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      && github.event_name != 'schedule'
       && !inputs.ncrystal_repo && !inputs.ncrystal_ref
     runs-on: ubuntu-latest
     permissions:

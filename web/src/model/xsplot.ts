@@ -89,7 +89,7 @@ function xValues(xs: CrossSections, xvar: XVar): Float64Array {
   return xvar === 'energy' ? xs.ekin : xs.ekin.map(ekin2wl);
 }
 
-function totalXs(xs: CrossSections): Float64Array {
+export function totalXs(xs: CrossSections): Float64Array {
   return xs.scatter.map((v, i) => v + (xs.absorption[i] ?? 0));
 }
 

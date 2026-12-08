@@ -18,7 +18,7 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MaterialEntry } from '../engine/api';
 import { searchesForGas, searchMaterials } from '../model/materials';
 
@@ -31,6 +31,8 @@ interface Props {
   onSelect: (name: string) => void;
   // Called to go where materials are composed instead.
   onCompose: () => void;
+  // The search field gets the focus when this changes (from 0).
+  focusSearch?: number;
 }
 
 // Searchable list of the materials in the standard data library.
@@ -40,8 +42,13 @@ export function MaterialList({
   validated,
   onSelect,
   onCompose,
+  focusSearch = 0,
 }: Props) {
   const [search, setSearch] = useState('');
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusSearch) field.current?.focus();
+  }, [focusSearch]);
   const shown = useMemo(
     () => searchMaterials(materials, search),
     [materials, search],
@@ -49,6 +56,7 @@ export function MaterialList({
   return (
     <nav class="materials">
       <input
+        ref={field}
         type="search"
         placeholder="Search materials"
         aria-label="Search materials"

@@ -19,7 +19,15 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from 'vitest';
-import { fillFractions, phasesCfg, splitPhases } from './phases';
+import {
+  densitiesWanted,
+  fillFractions,
+  parsePhase,
+  phaseChoice,
+  phasesCfg,
+  phaseText,
+  splitPhases,
+} from './phases';
 
 const al = 'Al_sg225.ncmat';
 const cu = 'Cu_sg225.ncmat;temp=200K';
@@ -71,6 +79,16 @@ test('cfg-string of phases', () => {
   ).toEqual({ problem: 'Phase 1 can not itself have phases.' });
 });
 
+test('densities wanted for fractions by mass', () => {
+  const phases = [
+    { cfg: al, fraction: '0.5' },
+    { cfg: cu, fraction: '0.5' },
+    { cfg: 'Fe_sg229_Iron-alpha.ncmat', fraction: '0' },
+    { cfg: `phases<1*${al}>`, fraction: '0.5' },
+  ];
+  expect(densitiesWanted(phases, new Set([al]))).toEqual([cu]);
+});
+
 test('fractions by mass', () => {
   const phases = [
     { cfg: al, fraction: '0.5' },
@@ -101,6 +119,16 @@ test('phases of a cfg-string', () => {
     { cfg: `${cu};temp=100K`, fraction: '0.3' },
   ]);
   expect(splitPhases(al)).toBeUndefined();
+  // (a phase typed without a fraction keeps its cfg-string whole)
+  expect(splitPhases(`phases<${al}&0.5*${cu}>`)?.[0]).toEqual({
+    cfg: al,
+    fraction: '',
+  });
+  expect(parsePhase(phaseText({ cfg: cu, fraction: '0.3' }))).toEqual({
+    cfg: cu,
+    fraction: '0.3',
+  });
+  expect(phaseChoice(al, 1)).toBe(`${al};phasechoice=1`);
 });
 
 test('fractions made to add up to 1', () => {

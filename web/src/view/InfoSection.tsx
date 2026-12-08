@@ -36,6 +36,7 @@ import {
   unitCellScene,
   vdosPlot,
 } from '../model/matinfo';
+import { phaseChoice } from '../model/phases';
 import { latticePlanes } from '../model/unitcell';
 import { CopyButton } from './CopyButton';
 import { DataFiles } from './DataFiles';
@@ -210,13 +211,13 @@ function Material({ engine, info, cfg }: MaterialProps) {
           ) : (
             <>
               <p class="phasecfg">
-                On its own: <code>{phaseCfg(cfg, i)}</code>
-                <CopyButton text={phaseCfg(cfg, i)} />
+                On its own: <code>{phaseChoice(cfg, i)}</code>
+                <CopyButton text={phaseChoice(cfg, i)} />
               </p>
               <Material
                 engine={engine}
                 info={phase.info}
-                cfg={phaseCfg(cfg, i)}
+                cfg={phaseChoice(cfg, i)}
               />
             </>
           )}
@@ -244,10 +245,6 @@ export function Properties({ info }: { info: MaterialInfo }) {
       </tbody>
     </table>
   );
-}
-
-function phaseCfg(cfg: string, phase: number): string {
-  return `${cfg};phasechoice=${phase}`;
 }
 
 interface PlanesProps {

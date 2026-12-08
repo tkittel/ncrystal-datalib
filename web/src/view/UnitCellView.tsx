@@ -19,6 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { cellParameters } from '../model/matinfo';
 import {
   atomAt,
   type CellScene,
@@ -436,32 +437,12 @@ function Orbit(props: { scene: CellScene; atom: CellScene['atoms'][number] }) {
   );
 }
 
-// The lengths and angles of the cell, with those which are equal joined
-// (as "a = b = 4.05 Å").
+// The lengths and angles of the cell.
 function CellParameters({ cell }: { cell: CellScene['cell'] }) {
-  const join = (
-    names: string[],
-    values: number[],
-    unit: string,
-    digits: number,
-  ) => {
-    const groups: { names: string[]; text: string }[] = [];
-    names.forEach((name, i) => {
-      const text = String(Number((values[i] ?? 0).toFixed(digits)));
-      const same = groups.find((g) => g.text === text);
-      if (same) same.names.push(name);
-      else groups.push({ names: [name], text });
-    });
-    return groups.map((g) => `${g.names.join(' = ')} = ${g.text}${unit}`);
-  };
-  const lines = [
-    ...join(['a', 'b', 'c'], [cell.a, cell.b, cell.c], ' Å', 4),
-    ...join(['α', 'β', 'γ'], [cell.alpha, cell.beta, cell.gamma], '°', 3),
-  ];
   return (
     <div class="cellparams" data-testid="cell-parameters">
       <strong>Cell</strong>
-      {lines.map((l) => (
+      {cellParameters(cell).map((l) => (
         <div key={l}>{l}</div>
       ))}
     </div>

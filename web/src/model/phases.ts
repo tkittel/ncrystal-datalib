@@ -46,7 +46,7 @@ export function phasesCfg(
     if (!f) continue;
     const cfg = p.cfg.trim();
     if (!cfg) return { problem: `Phase ${i + 1} has no cfg-string.` };
-    if (/[<>&]/.test(cfg))
+    if (nested(cfg))
       return { problem: `Phase ${i + 1} can not itself have phases.` };
     const density = densities?.get(cfg);
     if (typeof density === 'string')
@@ -83,6 +83,18 @@ function scaledToOne(values: number[]): number[] {
   return [...scaled.slice(0, -1), Number((1 - others).toPrecision(12))];
 }
 
+// A phase as NCrystal writes it, "fraction*cfg" (also in the page address).
+export const phaseText = (p: Phase) => `${p.fraction}*${p.cfg}`;
+export function parsePhase(text: string): Phase {
+  const star = text.indexOf('*');
+  return star < 0
+    ? { fraction: '', cfg: text.trim() }
+    : {
+        fraction: text.slice(0, star).trim(),
+        cfg: text.slice(star + 1).trim(),
+      };
+}
+
 // The phases of a cfg-string, if it has phases. Parameters after the
 // phases, which apply to all of them, are given to each.
 export function splitPhases(cfg: string): Phase[] | undefined {
@@ -91,14 +103,29 @@ export function splitPhases(cfg: string): Phase[] | undefined {
   if (inner === undefined) return undefined;
   const after = params.map((p) => p.trim()).filter(Boolean);
   return inner.split('&').map((part) => {
-    const star = part.indexOf('*');
-    const own = part.slice(star + 1).trim();
-    return {
-      cfg: [own, ...after].join(';'),
-      fraction: part.slice(0, star).trim(),
-    };
+    const p = parsePhase(part);
+    return { ...p, cfg: [p.cfg, ...after].join(';') };
   });
 }
+
+// The cfg-string of one phase of a material of several phases, by its index.
+export const phaseChoice = (cfg: string, phase: number) =>
+  `${cfg};phasechoice=${phase}`;
+
+// The cfg-strings of the phases used whose density is wanted (for fractions
+// by mass) and not yet known.
+export function densitiesWanted(
+  phases: Phase[],
+  known: { has: (cfg: string) => boolean },
+): string[] {
+  return phases
+    .filter((p) => Number(p.fraction) > 0)
+    .map((p) => p.cfg.trim())
+    .filter((c) => c && !nested(c) && !known.has(c));
+}
+
+// Whether a cfg-string has phases itself.
+const nested = (cfg: string) => /[<>&]/.test(cfg);
 
 // The fractions made to add up to 1: those not given (empty) share what the
 // others leave (if they leave anything), and otherwise all are scaled.

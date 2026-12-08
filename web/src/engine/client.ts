@@ -52,11 +52,17 @@ const restarting = new Set<() => void>();
 // The data files of plugins are next to the page:
 const pluginsUrl = () => new URL('plugins/', document.baseURI).href;
 
+// Id of the request setting up the plugins, which every worker gets first.
+const pluginsId = -1;
+
 export function createEngine(): StoppableEngine {
   const pending = new Map<number, Pending>();
   const queue = new TaskQueue();
   let nextId = 0;
 
+  // Whether the plugins could be switched on in the worker (an error
+  // naming those which could not):
+  let pluginsReady: Promise<void> = Promise.resolve();
   const failAll = (error: Error) => {
     for (const p of pending.values()) p.reject(error);
     pending.clear();
@@ -65,12 +71,21 @@ export function createEngine(): StoppableEngine {
     const worker = new Worker(new URL('./worker.ts', import.meta.url), {
       type: 'module',
     });
+    let ready: (error?: string) => void = () => {};
+    pluginsReady = new Promise((resolve, reject) => {
+      ready = (error) => (error ? reject(new Error(error)) : resolve());
+    });
+    // (unhandled until someone asks)
+    pluginsReady.catch(() => {});
     worker.onmessage = (ev: MessageEvent<Response>) => {
-      const p = pending.get(ev.data.id);
-      pending.delete(ev.data.id);
+      const { id } = ev.data;
+      const error = ev.data.ok ? undefined : ev.data.error;
+      if (id === pluginsId) return ready(error);
+      const p = pending.get(id);
+      pending.delete(id);
       if (ev.data.ok) p?.resolve(ev.data.result as never);
-      else if (p) p.reject(new Error(ev.data.error));
-      else console.error(`NCrystal could not be set up: ${ev.data.error}`);
+      else if (p) p.reject(new Error(error));
+      else console.error(`NCrystal could not be set up: ${error}`);
     };
     worker.onerror = (ev) => {
       // The worker failed as a whole (e.g. the module could not be loaded).
@@ -78,10 +93,11 @@ export function createEngine(): StoppableEngine {
     };
     // Before anything else, it gets the plugins and data files in use, and
     // then what was asked of the worker before it and not yet answered:
-    const setUp = (method: keyof EngineCalls, args: unknown[]) =>
-      worker.postMessage({ id: -1, method, args, pluginsUrl: pluginsUrl() });
-    setUp('usePlugins', [plugins]);
-    for (const [name, text] of registered) setUp('registerData', [name, text]);
+    const setUp = (id: number, method: keyof EngineCalls, args: unknown[]) =>
+      worker.postMessage({ id, method, args, pluginsUrl: pluginsUrl() });
+    setUp(pluginsId, 'usePlugins', [plugins]);
+    for (const [name, text] of registered)
+      setUp(-2, 'registerData', [name, text]);
     for (const p of pending.values()) worker.postMessage(p.request);
     return worker;
   };
@@ -119,9 +135,11 @@ export function createEngine(): StoppableEngine {
     dump: call('dump'),
     usePlugins: async (names) => {
       const wanted = [...new Set(names)].sort();
-      if (wanted.join() === plugins.join()) return;
-      plugins = wanted;
-      for (const r of restarting) r();
+      if (wanted.join() !== plugins.join()) {
+        plugins = wanted;
+        for (const r of restarting) r();
+      }
+      return pluginsReady;
     },
     materialInfo: call('materialInfo'),
     registerData: async (name, text, signal) => {

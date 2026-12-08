@@ -108,7 +108,7 @@ test('browse materials, plot cross sections, report errors', async ({
     'Al: 4 in the cell',
   );
   await expect(page.getByTestId('cell-parameters')).toContainText(
-    'a = b = c = 4.0496 Å',
+    'a = b = c = 4.04958 Å',
   );
   await cell.focus();
   await cell.press('ArrowRight');
@@ -720,7 +720,7 @@ test('plugins of NCrystal', async ({ page }) => {
   await useData.check();
   await expect(page).toHaveURL(/plugin=DummyDataPlugin$/);
   const changed = page.getByTestId('plugins-changed');
-  await expect(changed).toContainText('still the material of the cfg-string');
+  await expect(changed).toContainText('so this material was calculated again');
   await expect(cfg).toHaveValue('stdlib::Al_sg225.ncmat');
   await expect(page.getByTestId('plugin-warning')).toHaveCount(0);
   const file = example

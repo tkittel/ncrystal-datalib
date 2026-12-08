@@ -21,18 +21,11 @@
 // Validation plots: NCrystal cross sections compared with measurements.
 
 import type { Dataset, ValidationPlot } from '../data/validation';
-import type { CrossSections } from '../engine/api';
 import type { Curve, PlotSpec } from './plot';
-import { xsEnergyGrid } from './xsplot';
+import { type CfgXs, totalXs, xsEnergyGrid } from './xsplot';
 
 // Energy range (eV) shown if a plot does not give one:
 const defaultRange: [number, number] = [1e-5, 10];
-
-// NCrystal cross sections for a cfg-string.
-export interface CfgCurve {
-  cfg: string;
-  xs: CrossSections;
-}
 
 // Neutron energies (eV) at which to calculate the cross sections of a plot.
 export function validationGrid(plot: ValidationPlot): Float64Array {
@@ -88,12 +81,12 @@ export function logRangeY(
 export function validationPlotSpec(
   material: string,
   plot: ValidationPlot,
-  curves: CfgCurve[],
+  curves: CfgXs[],
 ): PlotSpec {
   const lines: Curve[] = curves.map(({ cfg, xs }) => ({
     label: cfg,
     x: xs.ekin,
-    y: xs.scatter.map((v, i) => v + (xs.absorption[i] ?? 0)),
+    y: totalXs(xs),
     style: 'line',
   }));
   const points: Curve[] = plot.datasets.flatMap((dataset) => {

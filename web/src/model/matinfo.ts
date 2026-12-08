@@ -23,7 +23,7 @@
 import { covalentRadius } from '../data/radii';
 import type { Dynamics, MaterialInfo } from '../engine/api';
 import type { Curve, PlotSpec } from './plot';
-import { type CellScene, cellScene } from './unitcell';
+import { type Cell, type CellScene, cellScene } from './unitcell';
 import { kBoltzmann, wl2ekin } from './units';
 
 // A number with at most the given number of significant digits.
@@ -61,15 +61,24 @@ function stateLabel(info: MaterialInfo): string {
   return { liquid: 'Liquid', gas: 'Gas', unknown: 'Unknown' }[info.state];
 }
 
-// Values with their names, with equal ones together: "a = b = 2 Å, c = 3 Å".
-function namedValues(names: string[], values: number[], unit: string): string {
+// Values with their names, with equal ones together: "a = b = 2 Å", "c = 3 Å".
+function namedValues(names: string[], values: number[], unit: string) {
   const groups = new Map<number, string[]>();
   values.forEach((v, i) => {
     groups.set(v, [...(groups.get(v) ?? []), names[i] ?? '']);
   });
-  return [...groups]
-    .map(([v, n]) => `${n.join(' = ')} = ${formatNumber(v, 8)}${unit}`)
-    .join(', ');
+  return [...groups].map(
+    ([v, n]) => `${n.join(' = ')} = ${formatNumber(v, 8)}${unit}`,
+  );
+}
+
+// The lengths and angles of a unit cell, as "a = b = 4.05 Å" and the like.
+export function cellParameters(cell: Cell): string[] {
+  const { a, b, c, alpha, beta, gamma } = cell;
+  return [
+    ...namedValues(['a', 'b', 'c'], [a, b, c], ' Å'),
+    ...namedValues(['α', 'β', 'γ'], [alpha, beta, gamma], '°'),
+  ];
 }
 
 export function summaryRows(info: MaterialInfo): InfoRow[] {
@@ -110,15 +119,7 @@ export function summaryRows(info: MaterialInfo): InfoRow[] {
         ? `number ${spacegroup}, setting ${setting}`
         : `number ${spacegroup}`;
     add('Space group', symbol ? `${symbol} (${number})` : number);
-    const { a, b, c, alpha, beta, gamma } = structure;
-    add(
-      'Unit cell',
-      `${namedValues(['a', 'b', 'c'], [a, b, c], ' Å')}, ${namedValues(
-        ['α', 'β', 'γ'],
-        [alpha, beta, gamma],
-        '°',
-      )}`,
-    );
+    add('Unit cell', cellParameters(structure).join(', '));
     add(
       'Unit cell contents',
       `${formatNumber(structure.atomsPerCell)} atoms in` +

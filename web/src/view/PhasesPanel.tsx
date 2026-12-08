@@ -20,7 +20,12 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import type { Engine } from '../engine/api';
-import { fillFractions, type Phase, phasesCfg } from '../model/phases';
+import {
+  densitiesWanted,
+  fillFractions,
+  type Phase,
+  phasesCfg,
+} from '../model/phases';
 import { CopyButton } from './CopyButton';
 
 interface Props {
@@ -44,12 +49,7 @@ export function PhasesPanel(props: Props) {
     () => new Map<string, number | string>(),
   );
   // (found one at a time, as each can take a while)
-  const next = byMass
-    ? phases
-        .filter((p) => Number(p.fraction) > 0)
-        .map((p) => p.cfg.trim())
-        .find((c) => c && !/[<>&]/.test(c) && !densities.has(c))
-    : undefined;
+  const next = byMass ? densitiesWanted(phases, densities)[0] : undefined;
   useEffect(() => {
     if (next === undefined) return;
     let stop = false;

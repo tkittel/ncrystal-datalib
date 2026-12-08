@@ -1,0 +1,127 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { CrossSections, Engine } from '../engine/api';
+import {
+  componentCfg,
+  type ScatterComponent,
+  scatterComponents,
+  xsEnergyGrid,
+} from '../model/xsplot';
+
+export const ekinGrid = xsEnergyGrid();
+
+export interface XsResults {
+  // Of the cfg-string, once known (the latest stays while new ones are
+  // calculated, unless the cfg-string is gone):
+  xs?: CrossSections;
+  // The parts of the scattering found so far, and whether that is all
+  // there will be:
+  components: ScatterComponent[];
+  complete: boolean;
+  busy: boolean;
+  // Why there are no cross sections, or why some part is missing.
+  error?: string;
+  partsError?: string;
+}
+
+// Cross sections of a cfg-string, when needed. Plugins can take long to set
+// up a material, and the engine does one thing at a time, so the parts of
+// the scattering come after the total (each part is a material of its own
+// to NCrystal). They are calculated again when version changes (the data
+// files and plugins in use).
+export function useCrossSections(
+  engine: Engine,
+  cfg: string | undefined,
+  version: string,
+  needed: boolean,
+): XsResults {
+  const key = `${cfg} ${version}`;
+  const [total, setTotal] = useState<{ key: string; xs: CrossSections }>();
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState<string>();
+  const totalKey = useRef('');
+  useEffect(() => {
+    if (!cfg || !needed) {
+      if (!cfg) setTotal(undefined);
+      setError(undefined);
+      setBusy(false);
+      return;
+    }
+    if (totalKey.current === key) return;
+    const abort = new AbortController();
+    setBusy(true);
+    engine.crossSections(cfg, ekinGrid, abort.signal).then(
+      (xs) => {
+        if (abort.signal.aborted) return;
+        totalKey.current = key;
+        setTotal({ key, xs });
+        setError(undefined);
+        setBusy(false);
+      },
+      (e: Error) => {
+        if (abort.signal.aborted) return;
+        setTotal(undefined);
+        setError(e.message);
+        setBusy(false);
+      },
+    );
+    return () => abort.abort();
+  }, [engine, cfg, key, needed]);
+
+  const [parts, setParts] = useState<{
+    key: string;
+    list: ScatterComponent[];
+    error?: string;
+  }>();
+  const partsKey = useRef('');
+  const known = total?.key === key;
+  useEffect(() => {
+    if (!cfg || !known || !needed || partsKey.current === key) return;
+    const abort = new AbortController();
+    const list: ScatterComponent[] = [];
+    (async () => {
+      for (const { comp, label } of scatterComponents) {
+        const c = componentCfg(cfg, comp);
+        const xs = await engine.crossSections(c, ekinGrid, abort.signal);
+        list.push({ label, scatter: xs.scatter });
+        if (!abort.signal.aborted) setParts({ key, list: [...list] });
+      }
+      partsKey.current = key;
+    })().catch((e: Error) => {
+      if (abort.signal.aborted) return;
+      partsKey.current = key;
+      setParts({ key, list, error: e.message });
+    });
+    return () => abort.abort();
+  }, [engine, cfg, key, known, needed]);
+
+  const mine = parts?.key === key ? parts : undefined;
+  const components = mine?.list ?? [];
+  return {
+    ...(known && { xs: total.xs }),
+    components,
+    complete: components.length === scatterComponents.length || !!mine?.error,
+    busy,
+    ...(error && { error }),
+    ...(mine?.error && { partsError: mine.error }),
+  };
+}

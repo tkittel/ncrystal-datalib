@@ -28,11 +28,11 @@ import {
 import type { Engine } from '../engine/api';
 import { withoutStdlib } from '../model/materials';
 import {
-  type CfgCurve,
   seriesLabels,
   validationGrid,
   validationPlotSpec,
 } from '../model/validationplot';
+import type { CfgXs } from '../model/xsplot';
 import { PlotView } from './PlotView';
 
 interface Props {
@@ -97,7 +97,7 @@ interface PlotProps {
 // the cfg-strings of the plot, the one currently shown on the page is
 // included, so that the effect of changing it can be seen.
 function ComparisonPlot({ engine, material, plot, cfg }: PlotProps) {
-  const [curves, setCurves] = useState<CfgCurve[]>();
+  const [curves, setCurves] = useState<CfgXs[]>();
   const [error, setError] = useState<string>();
 
   useEffect(() => {

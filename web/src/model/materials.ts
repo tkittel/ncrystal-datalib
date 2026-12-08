@@ -22,6 +22,7 @@
 
 import type { MaterialEntry } from '../engine/api';
 import { splitCfg } from './cfgparams';
+import { splitPhases } from './phases';
 
 // An entry found by a search. If some of the words searched for are only
 // in the comments of the data file, the first line having one is given.
@@ -107,14 +108,7 @@ export function libraryName(cfg: string): string {
 // The names of the data which a cfg-string is built on (data files or the
 // like): one, or those of its phases if it is of the form "phases<...>".
 export function dataNames(cfg: string): string[] {
-  const data = (splitCfg(cfg)[0] ?? '').trim();
-  const phases = /^phases\s*<(.*)>$/s.exec(data)?.[1];
-  // The phases are separated by "&", and each is "fraction*cfg-string":
-  const names = phases
-    ? phases.split('&').map((phase) => {
-        const cfgstr = phase.slice(phase.indexOf('*') + 1);
-        return (cfgstr.split(';')[0] ?? '').trim();
-      })
-    : [data];
+  const cfgs = splitPhases(cfg)?.map((p) => p.cfg) ?? [cfg];
+  const names = cfgs.map((c) => (splitCfg(c)[0] ?? '').trim());
   return [...new Set(names.filter(Boolean))];
 }
