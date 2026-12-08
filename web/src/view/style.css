@@ -212,6 +212,14 @@ main {
   font-size: 0.85rem;
 }
 
+.warning {
+  margin: 0.5rem 0;
+  padding: 0.4rem 0.6rem;
+  border: 2px solid #c62828;
+  border-radius: 4px;
+  background: color-mix(in srgb, #c62828 12%, transparent);
+}
+
 .welcome {
   max-width: 48rem;
   line-height: 1.5;

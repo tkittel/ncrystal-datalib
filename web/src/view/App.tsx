@@ -30,6 +30,7 @@ import type {
   StoppableEngine,
 } from '../engine/api';
 import { libraryCfg, libraryName } from '../model/materials';
+import { pluginsOfCfg } from '../model/plugins';
 import {
   componentCfg,
   type ScatterComponent,
@@ -310,6 +311,13 @@ export function App({ engine, createEngine }: Props) {
               </button>
             ))}
           </div>
+        )}
+        {cfg && pluginsOfCfg(cfg).length > 0 && (
+          <p class="warning" data-testid="plugin-warning">
+            <strong>Warning:</strong> provided by the plugin
+            {pluginsOfCfg(cfg).length > 1 ? 's ' : ' '}
+            {pluginsOfCfg(cfg).join(', ')}, not by NCrystal itself.
+          </p>
         )}
         {cfg && pluginsChanged && (
           <p class="notice" data-testid="plugins-changed">

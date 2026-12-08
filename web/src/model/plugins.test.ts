@@ -25,6 +25,7 @@ import {
   pluginFileName,
   pluginOffer,
   pluginSourceUrl,
+  pluginsOfCfg,
   textWithLinks,
   usablePlugins,
 } from './plugins';
@@ -109,4 +110,12 @@ test('names of data files of plugins', () => {
     'H2O_T300K.ncmat',
   );
   expect(pluginFileName('Al_sg225.ncmat')).toBe('Al_sg225.ncmat');
+});
+
+test('plugins of a cfg-string', () => {
+  expect(pluginsOfCfg('plugins::A/x.ncmat;temp=10K')).toEqual(['A']);
+  expect(
+    pluginsOfCfg('phases<0.5*plugins::A/x.ncmat&0.5*plugins::A/y.ncmat>'),
+  ).toEqual(['A']);
+  expect(pluginsOfCfg('stdlib::Al_sg225.ncmat')).toEqual([]);
 });

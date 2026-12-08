@@ -596,6 +596,7 @@ test('plugins of NCrystal', async ({ page }) => {
   const changed = page.getByTestId('plugins-changed');
   await expect(changed).toContainText('still the material of the cfg-string');
   await expect(cfg).toHaveValue('stdlib::Al_sg225.ncmat');
+  await expect(page.getByTestId('plugin-warning')).toHaveCount(0);
   const file = example
     .getByTestId('plugin-files')
     .getByRole('button', { name: 'dummy.ncmat' });
@@ -603,6 +604,9 @@ test('plugins of NCrystal', async ({ page }) => {
   await expect(cfg).toHaveValue('plugins::DummyDataPlugin/dummy.ncmat');
   await expect(file).toHaveClass(/selected/);
   await expect(changed).toHaveCount(0);
+  await expect(page.getByTestId('plugin-warning')).toHaveText(
+    'Warning: provided by the plugin DummyDataPlugin, not by NCrystal itself.',
+  );
 
   // ... and in the list of materials:
   await page.getByRole('button', { name: 'Show the list' }).click();

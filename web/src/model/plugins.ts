@@ -21,6 +21,7 @@
 // What is told about the plugins of NCrystal.
 
 import type { PluginInfo } from '../engine/api';
+import { dataNames } from './materials';
 
 // Where the sources of a plugin can be read: at the commit which was built,
 // if that is known.
@@ -96,4 +97,10 @@ export function pluginDataCfg(plugin: string, file: string): string {
 // what tells that it is of a plugin ("plugins::<plugin>/<file>").
 export function pluginFileName(name: string): string {
   return name.replace(/^plugins::[^/]*\//, '');
+}
+
+// The plugins whose data files a cfg-string uses.
+export function pluginsOfCfg(cfg: string): string[] {
+  const names = dataNames(cfg).map((n) => /^plugins::([^/]+)\//.exec(n)?.[1]);
+  return [...new Set(names.filter((n) => n !== undefined))];
 }
