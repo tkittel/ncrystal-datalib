@@ -118,3 +118,31 @@ export function dataNames(cfg: string): string[] {
     : [data];
   return [...new Set(names.filter(Boolean))];
 }
+
+// A heading of the list of materials, and the entries under it.
+export interface MaterialGroup {
+  // The plugin whose data files these are, if not the standard library.
+  plugin?: string;
+  found: FoundMaterial[];
+}
+
+// The list of materials in groups: first the data files of each plugin in
+// use, in the order of the plugins, then the standard data library. Search
+// results are not grouped, as they are in order of rank.
+export function groupMaterials(
+  found: FoundMaterial[],
+  searching: boolean,
+): MaterialGroup[] {
+  if (searching) return [{ found }];
+  const groups = new Map<string | undefined, FoundMaterial[]>();
+  for (const f of found) {
+    const list = groups.get(f.entry.plugin) ?? [];
+    list.push(f);
+    groups.set(f.entry.plugin, list);
+  }
+  const plugins = [...groups.keys()].filter((p) => p !== undefined);
+  return [...plugins, undefined].flatMap((plugin) => {
+    const list = groups.get(plugin);
+    return list ? [{ ...(plugin ? { plugin } : {}), found: list }] : [];
+  });
+}

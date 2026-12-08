@@ -159,6 +159,13 @@ header p {
   list-style: none;
 }
 
+.materials .group {
+  margin: 0.6rem 0 0.2rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
 .entry {
   display: block;
   width: 100%;
@@ -195,6 +202,14 @@ main {
   min-width: 0;
   padding: 0.75rem 1rem;
   overflow-y: auto;
+}
+
+.notice {
+  margin: 0.5rem 0;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .welcome {
@@ -816,6 +831,20 @@ pre {
 
 .plugins .offer {
   color: inherit;
+}
+
+.plugins .files {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0.3rem 0 0 1.6rem;
+  font-size: 0.8rem;
+}
+
+.plugins .files .entry {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 
 .plugins .unusable .use {

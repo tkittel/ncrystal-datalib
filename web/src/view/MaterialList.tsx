@@ -20,7 +20,11 @@
 
 import { useMemo, useState } from 'preact/hooks';
 import type { MaterialEntry } from '../engine/api';
-import { searchesForGas, searchMaterials } from '../model/materials';
+import {
+  groupMaterials,
+  searchesForGas,
+  searchMaterials,
+} from '../model/materials';
 import { pluginFileName } from '../model/plugins';
 
 interface Props {
@@ -48,6 +52,9 @@ export function MaterialList({
     () => searchMaterials(materials, search),
     [materials, search],
   );
+  const groups = groupMaterials(shown, search.trim() !== '');
+  // (headings only when there is more than the standard library)
+  const headed = groups.length > 1;
   return (
     <nav class="materials">
       <input
@@ -73,35 +80,52 @@ export function MaterialList({
         </p>
       )}
       <ul data-testid="material-list">
-        {shown.map(({ entry: m, context }) => (
-          <li key={m.name}>
-            <button
-              type="button"
-              class={m.name === selected ? 'entry selected' : 'entry'}
-              onClick={() => onSelect(m.name)}
-            >
-              <span class="name">
-                {pluginFileName(m.name)}
-                {m.plugin && (
-                  <span class="badge" title={`From the plugin ${m.plugin}`}>
-                    {m.plugin}
-                  </span>
-                )}
-                {validated.has(m.name) && (
-                  <span class="badge" title="Has validation plots">
-                    validation
-                  </span>
-                )}
-              </span>
-              <span class="description">{m.description}</span>
-              {context && (
-                <span class="context" title="From the notes in the data file">
-                  {context}
+        {groups.flatMap((g) => [
+          ...(headed
+            ? [
+                <li key={`group ${g.plugin ?? ''}`} class="group">
+                  {g.plugin ? (
+                    <>
+                      Plugin {g.plugin} <code>plugins::{g.plugin}/</code>
+                    </>
+                  ) : (
+                    <>
+                      Standard data library <code>stdlib::</code>
+                    </>
+                  )}
+                </li>,
+              ]
+            : []),
+          ...g.found.map(({ entry: m, context }) => (
+            <li key={m.name}>
+              <button
+                type="button"
+                class={m.name === selected ? 'entry selected' : 'entry'}
+                onClick={() => onSelect(m.name)}
+              >
+                <span class="name">
+                  {pluginFileName(m.name)}
+                  {m.plugin && (
+                    <span class="badge" title={`From the plugin ${m.plugin}`}>
+                      {m.plugin}
+                    </span>
+                  )}
+                  {validated.has(m.name) && (
+                    <span class="badge" title="Has validation plots">
+                      validation
+                    </span>
+                  )}
                 </span>
-              )}
-            </button>
-          </li>
-        ))}
+                <span class="description">{m.description}</span>
+                {context && (
+                  <span class="context" title="From the notes in the data file">
+                    {context}
+                  </span>
+                )}
+              </button>
+            </li>
+          )),
+        ])}
       </ul>
     </nav>
   );

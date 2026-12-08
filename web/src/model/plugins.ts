@@ -87,6 +87,11 @@ export function usablePlugins(all: PluginInfo[], asked: string[]): string[] {
     .map((p) => p.name);
 }
 
+// The cfg-string of a data file of a plugin.
+export function pluginDataCfg(plugin: string, file: string): string {
+  return `plugins::${plugin}/${file}`;
+}
+
 // For the list of materials: the name of a data file of a plugin without
 // what tells that it is of a plugin ("plugins::<plugin>/<file>").
 export function pluginFileName(name: string): string {

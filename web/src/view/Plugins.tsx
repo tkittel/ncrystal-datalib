@@ -19,7 +19,9 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import type { PluginInfo } from '../engine/api';
+import { libraryName } from '../model/materials';
 import {
+  pluginDataCfg,
   pluginOffer,
   pluginSourceUrl,
   textWithLinks,
@@ -35,10 +37,17 @@ interface Props {
   // Called to go to the list of materials, where the data files of the
   // plugins in use are.
   onBrowse: () => void;
+  // The cfg-string shown, if any, and how to show another.
+  cfg?: string;
+  onSelect: (cfg: string) => void;
 }
 
-// The plugins of NCrystal, each of which can be put to use or not.
-export function Plugins({ plugins, used, onUse, onBrowse }: Props) {
+// The plugins of NCrystal, each of which can be put to use or not. The data
+// files of those in use are listed with them, to be shown from there:
+// putting a plugin to use does not by itself change the material shown.
+export function Plugins(props: Props) {
+  const { plugins, used, onUse, onBrowse, cfg, onSelect } = props;
+  const shown = cfg ? libraryName(cfg) : undefined;
   if (!plugins) return <p class="status">Loading...</p>;
   const usable = usablePlugins(plugins, used);
   const toggle = (name: string) =>
@@ -86,6 +95,25 @@ export function Plugins({ plugins, used, onUse, onBrowse }: Props) {
                 ? `Can not be used here. ${p.problem}.`
                 : pluginOffer(p)}
             </p>
+            {usable.includes(p.name) && p.files.length > 0 && (
+              <div class="files" data-testid="plugin-files">
+                <span>Show one of its data files:</span>
+                {p.files.map((f) => {
+                  const fcfg = pluginDataCfg(p.name, f.name);
+                  return (
+                    <button
+                      key={f.name}
+                      type="button"
+                      class={fcfg === shown ? 'entry selected' : 'entry'}
+                      title={f.comments.find((c) => c.trim()) ?? fcfg}
+                      onClick={() => onSelect(fcfg)}
+                    >
+                      {f.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {textWithLinks(p.description).map((par, i) => (
               <p key={i} class="description">
                 {par.map((part, j) =>

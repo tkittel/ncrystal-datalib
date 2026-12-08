@@ -561,9 +561,22 @@ test('plugins of NCrystal', async ({ page }) => {
   const useCode = page.getByLabel('DummyPlugin', { exact: true });
   await expect(useData).not.toBeChecked();
 
-  // The data files of a plugin in use are in the list of materials:
+  // Putting a plugin to use leaves the material shown as it is, and says so.
+  // The data files of the plugin are then listed with it:
   await useData.check();
   await expect(page).toHaveURL(/plugin=DummyDataPlugin$/);
+  const changed = page.getByTestId('plugins-changed');
+  await expect(changed).toContainText('still the material of the cfg-string');
+  await expect(cfg).toHaveValue('stdlib::Al_sg225.ncmat');
+  const file = example
+    .getByTestId('plugin-files')
+    .getByRole('button', { name: 'dummy.ncmat' });
+  await file.click();
+  await expect(cfg).toHaveValue('plugins::DummyDataPlugin/dummy.ncmat');
+  await expect(file).toHaveClass(/selected/);
+  await expect(changed).toHaveCount(0);
+
+  // ... and in the list of materials:
   await page.getByRole('button', { name: 'Show the list' }).click();
   await page.getByPlaceholder('Search materials').fill('dummy');
   const entry = page.getByTestId('material-list').getByRole('button');

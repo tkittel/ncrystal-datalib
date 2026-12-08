@@ -105,6 +105,9 @@ export function App({ engine, createEngine }: Props) {
     quantity: 'scatter',
   });
   const [tab, setTab] = useState<Tab>('library');
+  // Whether the plugins in use changed since the cfg-string did, which
+  // calculates the material shown anew:
+  const [pluginsChanged, setPluginsChanged] = useState(false);
   // The latest results stay shown while new ones are calculated:
   const [shown, setShown] = useState<Shown>();
   const [busy, setBusy] = useState(true);
@@ -139,6 +142,8 @@ export function App({ engine, createEngine }: Props) {
     addEventListener('hashchange', onHashChange);
     return () => removeEventListener('hashchange', onHashChange);
   }, [engine]);
+
+  useEffect(() => setPluginsChanged(false), [cfg]);
 
   useEffect(() => {
     setDraft(cfg ?? '');
@@ -258,8 +263,13 @@ export function App({ engine, createEngine }: Props) {
           <Plugins
             plugins={info?.plugins}
             used={plugins}
-            onUse={setPlugins}
+            onUse={(names) => {
+              setPlugins(names);
+              setPluginsChanged(true);
+            }}
             onBrowse={() => setTab('library')}
+            cfg={cfg}
+            onSelect={setCfg}
           />
         )}
       </aside>
@@ -300,6 +310,15 @@ export function App({ engine, createEngine }: Props) {
               </button>
             ))}
           </div>
+        )}
+        {cfg && pluginsChanged && (
+          <p class="notice" data-testid="plugins-changed">
+            The plugins in use have changed, so the material below was
+            calculated again (plugins can change the physics of any material).
+            It is still the material of the cfg-string above. To see the data
+            files of a plugin, choose them under the plugin in the Plugins tab,
+            or in the data library.
+          </p>
         )}
         <p class="status" data-testid="status" data-state={state}>
           {state === 'busy' && 'Calculating...'}

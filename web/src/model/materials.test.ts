@@ -21,8 +21,10 @@
 import { expect, test } from 'vitest';
 import {
   dataNames,
+  groupMaterials,
   libraryCfg,
   libraryName,
+  type MaterialGroup,
   searchesForGas,
   searchMaterials,
   withoutStdlib,
@@ -103,4 +105,32 @@ test('names of the data of a cfg-string', () => {
   expect(dataNames('phases<0.5*void.ncmat&0.5*void.ncmat>')).toEqual([
     'void.ncmat',
   ]);
+});
+
+test('materials are grouped by where they are from', () => {
+  const entry = (name: string, plugin?: string) => ({
+    entry: {
+      name,
+      description: '',
+      comments: [],
+      ...(plugin ? { plugin } : {}),
+    },
+  });
+  const lib = entry('stdlib::A.ncmat');
+  const found = [
+    lib,
+    entry('plugins::P/x.ncmat', 'P'),
+    entry('plugins::Q/y.ncmat', 'Q'),
+    entry('plugins::P/z.ncmat', 'P'),
+  ];
+  const names = (g: MaterialGroup) => g.found.map((f) => f.entry.name);
+  const groups = groupMaterials(found, false);
+  expect(groups.map((g) => g.plugin)).toEqual(['P', 'Q', undefined]);
+  expect(groups.map(names)).toEqual([
+    ['plugins::P/x.ncmat', 'plugins::P/z.ncmat'],
+    ['plugins::Q/y.ncmat'],
+    ['stdlib::A.ncmat'],
+  ]);
+  expect(groupMaterials(found, true)).toEqual([{ found }]);
+  expect(groupMaterials([lib], false)).toEqual([{ found: [lib] }]);
 });
