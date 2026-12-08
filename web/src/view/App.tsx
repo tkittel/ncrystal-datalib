@@ -394,7 +394,6 @@ export function App({ engine, createEngine }: Props) {
             available={(info?.plugins ?? [])
               .filter((p) => !p.problem)
               .map((p) => p.name)}
-            onPlugins={() => setTab('plugins')}
             onEnable={(names) =>
               setPlugins(
                 usablePlugins(info?.plugins ?? [], [...plugins, ...names]),
@@ -497,7 +496,6 @@ function MissingPlugins(props: {
   missing: string[];
   // The plugins which can be used on this site.
   available: string[];
-  onPlugins: () => void;
   // Called with the plugins to put to use.
   onEnable: (names: string[]) => void;
 }) {
@@ -511,17 +509,8 @@ function MissingPlugins(props: {
         This cfg-string uses data of the plugin{plural ? 's' : ''}{' '}
         <strong>{missing.join(', ')}</strong>, which {plural ? 'are' : 'is'} not
         in use.{' '}
-        {unavailable.length === 0 ? (
-          <>
-            To show it, enable the plugin{plural ? 's' : ''} on the{' '}
-            <button type="button" class="link" onClick={props.onPlugins}>
-              Plugins
-            </button>{' '}
-            tab.
-          </>
-        ) : (
-          `This site can not use ${unavailable.join(', ')}.`
-        )}
+        {unavailable.length > 0 &&
+          `This site can not use ${unavailable.join(', ')}.`}
       </p>
       {enable.length > 0 && (
         <button

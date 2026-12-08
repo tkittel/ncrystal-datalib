@@ -69,8 +69,11 @@ function DataFile({ engine, name }: { engine: Engine; name: string }) {
     >
       <summary>Data of {name}</summary>
       <p class="hint">
-        The data in the NCMAT format of NCrystal, in full: sections start with
-        @, and comments with #.
+        The data in the{' '}
+        <a href="https://github.com/mctools/ncrystal/blob/main/docs/ncmat_doc.md">
+          NCMAT format
+        </a>{' '}
+        of NCrystal, in full: sections start with @, and comments with #.
       </p>
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
       {text === undefined && !error && <p class="status">Fetching...</p>}

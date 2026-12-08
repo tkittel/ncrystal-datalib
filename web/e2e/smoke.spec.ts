@@ -699,11 +699,9 @@ test('plugins of NCrystal', async ({ page }) => {
   await cfg.fill('plugins::DummyPlugin/somefile.ncmat');
   await cfg.press('Enter');
   await expect(missing).toContainText('plugin DummyPlugin, which is not in');
-  await expect(missing).toContainText('enable the plugin on the Plugins tab');
   await expect(page.getByRole('tab', { name: 'Overview' })).toHaveCount(0);
   await expect(status).toHaveText('');
-  await page.getByRole('tab', { name: 'Data library' }).click();
-  await missing.getByRole('button', { name: 'Plugins' }).click();
+  await page.getByRole('tab', { name: 'Plugins' }).click();
   await useCode.check();
   await expect(missing).toHaveCount(0);
   await expect(status).toHaveAttribute('data-state', 'done');
