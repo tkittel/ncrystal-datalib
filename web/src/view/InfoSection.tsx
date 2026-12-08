@@ -28,6 +28,7 @@ import type {
 } from '../engine/api';
 import {
   atomRows,
+  crystalRows,
   formatNumber,
   formatPercent,
   hasVdos,
@@ -168,7 +169,10 @@ function Material({ engine, info, cfg }: MaterialProps) {
             ring all atoms of its site. Atoms on the boundary are cut to the
             cell, and the spheres are drawn smaller than the atoms.
           </p>
-          <UnitCellView scene={scene} />
+          <UnitCellView
+            scene={scene}
+            crystal={info.structure ? crystalRows(info.structure) : []}
+          />
         </>
       )}
 

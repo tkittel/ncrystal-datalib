@@ -106,7 +106,14 @@ test('material information', () => {
     spacegroup: 225,
     setting: '225',
     symbol: 'F m -3 m',
+    symmetry: { hall: '-F 4 2 3', operations: 192, centrosymmetric: true },
     atomsPerCell: 4,
+  });
+  const corundum = core.materialInfo('Al2O3_sg167_Corundum.ncmat', options);
+  expect(corundum.structure).toMatchObject({
+    setting: '167:h',
+    symbol: 'R -3 c:h',
+    symmetry: { operations: 36 },
   });
   expect(al.structure?.a).toBeCloseTo(4.04958, 5);
   expect(al.atoms).toMatchObject([{ label: 'Al', count: 4 }]);

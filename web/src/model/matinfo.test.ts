@@ -23,6 +23,7 @@ import type { AtomData, MaterialInfo } from '../engine/api';
 import {
   atomRows,
   composition,
+  crystalRows,
   formatNumber,
   formatPercent,
   hasVdos,
@@ -65,7 +66,8 @@ const crystal: MaterialInfo = {
   structure: {
     spacegroup: 167,
     setting: '167:h',
-    symbol: 'R -3 c',
+    symbol: 'R -3 c:h',
+    symmetry: { hall: '-R 3 2"c', operations: 36, centrosymmetric: true },
     a: 4.5,
     b: 4.5,
     c: 13,
@@ -145,9 +147,7 @@ test('summary of a gas', () => {
 test('summary of a crystal', () => {
   expect(value(crystal, 'State')).toBe('Solid (crystal)');
   expect(value(crystal, 'Composition')).toBe('X 25 %, Y 75 %');
-  expect(value(crystal, 'Space group')).toBe(
-    'R -3 c (number 167, setting 167:h)',
-  );
+  expect(value(crystal, 'Space group')).toBe('R -3 c (number 167)');
   expect(value(crystal, 'Unit cell')).toBe(
     'a = b = 4.5 Å, c = 13 Å, α = β = 90°, γ = 120°',
   );
@@ -246,4 +246,25 @@ test('scene of the unit cell', () => {
   const scene = unitCellScene({ ...crystal, atoms: [x] });
   expect(scene?.kinds).toMatchObject([{ label: 'X', count: 2 }]);
   expect(scene?.atoms).toHaveLength(9);
+});
+
+test('the crystal beside its unit cell', () => {
+  const structure = crystal.structure;
+  if (!structure) throw new Error('no structure');
+  const rows = crystalRows(structure);
+  expect(rows.map((r) => [r.label, r.value])).toEqual([
+    ['Crystal system', 'Trigonal, rhombohedral lattice'],
+    ['Space group', 'R -3 c (number 167)'],
+    ['Setting', '167:h (hexagonal axes)'],
+    ['Symmetry', '36 operations, with an inversion centre'],
+    ['Cell', 'a = b = 4.5 Å\nc = 13 Å\nα = β = 90°\nγ = 120°'],
+    ['Cell contents', '8 atoms in 228 Å³'],
+  ]);
+  const setting = (setting: string) =>
+    crystalRows({ ...structure, setting }).find((r) => r.label === 'Setting')
+      ?.value;
+  expect(setting('14:b1')).toBe('14:b1 (unique axis b, cell choice 1)');
+  expect(setting('227:2')).toBe('227:2 (origin choice 2)');
+  expect(setting('62:cab')).toBe('62:cab (axes in the order cab)');
+  expect(setting('225')).toBeUndefined();
 });

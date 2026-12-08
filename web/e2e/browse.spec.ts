@@ -106,9 +106,10 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(page.getByTestId('unitcell-legend')).toHaveText(
     'Al: 4 in the cell',
   );
-  await expect(page.getByTestId('cell-parameters')).toContainText(
-    'a = b = c = 4.04958 Å',
-  );
+  const crystal = page.getByTestId('cell-parameters');
+  await expect(crystal).toContainText('Cubic, face-centred lattice');
+  await expect(crystal).toContainText('192 operations');
+  await expect(crystal).toContainText('a = b = c = 4.04958 Å');
   await cell.focus();
   await redrawn(cell, () => cell.press('ArrowRight'));
   // Without perspective, and with the atoms hidden and shown again:

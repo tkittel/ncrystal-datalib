@@ -18,8 +18,9 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
+import { Fragment } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { cellParameters } from '../model/matinfo';
+import type { InfoRow } from '../model/matinfo';
 import {
   atomAt,
   type CellScene,
@@ -228,7 +229,14 @@ function draw(
 // and each kind of atom can be hidden. The data-drawn attribute counts the
 // drawings done, so that tests can see when it is ready, and data-atoms the
 // atoms drawn.
-export function UnitCellView({ scene }: { scene: CellScene }) {
+export function UnitCellView({
+  scene,
+  crystal,
+}: {
+  scene: CellScene;
+  // About the crystal, shown beside it.
+  crystal: InfoRow[];
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const ndrawn = useRef(0);
   const dragged = useRef<{ x: number; y: number; moved: number } | null>(null);
@@ -415,7 +423,7 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
           Reset
         </button>
         {pickedAtom && <Orbit scene={scene} atom={pickedAtom} />}
-        <CellParameters cell={scene.cell} />
+        <Crystal rows={crystal} />
       </div>
     </div>
   );
@@ -437,14 +445,16 @@ function Orbit(props: { scene: CellScene; atom: CellScene['atoms'][number] }) {
   );
 }
 
-// The lengths and angles of the cell.
-function CellParameters({ cell }: { cell: CellScene['cell'] }) {
+// The symmetry and the cell parameters.
+function Crystal({ rows }: { rows: InfoRow[] }) {
   return (
-    <div class="cellparams" data-testid="cell-parameters">
-      <strong>Cell</strong>
-      {cellParameters(cell).map((l) => (
-        <div key={l}>{l}</div>
+    <dl class="cellparams" data-testid="cell-parameters">
+      {rows.map((r) => (
+        <Fragment key={r.label}>
+          <dt title={r.note}>{r.label}</dt>
+          <dd>{r.value}</dd>
+        </Fragment>
       ))}
-    </div>
+    </dl>
   );
 }

@@ -399,8 +399,25 @@ button.link {
 }
 
 .cellparams {
-  margin-top: 0.75rem;
+  margin: 0.75rem 0 0;
   font-size: 0.9rem;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 0.75rem;
+}
+
+.cellparams dt {
+  font-weight: 600;
+}
+
+.cellparams dt[title] {
+  text-decoration: underline dotted;
+  cursor: help;
+}
+
+.cellparams dd {
+  margin: 0;
+  white-space: pre-line;
 }
 
 .unitcell .legend {

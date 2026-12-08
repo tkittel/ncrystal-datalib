@@ -21,7 +21,7 @@
 // What to show about the properties of a material.
 
 import { covalentRadius } from '../data/radii';
-import type { Dynamics, MaterialInfo } from '../engine/api';
+import type { CrystalStructure, Dynamics, MaterialInfo } from '../engine/api';
 import type { Curve, PlotSpec } from './plot';
 import { type Cell, type CellScene, cellScene } from './unitcell';
 import { kBoltzmann, wl2ekin } from './units';
@@ -81,6 +81,88 @@ export function cellParameters(cell: Cell): string[] {
   ];
 }
 
+// The space group, as "R -3 c (number 167)".
+function spaceGroupText({ spacegroup, symbol }: CrystalStructure): string {
+  const number = `number ${spacegroup}`;
+  return symbol ? `${symbol.split(':')[0]} (${number})` : number;
+}
+
+const systems: [number, string][] = [
+  [2, 'Triclinic'],
+  [15, 'Monoclinic'],
+  [74, 'Orthorhombic'],
+  [142, 'Tetragonal'],
+  [167, 'Trigonal'],
+  [194, 'Hexagonal'],
+  [230, 'Cubic'],
+];
+
+// Centring of the lattice, by the first letter of the symbol.
+const centrings: Record<string, string> = {
+  P: 'primitive',
+  I: 'body-centred',
+  F: 'face-centred',
+  A: 'base-centred',
+  B: 'base-centred',
+  C: 'base-centred',
+  R: 'rhombohedral',
+};
+
+// What a setting changes from the standard one, by the code after the
+// colon (as in "167:h").
+function settingText(code: string): string {
+  if (code === 'h') return 'hexagonal axes';
+  if (code === 'r') return 'rhombohedral axes';
+  if (code === '1' || code === '2') return `origin choice ${code}`;
+  const mono = /^(-?)([abc])([123]?)$/.exec(code);
+  if (mono) {
+    const [, minus, axis, choice] = mono;
+    const cell = choice ? `, cell choice ${choice}` : '';
+    return `unique axis ${minus}${axis}${cell}`;
+  }
+  return `axes in the order ${code}`;
+}
+
+// About the crystal: its symmetry and its unit cell.
+export function crystalRows(s: CrystalStructure): InfoRow[] {
+  const system = systems.find(([last]) => s.spacegroup <= last)?.[1] ?? '';
+  const centring = s.symbol && centrings[s.symbol[0] ?? ''];
+  const rows: InfoRow[] = [
+    {
+      label: 'Crystal system',
+      value: centring ? `${system}, ${centring} lattice` : system,
+    },
+    { label: 'Space group', value: spaceGroupText(s) },
+  ];
+  const code = s.setting?.split(':')[1];
+  if (code)
+    rows.push({
+      label: 'Setting',
+      value: `${s.setting} (${settingText(code)})`,
+      note: 'Space groups can be described with other choices of axes or origin.',
+    });
+  if (s.symmetry)
+    rows.push({
+      label: 'Symmetry',
+      value:
+        `${s.symmetry.operations} operations` +
+        (s.symmetry.centrosymmetric ? ', with an inversion centre' : ''),
+      note:
+        'Operations which turn the crystal into itself, counted in one cell.' +
+        ` Hall symbol: ${s.symmetry.hall}`,
+    });
+  rows.push(
+    { label: 'Cell', value: cellParameters(s).join('\n') },
+    {
+      label: 'Cell contents',
+      value:
+        `${formatNumber(s.atomsPerCell)} atoms in` +
+        ` ${formatNumber(s.volume)} Å³`,
+    },
+  );
+  return rows;
+}
+
 export function summaryRows(info: MaterialInfo): InfoRow[] {
   const rows: InfoRow[] = [{ label: 'State', value: stateLabel(info) }];
   const add = (label: string, value: string, note?: string) =>
@@ -113,12 +195,7 @@ export function summaryRows(info: MaterialInfo): InfoRow[] {
   );
   add('Scattering length density', `${formatNumber(info.sld)} × 10⁻⁶ Å⁻²`);
   if (structure) {
-    const { spacegroup, setting, symbol } = structure;
-    const number =
-      setting && setting !== String(spacegroup)
-        ? `number ${spacegroup}, setting ${setting}`
-        : `number ${spacegroup}`;
-    add('Space group', symbol ? `${symbol} (${number})` : number);
+    add('Space group', spaceGroupText(structure));
     add('Unit cell', cellParameters(structure).join(', '));
     add(
       'Unit cell contents',

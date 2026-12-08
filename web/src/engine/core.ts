@@ -26,6 +26,7 @@ import type {
   BuildInfo,
   CfgParamGroup,
   CrossSections,
+  CrystalStructure,
   DumpVerbosity,
   Dynamics,
   EngineCalls,
@@ -388,9 +389,7 @@ export class Core implements EngineCalls {
       structure: structure && {
         spacegroup: structure.spacegroup,
         setting: structure.spacegroup_setting,
-        symbol: structure.spacegroup_setting
-          ? this.#spaceGroupSymbol(structure.spacegroup_setting)
-          : null,
+        ...this.#spaceGroup(structure.spacegroup_setting),
         a: structure.a,
         b: structure.b,
         c: structure.c,
@@ -469,10 +468,25 @@ export class Core implements EngineCalls {
     });
   }
 
-  // Hermann-Mauguin symbol of a space group setting.
-  #spaceGroupSymbol(setting: string): string {
-    const sg = this.#query(['sgsym', 'info', 'strict', setting]);
-    return (sg as { hm: string }).hm;
+  // Hermann-Mauguin symbol and symmetry of a space group setting.
+  #spaceGroup(
+    setting: string | null,
+  ): Pick<CrystalStructure, 'symbol' | 'symmetry'> {
+    if (!setting) return { symbol: null, symmetry: null };
+    const sg = this.#query(['sgsym', 'info', 'strict', setting]) as {
+      hm: string;
+      hall: string;
+      order: number;
+      centrosymmetric: boolean;
+    };
+    return {
+      symbol: sg.hm,
+      symmetry: {
+        hall: sg.hall,
+        operations: sg.order,
+        centrosymmetric: sg.centrosymmetric,
+      },
+    };
   }
 
   registerData(name: string, text: string): void {
