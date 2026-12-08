@@ -34,11 +34,13 @@ export interface Cell {
 }
 
 // The atoms of one kind, with their radius (angstrom) and their positions
-// in the cell as fractions of the cell axes.
+// in the cell as fractions of the cell axes, with the site of each if
+// known (see MaterialInfo).
 export interface CellAtoms {
   label: string;
   radius: number;
   positions: Vec3[];
+  sites?: number[];
 }
 
 const add = (u: Vec3, v: Vec3): Vec3 => [u[0] + v[0], u[1] + v[1], u[2] + v[2]];
@@ -96,13 +98,22 @@ export interface CellScene {
   // The kinds of atoms, with the number of each in the cell and the radius
   // of the spheres drawn for them: a share of the radius of the atoms, the
   // same for all kinds, which keeps the spheres apart.
-  kinds: { label: string; count: number; radius: number }[];
-  // The atoms drawn, each with the index of its kind. Those on the faces,
+  // Also the number of positions of each site, if the sites are known.
+  kinds: { label: string; count: number; radius: number; sites: number[] }[];
+  // The atoms drawn, each with the index of its kind, its site (-1 if not
+  // known) and its position in the cell as fractions of the cell axes.
+  // Those on the faces,
   // edges and corners of the cell are shared with the neighbouring cells.
   // They are drawn at all such places of this cell, each time as the part
   // of the sphere inside the cell: cuts holds, for each face which the atom
   // is on, the direction from that face into the cell (unit vectors).
-  atoms: { kind: number; position: Vec3; cuts: Vec3[] }[];
+  atoms: {
+    kind: number;
+    site: number;
+    frac: Vec3;
+    position: Vec3;
+    cuts: Vec3[];
+  }[];
   // The edges of the cell, apart from where they run inside atoms (those
   // are cut along them). The edges along the cell axes, from their common
   // corner, are marked.
@@ -111,6 +122,7 @@ export interface CellScene {
   axes: { name: 'a' | 'b' | 'c'; end: Vec3; direction: Vec3 }[];
   // Radius of a sphere around the centre which holds everything.
   size: number;
+  cell: Cell;
 }
 
 // Positions closer than this to a boundary of the cell (as a fraction of
@@ -134,16 +146,16 @@ export function cellScene(cell: Cell, atoms: CellAtoms[]): CellScene {
 
   // Fractional coordinates are exactly 0 or 1 on the boundary, and never
   // so inside.
-  const drawn: { kind: number; frac: Vec3; position: Vec3; cuts: Vec3[] }[] =
-    [];
+  const drawn: CellScene['atoms'] = [];
   atoms.forEach((kind, k) => {
-    for (const pos of kind.positions) {
+    for (const [n, pos] of kind.positions.entries()) {
+      const site = kind.sites?.[n] ?? -1;
       // Each coordinate within [0,1), and also at 1 if it is at 0:
-      const options = pos.map((x) => {
+      const inCell = pos.map((x) => {
         const w = x - Math.floor(x);
-        const w0 = w > 1 - onBoundary ? 0 : w;
-        return w0 < onBoundary ? [0, 1] : [w0];
-      });
+        return w > 1 - onBoundary || w < onBoundary ? 0 : w;
+      }) as Vec3;
+      const options = inCell.map((w) => (w === 0 ? [0, 1] : [w]));
       for (const x of options[0] ?? [])
         for (const y of options[1] ?? [])
           for (const z of options[2] ?? []) {
@@ -151,7 +163,13 @@ export function cellScene(cell: Cell, atoms: CellAtoms[]): CellScene {
             const cuts = inward.flatMap((n, i) =>
               frac[i] === 0 ? [n] : frac[i] === 1 ? [mul(n, -1)] : [],
             );
-            drawn.push({ kind: k, frac, position: place(frac), cuts });
+            drawn.push({
+              kind: k,
+              site,
+              frac,
+              position: place(frac),
+              cuts,
+            });
           }
     }
   });
@@ -216,8 +234,12 @@ export function cellScene(cell: Cell, atoms: CellAtoms[]): CellScene {
       label: k.label,
       count: k.positions.length,
       radius: radii[i] ?? 0,
+      sites: (k.sites ?? []).reduce<number[]>((n, s) => {
+        n[s] = (n[s] ?? 0) + 1;
+        return n;
+      }, []),
     })),
-    atoms: drawn.map(({ kind, position, cuts }) => ({ kind, position, cuts })),
+    atoms: drawn,
     edges,
     axes: axes.map((axis, i) => {
       const frac: Vec3 = [0, 0, 0];
@@ -229,6 +251,7 @@ export function cellScene(cell: Cell, atoms: CellAtoms[]): CellScene {
       };
     }),
     size: Math.max(...corners.map(norm)) + Math.max(...radii, 0),
+    cell,
   };
 }
 
@@ -277,10 +300,13 @@ export function turn(
 // Something to draw on the screen (in pixels, y downwards). Depth is the
 // distance towards the viewer from the centre of the scene (angstrom). The
 // cuts of an atom are given with respect to the screen as seen at the atom:
-// x to the right, y upwards and z towards the viewer.
+// x to the right, y upwards and z towards the viewer. An atom has the
+// index of the atom in the scene, and is faint when another site is picked.
 export type Sprite = { depth: number } & (
   | {
       type: 'atom';
+      atom: number;
+      faint: boolean;
       kind: number;
       x: number;
       y: number;
@@ -308,6 +334,8 @@ export interface SceneView {
   orthographic?: boolean;
   // Kinds of atoms (indices) which are not shown.
   hidden?: ReadonlySet<number>;
+  // A site picked: the others are faint.
+  picked?: { kind: number; site: number };
 }
 
 // The scene as seen on a screen of the given size, in the order to draw it:
@@ -321,7 +349,7 @@ export function projectScene(
   height: number,
   view: SceneView = {},
 ): Sprite[] {
-  const { zoom = 1, orthographic = false, hidden } = view;
+  const { zoom = 1, orthographic = false, hidden, picked } = view;
   // Seen from a distance, with a little perspective. The size at the
   // centre of the scene is the same without perspective:
   const distance = 5 * scene.size;
@@ -339,24 +367,41 @@ export function projectScene(
     return { x: width / 2 + f * px, y: height / 2 - f * py, f, depth };
   };
 
-  const shown = scene.atoms.filter((a) => !hidden?.has(a.kind));
-  const sprites: Sprite[] = shown.map(({ kind, position, cuts }) => {
-    const { x, y, f, depth } = see(position);
-    const r = f * (scene.kinds[kind]?.radius ?? 0);
-    if (!cuts.length) return { type: 'atom', kind, x, y, r, cuts, depth };
-    // With perspective, the line of sight differs from atom to atom:
-    const [px, py, pz] = turned(position);
-    const toViewer: Vec3 = orthographic ? [0, 0, 1] : [-px, -py, distance - pz];
-    const ez = mul(toViewer, 1 / norm(toViewer));
-    const ex0 = sub([1, 0, 0], mul(ez, ez[0]));
-    const ex = mul(ex0, 1 / norm(ex0));
-    const ey = cross(ez, ex);
-    const local = cuts.map((m): Vec3 => {
-      const t = turned(m);
-      return [dot(t, ex), dot(t, ey), dot(t, ez)];
-    });
-    return { type: 'atom', kind, x, y, r, cuts: local, depth };
-  });
+  const shown = scene.atoms.flatMap((a, atom) =>
+    hidden?.has(a.kind) ? [] : { ...a, atom },
+  );
+  const sprites: Sprite[] = shown.map(
+    ({ atom, kind, site, position, cuts }) => {
+      const { x, y, f, depth } = see(position);
+      const r = f * (scene.kinds[kind]?.radius ?? 0);
+      const faint = !!picked && (picked.kind !== kind || picked.site !== site);
+      const common = {
+        type: 'atom',
+        atom,
+        faint,
+        kind,
+        x,
+        y,
+        r,
+        depth,
+      } as const;
+      if (!cuts.length) return { ...common, cuts };
+      // With perspective, the line of sight differs from atom to atom:
+      const [px, py, pz] = turned(position);
+      const toViewer: Vec3 = orthographic
+        ? [0, 0, 1]
+        : [-px, -py, distance - pz];
+      const ez = mul(toViewer, 1 / norm(toViewer));
+      const ex0 = sub([1, 0, 0], mul(ez, ez[0]));
+      const ex = mul(ex0, 1 / norm(ex0));
+      const ey = cross(ez, ex);
+      const local = cuts.map((m): Vec3 => {
+        const t = turned(m);
+        return [dot(t, ex), dot(t, ey), dot(t, ez)];
+      });
+      return { ...common, cuts: local };
+    },
+  );
   const pieceLength = scene.size / 8;
   for (const { from, to, axis } of scene.edges) {
     const pieces = Math.max(1, Math.ceil(norm(sub(to, from)) / pieceLength));
@@ -385,6 +430,16 @@ export function projectScene(
   // (names are drawn last, so that they can always be read)
   const order = (s: Sprite) => (s.type === 'label' ? 1 : 0);
   return sprites.sort((s, t) => order(s) - order(t) || s.depth - t.depth);
+}
+
+// The atom (index in the scene) seen at a point on the screen, if any: the
+// nearest of those whose disc holds the point.
+export function atomAt(sprites: Sprite[], x: number, y: number) {
+  let found: number | undefined;
+  for (const s of sprites)
+    if (s.type === 'atom' && Math.hypot(s.x - x, s.y - y) <= s.r)
+      found = s.atom;
+  return found;
 }
 
 // What is seen of an atom at a point of its disc on the screen.

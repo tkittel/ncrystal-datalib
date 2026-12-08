@@ -254,9 +254,14 @@ const typicalRadius = 1.2;
 // atoms are known. Sizes follow the covalent radii of the atoms.
 export function unitCellScene(info: MaterialInfo): CellScene | null {
   if (!info.structure || info.atoms.length === 0) return null;
-  const kinds = info.atoms.flatMap(({ label, positions }) =>
+  const kinds = info.atoms.flatMap(({ label, positions, sites }) =>
     positions
-      ? { label, radius: covalentRadius(label) ?? typicalRadius, positions }
+      ? {
+          label,
+          radius: covalentRadius(label) ?? typicalRadius,
+          positions,
+          ...(sites && { sites }),
+        }
       : [],
   );
   if (kinds.length !== info.atoms.length) return null;

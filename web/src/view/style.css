@@ -398,6 +398,16 @@ button.link {
   font: inherit;
 }
 
+.cellparams {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.orbit {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .unitcell {
   display: flex;
   flex-wrap: wrap;

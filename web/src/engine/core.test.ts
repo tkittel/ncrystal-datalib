@@ -142,6 +142,12 @@ test('positions of the atoms in the unit cell', () => {
   const cfg = 'stdlib::Al2O3_sg167_Corundum.ncmat';
   const { atoms, structure } = core.materialInfo(cfg, options);
   expect(structure?.setting).toBe('167:h');
+  // (in corundum, each kind has one site, whose positions the symmetry of
+  // the space group relates)
+  expect(atoms.map((a) => new Set(a.sites))).toEqual([
+    new Set([0]),
+    new Set([0]),
+  ]);
   expect(atoms.map((a) => [a.label, a.count, a.positions?.length])).toEqual([
     ['O', 18, 18],
     ['Al', 12, 12],

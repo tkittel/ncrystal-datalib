@@ -399,7 +399,8 @@ export class Core implements EngineCalls {
         count: a.n_positions,
         debyeTemp: a.debyetemp,
         msd: a.msd,
-        positions: positions?.[i] ?? null,
+        positions: positions?.[i]?.positions ?? null,
+        sites: positions?.[i]?.sites ?? null,
       })),
       planes: hkl && {
         total: hkl.nhkl,
@@ -426,7 +427,7 @@ export class Core implements EngineCalls {
   #positions(
     cfgstr: string,
     cell: RawStructure,
-  ): [number, number, number][][] | null {
+  ): { positions: [number, number, number][]; sites: number[] }[] | null {
     const raw = this.#query(['info', 'sites', cfgstr]);
     const sites = raw as (RawSite[] | null)[] | null;
     if (!sites) return null;
@@ -434,7 +435,10 @@ export class Core implements EngineCalls {
     if (complete.some((s) => s.length === 0)) return null;
     // Nothing to do without symmetry:
     if (complete.every((s) => s.every((site) => site.multiplicity === 1)))
-      return complete.map((s) => s.map((site) => site.position));
+      return complete.map((s) => ({
+        positions: s.map((site) => site.position),
+        sites: s.map((_, j) => j),
+      }));
     if (!cell.spacegroup_setting) return null;
     const entries = complete.flatMap((s, i) =>
       s.map((site) => [`k${i}`, ...site.position].join(',')),
@@ -450,11 +454,13 @@ export class Core implements EngineCalls {
       'RAWDATA',
       entries.join('@'),
     ]) as RawSitePositions;
-    return complete.map((_, i) =>
-      expanded.sites
-        .filter((site) => site.label === `k${i}`)
-        .flatMap((site) => site.positions),
-    );
+    return complete.map((_, i) => {
+      const own = expanded.sites.filter((site) => site.label === `k${i}`);
+      return {
+        positions: own.flatMap((site) => site.positions),
+        sites: own.flatMap((site, j) => site.positions.map(() => j)),
+      };
+    });
   }
 
   // Hermann-Mauguin symbol of a space group setting.

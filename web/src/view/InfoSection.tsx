@@ -167,7 +167,9 @@ function Material({ engine, info, cfg }: MaterialProps) {
             are shared with the neighbouring cells, and only their parts inside
             the cell are drawn. The spheres have half the covalent radii of the
             atoms, or less where they would otherwise come too close. Each kind
-            of atom can be hidden, to see the others behind it.
+            of atom can be hidden, to see the others behind it. Click an atom to
+            see the atoms which the symmetry of the crystal makes equivalent to
+            it.
           </p>
           <UnitCellView scene={scene} />
         </>

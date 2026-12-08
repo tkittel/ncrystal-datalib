@@ -20,6 +20,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
+  atomAt,
   type CellScene,
   initialRotation,
   kindHue,
@@ -27,6 +28,7 @@ import {
   type Rotation,
   type SceneView,
   Seen,
+  type Sprite,
   seeCutSphere,
   turn,
   type Vec3,
@@ -176,9 +178,11 @@ function draw(
   width: number,
   height: number,
   theme: Theme,
+  // The atom clicked, which gets a ring:
+  ringed?: number,
 ) {
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return [];
   const ink = inks[theme];
   // Sharp also on screens with more than one pixel per CSS pixel:
   const ratio = devicePixelRatio || 1;
@@ -191,7 +195,8 @@ function draw(
   ctx.font = 'italic 600 15px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const s of projectScene(scene, rotation, width, height, view)) {
+  const sprites = projectScene(scene, rotation, width, height, view);
+  for (const s of sprites) {
     if (s.type === 'line') {
       ctx.strokeStyle = s.axis ? ink.axis : ink.edge;
       ctx.lineWidth = s.axis ? 2 : 1;
@@ -204,9 +209,19 @@ function draw(
       ctx.fillText(s.text, s.x, s.y);
     } else {
       const image = atomImage(s.kind, s.cuts, s.r, ratio);
+      ctx.globalAlpha = s.faint ? 0.15 : 1;
       ctx.drawImage(image, s.x - s.r, s.y - s.r, 2 * s.r, 2 * s.r);
+      ctx.globalAlpha = 1;
+      if (s.atom === ringed) {
+        ctx.strokeStyle = ink.axis;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r + 3, 0, 2 * Math.PI);
+        ctx.stroke();
+      }
     }
   }
+  return sprites;
 }
 
 // The unit cell with its atoms, which can be turned by dragging or with
@@ -217,7 +232,9 @@ function draw(
 export function UnitCellView({ scene }: { scene: CellScene }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const ndrawn = useRef(0);
-  const dragged = useRef<{ x: number; y: number } | null>(null);
+  const dragged = useRef<{ x: number; y: number; moved: number } | null>(null);
+  // What is drawn, to find the atom clicked:
+  const sprites = useRef<Sprite[]>([]);
   const [rotation, setRotation] = useState(initialRotation);
   const [zoom, setZoom] = useState(1);
   const [orthographic, setOrthographic] = useState(false);
@@ -231,6 +248,22 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
       new Set(scene.kinds.flatMap((k, i) => (labels.has(k.label) ? i : []))),
     [scene, labels],
   );
+  // The site picked, with an atom of it (forgotten with the scene):
+  const [picking, setPicking] = useState<{
+    scene: CellScene;
+    atom: number;
+  }>();
+  const pickedAtom =
+    picking?.scene === scene ? scene.atoms[picking.atom] : undefined;
+  const picked = pickedAtom && {
+    kind: pickedAtom.kind,
+    site: pickedAtom.site,
+  };
+  const pick = (x: number, y: number) => {
+    const atom = atomAt(sprites.current, x, y);
+    const site = atom === undefined ? -1 : (scene.atoms[atom]?.site ?? -1);
+    setPicking(atom === undefined || site < 0 ? undefined : { scene, atom });
+  };
   const toggle = (label: string) => {
     const next = new Set(labels);
     if (!next.delete(label)) next.add(label);
@@ -252,10 +285,30 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas || !size.width || !size.height) return;
-    const view = { zoom, orthographic, hidden };
-    draw(canvas, scene, rotation, view, size.width, size.height, theme);
+    const view = { zoom, orthographic, hidden, ...(picked && { picked }) };
+    sprites.current = draw(
+      canvas,
+      scene,
+      rotation,
+      view,
+      size.width,
+      size.height,
+      theme,
+      pickedAtom && picking?.atom,
+    );
     canvas.dataset.drawn = String(++ndrawn.current);
-  }, [scene, rotation, zoom, orthographic, hidden, size, theme]);
+  }, [
+    scene,
+    rotation,
+    zoom,
+    orthographic,
+    hidden,
+    size,
+    theme,
+    picked?.kind,
+    picked?.site,
+    picking?.atom,
+  ]);
 
   const turnBy = (right: number, down: number) =>
     setRotation((r) => turn(r, right, down));
@@ -277,7 +330,7 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
         aria-label="The unit cell with its atoms"
         onPointerDown={(ev) => {
           ev.currentTarget.setPointerCapture(ev.pointerId);
-          dragged.current = { x: ev.clientX, y: ev.clientY };
+          dragged.current = { x: ev.clientX, y: ev.clientY, moved: 0 };
         }}
         onPointerMove={(ev) => {
           const last = dragged.current;
@@ -286,9 +339,19 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
             (ev.clientX - last.x) * perPixel,
             (ev.clientY - last.y) * perPixel,
           );
-          dragged.current = { x: ev.clientX, y: ev.clientY };
+          dragged.current = {
+            x: ev.clientX,
+            y: ev.clientY,
+            moved:
+              last.moved + Math.hypot(ev.clientX - last.x, ev.clientY - last.y),
+          };
         }}
-        onPointerUp={() => {
+        onPointerUp={(ev) => {
+          // (a click, unless it turned the cell)
+          if (dragged.current && dragged.current.moved < 4) {
+            const box = ev.currentTarget.getBoundingClientRect();
+            pick(ev.clientX - box.left, ev.clientY - box.top);
+          }
           dragged.current = null;
         }}
         onPointerCancel={() => {
@@ -349,11 +412,66 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
             setZoom(1);
             setOrthographic(false);
             setHiding({ kinds, labels: noLabels });
+            setPicking(undefined);
           }}
         >
-          As at first
+          Reset
         </button>
+        <CellParameters cell={scene.cell} />
       </div>
+      {pickedAtom && <Orbit scene={scene} atom={pickedAtom} />}
+    </div>
+  );
+}
+
+// What the atom picked shares with the others of its site.
+function Orbit(props: { scene: CellScene; atom: CellScene['atoms'][number] }) {
+  const { kind, site, frac } = props.atom;
+  const k = props.scene.kinds[kind];
+  if (!k) return null;
+  const n = k.sites[site] ?? 0;
+  const where = frac.map((x) => Number(x.toFixed(4))).join(', ');
+  return (
+    <p class="hint orbit" data-testid="orbit">
+      The {k.label} atom at ({where}) is one of {n} in the cell which the
+      symmetry operations of the space group turn into each other (one site, or
+      orbit, of multiplicity {n}).{' '}
+      {k.sites.length > 1
+        ? `The ${k.count} ${k.label} atoms are on ${k.sites.length} such sites.`
+        : `All ${k.label} atoms are on this site.`}{' '}
+      Click elsewhere to see all atoms again.
+    </p>
+  );
+}
+
+// The lengths and angles of the cell, with those which are equal joined
+// (as "a = b = 4.05 Å").
+function CellParameters({ cell }: { cell: CellScene['cell'] }) {
+  const join = (
+    names: string[],
+    values: number[],
+    unit: string,
+    digits: number,
+  ) => {
+    const groups: { names: string[]; text: string }[] = [];
+    names.forEach((name, i) => {
+      const text = String(Number((values[i] ?? 0).toFixed(digits)));
+      const same = groups.find((g) => g.text === text);
+      if (same) same.names.push(name);
+      else groups.push({ names: [name], text });
+    });
+    return groups.map((g) => `${g.names.join(' = ')} = ${g.text}${unit}`);
+  };
+  const lines = [
+    ...join(['a', 'b', 'c'], [cell.a, cell.b, cell.c], ' Å', 4),
+    ...join(['α', 'β', 'γ'], [cell.alpha, cell.beta, cell.gamma], '°', 3),
+  ];
+  return (
+    <div class="cellparams" data-testid="cell-parameters">
+      <strong>Cell</strong>
+      {lines.map((l) => (
+        <div key={l}>{l}</div>
+      ))}
     </div>
   );
 }

@@ -85,8 +85,16 @@ const crystal: MaterialInfo = {
         [0, 0, 0],
         [0.5, 0.5, 0.5],
       ],
+      sites: [0, 0],
     },
-    { ...atom('Y'), count: 6, debyeTemp: null, msd: null, positions: null },
+    {
+      ...atom('Y'),
+      count: 6,
+      debyeTemp: null,
+      msd: null,
+      positions: null,
+      sites: null,
+    },
   ],
   braggThreshold: 4,
   dynamics: [

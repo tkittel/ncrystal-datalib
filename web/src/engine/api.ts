@@ -203,12 +203,15 @@ export interface MaterialInfo {
   structure: CrystalStructure | null;
   // The kinds of atoms in the unit cell: their number, and if known their
   // Debye temperature (K), mean squared displacement (square angstrom), and
-  // positions in the cell (as fractions of the cell axes).
+  // positions in the cell (as fractions of the cell axes), with the site
+  // of each: positions of the same site (numbered from 0 for each kind)
+  // are related by the symmetry of the space group.
   atoms: (AtomData & {
     count: number;
     debyeTemp: number | null;
     msd: number | null;
     positions: [number, number, number][] | null;
+    sites: number[] | null;
   })[];
   // The lattice planes found, ordered by decreasing d-spacing: the number of
   // families, and the first of them.

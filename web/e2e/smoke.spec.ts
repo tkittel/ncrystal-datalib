@@ -107,6 +107,9 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(page.getByTestId('unitcell-legend')).toHaveText(
     'Al: 4 in the cell',
   );
+  await expect(page.getByTestId('cell-parameters')).toContainText(
+    'a = b = c = 4.0496 Å',
+  );
   await cell.focus();
   await cell.press('ArrowRight');
   await expect(cell).toHaveAttribute('data-drawn', '2');
@@ -115,9 +118,25 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(cell).toHaveAttribute('data-drawn', '3');
   await page.getByLabel('Al: 4 in the cell').uncheck();
   await expect(cell).toHaveAttribute('data-atoms', '0');
-  await page.getByRole('button', { name: 'As at first' }).click();
+  const cellView = page.locator('.unitcell');
+  await cellView.getByRole('button', { name: 'Reset' }).click();
   await expect(cell).toHaveAttribute('data-atoms', '14');
   await expect(page.getByLabel('Orthographic view')).not.toBeChecked();
+  // Clicking an atom shows its site (an atom is found by trying points
+  // around the centre):
+  const orbit = page.getByTestId('orbit');
+  const box = await cell.boundingBox();
+  if (!box) throw new Error('No unit cell');
+  for (let i = 0; i < 100 && !(await orbit.count()); i++) {
+    const [dx, dy] = [((i % 10) - 4.5) * 12, (Math.floor(i / 10) - 4.5) * 12];
+    await cell.click({
+      position: { x: box.width / 2 + dx, y: box.height / 2 + dy },
+    });
+  }
+  await expect(orbit).toContainText('is one of 4 in the cell');
+  await expect(orbit).toContainText('All Al atoms are on this site.');
+  await cell.click({ position: { x: 5, y: 5 } });
+  await expect(orbit).toHaveCount(0);
   const vdos = page.getByTestId('vdos-plot');
   await expect(vdos).toHaveAttribute('data-drawn', '1');
   await expect(page.getByTestId('planes').getByRole('row')).toHaveCount(101);
