@@ -469,7 +469,7 @@ function MissingPlugins(props: {
         in use.{' '}
         {unavailable.length === 0 ? (
           <>
-            To show it, put {plural ? 'them' : 'it'} to use on the{' '}
+            To show it, enable the plugin{plural ? 's' : ''} on the{' '}
             <button type="button" class="link" onClick={props.onPlugins}>
               Plugins
             </button>{' '}

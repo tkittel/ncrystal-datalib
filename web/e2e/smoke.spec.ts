@@ -641,11 +641,12 @@ test('plugins of NCrystal', async ({ page }) => {
 
   // The physics of a plugin is only there while it is in use: that of the
   // example gives its data file 6 barn of incoherent elastic scattering.
-  // Without it, the page only tells so, and how to put it to use:
+  // Without it, the page only tells so, and how to enable it:
   const missing = page.getByTestId('missing-plugins');
   await cfg.fill('plugins::DummyPlugin/somefile.ncmat');
   await cfg.press('Enter');
   await expect(missing).toContainText('plugin DummyPlugin, which is not in');
+  await expect(missing).toContainText('enable the plugin on the Plugins tab');
   await expect(page.getByRole('tab', { name: 'Overview' })).toHaveCount(0);
   await expect(status).toHaveText('');
   await page.getByRole('tab', { name: 'Data library' }).click();
