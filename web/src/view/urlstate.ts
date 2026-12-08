@@ -21,9 +21,12 @@
 // What is shown is kept in the address of the page (after the #), so that
 // links to it can be shared: the cfg-string, which view of it, the
 // cfg-strings whose curves are kept for comparison, and the plugins in use.
+// Only what differs from what the page shows at first is written, so the
+// address stays bare until something is chosen.
 
-export const views = ['xs', 'sim', 'validation', 'info'] as const;
+export const views = ['overview', 'xs', 'validation', 'info', 'sim'] as const;
 export type View = (typeof views)[number];
+export const defaultView: View = 'overview';
 
 export interface UrlState {
   cfg?: string;
@@ -35,32 +38,38 @@ export interface UrlState {
 
 export function readUrl(): UrlState {
   const params = new URLSearchParams(location.hash.slice(1));
-  const view = views.find((v) => v === params.get('view')) ?? 'xs';
+  const view = views.find((v) => v === params.get('view')) ?? defaultView;
   const cfg = params.get('cfg');
   const kept = params.getAll('keep');
   const plugins = params.getAll('plugin');
   return cfg ? { cfg, view, kept, plugins } : { view, kept, plugins };
 }
 
+// The cfg-string shown when the address names none is defaultCfg.
 export function writeUrl(
   cfg: string,
   view: View,
   kept: string[],
   plugins: string[],
+  defaultCfg: string,
 ): void {
   const now = readUrl();
   if (
-    now.cfg === cfg &&
+    (now.cfg ?? defaultCfg) === cfg &&
     now.view === view &&
     sameList(now.kept, kept) &&
     sameList(now.plugins, plugins)
   )
     return;
-  const params = new URLSearchParams({ cfg });
-  if (view !== 'xs') params.set('view', view);
+  const params = new URLSearchParams();
+  if (cfg !== defaultCfg) params.set('cfg', cfg);
+  if (view !== defaultView) params.set('view', view);
   for (const k of kept) params.append('keep', k);
   for (const p of plugins) params.append('plugin', p);
-  location.hash = params.toString();
+  const hash = params.toString();
+  if (hash) location.hash = hash;
+  // (setting location.hash to '' would leave a bare # behind)
+  else history.pushState(null, '', location.pathname + location.search);
 }
 
 export function sameList(a: string[], b: string[]): boolean {

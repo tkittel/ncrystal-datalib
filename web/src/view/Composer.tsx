@@ -18,7 +18,8 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import type { Engine } from '../engine/api';
 import {
   type DensityUnit,
   densityUnits,
@@ -41,13 +42,15 @@ const kinds = {
 type Kind = keyof typeof kinds;
 
 interface Props {
+  // Checks the composed materials.
+  engine: Engine;
   // Called with the cfg-string of the composed material.
   onSelect: (cfg: string) => void;
 }
 
 // Forms for materials which NCrystal composes from a chemical formula and a
 // few numbers, rather than from a data file.
-export function Composer({ onSelect }: Props) {
+export function Composer(props: Props) {
   const [kind, setKind] = useState<Kind>('gasmix');
   return (
     <div class="composer" data-testid="composer">
@@ -68,9 +71,9 @@ export function Composer({ onSelect }: Props) {
           </label>
         ))}
       </fieldset>
-      {kind === 'gasmix' && <GasMixForm onSelect={onSelect} />}
-      {kind === 'solid' && <SolidForm onSelect={onSelect} />}
-      {kind === 'freegas' && <FreeGasForm onSelect={onSelect} />}
+      {kind === 'gasmix' && <GasMixForm {...props} />}
+      {kind === 'solid' && <SolidForm {...props} />}
+      {kind === 'freegas' && <FreeGasForm {...props} />}
     </div>
   );
 }
@@ -143,7 +146,13 @@ function UnitChoice<U extends string>({
 }
 
 // The composed cfg-string (or what is wrong), and the button to show it.
-function Result({ compose, onSelect }: Props & { compose: () => string }) {
+// The forms catch the usual mistakes, and NCrystal then has the last word:
+// the material can only be shown once NCrystal has set it up.
+function Result({
+  engine,
+  compose,
+  onSelect,
+}: Props & { compose: () => string }) {
   let cfg: string | undefined;
   let problem: string | undefined;
   try {
@@ -151,14 +160,31 @@ function Result({ compose, onSelect }: Props & { compose: () => string }) {
   } catch (e) {
     problem = (e as Error).message;
   }
+  // What NCrystal said of which cfg-string: undefined if it is fine.
+  const [checked, setChecked] = useState<{ cfg: string; problem?: string }>();
+  useEffect(() => {
+    if (!cfg) return;
+    const abort = new AbortController();
+    const options = { maxPlanes: 0, regularisedVdos: false };
+    engine.materialInfo(cfg, options, abort.signal).then(
+      () => abort.signal.aborted || setChecked({ cfg }),
+      (e: Error) =>
+        abort.signal.aborted || setChecked({ cfg, problem: e.message }),
+    );
+    return () => abort.abort();
+  }, [engine, cfg]);
+  const verdict = cfg && checked?.cfg === cfg ? checked : undefined;
+  if (verdict?.problem) problem = `NCrystal can not use it: ${verdict.problem}`;
+  const ready = verdict && !verdict.problem;
   return (
     <div class="result">
       {cfg && <code data-testid="composed-cfg">{cfg}</code>}
       {problem && <p class="problem">{problem}</p>}
+      {cfg && !verdict && <p class="hint">Checking...</p>}
       <button
         type="button"
-        disabled={!cfg}
-        onClick={() => cfg && onSelect(cfg)}
+        disabled={!ready}
+        onClick={() => ready && cfg && onSelect(cfg)}
       >
         Show this material
       </button>
@@ -166,7 +192,7 @@ function Result({ compose, onSelect }: Props & { compose: () => string }) {
   );
 }
 
-function SolidForm({ onSelect }: Props) {
+function SolidForm({ engine, onSelect }: Props) {
   const [formula, setFormula] = useState('Al2O3');
   const [density, setDensity] = useState('3.9');
   const [unit, setUnit] = useState<DensityUnit>('gcm3');
@@ -202,6 +228,7 @@ function SolidForm({ onSelect }: Props) {
         />
       </Field>
       <Result
+        engine={engine}
         onSelect={onSelect}
         compose={() =>
           solidCfg({
@@ -216,7 +243,7 @@ function SolidForm({ onSelect }: Props) {
   );
 }
 
-function FreeGasForm({ onSelect }: Props) {
+function FreeGasForm({ engine, onSelect }: Props) {
   const [formula, setFormula] = useState('He');
   const [density, setDensity] = useState('0.17');
   const [unit, setUnit] = useState<DensityUnit>('kgm3');
@@ -245,6 +272,7 @@ function FreeGasForm({ onSelect }: Props) {
         />
       </Field>
       <Result
+        engine={engine}
         onSelect={onSelect}
         compose={() =>
           freeGasCfg({
@@ -258,7 +286,7 @@ function FreeGasForm({ onSelect }: Props) {
   );
 }
 
-// A gas of the mixture, as typed.
+// A component of the mixture, as typed.
 interface GasRow {
   formula: string;
   fraction: string;
@@ -266,7 +294,7 @@ interface GasRow {
 
 const air: GasRow[] = [{ formula: 'air', fraction: '1' }];
 
-function GasMixForm({ onSelect }: Props) {
+function GasMixForm({ engine, onSelect }: Props) {
   const [rows, setRows] = useState<GasRow[]>(air);
   const [fractions, setFractions] = useState<GasMixSpec['fractions']>('molar');
   const [pressure, setPressure] = useState('');
@@ -280,13 +308,14 @@ function GasMixForm({ onSelect }: Props) {
     <>
       <p class="hint">
         A mixture of gases at a given pressure and temperature, with the density
-        of an ideal gas. Give each gas by the formula of its molecule (e.g.
-        CO2), or use "air" for dry air.
+        of an ideal gas. Give each component by the formula of its molecule
+        (e.g. CO2) and its fraction. Dry air ("air") is a ready-made mixture,
+        which can only be used on its own.
       </p>
       {rows.map((row, i) => (
         <div class="gas" key={i}>
           <input
-            aria-label="Gas"
+            aria-label="Component"
             spellcheck={false}
             autocomplete="off"
             value={row.formula}
@@ -306,7 +335,7 @@ function GasMixForm({ onSelect }: Props) {
               />
               <button
                 type="button"
-                aria-label="Remove gas"
+                aria-label="Remove component"
                 onClick={() => setRows(rows.filter((_, j) => j !== i))}
               >
                 ×
@@ -320,10 +349,10 @@ function GasMixForm({ onSelect }: Props) {
           type="button"
           onClick={() => setRows([...rows, { formula: '', fraction: '' }])}
         >
-          Add a gas
+          Add a component
         </button>
         <button type="button" onClick={() => setRows(air)}>
-          Air
+          Dry air
         </button>
       </div>
       {rows.length > 1 && (
@@ -373,6 +402,7 @@ function GasMixForm({ onSelect }: Props) {
         placeholder="0"
       />
       <Result
+        engine={engine}
         onSelect={onSelect}
         compose={() =>
           gasMixCfg({

@@ -156,20 +156,10 @@ export function XsSection(props: Props) {
       {!error && curves.length < new Set([...kept, cfg]).size && (
         <p class="status">Calculating the curves kept...</p>
       )}
-      <fieldset class="xvar">
-        <legend>Plot against</legend>
-        {(['wavelength', 'energy'] as const).map((v) => (
-          <label key={v}>
-            <input
-              type="radio"
-              name="xvar"
-              checked={options.xvar === v}
-              onChange={() => props.onOptions({ ...options, xvar: v })}
-            />
-            {v}
-          </label>
-        ))}
-      </fieldset>
+      <XVarChoice
+        value={options.xvar}
+        onChange={(xvar) => props.onOptions({ ...options, xvar })}
+      />
       {comparing && (
         <fieldset class="xvar">
           <legend>Cross section</legend>
@@ -190,5 +180,31 @@ export function XsSection(props: Props) {
       )}
       {plot && <PlotView spec={plot} testid="xs-plot" />}
     </>
+  );
+}
+
+// The choice of what cross sections are plotted against.
+export function XVarChoice({
+  value,
+  onChange,
+}: {
+  value: XVar;
+  onChange: (xvar: XVar) => void;
+}) {
+  return (
+    <fieldset class="xvar">
+      <legend>Plot against</legend>
+      {(['wavelength', 'energy'] as const).map((v) => (
+        <label key={v}>
+          <input
+            type="radio"
+            name="xvar"
+            checked={value === v}
+            onChange={() => onChange(v)}
+          />
+          {v}
+        </label>
+      ))}
+    </fieldset>
   );
 }

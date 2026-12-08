@@ -64,7 +64,7 @@ export interface FreeGasSpec {
 }
 
 export interface GasComponent {
-  // Formula of a molecule (e.g. CO2), or "air".
+  // Formula of a molecule (e.g. CO2), or "air" (only as the sole component).
   formula: string;
   fraction: number;
 }
@@ -134,17 +134,29 @@ export function freeGasCfg(spec: FreeGasSpec): string {
 
 export function gasMixCfg(spec: GasMixSpec): string {
   const [first, ...more] = spec.components;
-  if (!first) throw new Error('At least one gas is needed');
+  if (!first) throw new Error('At least one component is needed');
   let cfg = 'gasmix::';
   if (more.length === 0) {
     cfg += formula(first.formula);
   } else {
+    if (spec.components.some((c) => c.formula.trim().toLowerCase() === 'air'))
+      throw new Error(
+        'Air can only be used on its own. To mix it with other gases,' +
+          ' give its components instead (mainly N2, O2 and Ar).',
+      );
     cfg += spec.components
       .map((c) => {
-        positive(c.fraction, `The fraction of ${c.formula || 'each gas'}`);
+        positive(
+          c.fraction,
+          `The fraction of ${c.formula || 'each component'}`,
+        );
         return `${c.fraction}x${formula(c.formula)}`;
       })
       .join('+');
+    // (as tolerant as NCrystal)
+    const sum = spec.components.reduce((s, c) => s + c.fraction, 0);
+    if (Math.abs(sum - 1) > 1e-6)
+      throw new Error(`The fractions must add up to 1, not ${sum}`);
     if (spec.fractions === 'mass') cfg += '/massfractions';
   }
   if (spec.pressure) {

@@ -19,8 +19,10 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 // Light and dark colours. The page follows the setting of the system,
-// unless one of the two is chosen, which is then remembered. The style
-// sheet takes the colours from the data-theme attribute of the document.
+// unless one of the two is chosen. A choice is only remembered while the
+// browser tab is open, so that each visit starts with the colours of the
+// system. The style sheet takes the colours from the data-theme attribute
+// of the document.
 
 import { useEffect, useState } from 'preact/hooks';
 
@@ -34,7 +36,9 @@ const listeners = new Set<() => void>();
 function readChoice(): ThemeChoice {
   // (storage can be unavailable, e.g. when cookies are blocked)
   try {
-    const stored = localStorage.getItem(storageKey);
+    // (earlier versions remembered the choice for good)
+    localStorage.removeItem(storageKey);
+    const stored = sessionStorage.getItem(storageKey);
     if (stored === 'light' || stored === 'dark') return stored;
   } catch {}
   return 'system';
@@ -58,8 +62,8 @@ apply();
 export function setThemeChoice(next: ThemeChoice): void {
   choice = next;
   try {
-    if (next === 'system') localStorage.removeItem(storageKey);
-    else localStorage.setItem(storageKey, next);
+    if (next === 'system') sessionStorage.removeItem(storageKey);
+    else sessionStorage.setItem(storageKey, next);
   } catch {}
   apply();
 }

@@ -39,8 +39,9 @@ Short record of what has been decided, and why. Details live in the code.
 - Static data files (the validation data) are loaded by a small `data`
   module, at the same level as the engine.
 - Colours are CSS variables with values for light and dark pages. The page
-  follows the system unless the reader chooses, which is remembered in the
-  browser. Plots and drawings are told which applies, and are drawn again
+  follows the system unless the reader chooses, which is only remembered
+  while the browser tab is open: a choice kept for good would outlive the
+  reason for it, and hide that the page can follow the system. Plots and drawings are told which applies, and are drawn again
   when it changes. The colours of curves are taken in a fixed order, in
   which neighbours can also be told apart with impaired colour vision.
 
@@ -54,7 +55,10 @@ Short record of what has been decided, and why. Details live in the code.
   so that they mean the same when copied to a place where other files have
   the same names. Cfg-strings without it are accepted as well.
 - Composing a cfg-string from a form is done in the model layer, and
-  tested against NCrystal.
+  tested against NCrystal. The forms catch the usual mistakes with a clear
+  message (e.g. dry air mixed with other gases, which NCrystal does not
+  allow), and NCrystal then sets the material up before it can be shown,
+  so that no form gives a cfg-string which NCrystal rejects.
 - Curves of several cfg-strings are compared by keeping cfg-strings while
   moving on to others (as with several cfg-strings given to `nctool`). The
   plot then shows one cross section for each of them, named by how the
@@ -69,10 +73,14 @@ Short record of what has been decided, and why. Details live in the code.
   from NCrystal, and lets NCrystal check each change and write the resulting
   cfg-string in its standard form. The website thus knows nothing about
   single parameters, and follows NCrystal as they change.
-- What is shown for a material is split into views (cross sections,
-  simulation, validation, information), of which one is shown at a time.
-  The view is part of the address of the page, like the cfg-string. Only
-  the view shown is calculated.
+- What is shown for a material is split into views (overview, cross
+  sections, validation, information, simulation), of which one is shown at
+  a time. The overview comes first, with what most want to see: the cross
+  sections and the main properties. The simulation comes last, as it is the
+  most specialised. The view is part of the address of the page, like the
+  cfg-string. Only the view shown is calculated.
+- The address only holds what differs from what the page shows at first,
+  so the page keeps its plain address until something is chosen.
 - The information view shows the properties of the material as tables and
   plots, since the text printed by NCrystal (`nctool --dump`) is written for
   those who know NCrystal. That text is still available below them, with

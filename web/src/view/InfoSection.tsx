@@ -115,19 +115,7 @@ function Material({ engine, info, cfg, vdos }: MaterialProps) {
     x === null ? '' : formatNumber(x, digits);
   return (
     <>
-      <table class="properties" data-testid="properties">
-        <tbody>
-          {summaryRows(info).map((row) => (
-            <tr key={row.label}>
-              <th scope="row">{row.label}</th>
-              <td>
-                {row.value}
-                {row.note && <span class="note">{row.note}</span>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <Properties info={info} />
 
       <h3>Atoms</h3>
       <div class="scroll">
@@ -255,6 +243,25 @@ function Material({ engine, info, cfg, vdos }: MaterialProps) {
 }
 
 // The cfg-string of a phase of a material.
+// The main properties of a material, as a table.
+export function Properties({ info }: { info: MaterialInfo }) {
+  return (
+    <table class="properties" data-testid="properties">
+      <tbody>
+        {summaryRows(info).map((row) => (
+          <tr key={row.label}>
+            <th scope="row">{row.label}</th>
+            <td>
+              {row.value}
+              {row.note && <span class="note">{row.note}</span>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function phaseCfg(cfg: string, phase: number): string {
   return `${cfg};phasechoice=${phase}`;
 }

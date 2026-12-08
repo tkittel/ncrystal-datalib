@@ -42,10 +42,17 @@ import { CopyButton } from './CopyButton';
 import { InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
 import { MiniMCSection } from './MiniMCSection';
+import { OverviewSection } from './OverviewSection';
 import { Plugins } from './Plugins';
 import { setThemeChoice, type ThemeChoice, useTheme } from './theme';
 import { UserFiles } from './UserFiles';
-import { readUrl, sameList, type View, writeUrl } from './urlstate';
+import {
+  defaultView,
+  readUrl,
+  sameList,
+  type View,
+  writeUrl,
+} from './urlstate';
 import { useUserFiles } from './userfiles';
 import { ValidationSection } from './ValidationSection';
 import { type XsOptions, XsSection } from './XsSection';
@@ -63,10 +70,11 @@ const tabs = [
 type Tab = (typeof tabs)[number]['tab'];
 
 const mainViews: { view: View; label: string }[] = [
+  { view: 'overview', label: 'Overview' },
   { view: 'xs', label: 'Cross sections' },
-  { view: 'sim', label: 'Simulation' },
   { view: 'validation', label: 'Validation' },
   { view: 'info', label: 'Information' },
+  { view: 'sim', label: 'Simulation' },
 ];
 
 // Results for a cfg-string.
@@ -171,10 +179,10 @@ export function App({ engine, createEngine }: Props) {
   const offered = mainViews.filter(
     (v) => v.view !== 'validation' || hasValidation,
   );
-  const current = offered.some((v) => v.view === view) ? view : 'xs';
+  const current = offered.some((v) => v.view === view) ? view : defaultView;
 
   useEffect(
-    () => writeUrl(cfg, view, kept, plugins),
+    () => writeUrl(cfg, view, kept, plugins, defaultCfg),
     [cfg, view, kept, plugins],
   );
 
@@ -226,7 +234,7 @@ export function App({ engine, createEngine }: Props) {
             onCompose={() => setTab('compose')}
           />
         ) : tab === 'compose' ? (
-          <Composer onSelect={setCfg} />
+          <Composer engine={engine} onSelect={setCfg} />
         ) : tab === 'files' ? (
           <UserFiles engine={engine} selected={material} onSelect={setCfg} />
         ) : (
@@ -276,6 +284,17 @@ export function App({ engine, createEngine }: Props) {
           {state === 'busy' && 'Calculating...'}
           {state === 'error' && `Error: ${error}`}
         </p>
+        {shown && current === 'overview' && (
+          <OverviewSection
+            key={dataVersion}
+            engine={engine}
+            cfg={shown.cfg}
+            xs={shown.xs}
+            components={shown.components}
+            xvar={xsOptions.xvar}
+            onXVar={(xvar) => setXsOptions({ ...xsOptions, xvar })}
+          />
+        )}
         {shown && current === 'xs' && (
           <XsSection
             key={dataVersion}

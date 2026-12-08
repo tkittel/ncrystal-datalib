@@ -1,0 +1,72 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import type { CrossSections, Engine, MaterialInfo } from '../engine/api';
+import { type ScatterComponent, type XVar, xsPlot } from '../model/xsplot';
+import { Properties } from './InfoSection';
+import { PlotView } from './PlotView';
+import { XVarChoice } from './XsSection';
+
+interface Props {
+  engine: Engine;
+  cfg: string;
+  // The cross sections of the cfg-string, with the parts of the scattering.
+  xs: CrossSections;
+  components: ScatterComponent[];
+  xvar: XVar;
+  onXVar: (xvar: XVar) => void;
+}
+
+// What is shown first: the cross sections of a material and its main
+// properties. The other views have more of each.
+export function OverviewSection(props: Props) {
+  const { engine, cfg, xs, components, xvar } = props;
+  const [info, setInfo] = useState<MaterialInfo>();
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    const abort = new AbortController();
+    const options = { maxPlanes: 0, regularisedVdos: false };
+    engine.materialInfo(cfg, options, abort.signal).then(
+      (res) => {
+        if (abort.signal.aborted) return;
+        setInfo(res);
+        setError(undefined);
+      },
+      (e: Error) => abort.signal.aborted || setError(e.message),
+    );
+    return () => abort.abort();
+  }, [engine, cfg]);
+  const plot = useMemo(
+    () => xsPlot(xs, xvar, cfg, components),
+    [xs, xvar, cfg, components],
+  );
+
+  return (
+    // (laid out like the information view)
+    <section class="info overview" data-testid="overview">
+      <XVarChoice value={xvar} onChange={props.onXVar} />
+      <PlotView spec={plot} testid="xs-plot" />
+      {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
+      {info && <Properties info={info} />}
+    </section>
+  );
+}

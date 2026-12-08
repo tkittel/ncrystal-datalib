@@ -127,7 +127,36 @@ test('invalid specifications', () => {
       temperature: { value: 0, unit: 'K' },
     }),
   ).toThrow(/temperature/);
-  expect(() => gasMixCfg({ ...mix, components: [] })).toThrow(/one gas/);
+  expect(() => gasMixCfg({ ...mix, components: [] })).toThrow(/one component/);
+  expect(() =>
+    gasMixCfg({
+      ...mix,
+      components: [
+        { formula: 'air', fraction: 0.8 },
+        { formula: 'CO2', fraction: 0.2 },
+      ],
+    }),
+  ).toThrow(/Air can only be used on its own/);
+  expect(() =>
+    gasMixCfg({
+      ...mix,
+      components: [
+        { formula: 'CO2', fraction: 0.7 },
+        { formula: 'Ar', fraction: 0.4 },
+      ],
+    }),
+  ).toThrow(/add up to 1/);
+  // (sums which are 1 but for rounding)
+  expect(
+    gasMixCfg({
+      ...mix,
+      components: [
+        { formula: 'CO2', fraction: 0.1 },
+        { formula: 'Ar', fraction: 0.2 },
+        { formula: 'He', fraction: 0.7 },
+      ],
+    }),
+  ).toBe('gasmix::0.1xCO2+0.2xAr+0.7xHe');
   expect(() =>
     gasMixCfg({
       ...mix,

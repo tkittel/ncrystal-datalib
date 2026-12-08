@@ -29,7 +29,8 @@ test('browse materials, plot cross sections, report errors', async ({
     if (m.type() === 'error') problems.push(m.text());
   });
 
-  // The default material is shown at first:
+  // The default material is shown at first, in the overview, with the
+  // address left as it is:
   await page.goto('./');
   const plot = page.getByTestId('xs-plot');
   const cfg = page.getByTestId('cfg-input');
@@ -37,6 +38,10 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(plot).toContainText('Total');
   await expect(plot).toContainText('Coherent elastic scattering');
   await expect(plot).not.toContainText('SANS');
+  await expect(page.getByTestId('overview')).toContainText('2.69');
+  await expect(page.getByTestId('properties')).toContainText('F m -3 m');
+  await expect(page.getByRole('tab').last()).toHaveText('Simulation');
+  expect(page.url()).not.toContain('#');
   await expect(page.getByTestId('buildinfo')).toContainText(
     /NCrystal \d+\.\d+\.\d+/,
   );
@@ -118,7 +123,7 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(dump).not.toContainText('left out for brevity');
   await expect(plot).toHaveCount(0);
   await tab('Cross sections').click();
-  await expect(page).toHaveURL(/temp%3D10C$/);
+  await expect(page).toHaveURL(/temp%3D10C&view=xs$/);
 
   // Switch between wavelength and energy:
   await page.getByLabel('energy').check();
@@ -224,13 +229,26 @@ test('materials can be composed from a formula', async ({ page }) => {
   await expect(page.getByTestId('xs-plot')).toContainText('gasmix::air');
 
   // A mixture of two gases:
-  await composer.getByLabel('Gas', { exact: true }).fill('CO2');
-  await composer.getByRole('button', { name: 'Add a gas' }).click();
+  const component = composer.getByLabel('Component', { exact: true });
+  const add = composer.getByRole('button', { name: 'Add a component' });
+  await add.click();
   await expect(show).toBeDisabled();
-  await composer.getByLabel('Gas', { exact: true }).nth(1).fill('Ar');
+  await component.nth(1).fill('CO2');
+  await composer.getByLabel('Fraction').nth(0).fill('0.8');
+  await composer.getByLabel('Fraction').nth(1).fill('0.2');
+  // (air is a mixture already)
+  await expect(composer).toContainText('Air can only be used on its own');
+  await expect(show).toBeDisabled();
+  await component.nth(0).fill('Ar');
   await composer.getByLabel('Fraction').nth(0).fill('0.7');
+  await expect(composer).toContainText('must add up to 1');
   await composer.getByLabel('Fraction').nth(1).fill('0.3');
-  await expect(composed).toContainText('gasmix::0.7xCO2+0.3xAr/');
+  await expect(composed).toContainText('gasmix::0.7xAr+0.3xCO2/');
+  await expect(show).toBeEnabled();
+  // What only NCrystal can tell:
+  await component.nth(0).fill('Xx');
+  await expect(composer).toContainText('NCrystal can not use it');
+  await expect(show).toBeDisabled();
 
   // An amorphous solid:
   await composer.getByLabel('Amorphous solid').check();
@@ -323,6 +341,7 @@ test('curves of several cfg-strings can be compared', async ({ page }) => {
   const cfg = page.getByTestId('cfg-input');
   const keep = page.getByTestId('keep');
   const kept = page.getByTestId('kept').getByRole('listitem');
+  await page.getByRole('tab', { name: 'Cross sections' }).click();
   await expect(plot).toContainText('Coherent elastic scattering');
 
   // Keep the curve, and change the temperature:
@@ -376,9 +395,13 @@ test('light and dark colours', async ({ page }) => {
   await expect(plot).toHaveAttribute('data-drawn', '2');
   await page.getByLabel('Colours of the page').selectOption('Dark');
   await expect(html).toHaveAttribute('data-theme', 'dark');
-  // The choice is remembered:
+  // The choice is remembered while the tab is open:
   await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'dark');
+  const other = await page.context().newPage();
+  await other.goto('./');
+  await expect(other.locator('html')).toHaveAttribute('data-theme', 'light');
+  await other.close();
   await page.getByLabel('Colours of the page').selectOption('system');
   await expect(html).toHaveAttribute('data-theme', 'light');
 });
