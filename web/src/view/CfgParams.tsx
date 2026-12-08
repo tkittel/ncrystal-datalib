@@ -34,11 +34,13 @@ interface Props {
   // The cfg-string currently shown on the page.
   cfg: string;
   onChange: (cfg: string) => void;
+  // Whether to show the parameters at first.
+  open?: boolean;
 }
 
 // The parameters of the cfg-string, with their documentation from NCrystal.
 // Changing one gives a new cfg-string.
-export function CfgParams({ engine, cfg, onChange }: Props) {
+export function CfgParams({ engine, cfg, onChange, open }: Props) {
   const [groups, setGroups] = useState<CfgParamGroup[]>([]);
   // The cfg-string in standard form (if it is valid):
   const [normalised, setNormalised] = useState<string>();
@@ -75,7 +77,7 @@ export function CfgParams({ engine, cfg, onChange }: Props) {
   };
 
   return (
-    <details class="params" data-testid="cfg-params">
+    <details class="params" data-testid="cfg-params" open={open}>
       <summary>
         Parameters
         {params.size > 0 && ` (${params.size} set)`}

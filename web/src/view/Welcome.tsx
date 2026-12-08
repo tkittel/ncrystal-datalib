@@ -21,6 +21,8 @@
 // What the page shows on arrival, before a material is chosen: what the
 // site is, and how to use it.
 
+import type { View } from './urlstate';
+
 // Materials to start from, as cfg-strings.
 const examples = [
   { label: 'Aluminium', cfg: 'stdlib::Al_sg225.ncmat' },
@@ -35,52 +37,65 @@ const examples = [
   },
 ];
 
-// What can be done, in short.
-const features = [
+// What can be done, in short, and where each shows itself.
+const features: { title: string; text: string; go: Go }[] = [
   {
     title: 'Find a material',
     text: 'Search the list on the left by file name, formula or other names (such as "plexiglass").',
+    go: { tab: 'library' },
   },
   {
-    title: 'Use it anywhere',
-    text: 'A material is a cfg-string, which works in McStas, Geant4, OpenMC and any other program using NCrystal.',
+    title: 'Tune its cfg-string',
+    text: 'Set the temperature and other parameters, with explanations, in "Parameters" above the plots.',
+    go: { cfg: 'stdlib::Al_sg225.ncmat;temp=200K', params: true },
   },
   {
     title: 'Look closely',
-    text: 'Cross sections, crystal structure in 3D, lattice planes, phonons, scattering kernels and simulations.',
+    text: 'Composition, crystal structure in 3D, lattice planes, phonons, scattering kernels and the data file.',
+    go: { cfg: 'stdlib::Al2O3_sg167_Corundum.ncmat', view: 'info' },
   },
   {
     title: 'Compare and validate',
-    text: 'Curves of several cfg-strings in one plot, and cross sections compared with measurements.',
+    text: 'Total cross sections compared with measurements, and curves of several cfg-strings in one plot.',
+    go: { cfg: 'stdlib::Al_sg225.ncmat', view: 'validation' },
   },
   {
     title: 'Make new materials',
     text: 'Gas mixtures and more from a formula ("Compose"), and mixtures of phases ("Add as a phase").',
+    go: { tab: 'compose' },
   },
   {
     title: 'Bring your own',
     text: 'NCMAT files of your own (they stay in your browser), and the plugins of NCrystal.',
+    go: { tab: 'files' },
   },
 ];
+
+// Where a card leads: a material (in one of its views, or with its
+// parameters open), or a tab on the left.
+export type Go =
+  | { cfg: string; view?: View; params?: boolean }
+  | { tab: 'library' | 'compose' | 'files' };
 
 interface Props {
   // The version of NCrystal, once known.
   version?: string;
   // Shows a material, by its cfg-string.
   onSelect: (cfg: string) => void;
+  onGo: (go: Go) => void;
 }
 
-export function Welcome({ version, onSelect }: Props) {
+export function Welcome({ version, onSelect, onGo }: Props) {
   return (
     <section class="welcome" data-testid="welcome">
       <h2>Neutron scattering in the materials of NCrystal</h2>
       <p class="lead">
-        The materials of{' '}
-        <a href="https://mctools.github.io/ncrystal/">NCrystal</a>, the library
-        for thermal and cold neutrons in crystals and other materials. NCrystal
-        runs here in your browser{version ? ` (version ${version})` : ''}, with
-        the same code as in simulations, and nothing you enter leaves your
-        computer.
+        Explore the materials of{' '}
+        <a href="https://mctools.github.io/ncrystal/">NCrystal</a>, and design
+        the cfg-string of the material you need: it can be used as is in McStas,
+        Geant4, OpenMC and all other simulations with NCrystal. NCrystal
+        {version ? ` ${version}` : ''} runs here in your browser, and nothing
+        you enter leaves your computer.
       </p>
 
       <h3>Start with an example</h3>
@@ -102,10 +117,15 @@ export function Welcome({ version, onSelect }: Props) {
       <h3>How to use it</h3>
       <div class="features">
         {features.map((f) => (
-          <div key={f.title} class="feature">
+          <button
+            key={f.title}
+            type="button"
+            class="feature"
+            onClick={() => onGo(f.go)}
+          >
             <strong>{f.title}</strong>
-            <p>{f.text}</p>
-          </div>
+            <span class="feature-text">{f.text}</span>
+          </button>
         ))}
       </div>
 

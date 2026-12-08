@@ -122,6 +122,8 @@ export function App({ engine, createEngine }: Props) {
     quantity: 'scatter',
   });
   const [tab, setTab] = useState<Tab>('library');
+  // Whether the parameters of the cfg-string are shown at first:
+  const [paramsOpen, setParamsOpen] = useState(false);
   // Whether the plugins in use changed since the cfg-string did, which
   // calculates the material shown anew:
   const [pluginsChanged, setPluginsChanged] = useState(false);
@@ -406,7 +408,25 @@ export function App({ engine, createEngine }: Props) {
             onShow={setCfg}
           />
         )}
-        {!cfg && <Welcome version={info?.version} onSelect={setCfg} />}
+        {!cfg && (
+          <Welcome
+            version={info?.version}
+            onSelect={setCfg}
+            onGo={(go) => {
+              if ('tab' in go) {
+                setTab(go.tab);
+                if (go.tab === 'library')
+                  document
+                    .querySelector<HTMLInputElement>('nav.materials input')
+                    ?.focus();
+                return;
+              }
+              setView(go.view ?? defaultView);
+              setParamsOpen(go.params ?? false);
+              setCfg(go.cfg);
+            }}
+          />
+        )}
         {cfg && missing.length > 0 && (
           <MissingPlugins
             missing={missing}
@@ -420,7 +440,14 @@ export function App({ engine, createEngine }: Props) {
             }
           />
         )}
-        {active && <CfgParams engine={engine} cfg={active} onChange={setCfg} />}
+        {active && (
+          <CfgParams
+            engine={engine}
+            cfg={active}
+            onChange={setCfg}
+            open={paramsOpen}
+          />
+        )}
         {active && (
           <div class="tabs views" role="tablist">
             {offered.map((v) => (

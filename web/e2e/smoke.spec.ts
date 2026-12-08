@@ -153,6 +153,22 @@ test('browse materials, plot cross sections, report errors', async ({
   expect(problems).toEqual([]);
 });
 
+test('the cards of the landing page lead on', async ({ page }) => {
+  await page.goto('./');
+  const card = (name: RegExp) => page.getByRole('button', { name });
+  await card(/^Look closely/).click();
+  await expect(page.getByRole('tab', { name: 'Information' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.goto('./');
+  await card(/^Tune its cfg-string/).click();
+  await expect(page.getByTestId('cfg-params')).toHaveAttribute('open', '');
+  await page.goto('./');
+  await card(/^Make new materials/).click();
+  await expect(page.getByTestId('composer')).toBeVisible();
+});
+
 test('the cfg-string can be given in the address', async ({ page }) => {
   await page.goto('./#cfg=Be_sg194.ncmat%3Btemp%3D100K');
   await expect(page.getByTestId('cfg-input')).toHaveValue(
