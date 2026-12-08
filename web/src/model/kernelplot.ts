@@ -144,7 +144,7 @@ export function defaultEnergies(temperature: number): number[] {
   if (temperature >= 50) return [1, 25.3, 200, 1000];
   // Rounded multiples of kT:
   const kT = 1000 * kBoltzmann * temperature;
-  return [1, 4, 10, 20].map((f) => Number((f * kT).toPrecision(1)));
+  return [1, 4, 10, 40].map((f) => Number((f * kT).toPrecision(1)));
 }
 
 export interface KernelPlotOptions {
@@ -261,4 +261,126 @@ function valuesWithin(kernel: Kernel, part: KernelPart): number[] {
     });
   });
   return values;
+}
+
+// Scatterings sampled by NCrystal, of neutrons of one energy (meV), with the
+// scattering cross section (barn per atom) at that energy.
+export interface SampledEnergy {
+  energy: number;
+  xs: number;
+  ekinFinal: ArrayLike<number>;
+  mu: ArrayLike<number>;
+}
+
+// Whether neutrons of energy e can reach (alpha, beta) (all in units of kT).
+function reaches(e: number, alpha: number, beta: number): boolean {
+  if (beta < -e) return false;
+  const [r, rf] = [Math.sqrt(e), Math.sqrt(e + beta)];
+  return (r - rf) ** 2 <= alpha && alpha <= (r + rf) ** 2;
+}
+
+// The kernel as estimated from sampled scatterings, for a material at the
+// given temperature (K), on a grid of na x nb bins of the part which the
+// highest energy reaches. At a neutron energy E, the scatterings fall in
+// (alpha, beta) with density p = kT sigma_b S / (4 E sigma), so each energy
+// gives sigma_b S = 4 (E/kT) sigma p where it reaches (sigma_b S summed over
+// the kinds of atoms, in barn per atom). Where several energies reach, the
+// mean of their estimates is taken.
+export function sampledKernel(
+  samples: SampledEnergy[],
+  temperature: number,
+  na = 200,
+  nb = 160,
+): { alpha: Float64Array; beta: Float64Array; values: Float64Array } {
+  const kT = 1000 * kBoltzmann * temperature;
+  const es = samples.map((s) => s.energy / kT);
+  const emax = Math.max(0, ...es);
+  let bmax = 0;
+  const points = samples.map((s, k) => {
+    const e = es[k] ?? 0;
+    const n = s.mu.length;
+    const a = new Float64Array(n);
+    const b = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const ef = (s.ekinFinal[i] ?? 0) / (kT / 1000);
+      a[i] = e + ef - 2 * Math.sqrt(e * ef) * (s.mu[i] ?? 0);
+      b[i] = ef - e;
+      bmax = Math.max(bmax, b[i] ?? 0);
+    }
+    return { a, b };
+  });
+  const amax = (Math.sqrt(emax) + Math.sqrt(emax + bmax)) ** 2 || 1;
+  const bmin = -emax;
+  const [da, db] = [amax / na, (bmax - bmin) / nb || 1];
+  const alpha = Float64Array.from({ length: na }, (_, i) => (i + 0.5) * da);
+  const beta = Float64Array.from(
+    { length: nb },
+    (_, j) => bmin + (j + 0.5) * db,
+  );
+  const sum = new Float64Array(na * nb);
+  const count = new Float64Array(na * nb);
+  samples.forEach((s, k) => {
+    const e = es[k] ?? 0;
+    const { a, b } = points[k] ?? { a: [], b: [] };
+    const hist = new Float64Array(na * nb);
+    for (let i = 0; i < a.length; i++) {
+      const ia = Math.floor((a[i] ?? 0) / da);
+      const jb = Math.min(nb - 1, Math.floor(((b[i] ?? 0) - bmin) / db));
+      const at = jb * na + ia;
+      if (ia >= 0 && ia < na && jb >= 0) hist[at] = (hist[at] ?? 0) + 1;
+    }
+    const w = (4 * e * s.xs) / (Math.max(1, a.length) * da * db);
+    for (let j = 0; j < nb; j++)
+      for (let i = 0; i < na; i++)
+        if (reaches(e, alpha[i] ?? 0, beta[j] ?? 0)) {
+          const at = j * na + i;
+          sum[at] = (sum[at] ?? 0) + w * (hist[at] ?? 0);
+          count[at] = (count[at] ?? 0) + 1;
+        }
+  });
+  const values = sum.map((v, i) => (count[i] ? v / (count[i] ?? 1) : 0));
+  return { alpha, beta, values };
+}
+
+// The plot of a kernel estimated from sampled scatterings (see above).
+export function sampledPlot(
+  samples: SampledEnergy[],
+  temperature: number,
+  title: string,
+  colours: KernelColours,
+): PlotSpec {
+  const { alpha, beta, values } = sampledKernel(samples, temperature);
+  const kT = 1000 * kBoltzmann * temperature;
+  const limits = {
+    alphaMax: (alpha.at(-1) ?? 1) + (alpha[0] ?? 0),
+    betaMin: (beta[0] ?? -1) - ((beta[1] ?? 0) - (beta[0] ?? 0)) / 2,
+    betaMax: (beta.at(-1) ?? 1) + ((beta[1] ?? 0) - (beta[0] ?? 0)) / 2,
+  };
+  const curves: Curve[] = samples.map((s) => {
+    const curve = kinematicCurve(s.energy / kT, limits);
+    return {
+      label: `${s.energy} meV`,
+      x: curve.alpha,
+      y: curve.beta,
+      style: 'line',
+    };
+  });
+  return {
+    title,
+    x: { label: 'α', scale: 'linear', range: [0, limits.alphaMax] },
+    y: {
+      label: 'β',
+      scale: 'linear',
+      range: [limits.betaMin, limits.betaMax],
+    },
+    curves,
+    field: {
+      label: 'σ S(α,β) (barn)',
+      x: alpha,
+      y: beta,
+      values,
+      scale: colourScale(values, colours),
+    },
+    legend: 'below',
+  };
 }

@@ -28,6 +28,7 @@ import {
   kernelPlot,
   kinematicCurve,
   parseEnergies,
+  sampledKernel,
 } from './kernelplot';
 import { kBoltzmann, neutronMass } from './units';
 
@@ -155,4 +156,34 @@ test('plot of the part of a kernel which neutrons reach', () => {
 test('energies shown at first', () => {
   expect(defaultEnergies(293.15)).toEqual([1, 25.3, 200, 1000]);
   expect(defaultEnergies(1.3).every((e) => e <= 10)).toBe(true);
+});
+
+test('kernel from sampled scatterings', () => {
+  // With kT = 1 meV, neutrons of 10 meV scattered without change of energy
+  // with cos(theta) = -1/4, so at alpha = 25 and beta = 0:
+  const temperature = 1 / (1000 * kBoltzmann);
+  const n = 50;
+  const est = sampledKernel(
+    [
+      {
+        energy: 10,
+        xs: 2,
+        ekinFinal: new Float64Array(n).fill(0.01),
+        mu: new Float64Array(n).fill(-0.25),
+      },
+    ],
+    temperature,
+    4,
+    5,
+  );
+  // The part reached (alpha up to 40, beta from -10 to 0) in bins of 10 by 2:
+  expect(Array.from(est.alpha, (a) => Number(a.toFixed(9)))).toEqual([
+    5, 15, 25, 35,
+  ]);
+  expect(est.beta[0]).toBeCloseTo(-9);
+  expect(est.beta[4]).toBeCloseTo(-1);
+  // All in one bin, where sigma S = 4 (E/kT) sigma / (bin area):
+  const values = Array.from(est.values);
+  expect(values[4 * 4 + 2]).toBeCloseTo((4 * 10 * 2) / (10 * 2));
+  expect(values.filter((v) => v > 0)).toHaveLength(1);
 });

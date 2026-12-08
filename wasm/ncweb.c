@@ -132,6 +132,24 @@ EMSCRIPTEN_KEEPALIVE int ncweb_xsect( const char* cfgstr, size_t n,
   return ok;
 }
 
+EMSCRIPTEN_KEEPALIVE int ncweb_sample( const char* cfgstr, double ekin,
+                                       size_t n, unsigned long seed,
+                                       double* ekin_final, double* mu )
+{
+  // n scatterings of neutrons of energy ekin (eV) in a non-oriented
+  // material, as NCrystal samples them with whatever physics is in use. The
+  // final energies (eV) and cosines of the scattering angles are written to
+  // ekin_final and mu. The seed makes the results the same each time.
+  ncrystal_scatter_t sc = ncrystal_create_scatter_builtinrng64( cfgstr, 0,
+                                                                seed );
+  if ( !ncweb_check() )
+    return 0;
+  ncrystal_samplescatterisotropic_many_sz( sc, &ekin, 1, n, ekin_final, mu );
+  int ok = ncweb_check();
+  ncrystal_unref( &sc );
+  return ok;
+}
+
 EMSCRIPTEN_KEEPALIVE const char* ncweb_textdata( const char* name )
 {
   // The contents of a data file (or of what NCrystal uses as one, for names

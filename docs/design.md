@@ -141,6 +141,15 @@ Short record of what has been decided, and why. Details live in the code.
   may differ from NCrystal's kernel made from `@DYNINFO` (the dispersion
   of superfluid helium is one). The kernel view says so, rather than let
   the plot pass for what the plugin computes.
+- Plugins can bring physics of their own, which NCrystal's kernel tables
+  do not show, and the website must not rely on what is inside plugins.
+  So the kernel view can also show scatterings sampled by NCrystal with
+  whatever physics is in use, which works the same for any plugin. At a
+  neutron energy E, scatterings fall in (α,β) with a density proportional
+  to σS(α,β), by the factor kT/(4Eσ(E)), so the counts give σS(α,β) on the
+  same scale as the tables. Energies whose reach overlaps are averaged.
+  Elastic scattering is left out with `elas=0` unless asked for. Materials
+  from plugins show the sampled view at first.
 - Plots remember their zooms, and a button steps back one zoom at a time,
   since Plotly itself only offers a reset to the start.
 - Data files are shown in full with their section headings and comments

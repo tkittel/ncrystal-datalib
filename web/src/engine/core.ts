@@ -35,6 +35,7 @@ import type {
   MaterialInfo,
   MaterialInfoOptions,
   MiniMCResult,
+  Scatterings,
 } from './api';
 import type { NCWebModule } from './generated/ncrystal.mjs';
 
@@ -487,6 +488,25 @@ export class Core implements EngineCalls {
     return this.#withString(cfgstr, (ptr) =>
       JSON.parse(this.#staticString(this.#mod._ncweb_hklindices(ptr, family))),
     );
+  }
+
+  sampleScatterings(cfgstr: string, ekin: number, n: number): Scatterings {
+    const mod = this.#mod;
+    return this.#withString(cfgstr, (cfgptr) => {
+      const buf = mod._malloc(2 * n * 8);
+      try {
+        if (!mod._ncweb_sample(cfgptr, ekin, n, 12345, buf, buf + n * 8))
+          throw this.#error();
+        const heap = mod.HEAPF64;
+        const i0 = buf / 8;
+        return {
+          ekinFinal: heap.slice(i0, i0 + n),
+          mu: heap.slice(i0 + n, i0 + 2 * n),
+        };
+      } finally {
+        mod._free(buf);
+      }
+    });
   }
 
   kernel(cfgstr: string, index: number): Kernel {

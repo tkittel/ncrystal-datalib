@@ -39,6 +39,14 @@ declare module '*/generated/ncrystal.mjs' {
       scat: number,
       absn: number,
     ): number;
+    _ncweb_sample(
+      cfgstr: number,
+      ekin: number,
+      n: number,
+      seed: number,
+      ekinFinal: number,
+      mu: number,
+    ): number;
     _ncweb_textdata(name: number): number;
     _ncweb_register(name: number, data: number): number;
     _ncweb_hklindices(cfgstr: number, idx: number): number;

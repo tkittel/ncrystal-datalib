@@ -387,3 +387,18 @@ test('data files can be registered', () => {
     core.materialInfo('stdlib::Al_sg225.ncmat', options).structure?.a,
   ).toBeCloseTo(4.04958);
 });
+
+test('sampled scatterings', () => {
+  const cfg = 'stdlib::Al_sg225.ncmat;elas=0';
+  const { ekinFinal, mu } = core.sampleScatterings(cfg, 0.0253, 1000);
+  expect(ekinFinal.length).toBe(1000);
+  expect(mu.length).toBe(1000);
+  expect(Math.min(...mu)).toBeGreaterThanOrEqual(-1);
+  expect(Math.max(...mu)).toBeLessThanOrEqual(1);
+  expect(Math.min(...ekinFinal)).toBeGreaterThan(0);
+  // (inelastic only, so the energy changes)
+  expect(ekinFinal.every((e) => e !== 0.0253)).toBe(true);
+  // The same each time:
+  expect(core.sampleScatterings(cfg, 0.0253, 1000).mu).toEqual(mu);
+  expect(() => core.sampleScatterings('nosuch.ncmat', 0.0253, 10)).toThrow();
+});

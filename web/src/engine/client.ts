@@ -133,6 +133,7 @@ export function createEngine(): StoppableEngine {
     dataText: call('dataText'),
     planeIndices: call('planeIndices'),
     kernel: call('kernel'),
+    sampleScatterings: call('sampleScatterings'),
     cfgParams: call('cfgParams'),
     normaliseCfg: call('normaliseCfg'),
     miniMC: call('miniMC'),

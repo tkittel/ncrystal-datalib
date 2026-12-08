@@ -189,8 +189,10 @@ test('parameters of the cfg-string can be edited', async ({ page }) => {
   await expect(panel.locator('.problem')).toContainText('invalid value "warm"');
   await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=293.15');
 
-  // Back to default values:
-  await coh.check();
+  // Back to default values (the box is ticked once NCrystal has checked the
+  // new cfg-string, so check() might look too early):
+  await coh.click();
+  await expect(coh).toBeChecked();
   await expect(cfg).toHaveValue('Al_sg225.ncmat;temp=293.15');
   await expect(summary).toHaveText('Parameters (1 set)');
   await panel.getByRole('button', { name: 'Reset' }).click();
@@ -478,6 +480,19 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   await colours.selectOption('log10');
   await expect(kernel).toHaveAttribute('data-drawn', '5');
   await expect(kernel.locator('.colorbar')).toContainText('10⁻¹⁰');
+
+  // Scatterings sampled with the physics in use, with and without elastic
+  // scattering:
+  const source = page.getByTestId('kernel-source');
+  await source.selectOption('sampled');
+  await expect(kernel).toContainText('Sampled scatterings in stdlib::Al');
+  await expect(kernel).not.toContainText('Free atom at rest');
+  await expect(kernel.locator('image')).toHaveCount(1);
+  await expect(page.getByTestId('kernel-grid')).toContainText('200 by 160');
+  await page.getByLabel('Elastic scattering').check();
+  await expect(page.getByTestId('kernel-grid')).toContainText('200 by 160');
+  await source.selectOption('table');
+  await expect(kernel).toContainText('Free atom at rest');
 
   // The planes of a family, with their normals:
   const planes = page.getByTestId('planes');

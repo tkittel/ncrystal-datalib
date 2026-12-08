@@ -235,6 +235,13 @@ export interface Kernel {
   sab: Float64Array;
 }
 
+// Scatterings sampled by NCrystal, of neutrons of one energy.
+export interface Scatterings {
+  // Final energies (eV) and cosines of the scattering angles.
+  ekinFinal: Float64Array;
+  mu: Float64Array;
+}
+
 // A parameter of cfg-strings, as documented by NCrystal.
 export interface CfgParam {
   name: string;
@@ -289,6 +296,10 @@ export interface EngineCalls {
   // is its position there), as NCrystal uses it. An error if the inelastic
   // scattering of the entry does not come from a kernel.
   kernel(cfgstr: string, index: number): Kernel;
+  // Scatterings of n neutrons of energy ekin (eV) in a non-oriented
+  // material, sampled with the physics in use (also that of plugins). The
+  // same each time for the same arguments.
+  sampleScatterings(cfgstr: string, ekin: number, n: number): Scatterings;
   // Documentation of the parameters of cfg-strings.
   cfgParams(): CfgParamGroup[];
   // The cfg-string in the standard form of NCrystal: one value for each
