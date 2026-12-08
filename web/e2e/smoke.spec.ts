@@ -718,8 +718,13 @@ test('plugins of NCrystal', async ({ page }) => {
   );
   await cfg.press('Enter');
   await expect(missing).toContainText('plugin DummyPlugin, which is not in');
-  // (the address follows soon after, and would replace the one set below)
-  await expect(page).toHaveURL(/phases/);
+  // ... and the box can enable it:
+  await missing.getByRole('button', { name: 'Enable DummyPlugin' }).click();
+  await expect(missing).toHaveCount(0);
+  await expect(status).toHaveAttribute('data-state', 'done');
+  await expect(page).toHaveURL(
+    /phases.*plugin=DummyPlugin&plugin=DummyDataPlugin$/,
+  );
 
   // The plugins in use are part of the address:
   await page.goto(

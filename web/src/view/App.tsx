@@ -31,7 +31,7 @@ import type {
 } from '../engine/api';
 import { libraryCfg, libraryName } from '../model/materials';
 import { type Phase, splitPhases } from '../model/phases';
-import { pluginsOfCfg } from '../model/plugins';
+import { pluginsOfCfg, usablePlugins } from '../model/plugins';
 import {
   componentCfg,
   type ScatterComponent,
@@ -395,6 +395,11 @@ export function App({ engine, createEngine }: Props) {
               .filter((p) => !p.problem)
               .map((p) => p.name)}
             onPlugins={() => setTab('plugins')}
+            onEnable={(names) =>
+              setPlugins(
+                usablePlugins(info?.plugins ?? [], [...plugins, ...names]),
+              )
+            }
           />
         )}
         {active && <CfgParams engine={engine} cfg={active} onChange={setCfg} />}
@@ -493,10 +498,13 @@ function MissingPlugins(props: {
   // The plugins which can be used on this site.
   available: string[];
   onPlugins: () => void;
+  // Called with the plugins to put to use.
+  onEnable: (names: string[]) => void;
 }) {
   const { missing, available } = props;
   const unavailable = missing.filter((p) => !available.includes(p));
   const plural = missing.length > 1;
+  const enable = missing.filter((p) => available.includes(p));
   return (
     <div class="warning" data-testid="missing-plugins">
       <p>
@@ -515,6 +523,15 @@ function MissingPlugins(props: {
           `This site can not use ${unavailable.join(', ')}.`
         )}
       </p>
+      {enable.length > 0 && (
+        <button
+          type="button"
+          class="enable"
+          onClick={() => props.onEnable(enable)}
+        >
+          Enable {enable.join(', ')}
+        </button>
+      )}
     </div>
   );
 }

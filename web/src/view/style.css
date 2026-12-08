@@ -222,6 +222,12 @@ main {
   margin: 0;
 }
 
+.warning .enable {
+  margin-top: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  font: inherit;
+}
+
 /* A button which reads as a link, within text. */
 button.link {
   padding: 0;
