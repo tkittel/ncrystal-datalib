@@ -163,13 +163,9 @@ function Material({ engine, info, cfg }: MaterialProps) {
         <>
           <h3>Unit cell</h3>
           <p class="hint">
-            Drag to turn it. Atoms on the faces, edges and corners of the cell
-            are shared with the neighbouring cells, and only their parts inside
-            the cell are drawn. The spheres have half the covalent radii of the
-            atoms, or less where they would otherwise come too close. Each kind
-            of atom can be hidden, to see the others behind it. Click an atom to
-            see the atoms which the symmetry of the crystal makes equivalent to
-            it.
+            <strong>Drag</strong> to turn it, <strong>click an atom</strong> to
+            ring all atoms of its site. Atoms on the boundary are cut to the
+            cell, and the spheres are drawn smaller than the atoms.
           </p>
           <UnitCellView scene={scene} />
         </>

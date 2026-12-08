@@ -165,8 +165,8 @@ function atomImage(kind: number, cuts: Vec3[], radius: number, ratio: number) {
 
 // Colours of the cell axes (with their names) and of its other edges.
 const inks = {
-  light: { axis: '#2b3138', edge: '#8d949e' },
-  dark: { axis: '#e4e7eb', edge: '#79818c' },
+  light: { axis: '#2b3138', edge: '#8d949e', ring: '#e8590c' },
+  dark: { axis: '#e4e7eb', edge: '#79818c', ring: '#ffa94d' },
 };
 
 // Draws the scene on the canvas, for a size given in CSS pixels.
@@ -178,8 +178,6 @@ function draw(
   width: number,
   height: number,
   theme: Theme,
-  // The atom clicked, which gets a ring:
-  ringed?: number,
 ) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return [];
@@ -209,12 +207,10 @@ function draw(
       ctx.fillText(s.text, s.x, s.y);
     } else {
       const image = atomImage(s.kind, s.cuts, s.r, ratio);
-      ctx.globalAlpha = s.faint ? 0.15 : 1;
       ctx.drawImage(image, s.x - s.r, s.y - s.r, 2 * s.r, 2 * s.r);
-      ctx.globalAlpha = 1;
-      if (s.atom === ringed) {
-        ctx.strokeStyle = ink.axis;
-        ctx.lineWidth = 2;
+      if (s.ringed) {
+        ctx.strokeStyle = ink.ring;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r + 3, 0, 2 * Math.PI);
         ctx.stroke();
@@ -294,7 +290,6 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
       size.width,
       size.height,
       theme,
-      pickedAtom && picking?.atom,
     );
     canvas.dataset.drawn = String(++ndrawn.current);
   }, [
@@ -307,7 +302,6 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
     theme,
     picked?.kind,
     picked?.site,
-    picking?.atom,
   ]);
 
   const turnBy = (right: number, down: number) =>
@@ -417,37 +411,25 @@ export function UnitCellView({ scene }: { scene: CellScene }) {
         >
           Reset
         </button>
-        {pickedAtom ? (
-          <Orbit scene={scene} atom={pickedAtom} />
-        ) : (
-          <p class="hint orbit">Click an atom to see its site.</p>
-        )}
+        {pickedAtom && <Orbit scene={scene} atom={pickedAtom} />}
         <CellParameters cell={scene.cell} />
       </div>
     </div>
   );
 }
 
-// What the atom picked shares with the others of its site.
+// The site of the atom picked, whose atoms have rings.
 function Orbit(props: { scene: CellScene; atom: CellScene['atoms'][number] }) {
-  const { kind, site, frac } = props.atom;
-  const { kinds } = props.scene;
-  const k = kinds[kind];
+  const { kind, site } = props.atom;
+  const k = props.scene.kinds[kind];
   if (!k) return null;
-  const n = k.sites[site] ?? 0;
-  const where = frac.map((x) => Number(x.toFixed(4))).join(', ');
-  const total = kinds.reduce((sum, other) => sum + other.count, 0);
   return (
-    <p class="hint orbit" data-testid="orbit">
-      The {k.label} atom at ({where}) is one of {n} in the cell which the
-      symmetry operations of the space group turn into each other: a site (or
-      orbit) of multiplicity {n}.{' '}
-      {n === total
-        ? 'These are all atoms of the cell, so none fade.'
-        : k.sites.length > 1
-          ? `The ${k.count} ${k.label} atoms are on ${k.sites.length} sites.`
-          : `All ${k.label} atoms are on this site.`}{' '}
-      Click elsewhere to see all atoms again.
+    <p class="orbit" data-testid="orbit">
+      <strong>
+        Ringed: a site of {k.label}, multiplicity {k.sites[site] ?? 0}
+      </strong>
+      <br />
+      Positions which the symmetry of the crystal turns into each other.
     </p>
   );
 }
