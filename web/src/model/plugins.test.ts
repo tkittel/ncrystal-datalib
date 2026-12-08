@@ -22,7 +22,6 @@ import { expect, test } from 'vitest';
 import type { PluginInfo } from '../engine/api';
 import {
   formatSize,
-  pluginFileName,
   pluginOffer,
   pluginSourceUrl,
   pluginsOfCfg,
@@ -103,13 +102,6 @@ test('only plugins which can be used are', () => {
   ];
   expect(usablePlugins(all, ['C', 'B', 'A', 'Unknown'])).toEqual(['A', 'C']);
   expect(usablePlugins(all, [])).toEqual([]);
-});
-
-test('names of data files of plugins', () => {
-  expect(pluginFileName('plugins::WaterData/H2O_T300K.ncmat')).toBe(
-    'H2O_T300K.ncmat',
-  );
-  expect(pluginFileName('Al_sg225.ncmat')).toBe('Al_sg225.ncmat');
 });
 
 test('plugins of a cfg-string', () => {

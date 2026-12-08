@@ -203,11 +203,10 @@ Short record of what has been decided, and why. Details live in the code.
   is there, which is allowed and harmless in a worker. NCrystal sees them
   under their usual names (`plugins::<plugin>/<file>`), so cfg-strings
   with them also work elsewhere: a small factory of our own takes the
-  place of the one in NCrystal, which looks in directories on disk. The
-  list of materials shows them from what the build noted of them, without
-  fetching them: when plugins are in use, under a heading per plugin above
-  the standard library. They are also listed under each plugin in use in
-  the list of plugins, to be shown from there.
+  place of the one in NCrystal, which looks in directories on disk. They
+  are listed under each plugin in use in the list of plugins, from what
+  the build noted of them, without fetching them. The list of materials
+  holds only the standard data library, so that the two are not mixed.
 - Putting a plugin to use does not change the material shown, but it is
   calculated again, as plugins can change the physics of any material. A
   note says so, so that it is not taken for a material of the plugin.

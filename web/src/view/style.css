@@ -159,13 +159,6 @@ header p {
   list-style: none;
 }
 
-.materials .group {
-  margin: 0.6rem 0 0.2rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
 .entry {
   display: block;
   width: 100%;

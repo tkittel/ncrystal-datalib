@@ -93,12 +93,6 @@ export function pluginDataCfg(plugin: string, file: string): string {
   return `plugins::${plugin}/${file}`;
 }
 
-// For the list of materials: the name of a data file of a plugin without
-// what tells that it is of a plugin ("plugins::<plugin>/<file>").
-export function pluginFileName(name: string): string {
-  return name.replace(/^plugins::[^/]*\//, '');
-}
-
 // The plugins whose data files a cfg-string uses.
 export function pluginsOfCfg(cfg: string): string[] {
   const names = dataNames(cfg).map((n) => /^plugins::([^/]+)\//.exec(n)?.[1]);

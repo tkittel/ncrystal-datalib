@@ -625,16 +625,14 @@ test('plugins of NCrystal', async ({ page }) => {
     'Warning: this material is provided by the plugin DummyDataPlugin, not by NCrystal itself.',
   );
 
-  // ... and in the list of materials:
-  await page.getByRole('button', { name: 'Show the list' }).click();
-  await page.getByPlaceholder('Search materials').fill('dummy');
-  const entry = page.getByTestId('material-list').getByRole('button');
-  await expect(entry).toHaveCount(1);
-  await expect(entry).toContainText('DummyDataPlugin');
-  await entry.click();
-  await expect(cfg).toHaveValue('plugins::DummyDataPlugin/dummy.ncmat');
   await expect(plot).toContainText('plugins::DummyDataPlugin/dummy.ncmat');
   await expect(status).toHaveAttribute('data-state', 'done');
+  // ... but not in the list of the standard data library:
+  await page.getByRole('tab', { name: 'Data library' }).click();
+  await page.getByPlaceholder('Search materials').fill('dummy');
+  await expect(
+    page.getByTestId('material-list').getByRole('button'),
+  ).toHaveCount(0);
   // ... and the data itself can be read:
   await page.getByRole('tab', { name: 'Information' }).click();
   await page.getByText('Data of plugins::DummyDataPlugin/dummy.ncmat').click();

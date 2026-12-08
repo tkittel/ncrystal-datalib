@@ -34,9 +34,6 @@ interface Props {
   // Names of those in use.
   used: string[];
   onUse: (names: string[]) => void;
-  // Called to go to the list of materials, where the data files of the
-  // plugins in use are.
-  onBrowse: () => void;
   // The cfg-string shown, if any, and how to show another.
   cfg?: string;
   onSelect: (cfg: string) => void;
@@ -46,7 +43,7 @@ interface Props {
 // files of those in use are listed with them, to be shown from there:
 // putting a plugin to use does not by itself change the material shown.
 export function Plugins(props: Props) {
-  const { plugins, used, onUse, onBrowse, cfg, onSelect } = props;
+  const { plugins, used, onUse, cfg, onSelect } = props;
   const shown = cfg ? libraryName(cfg) : undefined;
   if (!plugins) return <p class="status">Loading...</p>;
   const usable = usablePlugins(plugins, used);
@@ -70,12 +67,9 @@ export function Plugins(props: Props) {
       </p>
       {nfiles > 0 && (
         <p class="hint">
-          The {nfiles} data files of the plugins in use are in the list of
-          materials. In cfg-strings they are{' '}
-          <code>plugins::&lt;plugin&gt;/&lt;file&gt;</code>.{' '}
-          <button type="button" onClick={onBrowse}>
-            Show the list
-          </button>
+          The data files of the plugins in use are listed with them. In
+          cfg-strings they are <code>plugins::&lt;plugin&gt;/&lt;file&gt;</code>
+          .
         </p>
       )}
       <ul data-testid="plugin-list">

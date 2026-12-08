@@ -18,7 +18,7 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import logoLight from '../assets/ncrystal-logo-compact.svg';
 import logoDark from '../assets/ncrystal-logo-compact-dark.svg';
 import { loadValidationIndex } from '../data/validation';
@@ -150,6 +150,11 @@ export function App({ engine, createEngine }: Props) {
   useEffect(() => setDraft(cfg ?? ''), [cfg]);
 
   const state = busy ? 'busy' : error ? 'error' : 'done';
+  // (the data files of plugins are listed with the plugins instead)
+  const libraryMaterials = useMemo(
+    () => materials.filter((m) => !m.plugin),
+    [materials],
+  );
   // The data file of the cfg-string (if it is not a more complex one), by
   // its name in the library:
   const material = cfg ? libraryName(cfg) : '';
@@ -296,7 +301,7 @@ export function App({ engine, createEngine }: Props) {
         </div>
         {tab === 'library' ? (
           <MaterialList
-            materials={materials}
+            materials={libraryMaterials}
             selected={material}
             validated={validated}
             onSelect={(name) => setCfg(libraryCfg(name))}
@@ -314,7 +319,6 @@ export function App({ engine, createEngine }: Props) {
               setPlugins(names);
               setPluginsChanged(true);
             }}
-            onBrowse={() => setTab('library')}
             cfg={cfg}
             onSelect={setCfg}
           />
@@ -370,8 +374,7 @@ export function App({ engine, createEngine }: Props) {
             The plugins in use have changed, so the material below was
             calculated again (plugins can change the physics of any material).
             It is still the material of the cfg-string above. To see the data
-            files of a plugin, choose them under the plugin in the Plugins tab,
-            or in the data library.
+            files of a plugin, choose them under the plugin in the Plugins tab.
           </p>
         )}
         <p class="status" data-testid="status" data-state={state}>
