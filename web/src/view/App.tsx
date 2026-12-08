@@ -438,9 +438,10 @@ export function App({ engine, createEngine }: Props) {
         )}
         {active && cfgPlugins.length > 0 && (
           <p class="warning" data-testid="plugin-warning">
-            <strong>Warning:</strong> this material is provided by the plugin
+            <strong>Warning:</strong> this material needs the plugin
             {cfgPlugins.length > 1 ? 's ' : ' '}
-            {cfgPlugins.join(', ')}, not by NCrystal itself.
+            {cfgPlugins.join(', ')}, which{' '}
+            {cfgPlugins.length > 1 ? 'are' : 'is'} not part of NCrystal itself.
           </p>
         )}
         {active && pluginsChanged && (
