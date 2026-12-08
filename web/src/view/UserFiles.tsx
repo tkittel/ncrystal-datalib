@@ -21,6 +21,7 @@
 import { useState } from 'preact/hooks';
 import type { Engine } from '../engine/api';
 import { dataFileName, looksLikeNcmat } from '../model/userfiles';
+import { NcmatFormat } from './NcmatFormat';
 import { addUserFile, removeUserFile, useUserFiles } from './userfiles';
 
 interface Props {
@@ -59,11 +60,8 @@ export function UserFiles({ engine, selected, onSelect }: Props) {
   return (
     <div class="userfiles">
       <p class="hint">
-        Use data files of your own, in the{' '}
-        <a href="https://github.com/mctools/ncrystal/blob/main/docs/ncmat_doc.md">
-          NCMAT format
-        </a>{' '}
-        of NCrystal. They stay in this browser and are not sent anywhere.
+        Use data files of your own, in the <NcmatFormat /> of NCrystal. They
+        stay in this browser and are not sent anywhere.
       </p>
       <label class="add">
         Add files{' '}

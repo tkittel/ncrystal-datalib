@@ -23,6 +23,7 @@ import type { Engine } from '../engine/api';
 import { dataNames } from '../model/materials';
 import { firstLines, ncmatSpans } from '../model/ncmat';
 import { CopyButton } from './CopyButton';
+import { NcmatFormat } from './NcmatFormat';
 
 // Long files are cut off after this many lines, until all are asked for.
 const maxLines = 1000;
@@ -69,11 +70,8 @@ function DataFile({ engine, name }: { engine: Engine; name: string }) {
     >
       <summary>Data of {name}</summary>
       <p class="hint">
-        The data in the{' '}
-        <a href="https://github.com/mctools/ncrystal/blob/main/docs/ncmat_doc.md">
-          NCMAT format
-        </a>{' '}
-        of NCrystal, in full: sections start with @, and comments with #.
+        The data in the <NcmatFormat /> of NCrystal, in full: sections start
+        with @, and comments with #.
       </p>
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
       {text === undefined && !error && <p class="status">Fetching...</p>}

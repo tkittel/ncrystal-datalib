@@ -559,6 +559,10 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   const ncmat = page.getByTestId('ncmat');
   await expect(ncmat).toHaveCount(0);
   await page.getByText('Data of stdlib::Al_sg225.ncmat').click();
+  // (the description of the format, in the NCrystal sources used)
+  await expect(
+    page.getByTestId('datafile').getByRole('link', { name: 'NCMAT format' }),
+  ).toHaveAttribute('href', /\/blob\/[^/]+\/docs\/ncmat_doc\.md$/);
   await expect(ncmat.locator('.heading').first()).toHaveText(/^NCMAT v\d+/);
   await expect(ncmat.locator('.heading')).toContainText(['@CELL']);
   await expect(ncmat.locator('.comment').first()).toContainText('#');

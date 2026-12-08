@@ -44,6 +44,7 @@ import { CopyButton } from './CopyButton';
 import { InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
 import { MiniMCSection } from './MiniMCSection';
+import { BuildContext } from './NcmatFormat';
 import { OverviewSection } from './OverviewSection';
 import { PhasesPanel } from './PhasesPanel';
 import { Plugins } from './Plugins';
@@ -257,7 +258,7 @@ export function App({ engine, createEngine }: Props) {
   const draftPhases = splitPhases(draft);
 
   return (
-    <>
+    <BuildContext.Provider value={info}>
       <header>
         <h1>
           <a
@@ -486,7 +487,7 @@ export function App({ engine, createEngine }: Props) {
           />
         )}
       </main>
-    </>
+    </BuildContext.Provider>
   );
 }
 
