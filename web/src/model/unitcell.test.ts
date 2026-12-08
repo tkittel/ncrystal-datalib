@@ -20,6 +20,7 @@
 
 import { expect, test } from 'vitest';
 import {
+  atomAt,
   cellAxes,
   cellScene,
   initialRotation,
@@ -27,6 +28,7 @@ import {
   latticePlanes,
   projectScene,
   Seen,
+  type Sprite,
   seeCutSphere,
   turn,
   type Vec3,
@@ -341,4 +343,24 @@ test('normals and spacings of lattice planes', () => {
   expect(p100.dspacing).toBeCloseTo((3 * Math.sqrt(3)) / 2);
   expectVec(p100.normal, [Math.sqrt(3) / 2, 0.5, 0]);
   expectVec(latticePlanes(hexagonal, [0, 0, 2]).normal, [0, 0, 1]);
+});
+
+test('the atom at a point is the nearest one drawn there', () => {
+  const atom = (atom: number, x: number, depth: number): Sprite => ({
+    type: 'atom',
+    atom,
+    ringed: false,
+    faint: false,
+    kind: 0,
+    x,
+    y: 0,
+    r: 2,
+    cuts: [],
+    depth,
+  });
+  // (drawn from far to near)
+  const sprites = [atom(0, 0, 2), atom(1, 1, 1)];
+  expect(atomAt(sprites, 0, 0)).toBe(1);
+  expect(atomAt(sprites, -1.5, 0)).toBe(0);
+  expect(atomAt(sprites, 5, 0)).toBeUndefined();
 });

@@ -76,6 +76,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
   // Sections of the data with data for plugins, which can scatter in ways
   // which the kernel does not show:
   const [custom, setCustom] = useState<string[]>([]);
+  const [customError, setCustomError] = useState<string>();
   const entry = entries[Math.min(chosen, entries.length - 1)];
   const index = entry?.index;
   const key = `${index} ${cfg}`;
@@ -97,12 +98,13 @@ export function KernelSection({ engine, cfg, info }: Props) {
   useEffect(() => {
     const abort = new AbortController();
     setCustom([]);
+    setCustomError(undefined);
     // (the standard library has no such sections)
     const names = dataNames(cfg).filter((n) => !n.startsWith('stdlib::'));
     Promise.all(names.map((n) => engine.dataText(n, abort.signal))).then(
       (texts) =>
         abort.signal.aborted || setCustom(texts.flatMap(customSections)),
-      () => {},
+      (e: Error) => abort.signal.aborted || setCustomError(e.message),
     );
     return () => abort.abort();
   }, [engine, cfg]);
@@ -318,6 +320,11 @@ export function KernelSection({ engine, cfg, info }: Props) {
       </div>
       <p class="hint">{kernelColours.find((c) => c.id === colours)?.note}</p>
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
+      {customError && (
+        <p class="status" data-state="error">
+          {`Error reading the data file: ${customError}`}
+        </p>
+      )}
       {!error && <PlotView spec={spec} testid="kernel-plot" />}
       {spec && sampling && (
         <p class="hint" data-testid="kernel-grid">

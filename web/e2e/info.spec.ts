@@ -1,0 +1,114 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import { expect, test } from '@playwright/test';
+import { drawn, redrawn } from './helpers';
+
+test('kernels, planes of a family, and data files', async ({ page }) => {
+  await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat&view=info');
+
+  // The kernel is a picture behind the curves:
+  const kernel = page.getByTestId('kernel-plot');
+  await drawn(kernel);
+  await expect(kernel).toContainText('Al in stdlib::Al_sg225.ncmat');
+  await expect(kernel).toContainText('25.3 meV');
+  await expect(kernel).toContainText('Free atom at rest');
+  await expect(kernel.locator('image')).toHaveCount(1);
+  await expect(page.getByTestId('kernel-grid')).toContainText(
+    /Tabulated at \d+ values of α and \d+ of β, for 293.15 K/,
+  );
+  // Zooming in can be undone one step at a time:
+  const back = page.getByRole('button', { name: 'Zoom out a step' });
+  await expect(back).toHaveCount(0);
+  await kernel.scrollIntoViewIfNeeded();
+  const area = await kernel.locator('.nsewdrag').first().boundingBox();
+  if (!area) throw new Error('No plot area');
+  const at = (f: number) => [area.x + f * area.width, area.y + f * area.height];
+  // (the labels of the α axis, in any order)
+  const ticks = async () =>
+    (await kernel.locator('.xtick').allTextContents()).sort();
+  const before = await ticks();
+  for (const [f0, f1] of [
+    [0.1, 0.5],
+    [0.2, 0.6],
+  ]) {
+    const [x0 = 0, y0 = 0] = at(f0 as number);
+    const [x1 = 0, y1 = 0] = at(f1 as number);
+    await page.mouse.move(x0, y0);
+    await page.mouse.down();
+    await page.mouse.move(x1, y1, { steps: 5 });
+    await page.mouse.up();
+  }
+  await expect(back).toBeVisible();
+  await back.click();
+  await back.click();
+  await expect(back).toHaveCount(0);
+  await expect.poll(ticks).toEqual(before);
+
+  await redrawn(kernel, () =>
+    page.getByLabel('Neutron energies (meV)').fill('5'),
+  );
+  await expect(kernel).toContainText('5 meV');
+  await expect(kernel).not.toContainText('25.3 meV');
+  await redrawn(kernel, () => page.getByLabel('Logarithmic α axis').check());
+  await expect(kernel.locator('image')).toHaveCount(1);
+  // Other scales of the colours:
+  const colours = page.getByTestId('kernel').getByRole('combobox').last();
+  await redrawn(kernel, () => colours.selectOption('linear'));
+  await expect(kernel.locator('.colorbar')).toContainText('0.1');
+  await redrawn(kernel, () => colours.selectOption('log10'));
+  await expect(kernel.locator('.colorbar')).toContainText('10⁻¹⁰');
+
+  // Scatterings sampled with the physics in use, with and without elastic
+  // scattering:
+  const source = page.getByTestId('kernel-source');
+  await source.selectOption('sampled');
+  await expect(kernel).toContainText('Sampled scatterings in stdlib::Al');
+  await expect(kernel).not.toContainText('Free atom at rest');
+  await expect(kernel.locator('image')).toHaveCount(1);
+  await expect(page.getByTestId('kernel-grid')).toContainText('200 by 160');
+  await page.getByLabel('Elastic scattering').check();
+  await expect(page.getByTestId('kernel-grid')).toContainText('200 by 160');
+  await source.selectOption('table');
+  await expect(kernel).toContainText('Free atom at rest');
+
+  // The planes of a family, with their normals:
+  const planes = page.getByTestId('planes');
+  const open311 = planes.getByRole('button', { name: '3 1 1', exact: true });
+  await open311.click();
+  const family = page.getByTestId('family');
+  await expect(family.getByRole('row')).toHaveCount(13);
+  await expect(family).toContainText('0.904534, 0.301511, 0.301511');
+  await open311.click();
+  await expect(family).toHaveCount(0);
+
+  // The data file in full, which is only fetched when asked for:
+  const ncmat = page.getByTestId('ncmat');
+  await expect(ncmat).toHaveCount(0);
+  await page.getByText('Data of stdlib::Al_sg225.ncmat').click();
+  // (the description of the format, in the NCrystal sources used)
+  await expect(
+    page.getByTestId('datafile').getByRole('link', { name: 'NCMAT format' }),
+  ).toHaveAttribute('href', /\/blob\/[^/]+\/docs\/ncmat_doc\.md$/);
+  await expect(ncmat.locator('.heading').first()).toHaveText(/^NCMAT v\d+/);
+  await expect(ncmat.locator('.heading')).toContainText(['@CELL']);
+  await expect(ncmat.locator('.comment').first()).toContainText('#');
+  await expect(ncmat).toContainText('@DYNINFO');
+});

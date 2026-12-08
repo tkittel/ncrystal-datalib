@@ -1,0 +1,50 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import { expect, test } from '@playwright/test';
+import { drawn } from './helpers';
+
+test('validation plots compare with measured data', async ({ page }) => {
+  await page.goto('./');
+  const list = page.getByTestId('material-list');
+  await page.getByLabel('Search materials').fill('Al_sg225');
+  await expect(list.getByRole('button')).toContainText('validation');
+
+  // A material with measured data, at a temperature not in its plots:
+  await page.goto('./#cfg=Al_sg225.ncmat%3Btemp%3D250K');
+  const section = page.getByTestId('validation');
+  const tab = page.getByRole('tab', { name: 'Validation' });
+  await expect(section).toHaveCount(0);
+  await tab.click();
+  await expect(page).toHaveURL(/view=validation$/);
+  const plot = section.getByTestId('validation-plot').first();
+  await drawn(plot);
+  await expect(plot).toContainText('Al_sg225.ncmat;temp=250K');
+  await expect(plot).toContainText('Total cross section (barn per atom)');
+  const source = section.getByRole('link', { name: /^EXFOR \d{8}$/ }).first();
+  await expect(source).toHaveAttribute('href', /exfor_json/);
+  await expect(section).toContainText('CC BY 4.0');
+
+  // Materials without measured data have no such view:
+  await page.goto('./#cfg=C_sg227_Diamond.ncmat&view=validation');
+  await expect(page.getByTestId('xs-plot')).toContainText('Diamond');
+  await expect(tab).toHaveCount(0);
+  await expect(section).toHaveCount(0);
+});

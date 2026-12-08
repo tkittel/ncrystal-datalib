@@ -1,0 +1,257 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import { expect, test } from '@playwright/test';
+import { drawn, redrawn } from './helpers';
+
+test('browse materials, plot cross sections, report errors', async ({
+  page,
+}) => {
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') problems.push(m.text());
+  });
+
+  // At first the page tells how to use it, with the address left as it is:
+  await page.goto('./');
+  const plot = page.getByTestId('xs-plot');
+  const cfg = page.getByTestId('cfg-input');
+  const welcome = page.getByTestId('welcome');
+  await expect(welcome).toContainText('How to use it');
+  await expect(page.getByRole('tab', { name: 'Overview' })).toHaveCount(0);
+  await expect(cfg).toHaveValue('');
+  expect(page.url()).not.toContain('#');
+
+  // An example shows a material, in the overview:
+  await welcome.getByRole('button', { name: 'Aluminium', exact: true }).click();
+  await expect(cfg).toHaveValue('stdlib::Al_sg225.ncmat');
+  await expect(welcome).toHaveCount(0);
+  await drawn(plot);
+  await expect(plot).toContainText('Total');
+  await expect(plot).toContainText('Coherent elastic scattering');
+  await expect(plot).not.toContainText('SANS');
+  await expect(page.getByTestId('overview')).toContainText('2.69');
+  await expect(page.getByTestId('properties')).toContainText('F m -3 m');
+  await expect(page.getByRole('tab').last()).toHaveText('Simulation');
+  await expect(page).toHaveURL(/#cfg=stdlib%3A%3AAl_sg225\.ncmat$/);
+  await expect(page.getByTestId('buildinfo')).toContainText(
+    /NCrystal \d+\.\d+\.\d+/,
+  );
+  // (the commit of this site, as it is built from a git checkout)
+  await expect(page.getByTestId('site-commit')).toHaveText(/^[0-9a-f]{7}$/);
+  const items = page.getByTestId('material-list').getByRole('button');
+  expect(await items.count()).toBeGreaterThan(100);
+
+  // Find and select a material:
+  await page.getByLabel('Search materials').fill('corundum');
+  await expect(items).toHaveCount(1);
+  await redrawn(plot, () => items.click());
+  // (cfg-strings of the library say so)
+  await expect(cfg).toHaveValue('stdlib::Al2O3_sg167_Corundum.ncmat');
+  await expect(plot).toContainText('stdlib::Al2O3_sg167_Corundum.ncmat');
+  await expect(page).toHaveURL(/#cfg=stdlib%3A%3AAl2O3_sg167_Corundum\.ncmat$/);
+  await expect(items).toHaveClass(/selected/);
+
+  // Other names of materials are found in the notes of their data files:
+  await page.getByLabel('Search materials').fill('plexiglass');
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText('AcrylicGlass_C5O2H8.ncmat');
+  await expect(items).toContainText(
+    'Also known as Acrylic (glass), Plexiglass',
+  );
+  // Gases are composed rather than listed:
+  const pointer = page.getByTestId('compose-pointer');
+  await expect(pointer).toHaveCount(0);
+  await page.getByLabel('Search materials').fill('helium gas');
+  await pointer.getByRole('button').click();
+  await expect(page.getByRole('tab', { name: 'Compose' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.getByRole('tab', { name: 'Data library' }).click();
+
+  // Edit the cfg-string:
+  await cfg.fill('Al_sg225.ncmat;temp=10C');
+  await redrawn(plot, () => cfg.press('Enter'));
+  // Other views of the material are in tabs, and in the address:
+  const tab = (name: string) => page.getByRole('tab', { name });
+  await tab('Information').click();
+  await expect(page).toHaveURL(/temp%3D10C&view=info$/);
+  const props = page.getByTestId('properties');
+  await expect(props).toContainText('283.15 K (10 °C)');
+  await expect(props).toContainText('F m -3 m (number 225)');
+  await expect(page.getByTestId('atoms')).toContainText('phonon spectrum');
+  // The unit cell, with the atoms at its 8 corners and on its 6 faces:
+  const cell = page.getByTestId('unitcell');
+  await expect(cell).toHaveAttribute('data-atoms', '14');
+  await drawn(cell);
+  await expect(page.getByTestId('unitcell-legend')).toHaveText(
+    'Al: 4 in the cell',
+  );
+  await expect(page.getByTestId('cell-parameters')).toContainText(
+    'a = b = c = 4.04958 Å',
+  );
+  await cell.focus();
+  await redrawn(cell, () => cell.press('ArrowRight'));
+  // Without perspective, and with the atoms hidden and shown again:
+  await redrawn(cell, () => page.getByLabel('Orthographic view').check());
+  await page.getByLabel('Al: 4 in the cell').uncheck();
+  await expect(cell).toHaveAttribute('data-atoms', '0');
+  const cellView = page.locator('.unitcell');
+  await cellView.getByRole('button', { name: 'Reset' }).click();
+  await expect(cell).toHaveAttribute('data-atoms', '14');
+  await expect(page.getByLabel('Orthographic view')).not.toBeChecked();
+  // Clicking an atom shows its site (an atom is found by trying points
+  // around the centre):
+  const orbit = page.getByTestId('orbit');
+  const box = await cell.boundingBox();
+  if (!box) throw new Error('No unit cell');
+  for (let i = 0; i < 100 && !(await orbit.count()); i++) {
+    const [dx, dy] = [((i % 10) - 4.5) * 12, (Math.floor(i / 10) - 4.5) * 12];
+    await cell.click({
+      position: { x: box.width / 2 + dx, y: box.height / 2 + dy },
+    });
+  }
+  await expect(orbit).toContainText('a site of Al, multiplicity 4');
+  await cell.click({ position: { x: 5, y: 5 } });
+  await expect(orbit).toHaveCount(0);
+  const vdos = page.getByTestId('vdos-plot');
+  await drawn(vdos);
+  await expect(page.getByTestId('planes').getByRole('row')).toHaveCount(101);
+  await expect(page.getByTestId('comments')).toContainText('Aluminium');
+  const dump = page.getByTestId('dump');
+  await expect(dump).toBeHidden();
+  await page.getByText('Full description by NCrystal').click();
+  await expect(dump).toContainText('283.15');
+  await expect(dump).toContainText('left out for brevity');
+  await page.getByLabel('Detail').selectOption('Everything');
+  await expect(dump).toHaveAttribute('data-verbosity', '2');
+  await expect(dump).not.toContainText('left out for brevity');
+  await expect(plot).toHaveCount(0);
+  await tab('Cross sections').click();
+  await expect(page).toHaveURL(/temp%3D10C&view=xs$/);
+
+  // Switch between wavelength and energy:
+  await page.getByLabel('energy').check();
+  await expect(plot).toContainText('Neutron energy (eV)');
+
+  // A bad cfg-string gives an error message:
+  await cfg.fill('nosuchfile.ncmat');
+  await cfg.press('Enter');
+  const status = page.getByTestId('status');
+  await expect(status).toHaveAttribute('data-state', 'error');
+  await expect(status).toContainText('nosuchfile.ncmat');
+
+  // The title of the page leads back to the start:
+  await page.getByRole('link', { name: /data library/ }).click();
+  await expect(welcome).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+
+  expect(problems).toEqual([]);
+});
+
+test('the cards of the landing page lead on', async ({ page }) => {
+  await page.goto('./');
+  const card = (name: RegExp) => page.getByRole('button', { name });
+  await card(/^Look closely/).click();
+  await expect(page.getByRole('tab', { name: 'Information' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.goto('./');
+  await card(/^Tune its cfg-string/).click();
+  await expect(page.getByTestId('cfg-params')).toHaveAttribute('open', '');
+  await page.goto('./');
+  await card(/^Make new materials/).click();
+  await expect(page.getByTestId('composer')).toBeVisible();
+});
+
+test('the cfg-string can be given in the address', async ({ page }) => {
+  await page.goto('./#cfg=Be_sg194.ncmat%3Btemp%3D100K');
+  await expect(page.getByTestId('cfg-input')).toHaveValue(
+    'Be_sg194.ncmat;temp=100K',
+  );
+  await expect(page.getByTestId('xs-plot')).toContainText(
+    'Be_sg194.ncmat;temp=100K',
+  );
+});
+
+test('parameters of the cfg-string can be edited', async ({ page }) => {
+  await page.goto('./#cfg=Al_sg225.ncmat%3Bbragg%3D0');
+  const cfg = page.getByTestId('cfg-input');
+  const plot = page.getByTestId('xs-plot');
+  const panel = page.getByTestId('cfg-params');
+  const summary = panel.locator('summary').first();
+  await expect(summary).toHaveText('Parameters (1 set)');
+  await summary.click();
+
+  // Values are checked and brought to standard form by NCrystal:
+  const coh = panel.getByLabel('coh_elas', { exact: true });
+  await expect(coh).not.toBeChecked();
+  await panel.getByLabel('temp').fill('20C');
+  await panel.getByLabel('temp').press('Enter');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=293.15');
+  await expect(plot).toContainText('temp=293.15');
+  await expect(panel.getByLabel('temp')).toHaveValue('293.15');
+  await expect(panel).toContainText('Units: K [default], C, F.');
+
+  await panel.getByLabel('temp').fill('warm');
+  await panel.getByLabel('temp').press('Enter');
+  await expect(panel.locator('.problem')).toContainText('invalid value "warm"');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=293.15');
+
+  // Back to default values (the box is ticked once NCrystal has checked the
+  // new cfg-string, so check() might look too early):
+  await coh.click();
+  await expect(coh).toBeChecked();
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;temp=293.15');
+  await expect(summary).toHaveText('Parameters (1 set)');
+  await panel.getByRole('button', { name: 'Reset' }).click();
+  await expect(cfg).toHaveValue('Al_sg225.ncmat');
+  await expect(summary).toHaveText('Parameters');
+});
+
+test('light and dark colours', async ({ page }) => {
+  // The page follows the system, unless a choice is made:
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat');
+  const html = page.locator('html');
+  const logo = page.getByRole('img', { name: 'NCrystal' });
+  const plot = page.getByTestId('xs-plot');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(logo).toHaveAttribute('src', /compact-dark/);
+  await drawn(plot);
+  // (plots are drawn again in the other colours)
+  await redrawn(plot, () => page.emulateMedia({ colorScheme: 'light' }));
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(logo).not.toHaveAttribute('src', /dark/);
+  await page.getByLabel('Colours of the page').selectOption('Dark');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  // The choice is remembered while the tab is open:
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  const other = await page.context().newPage();
+  await other.goto('./');
+  await expect(other.locator('html')).toHaveAttribute('data-theme', 'light');
+  await other.close();
+  await page.getByLabel('Colours of the page').selectOption('system');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+});

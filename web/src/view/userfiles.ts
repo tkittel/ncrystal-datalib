@@ -51,6 +51,12 @@ let files = read();
 // files have changed.
 let kept = true;
 let version = 0;
+// Problems with files kept from earlier visits.
+let failed: string[] = [];
+
+function notify() {
+  for (const listener of listeners) listener();
+}
 
 function changed(next: UserFile[]) {
   files = next;
@@ -61,12 +67,16 @@ function changed(next: UserFile[]) {
   } catch {
     kept = false;
   }
-  for (const listener of listeners) listener();
+  notify();
 }
 
 // Makes the files kept from earlier visits available to NCrystal.
 export function restoreUserFiles(engine: Engine): void {
-  for (const f of files) engine.registerData(f.name, f.text).catch(() => {});
+  for (const f of files)
+    engine.registerData(f.name, f.text).catch((e: Error) => {
+      failed = [...failed, `${f.name} could not be used again: ${e.message}`];
+      notify();
+    });
 }
 
 // Adds a file, in place of any earlier one of that name.
@@ -83,16 +93,17 @@ export function removeUserFile(name: string): void {
   changed(files.filter((f) => f.name !== name));
 }
 
-// The files, whether they will all still be there the next time, and a
-// number which changes whenever they do.
+// The files, whether they will all still be there the next time, a
+// number which changes whenever they do, and problems with kept files.
 export function useUserFiles(): {
   files: UserFile[];
   kept: boolean;
   version: number;
+  failed: string[];
 } {
-  const [state, setState] = useState({ files, kept, version });
+  const [state, setState] = useState({ files, kept, version, failed });
   useEffect(() => {
-    const update = () => setState({ files, kept, version });
+    const update = () => setState({ files, kept, version, failed });
     listeners.add(update);
     update();
     return () => {

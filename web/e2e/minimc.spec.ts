@@ -1,0 +1,92 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import { expect, test } from '@playwright/test';
+import { drawn } from './helpers';
+
+test('simulations of neutrons on a sample', async ({ page }) => {
+  await page.goto('./#cfg=Al_sg225.ncmat&view=sim');
+  const section = page.getByTestId('minimc');
+  const status = section.getByTestId('minimc-status');
+  const run = section.getByRole('button', { name: 'Run simulation' });
+  const plot = section.getByTestId('minimc-plot');
+
+  await section
+    .getByTestId('scenario-input')
+    .fill('1.8Aa pencil on 1cm sphere');
+  await run.click();
+  await drawn(plot);
+  await expect(section.getByTestId('minimc-summary')).toContainText(
+    /^1\.8Å neutrons on a sphere with radius 5mm: [\d.]+% left the sample without being scattered/,
+  );
+  await expect(plot).toContainText('Scattering angle (degree)');
+  await expect(plot).toContainText('Scattered once, elastically');
+  await expect(section.getByTestId('minimc-command')).toHaveText(
+    "ncrystal_minimc 'Al_sg225.ncmat' '1.8Aa pencil on 1cm sphere 1e5 times' --tally=theta",
+  );
+
+  // Another quantity of the same simulation:
+  await section.getByLabel('Show').selectOption({ label: 'Energy loss (eV)' });
+  await expect(plot).toContainText('Energy loss (eV)');
+  await expect(section.getByTestId('minimc-command')).toContainText(
+    '--tally=de',
+  );
+
+  // Errors are reported, and the earlier result stays:
+  await section.getByTestId('scenario-input').fill('nonsense');
+  await run.click();
+  await expect(status).toHaveAttribute('data-state', 'error');
+  await expect(status).toContainText('nonsense');
+  await expect(plot).toBeVisible();
+
+  // Results stay when looking at other views:
+  await page.getByRole('tab', { name: 'Cross sections' }).click();
+  await expect(page.getByTestId('xs-plot')).toContainText('Total');
+  await expect(plot).toBeHidden();
+  await page.getByRole('tab', { name: 'Simulation' }).click();
+  await expect(plot).toContainText('Energy loss (eV)');
+
+  // Results are for the material shown:
+  await page.getByTestId('cfg-input').fill('Al_sg225.ncmat;temp=100K');
+  await page.getByTestId('cfg-input').press('Enter');
+  await expect(page).toHaveURL(/temp%3D100K&view=sim$/);
+  await expect(plot).toHaveCount(0);
+
+  // A long simulation can be stopped, and nothing runs afterwards:
+  const stop = section.getByRole('button', { name: 'Stop' });
+  await section.getByTestId('scenario-input').fill('1.8Aa on 1m slab');
+  await section.getByLabel('Neutrons').selectOption('1e7');
+  await run.click();
+  await expect(status).toHaveText('Simulating...');
+  await stop.click();
+  await expect(status).toHaveAttribute('data-state', 'done');
+  await expect(run).toBeVisible();
+  await expect(stop).toHaveCount(0);
+  await expect(plot).toHaveCount(0);
+  // (a later result is not replaced by the stopped one)
+  await section.getByLabel('Neutrons').selectOption('1e5');
+  await section.getByTestId('scenario-input').fill('2Aa pencil on 1cm sphere');
+  await run.click();
+  await drawn(plot);
+  await expect(section.getByTestId('minimc-command')).toContainText('2Aa');
+  await expect(section.getByTestId('minimc-command')).not.toContainText(
+    '1m slab',
+  );
+});

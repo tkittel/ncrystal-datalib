@@ -1,0 +1,39 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import { expect, type Locator } from '@playwright/test';
+
+// Plots and the unit cell count their drawings in data-drawn. Tests wait for
+// a drawing, or for one more after an action, never for exact counts (which
+// would tie them to how often the page happens to draw).
+
+const drawings = async (l: Locator) =>
+  Number((await l.getAttribute('data-drawn')) ?? 0);
+
+export async function drawn(l: Locator) {
+  await expect.poll(() => drawings(l)).toBeGreaterThan(0);
+}
+
+export async function redrawn(l: Locator, action: () => Promise<unknown>) {
+  await drawn(l);
+  const before = await drawings(l);
+  await action();
+  await expect.poll(() => drawings(l)).toBeGreaterThan(before);
+}

@@ -33,7 +33,7 @@ interface Props {
 
 // Data files of the user's own: adding them, and choosing among them.
 export function UserFiles({ engine, selected, onSelect }: Props) {
-  const { files, kept } = useUserFiles();
+  const { files, kept, failed } = useUserFiles();
   const [problems, setProblems] = useState<string[]>([]);
 
   const add = async (chosen: File[]) => {
@@ -78,7 +78,7 @@ export function UserFiles({ engine, selected, onSelect }: Props) {
           }}
         />
       </label>
-      {problems.map((p) => (
+      {[...failed, ...problems].map((p) => (
         <p key={p} class="status" data-state="error">
           {p}
         </p>
