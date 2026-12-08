@@ -39,8 +39,10 @@ const palettes = {
     text: '#1c1f23',
     grid: '#e4e6ea',
     axis: '#b6bcc5',
-    legend: 'rgba(255,255,255,0.7)',
-    page: '#ffffff',
+    legend: 'rgba(245,246,248,0.8)',
+    // Inside the axes, which are framed:
+    area: '#f5f6f8',
+    frame: '#8f96a0',
     field: [
       '#f7f4c9',
       '#cfe58a',
@@ -73,8 +75,9 @@ const palettes = {
     text: '#e4e7eb',
     grid: '#2c3138',
     axis: '#4a515c',
-    legend: 'rgba(21,24,28,0.7)',
-    page: '#15181c',
+    legend: 'rgba(29,33,39,0.8)',
+    area: '#1d2127',
+    frame: '#5d6570',
     field: [
       '#131a3a',
       '#33206e',
@@ -113,7 +116,7 @@ function loadPlotly() {
 }
 
 function axisLayout(axis: Axis, theme: Theme): Partial<LayoutAxis> {
-  const { grid, axis: line } = palettes[theme];
+  const { grid, axis: line, frame } = palettes[theme];
   // Plotly wants the range of a logarithmic axis as exponents. It chooses
   // the limits which are null.
   const log = axis.scale === 'log';
@@ -128,8 +131,13 @@ function axisLayout(axis: Axis, theme: Theme): Partial<LayoutAxis> {
     type: axis.scale,
     exponentformat: 'power',
     gridcolor: grid,
-    linecolor: line,
     zerolinecolor: line,
+    // (a frame all round, with ticks inside, as usual in physics)
+    showline: true,
+    linecolor: frame,
+    mirror: 'ticks',
+    ticks: 'inside',
+    tickcolor: frame,
     ...(axis.scale === 'log' ? { dtick: decades < 2 ? 'D2' : 1 } : {}),
     ...(range ? { range } : {}),
   };
@@ -177,7 +185,8 @@ function colourScale(field: Field, theme: Theme): Data {
         title: { text: field.label, side: 'right' },
         tickvals: ticks.map((t) => colourPosition(levels, t.value)),
         ticktext: ticks.map((t) => t.label),
-        outlinewidth: 0,
+        outlinewidth: 1,
+        outlinecolor: palettes[theme].frame,
         thickness: 16,
       },
     },
@@ -361,7 +370,7 @@ async function draw(
       mode: 'lines',
       x: c.x as number[],
       y: c.y as number[],
-      line: { ...line, width: width + 3, color: palette.page },
+      line: { ...line, width: width + 3, color: palette.area },
       showlegend: false,
       hoverinfo: 'skip',
     };
@@ -373,9 +382,9 @@ async function draw(
     xaxis: axisLayout(spec.x, theme),
     yaxis: axisLayout(spec.y, theme),
     margin: { t: 50, r: 20 },
-    // (the page shows through)
+    // (the page shows through around the axes)
     paper_bgcolor: 'rgba(0,0,0,0)',
-    plot_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: palette.area,
     font: { color: palette.text },
     ...(spec.legend === 'beside'
       ? {}

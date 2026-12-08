@@ -27,6 +27,9 @@
   --accent: #1f5fa8;
   --selected: #e3eefb;
   --error: #b3261e;
+  /* (as in plotadapter.ts) */
+  --plotarea: #f5f6f8;
+  --plotframe: #8f96a0;
   color-scheme: light;
   font-family: system-ui, sans-serif;
   color: var(--fg);
@@ -41,6 +44,8 @@
   --accent: #6fb0f5;
   --selected: #24364d;
   --error: #f2867f;
+  --plotarea: #1d2127;
+  --plotframe: #5d6570;
   color-scheme: dark;
 }
 
@@ -411,6 +416,13 @@ main {
   justify-content: center;
   color: var(--muted);
   background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+
+/* (as the plot area of plotadapter.ts, with Plotly's margins) */
+.plotpending.empty {
+  inset: 50px 20px 80px 80px;
+  border: 1px solid var(--plotframe);
+  background: var(--plotarea);
 }
 
 details {

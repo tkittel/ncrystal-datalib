@@ -41,11 +41,14 @@ export function PlotView({
   const ndrawn = useRef(0);
   const { theme } = useTheme();
   const [steps, setSteps] = useState(0);
+  // Whether a plot has been drawn, which stays while a new one is calculated:
+  const [drawn, setDrawn] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
     if (!el || !spec) return;
     drawPlot(el, spec, theme, setSteps).then(() => {
+      setDrawn(true);
       if (!partial) el.dataset.drawn = String(++ndrawn.current);
     });
   }, [spec, theme, partial]);
@@ -66,7 +69,12 @@ export function PlotView({
   return (
     <div class="plotview">
       <div class="plot" data-testid={testid} ref={ref} />
-      {!spec && <p class="plotpending">Calculating...</p>}
+      {!spec && (
+        // (before the first plot, an empty frame where its axes will be)
+        <p class={drawn ? 'plotpending' : 'plotpending empty'}>
+          Calculating...
+        </p>
+      )}
       {spec && steps > 0 && (
         <button
           type="button"

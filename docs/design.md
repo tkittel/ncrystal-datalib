@@ -158,6 +158,10 @@ Short record of what has been decided, and why. Details live in the code.
   same scale as the tables. Energies whose reach overlaps are averaged.
   Elastic scattering is left out with `elas=0` unless asked for. Materials
   from plugins show the sampled view at first.
+- Plots have a frame all round the axes with ticks inside, as usual in
+  physics, and a faint tint inside, which sets them apart from the page
+  and shows where a field has no value. A plot not yet calculated is an
+  empty frame of the same size, so that nothing moves when it comes.
 - Plots remember their zooms, and a button steps back one zoom at a time,
   since Plotly itself only offers a reset to the start.
 - Data files are shown in full with their section headings and comments
