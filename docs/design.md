@@ -20,6 +20,14 @@ Short record of what has been decided, and why. Details live in the code.
   the user has left) are cancelled, so that they do not delay new ones.
   Requests which take no time (e.g. checking a cfg-string) go to the front
   of the queue.
+- Setting up the physics of a material can take long (some plugins take
+  many seconds), and a request which has started can not be stopped. So
+  cross sections and sampled scatterings, which need it, have a worker of
+  their own, and the other requests (properties, data files, kernel
+  tables) are answered meanwhile. Views show what they have at once, and a
+  plot which is still being calculated says so in its place. The total
+  cross section comes before its parts, each of which is a material of its
+  own to NCrystal.
 - The JSON queries can change between NCrystal versions. The website
   therefore builds against one pinned NCrystal commit, and the NCrystal
   repository and commit are parameters of the build (see

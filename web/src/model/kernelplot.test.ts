@@ -173,6 +173,7 @@ test('kernel from sampled scatterings', () => {
       },
     ],
     temperature,
+    true,
     4,
     5,
   );
@@ -186,4 +187,13 @@ test('kernel from sampled scatterings', () => {
   const values = Array.from(est.values);
   expect(values[4 * 4 + 2]).toBeCloseTo((4 * 10 * 2) / (10 * 2));
   expect(values.filter((v) => v > 0)).toHaveLength(1);
+  // These keep their energy, so they are elastic:
+  const none = sampledKernel(
+    [{ energy: 10, xs: 2, ekinFinal: [0.01], mu: [-0.25] }],
+    temperature,
+    false,
+    4,
+    5,
+  );
+  expect(Array.from(none.values).every((v) => v === 0)).toBe(true);
 });

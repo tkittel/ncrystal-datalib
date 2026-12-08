@@ -45,8 +45,11 @@ interface Props {
   ekin: Float64Array;
   // The cfg-string currently shown on the page, with its results.
   cfg: string;
-  xs: CrossSections;
+  // (undefined while being calculated)
+  xs: CrossSections | undefined;
   components: ScatterComponent[];
+  // Whether all parts of the scattering are among them.
+  complete: boolean;
   // The cfg-strings whose curves are kept for comparison.
   kept: string[];
   onKept: (kept: string[]) => void;
@@ -65,7 +68,7 @@ export function XsSection(props: Props) {
   const [error, setError] = useState<string>();
   // Results so far, so that changes to the list cost no new calculations:
   const cache = useRef(new Map<string, CrossSections>());
-  cache.current.set(cfg, xs);
+  if (xs) cache.current.set(cfg, xs);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -91,12 +94,12 @@ export function XsSection(props: Props) {
   // The curves to compare: those kept, and the one of the page.
   const curves = useMemo(() => {
     const ready = others.filter((o) => kept.includes(o.cfg));
-    return kept.includes(cfg) ? ready : [...ready, { cfg, xs }];
+    return kept.includes(cfg) || !xs ? ready : [...ready, { cfg, xs }];
   }, [others, kept, cfg, xs]);
   const comparing = kept.some((k) => k !== cfg);
   const { xvar, quantity } = options;
   const single = useMemo(
-    () => xsPlot(xs, xvar, cfg, components),
+    () => xs && xsPlot(xs, xvar, cfg, components),
     [xs, xvar, cfg, components],
   );
   const comparison = useMemo(
@@ -178,7 +181,11 @@ export function XsSection(props: Props) {
           ))}
         </fieldset>
       )}
-      {plot && <PlotView spec={plot} testid="xs-plot" />}
+      <PlotView
+        spec={plot}
+        testid="xs-plot"
+        partial={!comparing && !props.complete}
+      />
     </>
   );
 }

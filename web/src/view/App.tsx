@@ -18,7 +18,7 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import logoLight from '../assets/ncrystal-logo-compact.svg';
 import logoDark from '../assets/ncrystal-logo-compact-dark.svg';
 import { loadValidationIndex } from '../data/validation';
@@ -80,9 +80,10 @@ const mainViews: { view: View; label: string }[] = [
 
 // Results for a cfg-string.
 interface Shown {
+  // What it was calculated for (the cfg-string and dataVersion):
+  key: string;
   cfg: string;
   xs: CrossSections;
-  components: ScatterComponent[];
 }
 
 interface Props {
@@ -146,41 +147,7 @@ export function App({ engine, createEngine }: Props) {
 
   useEffect(() => setPluginsChanged(false), [cfg]);
 
-  useEffect(() => {
-    setDraft(cfg ?? '');
-    if (!cfg) {
-      setShown(undefined);
-      setError(undefined);
-      setBusy(false);
-      return;
-    }
-    const abort = new AbortController();
-    setBusy(true);
-    // The parts of the scattering cost little once the total is known:
-    const components = scatterComponents.map(async ({ comp, label }) => {
-      const c = componentCfg(cfg, comp);
-      const xs = await engine.crossSections(c, ekinGrid, abort.signal);
-      return { label, scatter: xs.scatter };
-    });
-    Promise.all([
-      engine.crossSections(cfg, ekinGrid, abort.signal),
-      Promise.all(components),
-    ])
-      .then(
-        ([xs, components]) => ({
-          shown: { cfg, xs, components },
-          error: undefined,
-        }),
-        (e: Error) => ({ shown: undefined, error: e.message }),
-      )
-      .then((res) => {
-        if (abort.signal.aborted) return;
-        setShown(res.shown);
-        setError(res.error);
-        setBusy(false);
-      });
-    return () => abort.abort();
-  }, [engine, cfg, dataVersion]);
+  useEffect(() => setDraft(cfg ?? ''), [cfg]);
 
   const state = busy ? 'busy' : error ? 'error' : 'done';
   // The data file of the cfg-string (if it is not a more complex one), by
@@ -193,6 +160,68 @@ export function App({ engine, createEngine }: Props) {
     (v) => v.view !== 'validation' || hasValidation,
   );
   const current = offered.some((v) => v.view === view) ? view : defaultView;
+
+  // Cross sections, for the views which show them. Plugins can take long to
+  // set up a material, and the engine does one thing at a time, so the
+  // other views do not wait for them, and the parts of the scattering come
+  // after the total (each part is a material of its own to NCrystal).
+  const needXs = current === 'overview' || current === 'xs';
+  const xsKey = `${cfg} ${dataVersion}`;
+  const shownKey = useRef('');
+  useEffect(() => {
+    if (!cfg || !needXs) {
+      if (!cfg) setShown(undefined);
+      setError(undefined);
+      setBusy(false);
+      return;
+    }
+    if (shownKey.current === xsKey) return;
+    const abort = new AbortController();
+    setBusy(true);
+    engine.crossSections(cfg, ekinGrid, abort.signal).then(
+      (xs) => {
+        if (abort.signal.aborted) return;
+        shownKey.current = xsKey;
+        setShown({ key: xsKey, cfg, xs });
+        setError(undefined);
+        setBusy(false);
+      },
+      (e: Error) => {
+        if (abort.signal.aborted) return;
+        setShown(undefined);
+        setError(e.message);
+        setBusy(false);
+      },
+    );
+    return () => abort.abort();
+  }, [engine, cfg, xsKey, needXs]);
+
+  const [parts, setParts] = useState<{
+    key: string;
+    list: ScatterComponent[];
+  }>();
+  const partsKey = useRef('');
+  const shownCfg = shown?.key === xsKey ? shown.cfg : undefined;
+  useEffect(() => {
+    if (!shownCfg || !needXs || partsKey.current === xsKey) return;
+    const abort = new AbortController();
+    (async () => {
+      const list: ScatterComponent[] = [];
+      for (const { comp, label } of scatterComponents) {
+        const c = componentCfg(shownCfg, comp);
+        const xs = await engine.crossSections(c, ekinGrid, abort.signal);
+        list.push({ label, scatter: xs.scatter });
+        if (!abort.signal.aborted) setParts({ key: xsKey, list: [...list] });
+      }
+      partsKey.current = xsKey;
+    })().catch(() => {});
+    return () => abort.abort();
+  }, [engine, shownCfg, xsKey, needXs]);
+  const components = parts?.key === xsKey ? parts.list : [];
+  // The cfg-string for the views, unless it is known to be bad, and its
+  // cross sections once known:
+  const usable = cfg && !error ? cfg : undefined;
+  const xs = shown?.key === xsKey ? shown.xs : undefined;
 
   useEffect(
     () => writeUrl(cfg, view, kept, plugins),
@@ -346,28 +375,29 @@ export function App({ engine, createEngine }: Props) {
           </p>
         )}
         <p class="status" data-testid="status" data-state={state}>
-          {state === 'busy' && 'Calculating...'}
           {state === 'error' && `Error: ${error}`}
         </p>
-        {shown && current === 'overview' && (
+        {usable && current === 'overview' && (
           <OverviewSection
             key={dataVersion}
             engine={engine}
-            cfg={shown.cfg}
-            xs={shown.xs}
-            components={shown.components}
+            cfg={usable}
+            xs={xs}
+            components={components}
+            complete={components.length === scatterComponents.length}
             xvar={xsOptions.xvar}
             onXVar={(xvar) => setXsOptions({ ...xsOptions, xvar })}
           />
         )}
-        {shown && current === 'xs' && (
+        {usable && current === 'xs' && (
           <XsSection
             key={dataVersion}
             engine={engine}
             ekin={ekinGrid}
-            cfg={shown.cfg}
-            xs={shown.xs}
-            components={shown.components}
+            cfg={usable}
+            xs={xs}
+            components={components}
+            complete={components.length === scatterComponents.length}
             kept={kept}
             onKept={setKept}
             onSelect={setCfg}
@@ -376,25 +406,25 @@ export function App({ engine, createEngine }: Props) {
           />
         )}
         {/* Kept when not shown, so that its results stay: */}
-        {shown && (
+        {usable && (
           <div hidden={current !== 'sim'}>
-            <MiniMCSection cfg={shown.cfg} createEngine={createEngine} />
+            <MiniMCSection cfg={usable} createEngine={createEngine} />
           </div>
         )}
-        {shown && current === 'validation' && (
+        {usable && current === 'validation' && (
           <ValidationSection
             key={dataVersion}
             engine={engine}
             material={material}
-            cfg={shown.cfg}
+            cfg={usable}
           />
         )}
-        {shown && current === 'info' && (
+        {usable && current === 'info' && (
           <InfoSection
             key={dataVersion}
             engine={engine}
-            cfg={shown.cfg}
-            entry={materials.find((m) => m.name === libraryName(shown.cfg))}
+            cfg={usable}
+            entry={materials.find((m) => m.name === libraryName(usable))}
           />
         )}
       </main>

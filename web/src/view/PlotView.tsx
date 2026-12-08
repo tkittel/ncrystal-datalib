@@ -25,8 +25,18 @@ import { useTheme } from './theme';
 
 // Shows a plot, with a button to go back from zooming one step at a time.
 // The data-drawn attribute counts the drawings done, so that tests can see
-// when the plot is ready.
-export function PlotView({ spec, testid }: { spec: PlotSpec; testid: string }) {
+// when the plot is ready (not counting partial ones, which will be followed
+// by more). Without a spec, the plot is being calculated (and an earlier one
+// stays behind the message).
+export function PlotView({
+  spec,
+  testid,
+  partial = false,
+}: {
+  spec: PlotSpec | undefined;
+  testid: string;
+  partial?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const ndrawn = useRef(0);
   const { theme } = useTheme();
@@ -34,11 +44,11 @@ export function PlotView({ spec, testid }: { spec: PlotSpec; testid: string }) {
 
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || !spec) return;
     drawPlot(el, spec, theme, setSteps).then(() => {
-      el.dataset.drawn = String(++ndrawn.current);
+      if (!partial) el.dataset.drawn = String(++ndrawn.current);
     });
-  }, [spec, theme]);
+  }, [spec, theme, partial]);
 
   // The plot follows the size of its element (which is also how a plot
   // drawn while hidden gets its size when shown):
@@ -56,7 +66,8 @@ export function PlotView({ spec, testid }: { spec: PlotSpec; testid: string }) {
   return (
     <div class="plotview">
       <div class="plot" data-testid={testid} ref={ref} />
-      {steps > 0 && (
+      {!spec && <p class="plotpending">Calculating...</p>}
+      {spec && steps > 0 && (
         <button
           type="button"
           class="zoomback"

@@ -264,7 +264,8 @@ function valuesWithin(kernel: Kernel, part: KernelPart): number[] {
 }
 
 // Scatterings sampled by NCrystal, of neutrons of one energy (meV), with the
-// scattering cross section (barn per atom) at that energy.
+// scattering cross section (barn per atom) at that energy. NCrystal samples
+// them for an energy in eV of energy / 1000.
 export interface SampledEnergy {
   energy: number;
   xs: number;
@@ -285,10 +286,12 @@ function reaches(e: number, alpha: number, beta: number): boolean {
 // (alpha, beta) with density p = kT sigma_b S / (4 E sigma), so each energy
 // gives sigma_b S = 4 (E/kT) sigma p where it reaches (sigma_b S summed over
 // the kinds of atoms, in barn per atom). Where several energies reach, the
-// mean of their estimates is taken.
+// mean of their estimates is taken. Without elastic, scatterings which keep
+// the energy of the neutron are left out (but still count in the total).
 export function sampledKernel(
   samples: SampledEnergy[],
   temperature: number,
+  elastic = true,
   na = 200,
   nb = 160,
 ): { alpha: Float64Array; beta: Float64Array; values: Float64Array } {
@@ -302,6 +305,10 @@ export function sampledKernel(
     const a = new Float64Array(n);
     const b = new Float64Array(n);
     for (let i = 0; i < n; i++) {
+      if (!elastic && s.ekinFinal[i] === s.energy / 1000) {
+        a[i] = Number.NaN;
+        continue;
+      }
       const ef = (s.ekinFinal[i] ?? 0) / (kT / 1000);
       a[i] = e + ef - 2 * Math.sqrt(e * ef) * (s.mu[i] ?? 0);
       b[i] = ef - e;
@@ -324,7 +331,8 @@ export function sampledKernel(
     const { a, b } = points[k] ?? { a: [], b: [] };
     const hist = new Float64Array(na * nb);
     for (let i = 0; i < a.length; i++) {
-      const ia = Math.floor((a[i] ?? 0) / da);
+      // (NaN for those left out, which then land in no bin)
+      const ia = Math.floor((a[i] ?? Number.NaN) / da);
       const jb = Math.min(nb - 1, Math.floor(((b[i] ?? 0) - bmin) / db));
       const at = jb * na + ia;
       if (ia >= 0 && ia < na && jb >= 0) hist[at] = (hist[at] ?? 0) + 1;
@@ -346,10 +354,11 @@ export function sampledKernel(
 export function sampledPlot(
   samples: SampledEnergy[],
   temperature: number,
+  elastic: boolean,
   title: string,
   colours: KernelColours,
 ): PlotSpec {
-  const { alpha, beta, values } = sampledKernel(samples, temperature);
+  const { alpha, beta, values } = sampledKernel(samples, temperature, elastic);
   const kT = 1000 * kBoltzmann * temperature;
   const limits = {
     alphaMax: (alpha.at(-1) ?? 1) + (alpha[0] ?? 0),

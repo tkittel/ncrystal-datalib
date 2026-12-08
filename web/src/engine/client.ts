@@ -20,7 +20,7 @@
 
 // Gives the website access to NCrystal, running in a worker.
 
-import type { EngineCalls, StoppableEngine } from './api';
+import type { Engine, EngineCalls, StoppableEngine } from './api';
 import { TaskQueue } from './taskqueue';
 import type { Request, Response } from './worker';
 
@@ -143,5 +143,18 @@ export function createEngine(): StoppableEngine {
       worker.terminate();
       failAll(new DOMException('The calculation was stopped', 'AbortError'));
     },
+  };
+}
+
+// An engine which sets up the physics of materials (which some plugins take
+// long to do) in a worker of its own, so that other calls need not wait.
+// (Plugins and registered files are shared by all engines anyway.)
+export function createSplitEngine(): Engine {
+  const quick = createEngine();
+  const physics = createEngine();
+  return {
+    ...quick,
+    crossSections: physics.crossSections,
+    sampleScatterings: physics.sampleScatterings,
   };
 }

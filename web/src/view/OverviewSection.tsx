@@ -28,9 +28,12 @@ import { XVarChoice } from './XsSection';
 interface Props {
   engine: Engine;
   cfg: string;
-  // The cross sections of the cfg-string, with the parts of the scattering.
-  xs: CrossSections;
+  // The cross sections of the cfg-string, with the parts of the scattering
+  // (while being calculated, no cross sections and fewer parts).
+  xs: CrossSections | undefined;
   components: ScatterComponent[];
+  // Whether all parts of the scattering are among them.
+  complete: boolean;
   xvar: XVar;
   onXVar: (xvar: XVar) => void;
 }
@@ -56,7 +59,7 @@ export function OverviewSection(props: Props) {
     return () => abort.abort();
   }, [engine, cfg]);
   const plot = useMemo(
-    () => xsPlot(xs, xvar, cfg, components),
+    () => xs && xsPlot(xs, xvar, cfg, components),
     [xs, xvar, cfg, components],
   );
 
@@ -64,7 +67,7 @@ export function OverviewSection(props: Props) {
     // (laid out like the information view)
     <section class="info overview" data-testid="overview">
       <XVarChoice value={xvar} onChange={props.onXVar} />
-      <PlotView spec={plot} testid="xs-plot" />
+      <PlotView spec={plot} testid="xs-plot" partial={!props.complete} />
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
       {info && <Properties info={info} />}
     </section>

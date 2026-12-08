@@ -109,23 +109,24 @@ export function KernelSection({ engine, cfg, info }: Props) {
 
   const energies = parseEnergies(energyText);
   const perEnergy = many ? 1e6 : 1e5;
-  const sampledKey = `${cfg} ${energies.join()} ${elastic} ${perEnergy}`;
+  // (elastic scatterings are left out afterwards, so that the material is
+  // the same as elsewhere, which plugins can be slow to set up)
+  const sampledKey = `${cfg} ${energies.join()} ${perEnergy}`;
   useEffect(() => {
     if (!sampling) return;
     const abort = new AbortController();
     const { signal } = abort;
-    const used = elastic ? cfg : `${cfg};elas=0`;
     setError(undefined);
     (async () => {
       const samples: SampledEnergy[] = [];
       for (const energy of energies) {
         const ekin = energy / 1000;
         const xs = await engine.crossSections(
-          used,
+          cfg,
           Float64Array.of(ekin),
           signal,
         );
-        const s = await engine.sampleScatterings(used, ekin, perEnergy, signal);
+        const s = await engine.sampleScatterings(cfg, ekin, perEnergy, signal);
         samples.push({ energy, xs: xs.scatter[0] ?? 0, ...s });
       }
       return samples;
@@ -147,6 +148,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
       return sampledPlot(
         sampled.samples,
         info.temperature ?? 293.15,
+        elastic,
         `Sampled scatterings in ${cfg}`,
         colours,
       );
@@ -163,6 +165,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
     sampling,
     sampled,
     sampledKey,
+    elastic,
     result,
     key,
     info,
@@ -315,29 +318,23 @@ export function KernelSection({ engine, cfg, info }: Props) {
       </div>
       <p class="hint">{kernelColours.find((c) => c.id === colours)?.note}</p>
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
-      {!spec && !error && <p class="status">Calculating...</p>}
+      {!error && <PlotView spec={spec} testid="kernel-plot" />}
       {spec && sampling && (
-        <>
-          <PlotView spec={spec} testid="kernel-plot" />
-          <p class="hint" data-testid="kernel-grid">
-            On a grid of 200 by 160 cells, for{' '}
-            {formatNumber(info.temperature ?? 293.15, 6)} K. Cells which no
-            scattering fell in are left blank.
-          </p>
-        </>
+        <p class="hint" data-testid="kernel-grid">
+          On a grid of 200 by 160 cells, for{' '}
+          {formatNumber(info.temperature ?? 293.15, 6)} K. Cells which no
+          scattering fell in are left blank.
+        </p>
       )}
       {spec && !sampling && kernel && (
-        <>
-          <PlotView spec={spec} testid="kernel-plot" />
-          <p class="hint" data-testid="kernel-grid">
-            Tabulated at {kernel.alpha.length} values of α and{' '}
-            {kernel.beta.length} of β, for {formatNumber(kernel.temperature, 6)}{' '}
-            K. Each point of the table is shown as it is, without smoothing: the
-            area nearest to it has its colour. Points with the value zero, or
-            below the lowest colour, are left blank. The colours are fitted to
-            the part shown at first.
-          </p>
-        </>
+        <p class="hint" data-testid="kernel-grid">
+          Tabulated at {kernel.alpha.length} values of α and{' '}
+          {kernel.beta.length} of β, for {formatNumber(kernel.temperature, 6)}{' '}
+          K. Each point of the table is shown as it is, without smoothing: the
+          area nearest to it has its colour. Points with the value zero, or
+          below the lowest colour, are left blank. The colours are fitted to the
+          part shown at first.
+        </p>
       )}
     </div>
   );
