@@ -282,6 +282,14 @@ test('materials can be composed from a formula', async ({ page }) => {
 });
 
 test('materials of several phases', async ({ page }) => {
+  // (also an example of the landing page)
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Aluminium + 5% corundum' }).click();
+  await expect(page.getByTestId('xs-plot')).toHaveAttribute('data-drawn', '1');
+  await expect(page.getByTestId('status')).not.toHaveAttribute(
+    'data-state',
+    'error',
+  );
   await page.goto('./#cfg=Al_sg225.ncmat');
   const cfg = page.getByTestId('cfg-input');
   const add = page.getByRole('button', { name: 'Add as a phase' });
@@ -318,7 +326,7 @@ test('materials of several phases', async ({ page }) => {
   await byMass.uncheck();
   await panel.getByRole('button', { name: 'Show', exact: true }).click();
   await expect(cfg).toHaveValue(result);
-  await expect(page.getByTestId('xs-plot')).toHaveAttribute('data-drawn', '1');
+  await expect(page.getByTestId('xs-plot')).toContainText('Cu_sg225.ncmat');
   await expect(page.getByTestId('status')).not.toHaveAttribute(
     'data-state',
     'error',

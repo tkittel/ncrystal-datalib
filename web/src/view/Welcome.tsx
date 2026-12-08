@@ -29,6 +29,38 @@ const examples = [
   { label: 'Polyethylene', cfg: 'stdlib::Polyethylene_CH2.ncmat' },
   { label: 'Alpha iron', cfg: 'stdlib::Fe_sg229_Iron-alpha.ncmat' },
   { label: 'Humid air', cfg: 'gasmix::air/0.5relhumidity' },
+  {
+    label: 'Aluminium + 5% corundum',
+    cfg: 'phases<0.95*stdlib::Al_sg225.ncmat&0.05*stdlib::Al2O3_sg167_Corundum.ncmat>',
+  },
+];
+
+// What can be done, in short.
+const features = [
+  {
+    title: 'Find a material',
+    text: 'Search the list on the left by file name, formula or other names (such as "plexiglass").',
+  },
+  {
+    title: 'Use it anywhere',
+    text: 'A material is a cfg-string, which works in McStas, Geant4, OpenMC and any other program using NCrystal.',
+  },
+  {
+    title: 'Look closely',
+    text: 'Cross sections, crystal structure in 3D, lattice planes, phonons, scattering kernels and simulations.',
+  },
+  {
+    title: 'Compare and validate',
+    text: 'Curves of several cfg-strings in one plot, and cross sections compared with measurements.',
+  },
+  {
+    title: 'Make new materials',
+    text: 'Gas mixtures and more from a formula ("Compose"), and mixtures of phases ("Add as a phase").',
+  },
+  {
+    title: 'Bring your own',
+    text: 'NCMAT files of your own (they stay in your browser), and the plugins of NCrystal.',
+  },
 ];
 
 interface Props {
@@ -42,14 +74,13 @@ export function Welcome({ version, onSelect }: Props) {
   return (
     <section class="welcome" data-testid="welcome">
       <h2>Neutron scattering in the materials of NCrystal</h2>
-      <p>
-        This site shows the materials of the standard data library of{' '}
-        <a href="https://mctools.github.io/ncrystal/">NCrystal</a>, a library
-        for the transport of thermal and cold neutrons in crystals and other
-        materials. NCrystal itself runs in your browser
-        {version ? ` (version ${version})` : ''}: all that is shown is
-        calculated here and now, by the same code as in simulations, and nothing
-        you enter leaves your computer.
+      <p class="lead">
+        The materials of{' '}
+        <a href="https://mctools.github.io/ncrystal/">NCrystal</a>, the library
+        for thermal and cold neutrons in crystals and other materials. NCrystal
+        runs here in your browser{version ? ` (version ${version})` : ''}, with
+        the same code as in simulations, and nothing you enter leaves your
+        computer.
       </p>
 
       <h3>Start with an example</h3>
@@ -58,6 +89,8 @@ export function Welcome({ version, onSelect }: Props) {
           <button
             key={e.cfg}
             type="button"
+            class="example"
+            aria-label={e.label}
             title={e.cfg}
             onClick={() => onSelect(e.cfg)}
           >
@@ -67,58 +100,18 @@ export function Welcome({ version, onSelect }: Props) {
       </div>
 
       <h3>How to use it</h3>
-      <ul>
-        <li>
-          <strong>Choose a material</strong> from the list on the left. The
-          search looks in the names of the data files and in their notes, so
-          formulas and other names (such as "plexiglass") are found too.
-        </li>
-        <li>
-          <strong>A material is given by a cfg-string</strong>, shown at the
-          top: the name of a data file, followed by parameters such as the
-          temperature (<code>Al_sg225.ncmat;temp=200K</code>). Edit it directly,
-          or open "Parameters" for all parameters with their explanations. A
-          cfg-string gives the same material in any program using NCrystal, such
-          as McStas, Geant4 or OpenMC.
-        </li>
-        <li>
-          <strong>Views of the material</strong>, in the row of tabs:
-          <ul>
-            <li>Overview: cross sections and main properties.</li>
-            <li>
-              Cross sections: also curves of several cfg-strings compared, for
-              instance at different temperatures.
-            </li>
-            <li>
-              Validation: total cross sections compared with measurements, for
-              the materials where these are at hand.
-            </li>
-            <li>
-              Information: composition, crystal structure with the unit cell in
-              3D, lattice planes, phonon spectra, scattering kernels, and the
-              data file itself.
-            </li>
-            <li>
-              Simulation: neutrons sent at a sample of the material (NCrystal's
-              MiniMC), and what comes out.
-            </li>
-          </ul>
-        </li>
-        <li>
-          <strong>More materials</strong>, in the tabs on the left: "Compose"
-          makes gas mixtures (at any pressure, temperature and humidity),
-          amorphous solids and free gases from a chemical formula, "Own files"
-          lets you try NCMAT files of your own (they stay in your browser), and
-          "Plugins" adds the materials and physics of NCrystal plugins.
-        </li>
-        <li>
-          <strong>Share what you see:</strong> the address of the page describes
-          it, so it can be bookmarked or sent to colleagues.
-        </li>
-      </ul>
+      <div class="features">
+        {features.map((f) => (
+          <div key={f.title} class="feature">
+            <strong>{f.title}</strong>
+            <p>{f.text}</p>
+          </div>
+        ))}
+      </div>
 
       <p class="hint">
-        More about NCrystal, how to install it and use it in simulations:{' '}
+        The address of the page describes what it shows, so it can be bookmarked
+        or shared. More about NCrystal:{' '}
         <a href="https://mctools.github.io/ncrystal/">its home page</a> and{' '}
         <a href="https://github.com/mctools/ncrystal">its source code</a>.
       </p>

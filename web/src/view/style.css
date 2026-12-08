@@ -240,22 +240,27 @@ button.link {
 }
 
 .welcome {
-  max-width: 48rem;
-  line-height: 1.5;
+  max-width: 64rem;
+  line-height: 1.45;
 }
 
 .welcome h2 {
-  margin: 1.25rem 0 0.5rem;
-  font-size: 1.3rem;
+  margin: 0.6rem 0 0.3rem;
+  font-size: 1.5rem;
+  color: var(--accent);
 }
 
-.welcome h3 {
-  margin: 1.25rem 0 0.4rem;
+.welcome .lead {
+  margin: 0;
   font-size: 1.05rem;
 }
 
-.welcome li {
-  margin: 0.3rem 0;
+.welcome h3 {
+  margin: 0.9rem 0 0.4rem;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
 }
 
 .welcome a {
@@ -268,9 +273,44 @@ button.link {
   gap: 0.5rem;
 }
 
-.welcome .hint {
-  margin-top: 1.25rem;
+.welcome .example {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.welcome .example:hover {
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+}
+
+.welcome .features {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.75rem;
+}
+
+.welcome .feature {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: 4px;
+  background: var(--plotarea);
+  font-size: 0.88rem;
+}
+
+.welcome .feature p {
+  margin: 0.25rem 0 0;
   color: var(--muted);
+}
+
+.welcome .hint {
+  margin: 0.8rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .cfg {
