@@ -47,22 +47,37 @@ function atomLabel(z: number, a: number): string {
   return a ? `${symbol}${a}` : symbol;
 }
 
+// Words for kinds of materials. A crystal is a material with a space group.
+const stateWords = {
+  solid: ['solid', 'solids'],
+  liquid: ['liquid', 'liquids', 'fluid'],
+  gas: ['gas', 'gases', 'gaseous'],
+};
+const crystalWords = ['crystal', 'crystals', 'crystalline'];
+const amorphousWords = ['amorphous', 'non-crystalline', 'noncrystalline'];
+const multiphaseWords = ['multiphase', 'phases'];
+const elementWords = ['element', 'elements'];
+const systemWords = [
+  'triclinic',
+  'monoclinic',
+  'orthorhombic',
+  'tetragonal',
+  'trigonal',
+  'hexagonal',
+  'cubic',
+];
+
 // The words for the facts, in lower case.
 export function factWords(f: SearchFacts): string[] {
-  const words: string[] = [];
-  if (f.state === 'solid') words.push('solid', 'solids');
-  if (f.state === 'liquid') words.push('liquid', 'liquids', 'fluid');
-  if (f.state === 'gas') words.push('gas', 'gases', 'gaseous');
-  if (f.crystal) words.push('crystal', 'crystals', 'crystalline');
-  else if (f.state === 'solid')
-    words.push('amorphous', 'non-crystalline', 'noncrystalline', 'glass');
+  const words: string[] = f.state === 'unknown' ? [] : [...stateWords[f.state]];
   if (f.spacegroup) {
     const system = crystalSystem(f.spacegroup).toLowerCase();
-    words.push(system, `sg${f.spacegroup}`, `sg-${f.spacegroup}`);
-  }
-  if (f.phases > 1) words.push('multiphase', 'phases');
+    words.push(...crystalWords, system, `sg${f.spacegroup}`);
+    words.push(`sg-${f.spacegroup}`);
+  } else if (f.state === 'solid') words.push(...amorphousWords, 'glass');
+  if (f.phases > 1) words.push(...multiphaseWords);
   const kinds = new Set(f.atoms.map((a) => elementOf(a) ?? a));
-  if (kinds.size === 1) words.push('element', 'elements');
+  if (kinds.size === 1) words.push(...elementWords);
   for (const a of f.atoms) {
     words.push(a.toLowerCase(), ...(names[a] ?? []));
     const e = elementOf(a);
@@ -101,6 +116,21 @@ const names: Record<string, string[]> = {
   D: ['deuterium'],
   T: ['tritium'],
 };
+
+// Words which, typed as a whole, ask for a kind of material (a state of
+// matter, a crystal system, materials with an element, ...) rather than for
+// text: they are not looked for in descriptions and comments, where they
+// would also be found in other uses ("crystal" in "NCrystal").
+const categoryWords = new Set([
+  ...Object.values(stateWords).flat(),
+  ...crystalWords,
+  ...amorphousWords,
+  ...multiphaseWords,
+  ...elementWords,
+  ...systemWords,
+  ...Object.values(names).flat(),
+]);
+export const isCategoryWord = (word: string) => categoryWords.has(word);
 
 // Whether a word typed in the search matches a word for the facts: the
 // same, or for longer words the start of it ("cryst", "deuter").

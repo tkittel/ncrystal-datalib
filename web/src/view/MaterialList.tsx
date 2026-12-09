@@ -55,7 +55,14 @@ const offers: Record<ComposeOffer, { title: string; text: string }> = {
 };
 
 // Searches to try, shown while the search field is empty.
-const examples = ['liquid', 'gas', 'amorphous', 'cubic', 'deuterium'];
+const examples = [
+  'crystal',
+  'amorphous',
+  'liquid',
+  'gas',
+  'cubic',
+  'deuterium',
+];
 
 // The words for what is known of each entry (none for unknown ones).
 const knownWords = new Map(

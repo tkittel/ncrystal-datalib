@@ -33,9 +33,9 @@ const entries = [
   {
     name: 'Al2O3_sg167_Corundum.ncmat',
     description: 'Corundum',
-    comments: ['', 'Corundum', '  Also known as sapphire. ', 'Not beryllium.'],
+    comments: ['', 'Corundum', '  Also known as sapphire. ', 'Not a foil.'],
   },
-  { name: 'Be_sg194.ncmat', description: 'Beryllium', comments: [] },
+  { name: 'Be_sg194.ncmat', description: 'Beryllium foil', comments: [] },
 ];
 const names = (search: string) =>
   searchMaterials(entries, search).map((e) => e.entry.name);
@@ -47,7 +47,7 @@ test('empty search keeps all', () => {
 test('words must all match, in name, description or comments', () => {
   expect(names('al')).toEqual(['Al_sg225.ncmat', 'Al2O3_sg167_Corundum.ncmat']);
   expect(names('AL fcc')).toEqual(['Al_sg225.ncmat']);
-  expect(names('beryllium sg194')).toEqual(['Be_sg194.ncmat']);
+  expect(names('foil sg194')).toEqual(['Be_sg194.ncmat']);
   expect(names('nosuch')).toEqual([]);
   expect(names('al nosuch')).toEqual([]);
   // (a match in the name goes before one in the description)
@@ -61,9 +61,9 @@ test('matches in comments come last, and are shown', () => {
   expect(searchMaterials(entries, 'Sapphire')).toEqual([
     { entry: entries[1], context: 'Also known as sapphire.' },
   ]);
-  expect(searchMaterials(entries, 'beryllium')).toEqual([
+  expect(searchMaterials(entries, 'foil')).toEqual([
     { entry: entries[2] },
-    { entry: entries[1], context: 'Not beryllium.' },
+    { entry: entries[1], context: 'Not a foil.' },
   ]);
   // A match in the name counts more than one in the description:
   expect(names('corundum al')[0]).toBe('Al2O3_sg167_Corundum.ncmat');
@@ -126,5 +126,9 @@ test('words for what is known of materials count after the name', () => {
   // (the start of a longer word is enough)
   expect(found('hexa')).toEqual(['Be_sg194.ncmat']);
   // Before a match in the description (or comments):
-  expect(found('beryllium hexagonal')).toEqual(['Be_sg194.ncmat']);
+  expect(found('foil hexagonal')).toEqual(['Be_sg194.ncmat']);
+  // Words for kinds of materials are not looked for in the text:
+  expect(found('beryllium')).toEqual([]);
+  expect(found('cubic foil')).toEqual([]);
+  expect(found('crystal')).toEqual(['Al_sg225.ncmat', 'Be_sg194.ncmat']);
 });

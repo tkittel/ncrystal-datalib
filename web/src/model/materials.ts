@@ -23,7 +23,7 @@
 import type { MaterialEntry } from '../engine/api';
 import { splitCfg } from './cfgparams';
 import { splitPhases } from './phases';
-import { matchesFact } from './search';
+import { isCategoryWord, matchesFact } from './search';
 
 // An entry found by a search. If some of the words searched for are only
 // in the comments of the data file, the first line having one is given.
@@ -37,7 +37,8 @@ const foundIn = { name: 100, facts: 20, description: 10, comments: 1 };
 
 // The entries containing all words of the search text (ignoring case), in
 // their name, the words for what is known of them (see factWords), their
-// description, or the comments of the data file. Those with the words in
+// description, or the comments of the data file (but words for kinds of
+// materials, see isCategoryWord, only in the first two). Those with the words in
 // their name come first, and so on, each in the order given.
 export function searchMaterials(
   entries: MaterialEntry[],
@@ -56,7 +57,10 @@ export function searchMaterials(
     for (const word of words) {
       if (name.includes(word)) score += foundIn.name;
       else if (known.some((f) => matchesFact(word, f))) score += foundIn.facts;
-      else if (description.includes(word)) score += foundIn.description;
+      else if (isCategoryWord(word)) {
+        score = 0;
+        break;
+      } else if (description.includes(word)) score += foundIn.description;
       else {
         const line = entry.comments.find((c) => c.toLowerCase().includes(word));
         if (line === undefined) {

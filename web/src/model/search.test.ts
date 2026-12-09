@@ -82,7 +82,12 @@ test('words for the facts', () => {
     expect(words).toContain(w);
   expect(words).toContain('element');
   expect(words).not.toContain('amorphous');
-  const glass = factWords({ ...al, crystal: false, atoms: ['Si', 'O'] });
+  const { spacegroup, ...noSpacegroup } = al;
+  const glass = factWords({
+    ...noSpacegroup,
+    crystal: false,
+    atoms: ['Si', 'O'],
+  });
   expect(glass).toContain('amorphous');
   expect(glass).not.toContain('element');
 });

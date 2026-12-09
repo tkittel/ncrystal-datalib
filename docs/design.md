@@ -89,7 +89,10 @@ Short record of what has been decided, and why. Details live in the code.
   our own. A match in the notes is shown with its line. The words are for
   the state of matter, crystal or not, the crystal system and space group,
   and the elements and isotopes (symbols and names), so that "liquid",
-  "cubic aluminium" or "deuterium" work. A few such searches are shown as
+  "cubic aluminium" or "deuterium" work. Such words for kinds of material
+  (not symbols) are not looked for in the notes, where they also appear in
+  other uses ("crystal" in "NCrystal"), so they select by what is known: a
+  crystal is a material with a space group. A few such searches are shown as
   examples while the field is empty. Searches also find the data files of
   all plugins (after those of the library), whether the plugins are in use
   or not: choosing one puts its plugin to use.
