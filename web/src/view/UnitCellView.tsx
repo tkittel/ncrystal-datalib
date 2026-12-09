@@ -47,9 +47,10 @@ const noLabels: ReadonlySet<string> = new Set();
 
 // Red, green and blue (0-255) of the colour for a kind of atom.
 function kindRgb(kind: number): [number, number, number] {
-  // (from hue, saturation 0.6 and lightness 0.52)
+  // (from hue, saturation and lightness)
+  const [saturation, lightness] = [0.6, 0.52];
   const hue = kindHue(kind) / 60;
-  const chroma = (1 - Math.abs(2 * 0.52 - 1)) * 0.6;
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
   const x = chroma * (1 - Math.abs((hue % 2) - 1));
   const sector = Math.floor(hue) % 6;
   const rgb = [
@@ -60,7 +61,7 @@ function kindRgb(kind: number): [number, number, number] {
     [x, 0, chroma],
     [chroma, 0, x],
   ][sector] ?? [0, 0, 0];
-  const base = 0.52 - chroma / 2;
+  const base = lightness - chroma / 2;
   const [r, g, b] = rgb.map((v) => Math.round(255 * (v + base)));
   return [r ?? 0, g ?? 0, b ?? 0];
 }
@@ -381,9 +382,10 @@ export function UnitCellView({
                 />
                 <span
                   class="swatch"
-                  style={{ background: `hsl(${kindHue(i)} 60% 52%)` }}
+                  style={{ background: `rgb(${kindRgb(i).join(' ')})` }}
                 />
                 {k.label}: {k.count} in the cell
+                {k.sites.length > 1 && ` (${k.sites.length} sites)`}
               </label>
             </li>
           ))}

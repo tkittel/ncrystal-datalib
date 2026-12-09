@@ -28,6 +28,7 @@ import type {
 } from '../engine/api';
 import { libraryCfg, libraryName } from '../model/materials';
 import { pluginsOfCfg, usablePlugins } from '../model/plugins';
+import { BuildContext } from './buildcontext';
 import { CfgForm } from './CfgForm';
 import { CfgParams } from './CfgParams';
 import { Composer } from './Composer';
@@ -36,7 +37,6 @@ import { Header } from './Header';
 import { InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
 import { MiniMCSection } from './MiniMCSection';
-import { BuildContext } from './NcmatFormat';
 import { OverviewSection } from './OverviewSection';
 import { PhasesPanel } from './PhasesPanel';
 import { MissingPlugins, PluginFailure, PluginWarning } from './PluginNotices';
@@ -261,9 +261,10 @@ export function App({ engine, createEngine }: Props) {
         {cfg && missing.length > 0 && (
           <MissingPlugins
             missing={missing}
-            available={(info?.plugins ?? [])
-              .filter((p) => !p.problem)
-              .map((p) => p.name)}
+            available={usablePlugins(
+              info?.plugins ?? [],
+              (info?.plugins ?? []).map((p) => p.name),
+            )}
             onEnable={(names) =>
               setUrl({
                 plugins: usablePlugins(info?.plugins ?? [], [

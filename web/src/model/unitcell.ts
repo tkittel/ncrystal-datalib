@@ -95,18 +95,18 @@ export function latticePlanes(
 // What to draw. Positions are in angstrom, relative to the centre of the
 // cell.
 export interface CellScene {
-  // The kinds of atoms, with the number of each in the cell and the radius
-  // of the spheres drawn for them: a share of the radius of the atoms, the
-  // same for all kinds, which keeps the spheres apart.
-  // Also the number of positions of each site, if the sites are known.
+  // The kinds of atoms, with the number of each in the cell, the number of
+  // positions of each site (if the sites are known), and the radius of the
+  // spheres drawn for them: a share of the radius of the atoms, the same for
+  // all kinds, which keeps the spheres apart.
   kinds: { label: string; count: number; radius: number; sites: number[] }[];
   // The atoms drawn, each with the index of its kind, its site (-1 if not
-  // known) and its position in the cell as fractions of the cell axes.
-  // Those on the faces,
-  // edges and corners of the cell are shared with the neighbouring cells.
-  // They are drawn at all such places of this cell, each time as the part
-  // of the sphere inside the cell: cuts holds, for each face which the atom
-  // is on, the direction from that face into the cell (unit vectors).
+  // known) and its position in the cell as fractions of the cell axes. Those
+  // on the faces, edges and corners of the cell are shared with the
+  // neighbouring cells. They are drawn at all such places of this cell, each
+  // time as the part of the sphere inside the cell: cuts holds, for each face
+  // which the atom is on, the direction from that face into the cell (unit
+  // vectors).
   atoms: {
     kind: number;
     site: number;

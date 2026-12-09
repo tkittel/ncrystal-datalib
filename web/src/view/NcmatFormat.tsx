@@ -18,13 +18,9 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
-import type { BuildInfo } from '../engine/api';
 import { ncrystalFileUrl } from '../model/source';
-
-// What is known of the NCrystal build, for links to its sources.
-export const BuildContext = createContext<BuildInfo | undefined>(undefined);
+import { BuildContext } from './buildcontext';
 
 // "NCMAT format", linking to its description in the NCrystal sources used.
 export function NcmatFormat() {

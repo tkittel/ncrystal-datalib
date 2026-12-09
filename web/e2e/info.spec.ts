@@ -117,4 +117,12 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   await page.getByTestId('cfg-input').press('Enter');
   await expect(page.getByTestId('info')).toContainText('Error');
   await expect(page.getByTestId('properties')).toHaveCount(0);
+
+  // The legend of the unit cell tells of atoms on several sites:
+  await page.goto(
+    './#cfg=stdlib%3A%3AAl4C3_sg166_AluminiumCarbide.ncmat&view=info',
+  );
+  await expect(page.getByTestId('unitcell-legend')).toContainText(
+    'Al: 12 in the cell (2 sites)',
+  );
 });
