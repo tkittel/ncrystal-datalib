@@ -1423,3 +1423,54 @@ pre {
   color: var(--muted);
   font-size: 0.85rem;
 }
+
+.axes {
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+}
+
+.axes .hint {
+  margin: 0.4rem 0;
+}
+
+.axes .axis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  min-width: 0;
+  margin: 0 0 0.5rem;
+  padding: 0.25rem 0.5rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.axes .axis legend {
+  padding: 0 0.25rem;
+  color: var(--muted);
+}
+
+.axes .axis label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.axes input[type="text"] {
+  width: 7em;
+  font: inherit;
+}
+
+.axes input[aria-invalid="true"] {
+  border-color: var(--error);
+  outline-color: var(--error);
+}
+
+.axes button {
+  font: inherit;
+}
+
+.axes .range {
+  display: inline-flex;
+  gap: 1rem;
+}

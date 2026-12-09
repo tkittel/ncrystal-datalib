@@ -22,7 +22,7 @@
 
 import type { CrossSections } from '../engine/api';
 import { splitCfg } from './cfgparams';
-import type { PlotSpec } from './plot';
+import type { Axis, PlotSpec } from './plot';
 import { ekin2wl } from './units';
 
 export type XVar = 'energy' | 'wavelength';
@@ -83,6 +83,40 @@ function xsAxes(
     x: { label: 'Neutron wavelength (Å)', scale: 'linear', range: [0, wlmax] },
     y: { label: ylabel, scale: 'linear', range: [0, 1.05 * ymax] },
   };
+}
+
+// What the reader chose for an axis, in place of what a plot has at first:
+// its scale, and the range shown (null for an end following the data).
+export interface AxisChoice {
+  scale?: Axis['scale'];
+  range?: [number | null, number | null];
+}
+export interface AxisChoices {
+  x: AxisChoice;
+  y: AxisChoice;
+}
+export const noAxisChoices: AxisChoices = { x: {}, y: {} };
+
+export const hasAxisChoices = (c: AxisChoices) =>
+  [c.x, c.y].some((a) => a.scale || a.range);
+
+// An axis as chosen. Its range at first is only kept with its scale, and
+// ends a logarithmic axis can not have follow the data.
+function chosenAxis(axis: Axis, choice: AxisChoice): Axis {
+  const scale = choice.scale ?? axis.scale;
+  const range = choice.range ?? (scale === axis.scale ? axis.range : undefined);
+  const end = (v: number | null) =>
+    v === null || !Number.isFinite(v) || (scale === 'log' && v <= 0) ? null : v;
+  const { range: _, ...rest } = axis;
+  return range
+    ? { ...rest, scale, range: [end(range[0]), end(range[1])] }
+    : { ...rest, scale };
+}
+
+// A plot with the axes as chosen.
+export function withAxisChoices(spec: PlotSpec, c: AxisChoices): PlotSpec {
+  if (!hasAxisChoices(c)) return spec;
+  return { ...spec, x: chosenAxis(spec.x, c.x), y: chosenAxis(spec.y, c.y) };
 }
 
 function xValues(xs: CrossSections, xvar: XVar): Float64Array {

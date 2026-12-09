@@ -22,7 +22,9 @@ import { expect, test } from 'vitest';
 import {
   comparisonPlot,
   componentCfg,
+  noAxisChoices,
   splitCommon,
+  withAxisChoices,
   xsEnergyGrid,
   xsPlot,
 } from './xsplot';
@@ -146,4 +148,28 @@ test('plot comparing cfg-strings', () => {
   expect(total.curves[0]?.x[1]).toBeCloseTo(0.28601, 5);
   // The range covers all curves:
   expect(total.y.range?.[1]).toBeCloseTo(1.05 * 4.05, 12);
+});
+
+test('axes as chosen', () => {
+  const spec = {
+    title: 't',
+    x: {
+      label: 'x',
+      scale: 'linear' as const,
+      range: [0, 12] as [number, number],
+    },
+    y: { label: 'y', scale: 'linear' as const },
+    curves: [],
+  };
+  expect(withAxisChoices(spec, noAxisChoices)).toBe(spec);
+  // A range at first goes with its scale, and a logarithmic axis can not
+  // have ends at or below zero:
+  const log = withAxisChoices(spec, { x: { scale: 'log' }, y: {} });
+  expect(log.x).toEqual({ label: 'x', scale: 'log' });
+  const ranged = withAxisChoices(spec, {
+    x: { scale: 'log', range: [0, 5] },
+    y: { range: [null, 3] },
+  });
+  expect(ranged.x).toEqual({ label: 'x', scale: 'log', range: [null, 5] });
+  expect(ranged.y).toEqual({ label: 'y', scale: 'linear', range: [null, 3] });
 });

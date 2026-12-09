@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from '@playwright/test';
-import { drawn } from './helpers';
+import { drawn, redrawn } from './helpers';
 
 test('cfg-strings can be copied', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -75,4 +75,45 @@ test('curves of several cfg-strings can be compared', async ({ page }) => {
   await expect(plot).toContainText('Coherent elastic scattering');
   await page.getByRole('button', { name: 'Drop all' }).click();
   await expect(kept).toHaveCount(0);
+});
+
+test('scales and ranges of the axes can be chosen', async ({ page }) => {
+  await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat&view=xs');
+  const plot = page.getByTestId('xs-plot');
+  await drawn(plot);
+  const axes = page.getByTestId('axes');
+  const x = axes.getByTestId('axis-x');
+  const y = axes.getByTestId('axis-y');
+  await axes.getByText('Axes (optional)').click();
+  // The fields show the ranges shown:
+  await expect(x.getByLabel('from')).toHaveValue('0');
+  await expect(x.getByLabel('to')).toHaveValue('12');
+
+  // Choices go into the address, and survive it:
+  await redrawn(plot, () => y.getByLabel('logarithmic').check());
+  await expect(page).toHaveURL(/&yscale=log$/);
+  const to = x.getByLabel('to');
+  await to.fill('5');
+  await redrawn(plot, () => to.press('Enter'));
+  await expect(page).toHaveURL(/&xrange=0%2C5&yscale=log$/);
+  await page.reload();
+  await drawn(plot);
+  await expect(axes).toHaveAttribute('open');
+  await expect(x.getByLabel('to')).toHaveValue('5');
+  await expect(y.getByLabel('logarithmic')).toBeChecked();
+
+  // Numbers a logarithmic axis can not have are refused:
+  const from = y.getByLabel('from');
+  await from.fill('-1');
+  await from.press('Enter');
+  await expect(from).toHaveAttribute('aria-invalid', 'true');
+  await expect(page).toHaveURL(/&xrange=0%2C5&yscale=log$/);
+
+  // Back to the axes as at first, and they also are when plotting against
+  // energy:
+  await axes.getByRole('button', { name: 'As at first' }).click();
+  await expect(page).toHaveURL(/view=xs$/);
+  await y.getByLabel('logarithmic').check();
+  await page.getByLabel('energy').check();
+  await expect(page).toHaveURL(/view=xs&xvar=energy$/);
 });

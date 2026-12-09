@@ -29,6 +29,8 @@ test('the state survives the address', () => {
       plugins: [],
       phases: [],
       phasesByMass: false,
+      xvar: 'wavelength',
+      axes: { x: {}, y: {} },
     },
     {
       cfg: 'gasmix::0.7xCO2+0.3xAr/1.5bar;temp=50C',
@@ -40,6 +42,11 @@ test('the state survives the address', () => {
         { fraction: '', cfg: 'C.ncmat;dcutoff=0.5' },
       ],
       phasesByMass: true,
+      xvar: 'energy',
+      axes: {
+        x: { scale: 'linear', range: [0.001, null] },
+        y: { range: [1, 1e3] },
+      },
     },
   ];
   for (const state of states)
@@ -55,4 +62,9 @@ test('addresses written by hand', () => {
     view: 'overview',
   });
   expect(parseHash('cfg=Al.ncmat&view=info').view).toBe('composition');
+  // (ends of ranges which are not numbers follow the data)
+  expect(parseHash('xscale=log&xrange=x,5&yscale=no&yrange=,').axes).toEqual({
+    x: { scale: 'log', range: [null, 5] },
+    y: {},
+  });
 });

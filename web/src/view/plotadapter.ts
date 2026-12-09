@@ -229,12 +229,27 @@ interface ZoomState {
   // The view shown, and those before it.
   current?: unknown[];
   earlier: unknown[][];
-  // Called with the number of steps back there are.
-  onChange?: (steps: number) => void;
+  // Called with the number of steps back there are, and the view shown.
+  onChange?: (steps: number, view: PlotRanges) => void;
   // Set while going back, which is not a step of its own.
   restoring: boolean;
 }
 const zoomStates = new WeakMap<HTMLElement, ZoomState>();
+
+// The ranges of the axes shown, as [lo, hi] of x and of y, in the units of
+// the data.
+export type PlotRanges = [[number, number], [number, number]];
+
+function shownView(el: PlotElement): PlotRanges {
+  const { xaxis, yaxis } = el.layout;
+  const ends = (a: typeof xaxis): [number, number] => {
+    const [lo, hi] = (a?.range ?? []).map(Number);
+    const v = (e: number | undefined) =>
+      e === undefined ? Number.NaN : a?.type === 'log' ? 10 ** e : e;
+    return [v(lo), v(hi)];
+  };
+  return [ends(xaxis), ends(yaxis)];
+}
 
 function viewOf(el: PlotElement): unknown[] {
   const { xaxis, yaxis } = el.layout;
@@ -251,7 +266,7 @@ function followZoom(el: PlotElement, change: Record<string, unknown>): void {
   if (!state.restoring && state.current) state.earlier.push(state.current);
   state.restoring = false;
   state.current = viewOf(el);
-  state.onChange?.(state.earlier.length);
+  state.onChange?.(state.earlier.length, shownView(el));
 }
 
 // Goes back to the view shown before the last zoom, if any.
@@ -320,12 +335,12 @@ const drawing = new WeakMap<HTMLElement, Promise<void>>();
 
 // Draws the plot in the element, replacing any earlier plot there.
 // onZoom is told how many steps back to earlier views there are (see
-// zoomBack), whenever that changes.
+// zoomBack), and the ranges shown, when drawn and whenever they change.
 export function drawPlot(
   el: HTMLElement,
   spec: PlotSpec,
   theme: Theme,
-  onZoom?: (steps: number) => void,
+  onZoom?: (steps: number, view: PlotRanges) => void,
 ): Promise<void> {
   const done = (drawing.get(el) ?? Promise.resolve())
     .catch(() => {})
@@ -338,7 +353,7 @@ async function draw(
   el: HTMLElement,
   spec: PlotSpec,
   theme: Theme,
-  onZoom?: (steps: number) => void,
+  onZoom?: (steps: number, view: PlotRanges) => void,
 ): Promise<void> {
   const palette = palettes[theme];
   const colours = palette.curves;
@@ -434,7 +449,7 @@ async function draw(
     onChange: onZoom,
     restoring: false,
   });
-  onZoom?.(0);
+  onZoom?.(0, shownView(plot));
   if (spec.field && !fieldStates.has(el))
     plot.on('plotly_relayout', () => drawField(plot));
   if (spec.field || fieldStates.has(el)) {

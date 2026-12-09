@@ -28,6 +28,7 @@ import type {
 } from '../engine/api';
 import { libraryCfg, libraryName } from '../model/materials';
 import { pluginEntries, pluginsOfCfg, usablePlugins } from '../model/plugins';
+import { noAxisChoices, type XsQuantity } from '../model/xsplot';
 import { BuildContext } from './buildcontext';
 import { CfgForm } from './CfgForm';
 import { CfgParams } from './CfgParams';
@@ -110,10 +111,13 @@ export function App({ engine, createEngine }: Props) {
   // (the recipes page is left for the material chosen)
   const setCfg = (c: string | undefined) =>
     setUrl(view === 'recipes' ? { cfg: c, view: defaultView } : { cfg: c });
-  const [xsOptions, setXsOptions] = useState<XsOptions>({
-    xvar: 'wavelength',
-    quantity: 'scatter',
-  });
+  // (what is plotted against, and the axes, are in the address)
+  const [quantity, setQuantity] = useState<XsQuantity>('scatter');
+  const xsOptions: XsOptions = { xvar: url.xvar, quantity, axes: url.axes };
+  const setXsOptions = (o: XsOptions) => {
+    setQuantity(o.quantity);
+    setUrl({ xvar: o.xvar, axes: o.axes });
+  };
   const [tab, setTab] = useState<Tab>('library');
   // Counts the requests to put the focus on the search for materials:
   const [searchFocus, setSearchFocus] = useState(0);
@@ -381,7 +385,7 @@ export function App({ engine, createEngine }: Props) {
               validation={hasValidation}
               href={(v: View) => `#${formatHash({ ...url, view: v })}`}
               xvar={xsOptions.xvar}
-              onXVar={(xvar) => setXsOptions({ ...xsOptions, xvar })}
+              onXVar={(xvar) => setUrl({ xvar, axes: noAxisChoices })}
             />
           )}
           {usable && current === 'xs' && (

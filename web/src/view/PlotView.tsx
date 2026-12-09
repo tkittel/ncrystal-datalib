@@ -20,10 +20,17 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PlotSpec } from '../model/plot';
-import { drawPlot, removePlot, resizePlot, zoomBack } from './plotadapter';
+import {
+  drawPlot,
+  type PlotRanges,
+  removePlot,
+  resizePlot,
+  zoomBack,
+} from './plotadapter';
 import { useTheme } from './theme';
 
 // Shows a plot, with a button to go back from zooming one step at a time.
+// onRanges is told the ranges of the axes shown, whenever they change.
 // The data-drawn attribute counts the drawings done, so that tests can see
 // when the plot is ready (not counting partial ones, which will be followed
 // by more). Without a spec, the plot is being calculated (and an earlier one
@@ -32,15 +39,20 @@ export function PlotView({
   spec,
   testid,
   partial = false,
+  onRanges,
 }: {
   spec: PlotSpec | undefined;
   testid: string;
   partial?: boolean;
+  onRanges?: (ranges: PlotRanges) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const ndrawn = useRef(0);
   const { theme } = useTheme();
   const [steps, setSteps] = useState(0);
+  // (kept apart, so that a new function each render does not draw anew)
+  const tell = useRef(onRanges);
+  tell.current = onRanges;
   // Whether a plot has been drawn, which stays while a new one is calculated:
   const [drawn, setDrawn] = useState(false);
   const [error, setError] = useState<string>();
@@ -48,7 +60,11 @@ export function PlotView({
   useEffect(() => {
     const el = ref.current;
     if (!el || !spec) return;
-    drawPlot(el, spec, theme, setSteps).then(
+    const onZoom = (n: number, ranges: PlotRanges) => {
+      setSteps(n);
+      tell.current?.(ranges);
+    };
+    drawPlot(el, spec, theme, onZoom).then(
       () => {
         setDrawn(true);
         setError(undefined);

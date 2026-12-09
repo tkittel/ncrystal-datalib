@@ -20,12 +20,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { type Phase, parsePhase, phaseText } from '../model/phases';
+import type { AxisChoice, AxisChoices, XVar } from '../model/xsplot';
 
 // What is shown is kept in the address of the page (after the #), so that
 // links to it can be shared: the cfg-string, which view of it, the
 // cfg-strings whose curves are kept for comparison, the plugins in use, and
 // the phases being put together (as "fraction*cfg", by volume unless
-// phasesby=mass). Only what differs from what the page shows at first is
+// phasesby=mass), and how cross sections are plotted (against what, and the
+// scales and ranges of the axes chosen, as xscale=log and xrange=lo,hi with
+// an end left empty to follow the data). Only what differs from what the page shows at first is
 // written, so the address stays bare until something is chosen.
 
 export const views = [
@@ -52,6 +55,27 @@ export interface UrlState {
   plugins: string[];
   phases: Phase[];
   phasesByMass: boolean;
+  xvar: XVar;
+  axes: AxisChoices;
+}
+
+export const defaultXVar: XVar = 'wavelength';
+
+function parseAxis(scale: string | null, range: string | null): AxisChoice {
+  const ends = (range ?? '')
+    .split(',')
+    .map((t) => (t.trim() && Number.isFinite(Number(t)) ? Number(t) : null));
+  const [lo = null, hi = null] = ends;
+  return {
+    ...(scale === 'log' || scale === 'linear' ? { scale } : {}),
+    ...(lo !== null || hi !== null ? { range: [lo, hi] } : {}),
+  };
+}
+
+function writeAxis(params: URLSearchParams, name: string, a: AxisChoice) {
+  if (a.scale) params.set(`${name}scale`, a.scale);
+  if (a.range)
+    params.set(`${name}range`, a.range.map((v) => v ?? '').join(','));
 }
 
 // The state in the part of an address after the #.
@@ -69,7 +93,12 @@ export function parseHash(hash: string): UrlState {
     plugins: params.getAll('plugin'),
     phases: params.getAll('phase').map(parsePhase),
     phasesByMass: params.get('phasesby') === 'mass',
-  };
+    xvar: params.get('xvar') === 'energy' ? 'energy' : defaultXVar,
+    axes: {
+      x: parseAxis(params.get('xscale'), params.get('xrange')),
+      y: parseAxis(params.get('yscale'), params.get('yrange')),
+    },
+  } as const;
   return cfg ? { cfg, ...rest } : rest;
 }
 
@@ -84,6 +113,12 @@ export function formatHash(state: UrlState): string {
   for (const p of state.plugins) params.append('plugin', p);
   for (const p of state.phases) params.append('phase', phaseText(p));
   if (state.phasesByMass) params.set('phasesby', 'mass');
+  // (plots are only shown of a cfg-string, but are kept for the next one)
+  if (state.cfg) {
+    if (state.xvar !== defaultXVar) params.set('xvar', state.xvar);
+    writeAxis(params, 'x', state.axes.x);
+    writeAxis(params, 'y', state.axes.y);
+  }
   return params.toString();
 }
 
@@ -120,6 +155,10 @@ function merge(now: UrlState, next: UrlState): UrlState {
     phases: sameList(texts(now.phases), texts(next.phases))
       ? now.phases
       : next.phases,
+    axes:
+      JSON.stringify(now.axes) === JSON.stringify(next.axes)
+        ? now.axes
+        : next.axes,
   };
 }
 
@@ -129,6 +168,8 @@ const same = (a: UrlState, b: UrlState) => {
     a.cfg === b.cfg &&
     a.view === b.view &&
     a.phasesByMass === b.phasesByMass &&
+    a.xvar === b.xvar &&
+    m.axes === a.axes &&
     m.kept === a.kept &&
     m.plugins === a.plugins &&
     m.phases === a.phases

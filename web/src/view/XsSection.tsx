@@ -21,10 +21,16 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CrossSections, Engine } from '../engine/api';
 import { quoted } from '../model/materials';
+import type { Axis } from '../model/plot';
 import {
+  type AxisChoice,
+  type AxisChoices,
   type CfgXs,
   comparisonPlot,
+  hasAxisChoices,
+  noAxisChoices,
   type ScatterComponent,
+  withAxisChoices,
   type XsQuantity,
   type XVar,
   xsPlot,
@@ -33,12 +39,15 @@ import {
 import { CopyButton } from './CopyButton';
 import { ekinGrid } from './crosssections';
 import { PlotView } from './PlotView';
+import type { PlotRanges } from './plotadapter';
 
 // How the cross sections are plotted.
 export interface XsOptions {
   xvar: XVar;
   // The cross section shown when comparing cfg-strings.
   quantity: XsQuantity;
+  // The scales and ranges of the axes, where chosen.
+  axes: AxisChoices;
 }
 
 interface Props {
@@ -98,7 +107,8 @@ export function XsSection(props: Props) {
     return kept.includes(cfg) || !xs ? ready : [...ready, { cfg, xs }];
   }, [others, kept, cfg, xs]);
   const comparing = kept.some((k) => k !== cfg);
-  const { xvar, quantity } = options;
+  const { xvar, quantity, axes } = options;
+  const [ranges, setRanges] = useState<PlotRanges>();
   const single = useMemo(
     () => xs && xsPlot(xs, xvar, quoted(cfg), components),
     [xs, xvar, cfg, components],
@@ -110,7 +120,10 @@ export function XsSection(props: Props) {
         : undefined,
     [comparing, curves, xvar, quantity],
   );
-  const plot = comparing ? comparison : single;
+  const plot = useMemo(() => {
+    const p = comparing ? comparison : single;
+    return p && withAxisChoices(p, axes);
+  }, [comparing, comparison, single, axes]);
 
   return (
     <>
@@ -162,7 +175,9 @@ export function XsSection(props: Props) {
       )}
       <XVarChoice
         value={options.xvar}
-        onChange={(xvar) => props.onOptions({ ...options, xvar })}
+        onChange={(xvar) =>
+          props.onOptions({ ...options, xvar, axes: noAxisChoices })
+        }
       />
       {comparing && (
         <fieldset class="xvar">
@@ -186,7 +201,17 @@ export function XsSection(props: Props) {
         spec={plot}
         testid="xs-plot"
         partial={!comparing && !props.complete}
+        onRanges={setRanges}
       />
+      {plot && (
+        <AxesChoice
+          x={plot.x}
+          y={plot.y}
+          ranges={ranges}
+          choices={axes}
+          onChange={(a) => props.onOptions({ ...options, axes: a })}
+        />
+      )}
     </>
   );
 }
@@ -214,5 +239,153 @@ export function XVarChoice({
         </label>
       ))}
     </fieldset>
+  );
+}
+
+// A number as shown in a field: short, but enough for a range.
+function fieldNumber(v: number | undefined): string {
+  if (v === undefined || !Number.isFinite(v)) return '';
+  const a = Math.abs(v);
+  return a && (a < 1e-3 || a >= 1e5)
+    ? v
+        .toExponential(3)
+        .replace(/\.?0+e/, 'e')
+        .replace('e+', 'e')
+    : String(Number(v.toPrecision(4)));
+}
+
+// A field for an end of the range of an axis, which shows the end shown
+// until something else is typed. Empty means following the data.
+function RangeEnd(props: {
+  label: string;
+  shown: number | undefined;
+  log: boolean;
+  onEnd: (v: number | null) => void;
+}) {
+  const { shown } = props;
+  const [text, setText] = useState(fieldNumber(shown));
+  const [bad, setBad] = useState(false);
+  useEffect(() => {
+    setText(fieldNumber(shown));
+    setBad(false);
+  }, [shown]);
+  const commit = () => {
+    const t = text.trim();
+    const v = Number(t);
+    const ok = !t || (Number.isFinite(v) && !(props.log && v <= 0));
+    setBad(!ok);
+    if (ok) props.onEnd(t ? v : null);
+  };
+  return (
+    <label>
+      {props.label}
+      <input
+        type="text"
+        inputMode="decimal"
+        size={8}
+        value={text}
+        aria-invalid={bad}
+        title={props.log ? 'A number above zero' : 'A number'}
+        onInput={(e) => setText(e.currentTarget.value)}
+        onChange={commit}
+      />
+    </label>
+  );
+}
+
+// Scale and range of one axis.
+function AxisFields(props: {
+  name: 'x' | 'y';
+  axis: Axis;
+  shown: [number, number] | undefined;
+  choice: AxisChoice;
+  onChange: (c: AxisChoice) => void;
+}) {
+  const { name, axis, shown, choice } = props;
+  const log = axis.scale === 'log';
+  // A typed end goes with the other end as shown, which is then kept too.
+  const setEnd = (i: 0 | 1, v: number | null) => {
+    const range: [number | null, number | null] = [
+      shown?.[0] ?? null,
+      shown?.[1] ?? null,
+    ];
+    range[i] = v;
+    if (range[0] !== null && range[1] !== null && range[0] >= range[1])
+      range[1 - i] = null;
+    props.onChange({ ...choice, range });
+  };
+  return (
+    <fieldset class="axis" data-testid={`axis-${name}`}>
+      <legend>{axis.label}</legend>
+      {(['linear', 'log'] as const).map((s) => (
+        <label key={s}>
+          <input
+            type="radio"
+            name={`${name}scale`}
+            checked={axis.scale === s}
+            onChange={() => props.onChange({ scale: s })}
+          />
+          {s === 'log' ? 'logarithmic' : s}
+        </label>
+      ))}
+      <span class="range">
+        <RangeEnd
+          label="from"
+          shown={shown?.[0]}
+          log={log}
+          onEnd={(v) => setEnd(0, v)}
+        />
+        <RangeEnd
+          label="to"
+          shown={shown?.[1]}
+          log={log}
+          onEnd={(v) => setEnd(1, v)}
+        />
+      </span>
+    </fieldset>
+  );
+}
+
+// The scales and ranges of the axes, for those who want them otherwise
+// than at first (zooming in the plot also changes the ranges shown here).
+function AxesChoice(props: {
+  x: Axis;
+  y: Axis;
+  ranges: PlotRanges | undefined;
+  choices: AxisChoices;
+  onChange: (c: AxisChoices) => void;
+}) {
+  const { choices, ranges } = props;
+  // (open at first if something is chosen, as in a shared address)
+  const [open] = useState(hasAxisChoices(choices));
+  return (
+    <details class="axes" open={open} data-testid="axes">
+      <summary>Axes (optional)</summary>
+      <p class="hint">
+        Leave an end empty to have it follow the curves. Zooming in the plot
+        also changes the ranges.
+      </p>
+      <AxisFields
+        name="x"
+        axis={props.x}
+        shown={ranges?.[0]}
+        choice={choices.x}
+        onChange={(x) => props.onChange({ ...choices, x })}
+      />
+      <AxisFields
+        name="y"
+        axis={props.y}
+        shown={ranges?.[1]}
+        choice={choices.y}
+        onChange={(y) => props.onChange({ ...choices, y })}
+      />
+      <button
+        type="button"
+        disabled={!hasAxisChoices(choices)}
+        onClick={() => props.onChange(noAxisChoices)}
+      >
+        As at first
+      </button>
+    </details>
   );
 }
