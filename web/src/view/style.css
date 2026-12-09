@@ -1020,6 +1020,13 @@ pre {
   font-size: 0.8rem;
 }
 
+.plugins .hint .example {
+  display: block;
+  margin-top: 0.2rem;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
 .plugins ul {
   margin: 0;
   padding: 0;

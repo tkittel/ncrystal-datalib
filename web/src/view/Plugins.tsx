@@ -53,9 +53,12 @@ export function Plugins(props: Props) {
         ? usable.filter((n) => n !== name)
         : usablePlugins(plugins, [...usable, name]),
     );
-  const nfiles = plugins
-    .filter((p) => usable.includes(p.name))
-    .reduce((n, p) => n + p.files.length, 0);
+  // A data file of a plugin in use, as it is named in cfg-strings:
+  const withFiles = plugins.find(
+    (p) => usable.includes(p.name) && p.files.length > 0,
+  );
+  const example =
+    withFiles && pluginDataCfg(withFiles.name, withFiles.files[0]?.name ?? '');
 
   return (
     <div class="plugins">
@@ -65,11 +68,11 @@ export function Plugins(props: Props) {
         in the list of plugins which NCrystal keeps. The plugins in use are part
         of the address of the page.
       </p>
-      {nfiles > 0 && (
+      {example && (
         <p class="hint">
-          The data files of the plugins in use are listed with them. In
-          cfg-strings they are <code>plugins::&lt;plugin&gt;/&lt;file&gt;</code>
-          .
+          In cfg-strings, the data files of plugins carry the name of the
+          plugin, as in:
+          <code class="example">{example}</code>
         </p>
       )}
       <ul data-testid="plugin-list">
