@@ -21,6 +21,7 @@
 // MiniMC simulations: what to ask for, and how to show the results.
 
 import type { Histogram, MiniMCResult, MiniMCTally } from '../engine/api';
+import { quoted } from './materials';
 import type { Curve, PlotSpec } from './plot';
 
 // The quantities offered, by their names in NCrystal: scattering angle,
@@ -140,7 +141,7 @@ export function miniMCPlot(
   const margin = 0.05 * (hi - lo) + (xmax - xmin) / tally.total.content.length;
   const sample = `${withAngstrom(result.energy)} neutrons on a ${result.geometry}`;
   return {
-    title: `${result.cfgstr}: ${sample}`,
+    title: `${quoted(result.cfgstr)}: ${sample}`,
     x: {
       label: quantityLabel(tally),
       scale: 'linear',

@@ -25,7 +25,7 @@ test('validation plots compare with measured data', async ({ page }) => {
   await page.goto('./');
   const list = page.getByTestId('material-list');
   await page.getByLabel('Search materials').fill('Al_sg225');
-  await expect(list.getByRole('button')).toContainText('validation');
+  await expect(list.getByRole('button').first()).toContainText('validation');
 
   // A material with measured data, at a temperature not in its plots:
   await page.goto('./#cfg=Al_sg225.ncmat%3Btemp%3D250K');

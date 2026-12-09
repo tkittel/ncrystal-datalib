@@ -86,7 +86,7 @@ test('summary', () => {
 test('plot', () => {
   const spec = miniMCPlot(result, tally, true);
   expect(spec.title).toBe(
-    "X.ncmat;comp=o'neill: 1.8Å neutrons on a sphere with radius 5mm",
+    '"X.ncmat;comp=o\'neill": 1.8Å neutrons on a sphere with radius 5mm',
   );
   expect(spec.x.label).toBe('Wavelength (Å)');
   expect(spec.y).toMatchObject({ scale: 'log', range: [10, 140] });

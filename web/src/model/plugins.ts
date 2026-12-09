@@ -20,7 +20,7 @@
 
 // What is told about the plugins of NCrystal.
 
-import type { PluginInfo } from '../engine/api';
+import type { MaterialEntry, PluginInfo } from '../engine/api';
 import { dataNames } from './materials';
 
 // Where the sources of a plugin can be read: at the commit which was built,
@@ -97,4 +97,19 @@ export function pluginDataCfg(plugin: string, file: string): string {
 export function pluginsOfCfg(cfg: string): string[] {
   const names = dataNames(cfg).map((n) => /^plugins::([^/]+)\//.exec(n)?.[1]);
   return [...new Set(names.filter((n) => n !== undefined))];
+}
+
+// The data files of the plugins which can be used, as entries of the list
+// of materials, whether the plugins are in use or not.
+export function pluginEntries(plugins: PluginInfo[]): MaterialEntry[] {
+  return plugins
+    .filter((p) => !p.problem)
+    .flatMap((p) =>
+      p.files.map((f) => ({
+        name: pluginDataCfg(p.name, f.name),
+        description: f.comments.find((c) => c.trim())?.trim() ?? '',
+        comments: f.comments,
+        plugin: p.name,
+      })),
+    );
 }

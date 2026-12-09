@@ -27,7 +27,7 @@ import type {
   StoppableEngine,
 } from '../engine/api';
 import { libraryCfg, libraryName } from '../model/materials';
-import { pluginsOfCfg, usablePlugins } from '../model/plugins';
+import { pluginEntries, pluginsOfCfg, usablePlugins } from '../model/plugins';
 import { BuildContext } from './buildcontext';
 import { CfgForm } from './CfgForm';
 import { CfgParams } from './CfgParams';
@@ -160,10 +160,15 @@ export function App({ engine, createEngine }: Props) {
 
   useEffect(() => setPluginsChanged(false), [cfg]);
 
-  // (the data files of plugins are listed with the plugins instead)
+  // (the data files of plugins are listed with the plugins instead, and
+  // found by searches, whether their plugin is in use or not)
   const libraryMaterials = useMemo(
     () => materials.filter((m) => !m.plugin),
     [materials],
+  );
+  const pluginMaterials = useMemo(
+    () => pluginEntries(info?.plugins ?? []),
+    [info],
   );
   // The data file of the cfg-string (if it is not a more complex one), by
   // its name in the library:
@@ -216,6 +221,16 @@ export function App({ engine, createEngine }: Props) {
             selected={material}
             validated={validated}
             onSelect={(name) => setCfg(libraryCfg(name))}
+            fromPlugins={pluginMaterials}
+            onSelectPlugin={(e) =>
+              setUrl({
+                cfg: e.name,
+                plugins: usablePlugins(info?.plugins ?? [], [
+                  ...plugins,
+                  e.plugin ?? '',
+                ]),
+              })
+            }
             onCompose={(kind) => {
               setTab('compose');
               setComposeAsked((a) => ({ kind, n: (a?.n ?? 0) + 1 }));

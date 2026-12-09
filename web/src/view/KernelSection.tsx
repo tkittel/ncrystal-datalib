@@ -31,7 +31,7 @@ import {
   sampledGrid,
   sampledPlot,
 } from '../model/kernelplot';
-import { dataNames } from '../model/materials';
+import { dataNames, quoted } from '../model/materials';
 import { formatNumber } from '../model/matinfo';
 import { customSections } from '../model/ncmat';
 import { pluginsOfCfg } from '../model/plugins';
@@ -158,13 +158,13 @@ export function KernelSection({ engine, cfg, info }: Props) {
         sampled.samples,
         temperature,
         elastic,
-        `Sampled scatterings in ${cfg}`,
+        `Sampled scatterings in ${quoted(cfg)}`,
         colours,
       );
     }
     const atom = index === undefined ? undefined : info.dynamics[index];
     if (!result?.kernel || !atom || result.key !== key) return undefined;
-    return kernelPlot(result.kernel, atom, `${atom.label} in ${cfg}`, {
+    return kernelPlot(result.kernel, atom, `${atom.label} in ${quoted(cfg)}`, {
       energies: parseEnergies(energyText),
       logAlpha,
       colours,

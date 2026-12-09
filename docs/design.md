@@ -81,7 +81,9 @@ Short record of what has been decided, and why. Details live in the code.
   the state of matter, crystal or not, the crystal system and space group,
   and the elements and isotopes (symbols and names), so that "liquid",
   "cubic aluminium" or "deuterium" work. A few such searches are shown as
-  examples while the field is empty.
+  examples while the field is empty. Searches also find the data files of
+  all plugins (after those of the library), whether the plugins are in use
+  or not: choosing one puts its plugin to use.
 - What NCrystal finds on loading the data files (of the library and of all
   plugins) comes from its browse query (as `ncrystal browse` uses it),
   written at build time to an index (`web/scripts/searchindex.ts`), as

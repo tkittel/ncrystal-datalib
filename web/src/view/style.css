@@ -1121,6 +1121,13 @@ pre {
   white-space: nowrap;
 }
 
+.materials .group {
+  margin: 0.6rem 0 0.2rem;
+  padding: 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .materials .examples {
   margin: 0 0 0.4rem;
   color: var(--muted);

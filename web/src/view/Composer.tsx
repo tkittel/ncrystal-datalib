@@ -34,6 +34,7 @@ import {
   type TemperatureUnit,
   temperatureUnits,
 } from '../model/compose';
+import { quoted } from '../model/materials';
 
 const kinds = {
   gasmix: 'Gas mixture',
@@ -81,7 +82,9 @@ export function Composer(props: Props) {
       </fieldset>
       {kind === 'gasmix' && <GasMixForm {...props} />}
       {kind === 'solid' && <SolidForm {...props} />}
-      {kind === 'freegas' && <FreeGasForm {...props} />}
+      {kind === 'freegas' && (
+        <FreeGasForm {...props} onGasMix={() => setKind('gasmix')} />
+      )}
     </div>
   );
 }
@@ -186,7 +189,7 @@ function Result({
   const ready = verdict && !verdict.problem;
   return (
     <div class="result">
-      {cfg && <code data-testid="composed-cfg">{cfg}</code>}
+      {cfg && <code data-testid="composed-cfg">{quoted(cfg)}</code>}
       {problem && <p class="problem">{problem}</p>}
       {cfg && !verdict && <p class="hint">Checking...</p>}
       <button
@@ -201,8 +204,9 @@ function Result({
 }
 
 function SolidForm({ engine, onSelect }: Props) {
-  const [formula, setFormula] = useState('Al2O3');
-  const [density, setDensity] = useState('3.9');
+  // (a strong absorber, where the structure hardly matters)
+  const [formula, setFormula] = useState('Gd2O3');
+  const [density, setDensity] = useState('7.07');
   const [unit, setUnit] = useState<DensityUnit>('gcm3');
   const [debye, setDebye] = useState('');
   const [temp, setTemp] = useState('');
@@ -210,8 +214,10 @@ function SolidForm({ engine, onSelect }: Props) {
   return (
     <>
       <p class="hint">
-        A solid without crystal structure (so without Bragg diffraction), such
-        as a glass. The Debye temperature describes how its atoms vibrate.
+        A solid without crystal structure (so without Bragg diffraction). Use it
+        where the structure hardly matters, such as for strong absorbers, and
+        prefer a data file of the library where there is one. The Debye
+        temperature describes how its atoms vibrate.
       </p>
       <Field label="Chemical formula" value={formula} onInput={setFormula} />
       <Field label="Density" value={density} onInput={setDensity}>
@@ -251,7 +257,11 @@ function SolidForm({ engine, onSelect }: Props) {
   );
 }
 
-function FreeGasForm({ engine, onSelect }: Props) {
+function FreeGasForm({
+  engine,
+  onSelect,
+  onGasMix,
+}: Props & { onGasMix: () => void }) {
   const [formula, setFormula] = useState('He');
   const [density, setDensity] = useState('0.17');
   const [unit, setUnit] = useState<DensityUnit>('kgm3');
@@ -259,9 +269,19 @@ function FreeGasForm({ engine, onSelect }: Props) {
   const [tempUnit, setTempUnit] = useState<TemperatureUnit>('K');
   return (
     <>
+      <div class="warning" data-testid="freegas-warning">
+        <p>
+          Most users want a gas mixture instead: it takes the gases with their
+          pressure and temperature, and works out the density. A free gas needs
+          the density given, and is mostly for tests.
+        </p>
+        <button type="button" class="enable" onClick={onGasMix}>
+          Use a gas mixture
+        </button>
+      </div>
       <p class="hint">
         Atoms moving freely, without any bonds between them, at a density of
-        your choice. For gases at a given pressure, use a gas mixture instead.
+        your choice.
       </p>
       <Field label="Chemical formula" value={formula} onInput={setFormula} />
       <Field label="Density" value={density} onInput={setDensity}>

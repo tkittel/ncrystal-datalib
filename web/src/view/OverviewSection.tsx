@@ -26,7 +26,7 @@ import type {
   MaterialEntry,
   MaterialInfo,
 } from '../engine/api';
-import { materialTitle } from '../model/materials';
+import { materialTitle, quoted } from '../model/materials';
 import {
   composition,
   dynamicsSummary,
@@ -91,7 +91,7 @@ export function OverviewSection(props: Props) {
         ...xsPlot(
           xs,
           xvar,
-          cfg.length > 40 ? `${cfg.slice(0, 38)}…` : cfg,
+          quoted(cfg.length > 40 ? `${cfg.slice(0, 38)}…` : cfg),
           components,
         ),
         small: true,

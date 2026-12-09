@@ -26,6 +26,7 @@ import type {
   MaterialEntry,
   MaterialInfo,
 } from '../engine/api';
+import { quoted } from '../model/materials';
 import {
   atomRows,
   crystalRows,
@@ -167,7 +168,7 @@ function Material({ engine, info, cfg, part }: MaterialProps) {
           ) : (
             <>
               <p class="phasecfg">
-                On its own: <code>{phaseChoice(cfg, i)}</code>
+                On its own: <code>{quoted(phaseChoice(cfg, i))}</code>
                 <CopyButton text={phaseChoice(cfg, i)} />
               </p>
               <Material
@@ -245,7 +246,7 @@ function Composition({ info }: { info: MaterialInfo }) {
 
 // The phonon spectra, if the material has any.
 function Vdos({ info, cfg }: { info: MaterialInfo; cfg: string }) {
-  const spec = useMemo(() => vdosPlot(info, cfg), [info, cfg]);
+  const spec = useMemo(() => vdosPlot(info, quoted(cfg)), [info, cfg]);
   if (!hasVdos(info)) return null;
   return (
     <>

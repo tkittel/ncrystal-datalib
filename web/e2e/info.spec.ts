@@ -31,7 +31,7 @@ test('kernels, planes of a family, and data files, in subpages', async ({
   const kernel = page.getByTestId('kernel-plot');
   const parts = plotParts(kernel);
   await drawn(kernel);
-  await expect(kernel).toContainText('Al in stdlib::Al_sg225.ncmat');
+  await expect(kernel).toContainText('Al in "stdlib::Al_sg225.ncmat"');
   await expect(kernel).toContainText('25.3 meV');
   await expect(kernel).toContainText('Free atom at rest');
   await expect(parts.picture).toHaveCount(1);
@@ -83,7 +83,7 @@ test('kernels, planes of a family, and data files, in subpages', async ({
   // scattering:
   const source = page.getByTestId('kernel-source');
   await redrawn(kernel, () => source.selectOption('sampled'));
-  await expect(kernel).toContainText('Sampled scatterings in stdlib::Al');
+  await expect(kernel).toContainText('Sampled scatterings in "stdlib::Al');
   await expect(kernel).not.toContainText('Free atom at rest');
   await expect(parts.picture).toHaveCount(1);
   await expect(page.getByTestId('kernel-grid')).toContainText('200 by 160');

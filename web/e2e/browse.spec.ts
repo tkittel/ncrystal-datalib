@@ -105,6 +105,9 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(search).toHaveValue('liquid');
   await expect(items.first()).toContainText('.ncmat');
   await expect(gasmix).toHaveCount(0);
+  // (also in the data files of plugins, in use or not)
+  await expect(page.getByTestId('from-plugins')).toBeVisible();
+  await expect(items).toContainText(['LiquidHelium_T1.3K.ncmat']);
   await search.fill('cubic aluminium');
   await expect(items).toContainText(['Al_sg225.ncmat']);
   await search.fill('glass');

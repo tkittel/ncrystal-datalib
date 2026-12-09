@@ -18,11 +18,11 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { Fragment } from 'preact';
+import { type ComponentChildren, Fragment } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { searchIndex } from '../data/searchindex';
 import type { MaterialEntry } from '../engine/api';
-import { searchMaterials } from '../model/materials';
+import { type FoundMaterial, searchMaterials } from '../model/materials';
 import { type ComposeOffer, composeOffers, factWords } from '../model/search';
 
 interface Props {
@@ -32,6 +32,10 @@ interface Props {
   // Names of the entries which have validation plots.
   validated: Set<string>;
   onSelect: (name: string) => void;
+  // The data files of all plugins which can be used, which searches also
+  // find, and the call choosing one (which puts its plugin to use).
+  fromPlugins: MaterialEntry[];
+  onSelectPlugin: (entry: MaterialEntry) => void;
   // Called to go to a form composing a material instead.
   onCompose: (kind: ComposeOffer) => void;
   // The search field gets the focus when this changes (from 0).
@@ -66,6 +70,8 @@ export function MaterialList({
   validated,
   onSelect,
   onCompose,
+  fromPlugins,
+  onSelectPlugin,
   focusSearch = 0,
 }: Props) {
   const [search, setSearch] = useState('');
@@ -77,13 +83,42 @@ export function MaterialList({
     () => searchMaterials(materials, search, known),
     [materials, search],
   );
+  // (only for searches)
+  const ofPlugins = useMemo(
+    () => (search.trim() ? searchMaterials(fromPlugins, search, known) : []),
+    [fromPlugins, search],
+  );
   // (none while the list is still being loaded)
   const offered = materials.length
     ? composeOffers(
         search,
-        shown.map((f) => searchIndex[f.entry.name]),
+        [...shown, ...ofPlugins].map((f) => searchIndex[f.entry.name]),
       )
     : [];
+  const entry = (
+    { entry: m, context }: FoundMaterial,
+    select: () => void,
+    badge?: ComponentChildren,
+  ) => (
+    <li key={m.name}>
+      <button
+        type="button"
+        class={m.name === selected ? 'entry selected' : 'entry'}
+        onClick={select}
+      >
+        <span class="name">
+          {m.plugin ? m.name.slice(m.name.lastIndexOf('/') + 1) : m.name}
+          {badge}
+        </span>
+        <span class="description">{m.description}</span>
+        {context && (
+          <span class="context" title="From the notes in the data file">
+            {context}
+          </span>
+        )}
+      </button>
+    </li>
+  );
   return (
     <nav class="materials">
       <input
@@ -96,6 +131,7 @@ export function MaterialList({
       />
       <p class="count">
         {shown.length} of {materials.length} materials
+        {ofPlugins.length > 0 && `, and ${ofPlugins.length} of plugins`}
       </p>
       {!search.trim() && (
         <p class="examples">
@@ -124,30 +160,29 @@ export function MaterialList({
             </button>
           </li>
         ))}
-        {shown.map(({ entry: m, context }) => (
-          <li key={m.name}>
-            <button
-              type="button"
-              class={m.name === selected ? 'entry selected' : 'entry'}
-              onClick={() => onSelect(m.name)}
-            >
-              <span class="name">
-                {m.name}
-                {validated.has(m.name) && (
-                  <span class="badge" title="Has validation plots">
-                    validation
-                  </span>
-                )}
+        {shown.map((f) =>
+          entry(
+            f,
+            () => onSelect(f.entry.name),
+            validated.has(f.entry.name) && (
+              <span class="badge" title="Has validation plots">
+                validation
               </span>
-              <span class="description">{m.description}</span>
-              {context && (
-                <span class="context" title="From the notes in the data file">
-                  {context}
-                </span>
-              )}
-            </button>
+            ),
+          ),
+        )}
+        {ofPlugins.length > 0 && (
+          <li class="group" data-testid="from-plugins">
+            Data files of plugins (choosing one puts its plugin to use):
           </li>
-        ))}
+        )}
+        {ofPlugins.map((f) =>
+          entry(
+            f,
+            () => onSelectPlugin(f.entry),
+            <span class="badge">plugin {f.entry.plugin}</span>,
+          ),
+        )}
       </ul>
     </nav>
   );

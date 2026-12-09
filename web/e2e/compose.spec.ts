@@ -30,11 +30,11 @@ test('materials can be composed from a formula', async ({ page }) => {
   const show = composer.getByRole('button', { name: 'Show this material' });
 
   // Air, as the gas mixture shown at first:
-  await expect(composed).toHaveText('gasmix::air');
+  await expect(composed).toHaveText('"gasmix::air"');
   await composer.getByLabel('Relative humidity (%)').fill('50');
   await composer.getByLabel('Pressure').fill('900');
   await composer.getByLabel('unit').first().selectOption('hPa');
-  await expect(composed).toHaveText('gasmix::air/900hPa/0.5relhumidity');
+  await expect(composed).toHaveText('"gasmix::air/900hPa/0.5relhumidity"');
   await show.click();
   await expect(cfg).toHaveValue('gasmix::air/900hPa/0.5relhumidity');
   await expect(page.getByTestId('xs-plot')).toContainText('gasmix::air');
@@ -61,11 +61,16 @@ test('materials can be composed from a formula', async ({ page }) => {
   await expect(composer).toContainText('NCrystal can not use it');
   await expect(show).toBeDisabled();
 
+  // A free gas is rarely what is wanted:
+  await composer.getByLabel('Free gas').check();
+  await composer.getByRole('button', { name: 'Use a gas mixture' }).click();
+  await expect(composer.getByLabel('Gas mixture')).toBeChecked();
+
   // An amorphous solid:
   await composer.getByLabel('Amorphous solid').check();
   await composer.getByLabel('Chemical formula').fill('B4C');
   await composer.getByLabel('Density').fill('2.52');
-  await expect(composed).toHaveText('solid::B4C/2.52gcm3');
+  await expect(composed).toHaveText('"solid::B4C/2.52gcm3"');
   await show.click();
   await expect(page.getByTestId('status')).toHaveAttribute(
     'data-state',
@@ -112,14 +117,14 @@ test('materials of several phases', async ({ page }) => {
   await expect(panel.getByLabel('fraction of phase 1')).toHaveValue('0.7');
   await expect(panel.getByLabel('fraction of phase 3')).toHaveValue('0');
   const result = 'phases<0.7*Al_sg225.ncmat&0.3*Cu_sg225.ncmat;temp=200K>';
-  await expect(panel.getByTestId('phases-cfg')).toHaveText(result);
+  await expect(panel.getByTestId('phases-cfg')).toHaveText(`"${result}"`);
   await expect(page).toHaveURL(/phase=0\.7/);
   // By mass, the phases take up volumes in inverse ratio to their densities
   // (2.7 and 9 g/cm3):
   const byMass = panel.getByLabel(/Fractions by mass/);
   await byMass.check();
   await expect(panel.getByTestId('phases-cfg')).toHaveText(
-    /^phases<0\.88\d*\*Al_sg225\.ncmat&0\.11\d*\*Cu/,
+    /^"phases<0\.88\d*\*Al_sg225\.ncmat&0\.11\d*\*Cu/,
   );
   await expect(page).toHaveURL(/phasesby=mass/);
   await byMass.uncheck();
@@ -135,7 +140,7 @@ test('materials of several phases', async ({ page }) => {
   // The phases are kept in the address, and those of a cfg-string can be
   // edited:
   await page.reload();
-  await expect(panel.getByTestId('phases-cfg')).toHaveText(result);
+  await expect(panel.getByTestId('phases-cfg')).toHaveText(`"${result}"`);
   await panel.getByRole('button', { name: 'Remove all' }).click();
   await expect(panel).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit the phases' }).click();

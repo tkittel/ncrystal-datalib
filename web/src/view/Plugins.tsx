@@ -20,7 +20,7 @@
 
 import { useEffect, useRef } from 'preact/hooks';
 import type { PluginInfo } from '../engine/api';
-import { libraryName } from '../model/materials';
+import { libraryName, quoted } from '../model/materials';
 import {
   pluginDataCfg,
   pluginOffer,
@@ -90,7 +90,7 @@ export function Plugins(props: Props) {
         <p class="hint">
           In cfg-strings, the data files of plugins carry the name of the
           plugin, as in:
-          <code class="example">{example}</code>
+          <code class="example">{quoted(example)}</code>
         </p>
       )}
       <ul data-testid="plugin-list" ref={list}>
@@ -124,7 +124,7 @@ export function Plugins(props: Props) {
                       key={f.name}
                       type="button"
                       class={fcfg === shown ? 'entry selected' : 'entry'}
-                      title={f.comments.find((c) => c.trim()) ?? fcfg}
+                      title={f.comments.find((c) => c.trim()) ?? quoted(fcfg)}
                       onClick={() => onSelect(fcfg)}
                     >
                       {f.name}

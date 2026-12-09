@@ -20,6 +20,7 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import type { Engine } from '../engine/api';
+import { quoted } from '../model/materials';
 import {
   densitiesWanted,
   fillFractions,
@@ -141,7 +142,7 @@ export function PhasesPanel(props: Props) {
       </table>
       {'cfg' in result ? (
         <p data-testid="phases-cfg">
-          <code>{result.cfg}</code>
+          <code>{quoted(result.cfg)}</code>
         </p>
       ) : (
         <p class="hint" data-testid="phases-problem">

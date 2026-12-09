@@ -21,6 +21,7 @@
 // What the page shows on arrival, before a material is chosen: what the
 // site is, and how to use it.
 
+import { quoted } from '../model/materials';
 import type { View } from './urlstate';
 
 // Materials to start from, as cfg-strings.
@@ -93,7 +94,7 @@ export function Welcome({ version, onSelect, onGo }: Props) {
         Explore the materials of{' '}
         <a href="https://mctools.github.io/ncrystal/">NCrystal</a>, and design
         the cfg-string of the material you need (its data and parameters, such
-        as <code>Al_sg225.ncmat;temp=200K</code>): it can be used as is in
+        as <code>"Al_sg225.ncmat;temp=200K"</code>): it can be used as is in
         McStas, Geant4, OpenMC and all other simulations with NCrystal (with the
         same plugins and files of your own, if it uses any). NCrystal
         {version ? ` ${version}` : ''} runs here in your browser, and nothing
@@ -108,7 +109,7 @@ export function Welcome({ version, onSelect, onGo }: Props) {
             type="button"
             class="example"
             aria-label={e.label}
-            title={e.cfg}
+            title={quoted(e.cfg)}
             onClick={() => onSelect(e.cfg)}
           >
             {e.label}

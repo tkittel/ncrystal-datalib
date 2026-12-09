@@ -122,3 +122,9 @@ export function materialTitle(comments: string[]): string {
   }
   return title.replace(/[.,:;]$/, '');
 }
+
+// A cfg-string as shown in texts: in quotes, which tell that it is a string
+// to be used as is elsewhere.
+export function quoted(cfg: string): string {
+  return `"${cfg}"`;
+}

@@ -20,6 +20,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CrossSections, Engine } from '../engine/api';
+import { quoted } from '../model/materials';
 import {
   type CfgXs,
   comparisonPlot,
@@ -99,7 +100,7 @@ export function XsSection(props: Props) {
   const comparing = kept.some((k) => k !== cfg);
   const { xvar, quantity } = options;
   const single = useMemo(
-    () => xs && xsPlot(xs, xvar, cfg, components),
+    () => xs && xsPlot(xs, xvar, quoted(cfg), components),
     [xs, xvar, cfg, components],
   );
   const comparison = useMemo(
@@ -141,7 +142,7 @@ export function XsSection(props: Props) {
                 title="Show this cfg-string"
                 onClick={() => props.onSelect(k)}
               >
-                {k}
+                {quoted(k)}
               </button>
               <CopyButton text={k} />
               <button

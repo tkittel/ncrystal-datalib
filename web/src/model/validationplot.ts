@@ -22,6 +22,7 @@
 
 import type { Dataset, ValidationPlot } from '../data/validation';
 import { parseCfg } from './cfgparams';
+import { quoted } from './materials';
 import type { Curve, PlotSpec } from './plot';
 import { type CfgXs, totalXs, xsEnergyGrid } from './xsplot';
 
@@ -98,7 +99,7 @@ export function validationPlotSpec(
   shown?: string,
 ): PlotSpec {
   const lines: Curve[] = curves.map(({ cfg, xs }, i) => ({
-    label: cfg,
+    label: quoted(cfg),
     x: xs.ekin,
     y: totalXs(xs),
     style: cfg === shown ? 'dashes' : 'line',

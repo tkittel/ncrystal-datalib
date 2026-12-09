@@ -22,6 +22,7 @@ import { expect, test } from 'vitest';
 import type { PluginInfo } from '../engine/api';
 import {
   formatSize,
+  pluginEntries,
   pluginOffer,
   pluginSourceUrl,
   pluginsOfCfg,
@@ -110,4 +111,24 @@ test('plugins of a cfg-string', () => {
     pluginsOfCfg('phases<0.5*plugins::A/x.ncmat&0.5*plugins::A/y.ncmat>'),
   ).toEqual(['A']);
   expect(pluginsOfCfg('stdlib::Al_sg225.ncmat')).toEqual([]);
+});
+
+test('data files of plugins as entries of the list of materials', () => {
+  const water = plugin({
+    name: 'WaterData',
+    files: [{ name: 'H2O.ncmat', size: 1, comments: ['', ' Water ', 'more'] }],
+  });
+  const broken = plugin({
+    name: 'Broken',
+    files: [file('x.ncmat', 1)],
+    problem: 'It did not compile',
+  });
+  expect(pluginEntries([water, broken])).toEqual([
+    {
+      name: 'plugins::WaterData/H2O.ncmat',
+      description: 'Water',
+      comments: ['', ' Water ', 'more'],
+      plugin: 'WaterData',
+    },
+  ]);
 });
