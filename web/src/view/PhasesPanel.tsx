@@ -81,8 +81,7 @@ export function PhasesPanel(props: Props) {
           checked={byMass}
           onChange={(ev) => props.onByMass(ev.currentTarget.checked)}
         />
-        Fractions by mass (NCrystal takes fractions by volume, which are
-        calculated from the densities of the phases)
+        Fractions by mass (default is by volume)
       </label>
       <table>
         <thead>
