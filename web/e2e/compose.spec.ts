@@ -125,7 +125,8 @@ test('materials of several phases', async ({ page }) => {
   await byMass.uncheck();
   await panel.getByRole('button', { name: 'Show', exact: true }).click();
   await expect(cfg).toHaveValue(result);
-  await expect(page.getByTestId('xs-plot')).toContainText('Cu_sg225.ncmat');
+  // (the overview plot cuts long cfg-strings short)
+  await expect(page.getByTestId('xs-plot')).toContainText('phases<0.7*Al');
   await expect(page.getByTestId('status')).not.toHaveAttribute(
     'data-state',
     'error',
