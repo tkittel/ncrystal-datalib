@@ -72,8 +72,8 @@ export function PhasesPanel(props: Props) {
       <p class="hint">
         A material of several phases, each taking up a fraction of the volume
         (or of the mass). Add more with "Add as a phase" above, from a
-        cfg-string made anywhere on the page. Phases with a fraction of 0 are
-        left out.
+        cfg-string made anywhere on the page, or with "Add a phase" or
+        "Duplicate" here. Phases with a fraction of 0 are left out.
       </p>
       <label class="option">
         <input
@@ -114,7 +114,20 @@ export function PhasesPanel(props: Props) {
                   }
                 />
               </td>
-              <td>
+              <td class="row-buttons">
+                <button
+                  type="button"
+                  title="Add a copy of this phase below it, with a fraction of 0"
+                  onClick={() =>
+                    onPhases([
+                      ...phases.slice(0, i + 1),
+                      { ...p, fraction: '0' },
+                      ...phases.slice(i + 1),
+                    ])
+                  }
+                >
+                  Duplicate
+                </button>
                 <button
                   type="button"
                   onClick={() => onPhases(phases.filter((_, j) => j !== i))}
@@ -136,6 +149,12 @@ export function PhasesPanel(props: Props) {
         </p>
       )}
       <div class="buttons">
+        <button
+          type="button"
+          onClick={() => onPhases([...phases, { cfg: '', fraction: '0' }])}
+        >
+          Add a phase
+        </button>
         <button
           type="button"
           disabled={'cfg' in result}

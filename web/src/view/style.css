@@ -386,6 +386,29 @@ button.link {
   width: 7rem;
 }
 
+.phases .row-buttons {
+  white-space: nowrap;
+}
+
+/* (narrow screens: the cfg-string on a line of its own) */
+@media (max-width: 600px) {
+  .phases tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .phases td.wide {
+    flex: 1 1 100%;
+  }
+
+  .phases th:first-child {
+    display: none;
+  }
+}
+
 .phases .unused {
   opacity: 0.6;
 }

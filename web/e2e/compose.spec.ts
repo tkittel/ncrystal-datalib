@@ -147,4 +147,13 @@ test('materials of several phases', async ({ page }) => {
     .first()
     .click();
   await expect(panel.getByLabel('cfg-string of phase 2')).toHaveCount(0);
+  // Phases can be added empty, or as copies (with a fraction of 0):
+  await panel.getByRole('button', { name: 'Duplicate' }).click();
+  await expect(panel.getByLabel('cfg-string of phase 2')).toHaveValue(
+    'Cu_sg225.ncmat;temp=200K',
+  );
+  await expect(panel.getByLabel('fraction of phase 2')).toHaveValue('0');
+  await panel.getByRole('button', { name: 'Add a phase' }).click();
+  await expect(panel.getByLabel('cfg-string of phase 3')).toHaveValue('');
+  await expect(panel.getByLabel('fraction of phase 3')).toHaveValue('0');
 });
