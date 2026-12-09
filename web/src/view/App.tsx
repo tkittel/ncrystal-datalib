@@ -42,6 +42,7 @@ import { OverviewSection } from './OverviewSection';
 import { PhasesPanel } from './PhasesPanel';
 import { MissingPlugins, PluginFailure, PluginWarning } from './PluginNotices';
 import { Plugins } from './Plugins';
+import { Recipes } from './Recipes';
 import { panelProps, Tabs, tabId } from './Tabs';
 import { UserFiles } from './UserFiles';
 import { defaultView, formatHash, useUrlState, type View } from './urlstate';
@@ -106,7 +107,9 @@ export function App({ engine, createEngine }: Props) {
   // (no cfg-string at first: the page then shows how to use it)
   const [url, setUrl] = useUrlState();
   const { cfg, view, kept, plugins, phases, phasesByMass } = url;
-  const setCfg = (c: string | undefined) => setUrl({ cfg: c });
+  // (the recipes page is left for the material chosen)
+  const setCfg = (c: string | undefined) =>
+    setUrl(view === 'recipes' ? { cfg: c, view: defaultView } : { cfg: c });
   const [xsOptions, setXsOptions] = useState<XsOptions>({
     xvar: 'wavelength',
     quantity: 'scatter',
@@ -277,11 +280,16 @@ export function App({ engine, createEngine }: Props) {
           />
         )}
         {pluginError && <PluginFailure error={pluginError} />}
-        {!cfg && (
+        {!cfg && view === 'recipes' && <Recipes onSelect={setCfg} />}
+        {!cfg && view !== 'recipes' && (
           <Welcome
             version={info?.version}
             onSelect={setCfg}
             onGo={(go) => {
+              if ('page' in go) {
+                setUrl({ view: go.page });
+                return;
+              }
               if ('tab' in go) {
                 setTab(go.tab);
                 if (go.tab === 'library') setSearchFocus((n) => n + 1);

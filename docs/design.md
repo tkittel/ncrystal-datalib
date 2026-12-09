@@ -257,6 +257,13 @@ Short record of what has been decided, and why. Details live in the code.
   seen without NCrystal (fractions adding up to 1), and by NCrystal once
   shown. The phases are kept in the address of the
   page, like the curves kept for comparison.
+- A recipes page (`#view=recipes`, reached from the examples of the
+  landing page) lists cfg-strings for what users often need, grouped by
+  purpose (gases for detectors, steel, plastics, absorbers, single
+  crystals, ...), in the spirit of the material cookbook of dgcode. They
+  are plain data in the model layer, and each is loaded in NCrystal by the
+  tests. It has no landing card, so that the landing page still fits a
+  laptop screen.
 
 ## Simulations
 

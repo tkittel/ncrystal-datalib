@@ -38,6 +38,8 @@ export const views = [
   'sim',
   'data',
   'objects',
+  // (not of a material: the recipes page, shown without a cfg-string)
+  'recipes',
 ] as const;
 export type View = (typeof views)[number];
 export const defaultView: View = 'overview';

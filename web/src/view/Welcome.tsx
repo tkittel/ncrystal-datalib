@@ -73,10 +73,11 @@ const features: { title: string; text: string; go: Go }[] = [
 ];
 
 // Where a card leads: a material (in one of its views, or with its
-// parameters open), or a tab on the left.
+// parameters open), a tab on the left, or another page.
 export type Go =
   | { cfg: string; view?: View; params?: boolean }
-  | { tab: 'library' | 'compose' | 'files' };
+  | { tab: 'library' | 'compose' | 'files' }
+  | { page: 'recipes' };
 
 interface Props {
   // The version of NCrystal, once known.
@@ -115,6 +116,13 @@ export function Welcome({ version, onSelect, onGo }: Props) {
             {e.label}
           </button>
         ))}
+        <button
+          type="button"
+          class="example more"
+          onClick={() => onGo({ page: 'recipes' })}
+        >
+          More in the recipes…
+        </button>
       </div>
 
       <h3>How to use it</h3>
