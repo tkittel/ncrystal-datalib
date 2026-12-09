@@ -13,6 +13,7 @@ note = "(unknown crystal orientation)"
 
 [[plot.data]]
 exfor = "30528007"
+note = "single crystal"
 
 [[plot.data]]
 exfor = "20756002"

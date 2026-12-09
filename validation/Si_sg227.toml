@@ -18,6 +18,7 @@ exfor = "11145005"
 
 [[plot.data]]
 exfor = "30528003"
+note = "single crystal"
 
 # Single crystals, in which there is no Bragg diffraction for most neutron
 # directions, and the dependency on temperature:

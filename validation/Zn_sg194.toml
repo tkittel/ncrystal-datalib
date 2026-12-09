@@ -19,3 +19,4 @@ cfg = ["bragg=0"]
 
 [[plot.data]]
 exfor = "30528005"
+note = "single crystal"
