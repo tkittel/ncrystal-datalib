@@ -48,12 +48,14 @@ export interface Quantity<Unit extends string> {
   unit: Unit;
 }
 
-// A solid without crystal structure, e.g. Al2O3 at 3.9 g/cm³. The Debye
-// temperature (K) describes the vibrations of its atoms.
+// A solid without crystal structure, e.g. Al2O3 at 3.9 g/cm³. The vibrations
+// of its atoms are given by a Debye temperature (K), or by a mean-squared
+// displacement (msd, Å²) at a given temperature (K), not both.
 export interface SolidSpec {
   formula: string;
   density: Quantity<DensityUnit>;
   debyeTemperature?: number;
+  msd?: { value: number; at: number };
   temperature?: Quantity<TemperatureUnit>;
 }
 
@@ -124,6 +126,13 @@ export function solidCfg(spec: SolidSpec): string {
   if (spec.debyeTemperature !== undefined) {
     positive(spec.debyeTemperature, 'The Debye temperature');
     cfg += `/TDebye${spec.debyeTemperature}K`;
+  }
+  if (spec.msd !== undefined) {
+    if (spec.debyeTemperature !== undefined)
+      throw new Error('Give either a Debye temperature or an msd, not both');
+    positive(spec.msd.value, 'The msd');
+    positive(spec.msd.at, 'The temperature of the msd');
+    cfg += `/msd${spec.msd.value}at${spec.msd.at}K`;
   }
   return withTemp(cfg, spec.temperature);
 }

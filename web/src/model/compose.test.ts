@@ -66,6 +66,15 @@ const cases: [string, string, RegExp][] = [
     /293\.15/,
   ],
   [
+    solidCfg({
+      formula: 'SiO2',
+      density: { value: 2.2, unit: 'gcm3' },
+      msd: { value: 0.015, at: 300 },
+    }),
+    'solid::SiO2/2.2gcm3/msd0.015at300K',
+    /2\.2\d* g\/cm3/,
+  ],
+  [
     freeGasCfg({
       formula: 'Ar',
       density: { value: 0.06, unit: 'perAa3' },
@@ -115,6 +124,17 @@ test('invalid specifications', () => {
   expect(() =>
     solidCfg({ formula: 'Al', density, debyeTemperature: Number.NaN }),
   ).toThrow(/Debye/);
+  expect(() =>
+    solidCfg({ formula: 'Al', density, msd: { value: 0.01, at: Number.NaN } }),
+  ).toThrow(/temperature of the msd/);
+  expect(() =>
+    solidCfg({
+      formula: 'Al',
+      density,
+      debyeTemperature: 400,
+      msd: { value: 0.01, at: 300 },
+    }),
+  ).toThrow(/not both/);
   expect(() =>
     freeGasCfg({
       formula: 'Ar',

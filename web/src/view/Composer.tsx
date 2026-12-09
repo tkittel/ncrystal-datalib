@@ -208,7 +208,10 @@ function SolidForm({ engine, onSelect }: Props) {
   const [formula, setFormula] = useState('Gd2O3');
   const [density, setDensity] = useState('7.07');
   const [unit, setUnit] = useState<DensityUnit>('gcm3');
+  const [byMsd, setByMsd] = useState(false);
   const [debye, setDebye] = useState('');
+  const [msd, setMsd] = useState('');
+  const [msdAt, setMsdAt] = useState('');
   const [temp, setTemp] = useState('');
   const [tempUnit, setTempUnit] = useState<TemperatureUnit>('K');
   return (
@@ -216,19 +219,58 @@ function SolidForm({ engine, onSelect }: Props) {
       <p class="hint">
         A solid without crystal structure (so without Bragg diffraction). Use it
         where the structure hardly matters, such as for strong absorbers, and
-        prefer a data file of the library where there is one. The Debye
-        temperature describes how its atoms vibrate.
+        prefer a data file of the library where there is one. A Debye
+        temperature or a mean-squared displacement describes how its atoms
+        vibrate.
       </p>
       <Field label="Chemical formula" value={formula} onInput={setFormula} />
       <Field label="Density" value={density} onInput={setDensity}>
         <UnitChoice units={densityUnits} value={unit} onChange={setUnit} />
       </Field>
-      <Field
-        label="Debye temperature (K)"
-        value={debye}
-        onInput={setDebye}
-        placeholder="default"
-      />
+      <fieldset class="choice">
+        <label>
+          <input
+            type="radio"
+            name="solid-vibrations"
+            checked={!byMsd}
+            onChange={() => setByMsd(false)}
+          />
+          Debye temperature
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="solid-vibrations"
+            checked={byMsd}
+            onChange={() => setByMsd(true)}
+          />
+          Mean-squared displacement (msd)
+        </label>
+      </fieldset>
+      {byMsd ? (
+        <>
+          <Field
+            label="msd (Å²)"
+            value={msd}
+            onInput={setMsd}
+            placeholder="0.015"
+          />
+          <Field
+            label="at temperature (K)"
+            value={msdAt}
+            onInput={setMsdAt}
+            placeholder="300"
+          />
+          <p class="hint">The msd is the same as Uiso in CIF files.</p>
+        </>
+      ) : (
+        <Field
+          label="Debye temperature (K)"
+          value={debye}
+          onInput={setDebye}
+          placeholder="default"
+        />
+      )}
       <Field
         label="Temperature"
         value={temp}
@@ -248,7 +290,10 @@ function SolidForm({ engine, onSelect }: Props) {
           solidCfg({
             formula,
             density: { value: num(density), unit },
-            ...(debye.trim() ? { debyeTemperature: num(debye) } : {}),
+            ...(!byMsd && debye.trim() ? { debyeTemperature: num(debye) } : {}),
+            ...(byMsd && (msd.trim() || msdAt.trim())
+              ? { msd: { value: num(msd), at: num(msdAt) } }
+              : {}),
             temperature: quantity(temp, tempUnit),
           })
         }
