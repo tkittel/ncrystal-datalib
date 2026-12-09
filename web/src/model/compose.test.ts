@@ -22,6 +22,7 @@ import { beforeAll, expect, test } from 'vitest';
 import type { Core } from '../engine/core';
 import { testCore } from '../engine/testcore';
 import {
+  formulaElements,
   formulaProblem,
   freeGasCfg,
   type GasMixSpec,
@@ -59,7 +60,7 @@ const cases: [string, string, RegExp][] = [
     solidCfg({
       formula: ' Al2O3 ',
       density: { value: 3900, unit: 'kgm3' },
-      debyeTemperature: 500,
+      vibration: { debyeTemperature: 500 },
       temperature: { value: 20, unit: 'C' },
     }),
     'solid::Al2O3/3900kgm3/TDebye500K;temp=20C',
@@ -69,10 +70,22 @@ const cases: [string, string, RegExp][] = [
     solidCfg({
       formula: 'SiO2',
       density: { value: 2.2, unit: 'gcm3' },
-      msd: { value: 0.015, at: 300 },
+      vibration: { msd: 0.015, at: 300 },
     }),
     'solid::SiO2/2.2gcm3/msd0.015at300K',
     /2\.2\d* g\/cm3/,
+  ],
+  [
+    solidCfg({
+      formula: 'Al2O3',
+      density: { value: 4, unit: 'gcm3' },
+      elementVibrations: {
+        Al: { msd: 0.004, at: 20 },
+        O: { debyeTemperature: 1000 },
+      },
+    }),
+    'solid::Al2O3/4gcm3/msd0.004at20K_Al/TDebye1000K_O',
+    /4\d* g\/cm3/,
   ],
   [
     freeGasCfg({
@@ -122,19 +135,29 @@ test('invalid specifications', () => {
     solidCfg({ formula: 'Al', density: { value: 0, unit: 'gcm3' } }),
   ).toThrow(/density/);
   expect(() =>
-    solidCfg({ formula: 'Al', density, debyeTemperature: Number.NaN }),
+    solidCfg({
+      formula: 'Al',
+      density,
+      vibration: { debyeTemperature: Number.NaN },
+    }),
   ).toThrow(/Debye/);
-  expect(() =>
-    solidCfg({ formula: 'Al', density, msd: { value: 0.01, at: Number.NaN } }),
-  ).toThrow(/temperature of the msd/);
   expect(() =>
     solidCfg({
       formula: 'Al',
       density,
-      debyeTemperature: 400,
-      msd: { value: 0.01, at: 300 },
+      elementVibrations: { Al: { msd: 0.01, at: Number.NaN } },
+    }),
+  ).toThrow(/temperature of the msd of Al/);
+  expect(() =>
+    solidCfg({
+      formula: 'Al',
+      density,
+      vibration: { debyeTemperature: 400 },
+      elementVibrations: { Al: { msd: 0.01, at: 300 } },
     }),
   ).toThrow(/not both/);
+  expect(formulaElements('Gd2O3')).toEqual(['Gd', 'O']);
+  expect(formulaElements('CH3CH2OH')).toEqual(['C', 'H', 'O']);
   expect(() =>
     freeGasCfg({
       formula: 'Ar',

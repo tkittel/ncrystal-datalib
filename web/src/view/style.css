@@ -792,6 +792,19 @@ pre {
   margin-bottom: 0.5rem;
 }
 
+.composer .element-vibrations {
+  min-width: 0;
+  margin: 0 0 0.5rem;
+  padding: 0.25rem 0.5rem 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.composer .element-vibrations legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+
 .composer button,
 .composer select {
   padding: 0.3rem 0.5rem;

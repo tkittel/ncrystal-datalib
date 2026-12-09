@@ -24,6 +24,7 @@ import type { Engine } from '../engine/api';
 import {
   type DensityUnit,
   densityUnits,
+  formulaElements,
   freeGasCfg,
   type GasMixSpec,
   gasMixCfg,
@@ -33,6 +34,7 @@ import {
   solidCfg,
   type TemperatureUnit,
   temperatureUnits,
+  type Vibration,
 } from '../model/compose';
 import { quoted } from '../model/materials';
 
@@ -203,18 +205,109 @@ function Result({
   );
 }
 
+// What is typed for the vibrations of the atoms (of one or all elements).
+interface VibrationInput {
+  byMsd: boolean;
+  debye: string;
+  msd: string;
+  at: string;
+}
+
+const noVibrationInput: VibrationInput = {
+  byMsd: false,
+  debye: '',
+  msd: '',
+  at: '',
+};
+
+// The vibration typed, if any.
+function vibrationOf(v: VibrationInput): Vibration | undefined {
+  if (v.byMsd)
+    return v.msd.trim() || v.at.trim()
+      ? { msd: num(v.msd), at: num(v.at) }
+      : undefined;
+  return v.debye.trim() ? { debyeTemperature: num(v.debye) } : undefined;
+}
+
+// Inputs for a Debye temperature or an msd. The name tells the radio
+// buttons of one element from those of another.
+function VibrationFields({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: VibrationInput;
+  onChange: (value: VibrationInput) => void;
+}) {
+  const set = (change: Partial<VibrationInput>) =>
+    onChange({ ...value, ...change });
+  return (
+    <>
+      <fieldset class="choice">
+        <label>
+          <input
+            type="radio"
+            name={name}
+            checked={!value.byMsd}
+            onChange={() => set({ byMsd: false })}
+          />
+          Debye temperature
+        </label>
+        <label>
+          <input
+            type="radio"
+            name={name}
+            checked={value.byMsd}
+            onChange={() => set({ byMsd: true })}
+          />
+          Mean-squared displacement (msd)
+        </label>
+      </fieldset>
+      {value.byMsd ? (
+        <>
+          <Field
+            label="msd (Å²)"
+            value={value.msd}
+            onInput={(msd) => set({ msd })}
+            placeholder="0.015"
+          />
+          <Field
+            label="at temperature (K)"
+            value={value.at}
+            onInput={(at) => set({ at })}
+            placeholder="300"
+          />
+        </>
+      ) : (
+        <Field
+          label="Debye temperature (K)"
+          value={value.debye}
+          onInput={(debye) => set({ debye })}
+          placeholder="300"
+        />
+      )}
+    </>
+  );
+}
+
 function SolidForm({ engine, onSelect }: Props) {
   // (a strong absorber, where the structure hardly matters)
   const [formula, setFormula] = useState('Gd2O3');
   const [density, setDensity] = useState('7.07');
   const [unit, setUnit] = useState<DensityUnit>('gcm3');
   const [vibrations, setVibrations] = useState(false);
-  const [byMsd, setByMsd] = useState(false);
-  const [debye, setDebye] = useState('');
-  const [msd, setMsd] = useState('');
-  const [msdAt, setMsdAt] = useState('');
+  const [perElement, setPerElement] = useState(false);
+  const [all, setAll] = useState(noVibrationInput);
+  const [each, setEach] = useState<Record<string, VibrationInput>>({});
   const [temp, setTemp] = useState('');
   const [tempUnit, setTempUnit] = useState<TemperatureUnit>('K');
+  const elements = formulaElements(formula);
+  const elementVibrations: Record<string, Vibration> = {};
+  for (const el of elements) {
+    const v = each[el] && vibrationOf(each[el]);
+    if (v) elementVibrations[el] = v;
+  }
   return (
     <>
       <p class="hint">
@@ -245,71 +338,66 @@ function SolidForm({ engine, onSelect }: Props) {
       >
         <summary>Atom vibrations (optional)</summary>
         <p class="hint">
-          A Debye temperature or a mean-squared displacement describes how the
-          atoms vibrate. Without one, NCrystal uses a Debye temperature of 300
-          K.
+          A Debye temperature or a mean-squared displacement (msd, the same as
+          Uiso in CIF files) describes how the atoms vibrate. Without one,
+          NCrystal uses a Debye temperature of 300 K.
         </p>
         <fieldset class="choice">
           <label>
             <input
               type="radio"
-              name="solid-vibrations"
-              checked={!byMsd}
-              onChange={() => setByMsd(false)}
+              name="solid-vibrations-of"
+              checked={!perElement}
+              onChange={() => setPerElement(false)}
             />
-            Debye temperature
+            All elements alike
           </label>
           <label>
             <input
               type="radio"
-              name="solid-vibrations"
-              checked={byMsd}
-              onChange={() => setByMsd(true)}
+              name="solid-vibrations-of"
+              checked={perElement}
+              onChange={() => setPerElement(true)}
             />
-            Mean-squared displacement (msd)
+            Each element separately
           </label>
         </fieldset>
-        {byMsd ? (
-          <>
-            <Field
-              label="msd (Å²)"
-              value={msd}
-              onInput={setMsd}
-              placeholder="0.015"
-            />
-            <Field
-              label="at temperature (K)"
-              value={msdAt}
-              onInput={setMsdAt}
-              placeholder="300"
-            />
-            <p class="hint">The msd is the same as Uiso in CIF files.</p>
-          </>
+        {perElement ? (
+          elements.map((el) => (
+            <fieldset
+              key={el}
+              class="element-vibrations"
+              data-testid={`vibrations-${el}`}
+            >
+              <legend>{el}</legend>
+              <VibrationFields
+                name={`solid-vibrations-${el}`}
+                value={each[el] ?? noVibrationInput}
+                onChange={(v) => setEach({ ...each, [el]: v })}
+              />
+            </fieldset>
+          ))
         ) : (
-          <Field
-            label="Debye temperature (K)"
-            value={debye}
-            onInput={setDebye}
-            placeholder="300"
+          <VibrationFields
+            name="solid-vibrations"
+            value={all}
+            onChange={setAll}
           />
         )}
       </details>
       <Result
         engine={engine}
         onSelect={onSelect}
-        compose={() =>
-          solidCfg({
+        compose={() => {
+          const v = vibrations && !perElement ? vibrationOf(all) : undefined;
+          return solidCfg({
             formula,
             density: { value: num(density), unit },
-            ...(vibrations && !byMsd && debye.trim()
-              ? { debyeTemperature: num(debye) }
-              : {}),
-            ...(vibrations && byMsd && (msd.trim() || msdAt.trim())
-              ? { msd: { value: num(msd), at: num(msdAt) } }
-              : {}),
+            ...(v ? { vibration: v } : {}),
+            ...(vibrations && perElement ? { elementVibrations } : {}),
             temperature: quantity(temp, tempUnit),
-          })
-        }
+          });
+        }}
       />
     </>
   );

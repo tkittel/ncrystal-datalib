@@ -78,6 +78,20 @@ test('materials can be composed from a formula', async ({ page }) => {
   await expect(show).toBeDisabled();
   await composer.getByLabel('at temperature (K)').fill('300');
   await expect(composed).toHaveText('"solid::B4C/2.52gcm3/msd0.01at300K"');
+  await composer.getByLabel('Each element separately').check();
+  await expect(composed).toHaveText('"solid::B4C/2.52gcm3"');
+  const boron = composer.getByTestId('vibrations-B');
+  await boron.getByLabel('Mean-squared displacement (msd)').check();
+  await boron.getByLabel('msd (Å²)').fill('0.004');
+  await boron.getByLabel('at temperature (K)').fill('300');
+  await composer
+    .getByTestId('vibrations-C')
+    .getByLabel('Debye temperature (K)')
+    .fill('900');
+  await expect(composed).toHaveText(
+    '"solid::B4C/2.52gcm3/msd0.004at300K_B/TDebye900K_C"',
+  );
+  await expect(show).toBeEnabled();
   await composer.getByText('Atom vibrations (optional)').click();
   await expect(composed).toHaveText('"solid::B4C/2.52gcm3"');
   await show.click();

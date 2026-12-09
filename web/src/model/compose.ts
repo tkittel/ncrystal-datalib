@@ -48,14 +48,20 @@ export interface Quantity<Unit extends string> {
   unit: Unit;
 }
 
+// How the atoms of a solid vibrate: a Debye temperature (K), or a
+// mean-squared displacement (msd, Å²) at a temperature (K).
+export type Vibration =
+  | { debyeTemperature: number }
+  | { msd: number; at: number };
+
 // A solid without crystal structure, e.g. Al2O3 at 3.9 g/cm³. The vibrations
-// of its atoms are given by a Debye temperature (K), or by a mean-squared
-// displacement (msd, Å²) at a given temperature (K), not both.
+// are given for all elements alike, or for each element (by its symbol), or
+// left to NCrystal's default.
 export interface SolidSpec {
   formula: string;
   density: Quantity<DensityUnit>;
-  debyeTemperature?: number;
-  msd?: { value: number; at: number };
+  vibration?: Vibration;
+  elementVibrations?: Record<string, Vibration>;
   temperature?: Quantity<TemperatureUnit>;
 }
 
@@ -92,6 +98,11 @@ export function formulaProblem(formula: string): string | undefined {
   return undefined;
 }
 
+// The element symbols in a chemical formula, in order of appearance.
+export function formulaElements(formula: string): string[] {
+  return [...new Set(formula.match(/[A-Z][a-z]?/g) ?? [])];
+}
+
 function positive(value: number, what: string): void {
   if (!(Number.isFinite(value) && value > 0))
     throw new Error(`${what} must be a positive number`);
@@ -123,18 +134,26 @@ function withTemp(cfg: string, q?: Quantity<TemperatureUnit>): string {
 
 export function solidCfg(spec: SolidSpec): string {
   let cfg = `solid::${formula(spec.formula)}/${density(spec.density)}`;
-  if (spec.debyeTemperature !== undefined) {
-    positive(spec.debyeTemperature, 'The Debye temperature');
-    cfg += `/TDebye${spec.debyeTemperature}K`;
-  }
-  if (spec.msd !== undefined) {
-    if (spec.debyeTemperature !== undefined)
-      throw new Error('Give either a Debye temperature or an msd, not both');
-    positive(spec.msd.value, 'The msd');
-    positive(spec.msd.at, 'The temperature of the msd');
-    cfg += `/msd${spec.msd.value}at${spec.msd.at}K`;
-  }
+  const each = Object.entries(spec.elementVibrations ?? {});
+  if (spec.vibration && each.length > 0)
+    throw new Error(
+      'Give the vibrations for all elements alike or for each, not both',
+    );
+  if (spec.vibration) cfg += vibration(spec.vibration);
+  for (const [element, v] of each) cfg += vibration(v, element);
   return withTemp(cfg, spec.temperature);
+}
+
+function vibration(v: Vibration, element?: string): string {
+  const of = element ? ` of ${element}` : '';
+  const suffix = element ? `_${element}` : '';
+  if ('debyeTemperature' in v) {
+    positive(v.debyeTemperature, `The Debye temperature${of}`);
+    return `/TDebye${v.debyeTemperature}K${suffix}`;
+  }
+  positive(v.msd, `The msd${of}`);
+  positive(v.at, `The temperature of the msd${of}`);
+  return `/msd${v.msd}at${v.at}K${suffix}`;
 }
 
 export function freeGasCfg(spec: FreeGasSpec): string {
