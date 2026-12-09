@@ -26,6 +26,7 @@ import {
   initialRotation,
   kindHue,
   latticePlanes,
+  planeInCell,
   projectScene,
   Seen,
   type Sprite,
@@ -190,7 +191,7 @@ test('the scene on the screen', () => {
   for (let i = 1; i < solid.length; i++)
     expect(solid[i]?.depth).toBeGreaterThanOrEqual(solid[i - 1]?.depth ?? 0);
   for (const s of sprites) {
-    if (s.type === 'line') continue;
+    if (s.type === 'line' || s.type === 'plane') continue;
     const r = s.type === 'atom' ? s.r : 0;
     expect(s.x - r).toBeGreaterThan(0);
     expect(s.x + r).toBeLessThan(400);
@@ -363,4 +364,45 @@ test('the atom at a point is the nearest one drawn there', () => {
   expect(atomAt(sprites, 0, 0)).toBe(1);
   expect(atomAt(sprites, -1.5, 0)).toBe(0);
   expect(atomAt(sprites, 5, 0)).toBeUndefined();
+});
+
+test('lattice planes in the cell', () => {
+  // Through the middle where there is one, else a face:
+  const x = (corners: Vec3[]) => corners.map((p) => p[0]);
+  const square = planeInCell(cubic, [2, 0, 0]);
+  expect(square).toHaveLength(4);
+  for (const v of x(square)) expect(v).toBeCloseTo(0, 12);
+  for (const v of x(planeInCell(cubic, [1, 0, 0])))
+    expect(v).toBeCloseTo(2, 12);
+  expect(planeInCell(cubic, [1, 1, 1])).toHaveLength(3);
+  // (a diagonal plane, through edges along c)
+  const diagonal = planeInCell(cubic, [1, -1, 0]);
+  expect(diagonal).toHaveLength(4);
+  for (const p of diagonal) expect(p[0]).toBeCloseTo(p[1], 12);
+  // The corners go round the plane, so its edges do not cross:
+  const [p, q, r, s] = diagonal;
+  if (!p || !q || !r || !s) throw new Error('corners');
+  const d = (u: Vec3, v: Vec3) =>
+    Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]);
+  expect(d(p, r)).toBeGreaterThan(d(p, q));
+  expect(d(p, r)).toBeGreaterThan(d(p, s));
+});
+
+test('a plane covers what is behind it', () => {
+  const scene = cellScene(cubic, [
+    { label: 'Al', radius: 1.5, positions: fcc },
+  ]);
+  const plane = planeInCell(cubic, [2, 0, 0]);
+  const sprites = projectScene(scene, initialRotation(), 400, 300, { plane });
+  const at = sprites.findIndex((s) => s.type === 'plane');
+  expect(at).toBeGreaterThan(0);
+  // (atoms on the side of the viewer, or in the plane, come after it)
+  const after = sprites.slice(at + 1).filter((s) => s.type === 'atom');
+  const before = sprites.slice(0, at).filter((s) => s.type === 'atom');
+  expect(after.length).toBeGreaterThan(0);
+  expect(before.length).toBeGreaterThan(0);
+  const frac = (s: Sprite) =>
+    s.type === 'atom' ? (scene.atoms[s.atom]?.frac[0] ?? -1) : -1;
+  const inPlane = sprites.filter((s) => frac(s) === 0.5);
+  for (const s of inPlane) expect(sprites.indexOf(s)).toBeGreaterThan(at);
 });

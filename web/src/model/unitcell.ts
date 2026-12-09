@@ -92,6 +92,55 @@ export function latticePlanes(
   return { normal: mul(g, 1 / length), dspacing: 1 / length };
 }
 
+// A lattice plane with the given Miller indices, where it cuts the cell
+// near its middle: the plane h u + k v + l w = n (u, v, w: fractions of
+// the cell axes) with n the whole number nearest to the middle of the
+// values in the cell (a face of the cell for planes such as 1 0 0). Its
+// corners, in order around it, in the frame of the scenes (see cellScene).
+export function planeInCell(cell: Cell, hkl: Vec3): Vec3[] {
+  const [a, b, c] = cellAxes(cell);
+  const place = (f: Vec3): Vec3 =>
+    add(add(mul(a, f[0] - 0.5), mul(b, f[1] - 0.5)), mul(c, f[2] - 0.5));
+  const corners: Vec3[] = [];
+  for (const u of [0, 1])
+    for (const v of [0, 1]) for (const w of [0, 1]) corners.push([u, v, w]);
+  const values = corners.map((f) => dot(hkl, f));
+  const n = Math.round((Math.min(...values) + Math.max(...values)) / 2);
+  // Where the plane meets the edges of the cell (both ends of an edge in
+  // it):
+  const points: Vec3[] = [];
+  for (const [i, p] of corners.entries())
+    for (const [j, q] of corners.entries()) {
+      const along = [0, 1, 2].filter((k) => p[k] !== q[k]);
+      if (along.length !== 1 || i > j) continue;
+      const vp = (values[i] ?? 0) - n;
+      const vq = (values[j] ?? 0) - n;
+      if (vp * vq > 0 || vp === vq) {
+        if (vp === 0 && vq === 0) points.push(place(p), place(q));
+        continue;
+      }
+      const t = vp / (vp - vq);
+      points.push(place(add(p, mul(sub(q, p), t))));
+    }
+  const corner: Vec3[] = [];
+  for (const p of points)
+    if (!corner.some((q) => norm(sub(p, q)) < 1e-9)) corner.push(p);
+  if (corner.length < 3) return [];
+  // In order of the angle around their middle:
+  const middle = mul(
+    corner.reduce<Vec3>((s, p) => add(s, p), [0, 0, 0]),
+    1 / corner.length,
+  );
+  const { normal } = latticePlanes(cell, hkl);
+  const e1 = sub(corner[0] ?? middle, middle);
+  const e2 = cross(normal, e1);
+  const angle = (p: Vec3) => {
+    const d = sub(p, middle);
+    return Math.atan2(dot(d, e2), dot(d, e1));
+  };
+  return corner.sort((p, q) => angle(p) - angle(q));
+}
+
 // What to draw. Positions are in angstrom, relative to the centre of the
 // cell.
 export interface CellScene {
@@ -324,6 +373,7 @@ export type Sprite = { depth: number } & (
       axis: boolean;
     }
   | { type: 'label'; text: string; x: number; y: number }
+  | { type: 'plane'; points: { x: number; y: number }[] }
 );
 
 // How a scene is looked at.
@@ -338,12 +388,15 @@ export interface SceneView {
   hidden?: ReadonlySet<number>;
   // A site picked, whose atoms get rings while the others fade.
   picked?: { kind: number; site: number };
+  // A plane shown, by its corners (see planeInCell).
+  plane?: Vec3[];
 }
 
 // The scene as seen on a screen of the given size, in the order to draw it:
 // from the farthest to the nearest, so that what is in front covers what is
 // behind, and then the names of the axes. Lines are cut into pieces for
-// this.
+// this. With a plane, what is behind it is drawn before it, and the rest
+// after it (atoms by their centres, those in the plane after it).
 export function projectScene(
   scene: CellScene,
   rotation: Rotation,
@@ -351,7 +404,7 @@ export function projectScene(
   height: number,
   view: SceneView = {},
 ): Sprite[] {
-  const { zoom = 1, orthographic = false, hidden, picked } = view;
+  const { zoom = 1, orthographic = false, hidden, picked, plane } = view;
   // Seen from a distance, with a little perspective. The size at the
   // centre of the scene is the same without perspective:
   const distance = 5 * scene.size;
@@ -407,13 +460,15 @@ export function projectScene(
     },
   );
   const pieceLength = scene.size / 8;
+  // (where the pieces of lines are, for the side of a plane they are on)
+  const lineMiddles = new Map<Sprite, Vec3>();
   for (const { from, to, axis } of scene.edges) {
     const pieces = Math.max(1, Math.ceil(norm(sub(to, from)) / pieceLength));
     const step = mul(sub(to, from), 1 / pieces);
     for (let i = 0; i < pieces; i++) {
       const p = see(add(from, mul(step, i)));
       const q = see(add(from, mul(step, i + 1)));
-      sprites.push({
+      const line: Sprite = {
         type: 'line',
         x1: p.x,
         y1: p.y,
@@ -421,7 +476,9 @@ export function projectScene(
         y2: q.y,
         axis,
         depth: (p.depth + q.depth) / 2,
-      });
+      };
+      sprites.push(line);
+      lineMiddles.set(line, add(from, mul(step, i + 0.5)));
     }
   }
   // The name of an axis goes beyond its end, clear of an atom there:
@@ -431,8 +488,35 @@ export function projectScene(
     const { x, y, depth } = see(add(end, mul(direction, beyond)));
     sprites.push({ type: 'label', text: name, x, y, depth });
   }
+  // The side of the plane of each sprite: 0 behind, 2 in front.
+  const side = new Map<Sprite, number>();
+  const [p0, p1, p2] = plane ?? [];
+  if (plane && p0 && p1 && p2) {
+    const normal = turned(cross(sub(p1, p0), sub(p2, p0)));
+    const origin = turned(p0);
+    const eye: Vec3 = orthographic ? add(origin, [0, 0, 1]) : [0, 0, distance];
+    const viewer = Math.sign(dot(normal, sub(eye, origin)));
+    const tolerance = 1e-9 * norm(normal) * scene.size;
+    const sideOf = (p: Vec3) =>
+      dot(normal, sub(turned(p), origin)) * viewer >= -tolerance ? 2 : 0;
+    for (const s of sprites)
+      if (s.type === 'atom') {
+        const atom = scene.atoms[s.atom];
+        if (atom) side.set(s, sideOf(atom.position));
+      }
+    lineMiddles.forEach((m, s) => {
+      side.set(s, sideOf(m));
+    });
+    const points = plane.map((p) => {
+      const { x, y } = see(p);
+      return { x, y };
+    });
+    const planeSprite: Sprite = { type: 'plane', points, depth: 0 };
+    side.set(planeSprite, 1);
+    sprites.push(planeSprite);
+  }
   // (names are drawn last, so that they can always be read)
-  const order = (s: Sprite) => (s.type === 'label' ? 1 : 0);
+  const order = (s: Sprite) => (s.type === 'label' ? 3 : (side.get(s) ?? 0));
   return sprites.sort((s, t) => order(s) - order(t) || s.depth - t.depth);
 }
 

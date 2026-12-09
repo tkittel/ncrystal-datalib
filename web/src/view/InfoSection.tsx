@@ -39,7 +39,7 @@ import {
   vdosPlot,
 } from '../model/matinfo';
 import { phaseChoice } from '../model/phases';
-import { latticePlanes } from '../model/unitcell';
+import { latticePlanes, type Vec3 } from '../model/unitcell';
 import { CopyButton } from './CopyButton';
 import { DataFiles } from './DataFiles';
 import { KernelSection } from './KernelSection';
@@ -116,6 +116,10 @@ interface MaterialProps {
 // A subpage of the properties of a material, or of one of its phases.
 function Material({ engine, info, cfg, part }: MaterialProps) {
   const scene = useMemo(() => unitCellScene(info), [info]);
+  // The lattice plane shown in the cell (forgotten with the material):
+  const [shown, setShown] = useState<{ cfg: string; hkl: Vec3 }>();
+  const plane = shown?.cfg === cfg ? shown.hkl : undefined;
+  const show = (hkl: Vec3 | undefined) => setShown(hkl && { cfg, hkl });
   return (
     <>
       {part === 'composition' && <Composition info={info} />}
@@ -128,9 +132,12 @@ function Material({ engine, info, cfg, part }: MaterialProps) {
                 <strong>Drag</strong> to turn it, <strong>click an atom</strong>{' '}
                 to mark all atoms of its site. Atoms on the boundary are cut to
                 the cell, and the spheres are drawn smaller than the atoms.
+                {info.planes &&
+                  ' Select lattice planes below to see one in the cell.'}
               </p>
               <UnitCellView
                 scene={scene}
+                plane={plane}
                 crystal={info.structure ? crystalRows(info.structure) : []}
               />
             </>
@@ -141,6 +148,8 @@ function Material({ engine, info, cfg, part }: MaterialProps) {
               cfg={cfg}
               planes={info.planes}
               cell={info.structure}
+              shown={plane}
+              onShow={show}
             />
           )}
           {!scene && !info.planes && info.phases.length === 0 && (
@@ -298,9 +307,12 @@ interface PlanesProps {
   cfg: string;
   planes: NonNullable<MaterialInfo['planes']>;
   cell: CrystalStructure;
+  // The plane shown in the unit cell.
+  shown: Vec3 | undefined;
+  onShow: (hkl: Vec3 | undefined) => void;
 }
 
-function Planes({ engine, cfg, planes, cell }: PlanesProps) {
+function Planes({ engine, cfg, planes, cell, shown, onShow }: PlanesProps) {
   const { total, first } = planes;
   // The family of which the planes are listed (its position in the list):
   const [open, setOpen] = useState<number>();
@@ -315,7 +327,8 @@ function Planes({ engine, cfg, planes, cell }: PlanesProps) {
         A family with spacing d diffracts neutrons of wavelengths up to 2d,
         which gives an edge in the cross section there. The height of the edge
         grows with the number of planes in the family, with the squared
-        structure factor F², and with d. Select a family to see its planes.
+        structure factor F², and with d. Select a family to list its planes, and
+        to see one of them in the unit cell.
       </p>
       <div class="scroll planes">
         <table data-testid="planes">
@@ -337,8 +350,11 @@ function Planes({ engine, cfg, planes, cell }: PlanesProps) {
                       type="button"
                       class="family"
                       aria-expanded={open === i}
-                      title="List the planes of this family"
-                      onClick={() => setOpen(open === i ? undefined : i)}
+                      title="List the planes of this family, and show one in the unit cell"
+                      onClick={() => {
+                        setOpen(open === i ? undefined : i);
+                        onShow(open === i ? undefined : p.hkl);
+                      }}
                     >
                       {p.hkl.join(' ')}
                     </button>
@@ -351,7 +367,14 @@ function Planes({ engine, cfg, planes, cell }: PlanesProps) {
                 {open === i && (
                   <tr class="members">
                     <td colSpan={5}>
-                      <Family engine={engine} cfg={cfg} index={i} cell={cell} />
+                      <Family
+                        engine={engine}
+                        cfg={cfg}
+                        index={i}
+                        cell={cell}
+                        shown={shown}
+                        onShow={onShow}
+                      />
                     </td>
                   </tr>
                 )}
@@ -370,10 +393,12 @@ interface FamilyProps {
   // The position of the family in the list of the material.
   index: number;
   cell: CrystalStructure;
+  shown: Vec3 | undefined;
+  onShow: (hkl: Vec3) => void;
 }
 
 // The planes of a family, with their normals.
-function Family({ engine, cfg, index, cell }: FamilyProps) {
+function Family({ engine, cfg, index, cell, shown, onShow }: FamilyProps) {
   const [members, setMembers] = useState<[number, number, number][]>();
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -394,7 +419,7 @@ function Family({ engine, cfg, index, cell }: FamilyProps) {
         Half of the {2 * members.length} planes of the family: the others are
         their opposites, (−h −k −l), with opposite normals. The normals are unit
         vectors along x, y and z, where x is along the cell axis a, and y in the
-        plane of a and b.
+        plane of a and b. Select one to see it in the unit cell.
       </p>
       <table data-testid="family">
         <thead>
@@ -406,7 +431,17 @@ function Family({ engine, cfg, index, cell }: FamilyProps) {
         <tbody>
           {members.map((hkl) => (
             <tr key={hkl.join(' ')}>
-              <th scope="row">{hkl.join(' ')}</th>
+              <th scope="row">
+                <button
+                  type="button"
+                  class="family"
+                  aria-pressed={shown?.join(' ') === hkl.join(' ')}
+                  title="Show this plane in the unit cell"
+                  onClick={() => onShow(hkl)}
+                >
+                  {hkl.join(' ')}
+                </button>
+              </th>
               <td>
                 {latticePlanes(cell, hkl)
                   .normal.map((v) => (Math.abs(v) < 5e-7 ? 0 : v).toFixed(6))

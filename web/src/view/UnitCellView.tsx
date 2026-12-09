@@ -26,6 +26,7 @@ import {
   type CellScene,
   initialRotation,
   kindHue,
+  planeInCell,
   projectScene,
   type Rotation,
   type SceneView,
@@ -168,8 +169,21 @@ function atomImage(kind: number, cuts: Vec3[], radius: number, ratio: number) {
 
 // Colours of the cell axes (with their names) and of its other edges.
 const inks = {
-  light: { axis: '#2b3138', edge: '#8d949e', ring: '#e8590c' },
-  dark: { axis: '#e4e7eb', edge: '#79818c', ring: '#ffa94d' },
+  light: {
+    axis: '#2b3138',
+    edge: '#8d949e',
+    ring: '#e8590c',
+    // (grey, unlike any kind of atom)
+    plane: 'rgba(52, 58, 64, 0.3)',
+    planeEdge: '#343a40',
+  },
+  dark: {
+    axis: '#e4e7eb',
+    edge: '#79818c',
+    ring: '#ffa94d',
+    plane: 'rgba(233, 236, 239, 0.4)',
+    planeEdge: '#e9ecef',
+  },
 };
 
 // Draws the scene on the canvas, for a size given in CSS pixels.
@@ -205,6 +219,15 @@ function draw(
       ctx.moveTo(s.x1, s.y1);
       ctx.lineTo(s.x2, s.y2);
       ctx.stroke();
+    } else if (s.type === 'plane') {
+      ctx.fillStyle = ink.plane;
+      ctx.strokeStyle = ink.planeEdge;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (const p of s.points) ctx.lineTo(p.x, p.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     } else if (s.type === 'label') {
       ctx.fillStyle = ink.axis;
       ctx.fillText(s.text, s.x, s.y);
@@ -226,7 +249,7 @@ function draw(
 }
 
 // The unit cell with its atoms, which can be turned by dragging or with
-// the arrow keys, and enlarged. It can be seen with or without perspective,
+// the arrow keys, and enlarged, with a lattice plane if one is given. It can be seen with or without perspective,
 // and each kind of atom can be hidden. The data-drawn attribute counts the
 // drawings done, so that tests can see when it is ready, and data-atoms the
 // atoms drawn.
@@ -234,8 +257,11 @@ export function UnitCellView({
   scene,
   crystal,
   compact = false,
+  plane,
 }: {
   scene: CellScene;
+  // Miller indices of a lattice plane to show.
+  plane?: Vec3 | undefined;
   // About the crystal, shown beside it.
   crystal: InfoRow[];
   // Only the cell, without controls (as a preview).
@@ -296,7 +322,13 @@ export function UnitCellView({
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas || !size.width || !size.height) return;
-    const view = { zoom, orthographic, hidden, ...(picked && { picked }) };
+    const view = {
+      zoom,
+      orthographic,
+      hidden,
+      ...(picked && { picked }),
+      ...(plane && { plane: planeInCell(scene.cell, plane) }),
+    };
     sprites.current = draw(
       canvas,
       scene,
@@ -317,6 +349,7 @@ export function UnitCellView({
     theme,
     picked?.kind,
     picked?.site,
+    plane?.join(' '),
   ]);
 
   const turnBy = (right: number, down: number) =>

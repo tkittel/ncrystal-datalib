@@ -91,15 +91,22 @@ test('kernels, planes of a family, and data files, in subpages', async ({
   await source.selectOption('table');
   await expect(kernel).toContainText('Free atom at rest');
 
-  // The planes of a family, with their normals:
+  // The planes of a family, with their normals, and one of them shown in
+  // the unit cell (each one can be):
   await tab('Structure').click();
+  const cell = page.getByTestId('unitcell');
   const planes = page.getByTestId('planes');
-  const open311 = planes.getByRole('button', { name: '3 1 1', exact: true });
-  await open311.click();
+  const open311 = planes
+    .getByRole('button', { name: '3 1 1', exact: true })
+    .first();
+  await redrawn(cell, () => open311.click());
   const family = page.getByTestId('family');
   await expect(family.getByRole('row')).toHaveCount(13);
   await expect(family).toContainText('0.904534, 0.301511, 0.301511');
-  await open311.click();
+  const member = family.getByRole('button', { name: '1 3 1', exact: true });
+  await redrawn(cell, () => member.click());
+  await expect(member).toHaveAttribute('aria-pressed', 'true');
+  await redrawn(cell, () => open311.click());
   await expect(family).toHaveCount(0);
 
   // The data file, which is only fetched when asked for:

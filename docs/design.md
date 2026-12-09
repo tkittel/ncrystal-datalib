@@ -150,6 +150,10 @@ Short record of what has been decided, and why. Details live in the code.
   would have to be taken from elsewhere. Sizes are half the covalent radii
   of the elements (less where spheres would come too close), which are
   taken from Wikidata since its data is free of rights (CC0).
+- A lattice plane chosen in the list of planes is drawn in the cell, where
+  it cuts the cell near its middle, in a see-through grey which no kind of
+  atom has. A plane cuts space in two, so what is behind it is drawn before
+  it and the rest after it, which keeps the sorting by depth exact enough.
 - Atoms on the boundary of the cell are drawn as their parts inside it
   (halves, quarters, eighths), so that what is drawn adds up to the contents
   of the cell. Such a part is drawn pixel by pixel, by following the line
