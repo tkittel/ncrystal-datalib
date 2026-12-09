@@ -156,6 +156,8 @@ export interface KernelPlotOptions {
   // Whether to show the whole table, or only what neutrons of the highest
   // of the energies can reach (if any are given).
   whole: boolean;
+  // Whether to leave out the edges where no value gets a colour.
+  trimmed: boolean;
 }
 
 interface KernelPart {
@@ -197,7 +199,11 @@ export function kernelPlot(
     (!options.whole && highest > 0
       ? reachPart(highest / (1000 * kT), limits)
       : undefined) ?? limits;
-  const { alphaMax, betaMin, betaMax } = shown;
+  // (fitted to what is shown, as the rest can be very different)
+  const scale = colourScale(valuesWithin(kernel, shown), options.colours);
+  const { alphaMax, betaMin, betaMax } = options.trimmed
+    ? coloured(kernel, shown, scale.levels[0] ?? 0)
+    : shown;
   // A logarithmic axis starts at the lowest alpha above zero:
   const alphaMin = options.logAlpha ? (alpha.find((a) => a > 0) ?? 1) : 0;
   // Scattering on a free atom at rest gives beta = -alpha/A, with A the
@@ -241,10 +247,36 @@ export function kernelPlot(
       x: alpha,
       y: beta,
       values: kernel.sab,
-      // (fitted to what is shown, as the rest can be very different)
-      scale: colourScale(valuesWithin(kernel, shown), options.colours),
+      scale,
     },
     legend: 'below',
+  };
+}
+
+// The part of the given one where the kernel has values from the given one
+// on, with a margin of a point of the table (the part itself if none).
+function coloured(
+  kernel: Kernel,
+  part: KernelPart,
+  lowest: number,
+): KernelPart {
+  const { alpha, beta, sab } = kernel;
+  let [i1, j0, j1] = [-1, beta.length, -1];
+  beta.forEach((b, j) => {
+    if (b < part.betaMin || b > part.betaMax) return;
+    alpha.forEach((a, i) => {
+      if (a > part.alphaMax || !((sab[j * alpha.length + i] ?? 0) >= lowest))
+        return;
+      i1 = Math.max(i1, i);
+      j0 = Math.min(j0, j);
+      j1 = Math.max(j1, j);
+    });
+  });
+  if (i1 < 0) return part;
+  return {
+    alphaMax: Math.min(part.alphaMax, alpha[i1 + 1] ?? part.alphaMax),
+    betaMin: Math.max(part.betaMin, beta[j0 - 1] ?? part.betaMin),
+    betaMax: Math.min(part.betaMax, beta[j1 + 1] ?? part.betaMax),
   };
 }
 

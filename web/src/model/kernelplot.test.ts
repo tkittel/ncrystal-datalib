@@ -99,6 +99,7 @@ test('plot of a kernel', () => {
     logAlpha: false,
     colours: 'log10',
     whole: true,
+    trimmed: false,
   };
   const atom = { label: 'Al', mass: 10 * neutronMass };
   const spec = kernelPlot(kernel, atom, 'title', options);
@@ -128,6 +129,7 @@ test('plot of a kernel with logarithmic alpha', () => {
     logAlpha: true,
     colours: 'linear',
     whole: false,
+    trimmed: false,
   };
   const spec = kernelPlot(kernel, atom, 'title', options);
   expect(spec.x).toEqual({ label: 'α', scale: 'log', range: [0.5, 40] });
@@ -143,6 +145,7 @@ test('plot of the part of a kernel which neutrons reach', () => {
     logAlpha: false,
     colours: 'log10',
     whole: false,
+    trimmed: false,
   });
   // Neutrons of 4 kT reach alpha = (3 + 2)^2 at beta = 5 (the end of the
   // table), and lose at most 4 kT:
@@ -153,6 +156,33 @@ test('plot of the part of a kernel which neutrons reach', () => {
   expect(spec.field?.scale).toEqual(logScale([0.1, 2, 0, 0.3], 10));
   // ... but the line of the free atom goes on beyond it:
   expect(Array.from(spec.curves[0]?.x ?? []).at(-1)).toBeCloseTo(40);
+});
+
+test('plot of a kernel where it has colour', () => {
+  const atom = { label: 'Al', mass: 10 * neutronMass };
+  // Only alpha 0-1 at beta 0 have values (the edges of the table are a
+  // point further out):
+  const narrow = kernelPlot(
+    {
+      temperature: 300,
+      alpha: Float64Array.of(0, 1, 2, 3),
+      beta: Float64Array.of(-2, -1, 0, 1, 2),
+      sab: Float64Array.from({ length: 20 }, (_, k) =>
+        k % 4 <= 1 && Math.floor(k / 4) === 2 ? 1 : 0,
+      ),
+    },
+    atom,
+    'title',
+    {
+      energies: [],
+      logAlpha: false,
+      colours: 'log10',
+      whole: true,
+      trimmed: true,
+    },
+  );
+  expect(narrow.x.range).toEqual([0, 2]);
+  expect(narrow.y.range).toEqual([-1, 1]);
 });
 
 test('energies shown at first', () => {

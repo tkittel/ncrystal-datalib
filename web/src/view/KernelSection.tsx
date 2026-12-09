@@ -55,6 +55,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
   useEffect(() => setEnergyText(energiesAtFirst), [energiesAtFirst]);
   const [logAlpha, setLogAlpha] = useState(false);
   const [whole, setWhole] = useState(false);
+  const [trimmed, setTrimmed] = useState(true);
   const [colours, setColours] = useState<KernelColours>('log10');
   // What is shown: NCrystal's table of a kind of atom, or scatterings
   // sampled with the physics in use (at first for materials of plugins,
@@ -168,6 +169,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
       logAlpha,
       colours,
       whole,
+      trimmed,
     });
   }, [
     sampling,
@@ -183,6 +185,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
     logAlpha,
     colours,
     whole,
+    trimmed,
   ]);
 
   if (!entry) return null;
@@ -204,8 +207,9 @@ export function KernelSection({ engine, cfg, info }: Props) {
         {!sampling &&
           ' The dashed line shows scattering on a free atom at rest.'}{' '}
         At first the plot shows what neutrons of the highest energy given can
-        reach, which can be much less than the whole table. Drag in the plot to
-        look closer.
+        reach, which can be much less than the whole table, and only where
+        S(α,β) is large enough to have a colour. Drag in the plot to look
+        closer.
       </p>
       <div class="options">
         <label>
@@ -309,6 +313,14 @@ export function KernelSection({ engine, cfg, info }: Props) {
                 onChange={(ev) => setWhole(ev.currentTarget.checked)}
               />
               Whole table
+            </label>
+            <label title="Untick to show the whole range, also where the values are below the lowest colour">
+              <input
+                type="checkbox"
+                checked={trimmed}
+                onChange={(ev) => setTrimmed(ev.currentTarget.checked)}
+              />
+              Only where it has colour
             </label>
           </>
         )}

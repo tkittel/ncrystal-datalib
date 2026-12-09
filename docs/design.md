@@ -150,7 +150,10 @@ Short record of what has been decided, and why. Details live in the code.
 - Tables often reach far beyond what neutrons of interest can reach, so
   the plot first shows the part reached by the highest energy given, and
   the whole table on request. For cold materials the energies offered at
-  first are multiples of kT rather than fixed values.
+  first are multiples of kT rather than fixed values. Of that part, only
+  where the values get a colour is shown at first (with a margin of a point
+  of the table), as some tables are mostly too small to be seen, e.g. water
+  far above β = 10; a checkbox shows the rest.
 - Some data files hold `@CUSTOM_` sections for a plugin, whose physics
   may differ from NCrystal's kernel made from `@DYNINFO` (the dispersion
   of superfluid helium is one). The kernel view says so, rather than let
