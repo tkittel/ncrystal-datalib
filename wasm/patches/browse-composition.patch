@@ -1,0 +1,201 @@
+Fix the composition in the browsedb query for mixed natural elements and isotopes
+
+The ["util","browsedb",...] query failed to load materials with both a
+natural element and isotopes of it (e.g. natural H next to D), as splitting
+the natural element into isotopes needs natural abundances, which the C++
+library lacks ("Could not determine natural abundances for Z=1 (no natural
+abundance source was provided!)"). The error was moreover thrown after
+"info": had been streamed, so the result of the whole query was invalid
+JSON (seen with the ClathrateHydrateData plugin).
+
+The composition of the query now keeps natural elements whole, also next to
+isotopes of the same element ((Z,[(A,fraction),...]) with A=0 for natural
+elements, as before), so no natural abundances are needed. The output for
+other materials is unchanged. The info entry is also no longer streamed
+before it is complete. The browsedbquery test gets a material mixing H and D.
+
+Made against the tk_volatile branch at commit 64bed52d, where the tests and
+"ncdevtool check" pass with it. Apply with "git apply".
+
+Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/ncrystal_core/src/query/NCBrowseQuery.cc b/ncrystal_core/src/query/NCBrowseQuery.cc
+index 7f9c0a4..49f5da3 100644
+--- a/ncrystal_core/src/query/NCBrowseQuery.cc
++++ b/ncrystal_core/src/query/NCBrowseQuery.cc
+@@ -58,6 +58,40 @@ namespace NCRYSTAL_NAMESPACE {
+         bool hidden;
+       };
+ 
++      //Adds atoms of d with weight w to the (Z,A) fractions in out (A=0 for
++      //natural elements, composite atoms by their components).
++      using ZAFracs = std::map<std::pair<unsigned,unsigned>,StableSum>;
++      void collectZA( ZAFracs& out, const AtomData& d, double w )
++      {
++        if ( d.isComposite() ) {
++          for ( auto i : ncrange( d.nComponents() ) ) {
++            const auto& c = d.getComponent( i );
++            collectZA( out, *c.data, w * c.fraction );
++          }
++          return;
++        }
++        out[{ d.Z(), d.isNaturalElement() ? 0u : d.A() }].add( w );
++      }
++
++      //The composition by element: (Z,[(A,fraction),...]) with A=0 for
++      //natural elements. Unlike CompositionUtils::createFullBreakdown,
++      //natural elements are never split into isotopes (which needs natural
++      //abundances, unknown here), so an element can have both.
++      CompositionUtils::FullBreakdown compositionByZA( const Info& info )
++      {
++        ZAFracs za;
++        for ( auto& c : info.getComposition() )
++          collectZA( za, c.atom.data(), c.fraction );
++        CompositionUtils::FullBreakdown res;
++        for ( auto& e : za ) {
++          if ( res.empty() || res.back().first != e.first.first )
++            res.emplace_back( e.first.first,
++                              std::vector<std::pair<unsigned,double>>{} );
++          res.back().second.emplace_back( e.first.second, e.second.sum() );
++        }
++        return res;
++      }
++
+       //All browsable entries, sorted by priority, factory, source and
+       //name. Entries are hidden if an earlier entry has the same name.
+       std::vector<Entry> allEntries()
+@@ -206,12 +240,9 @@ namespace NCRYSTAL_NAMESPACE {
+           incohxs.add( c.fraction * ad.incoherentXS().dbl() );
+           mass.add( c.fraction * ad.averageMassAMU().dbl() );
+         }
+-        auto bd = CompositionUtils::createFullBreakdown(
+-          info.getComposition(), nullptr,
+-          CompositionUtils::PreferNaturalElements );
+         std::ostringstream os;
+         os << "{\"composition\":"
+-           << CompositionUtils::fullBreakdownToJSON( bd );
++           << CompositionUtils::fullBreakdownToJSON( compositionByZA( info ) );
+         streamJSONDictEntry( os, "xsect_absorption",
+                              info.getXSectAbsorption().dbl() );
+         streamJSONDictEntry( os, "xsect_free",
+@@ -274,7 +305,10 @@ namespace NCRYSTAL_NAMESPACE {
+             streamJSON( os, json_null_t{} );
+           if ( !cheap ) {
+             auto info = FactImpl::createInfo( MatCfg( key ) );
+-            os << ",\"info\":" << infoPropsJSON( *info );
++            //(not streamed directly, which would leave invalid JSON if it
++            //throws)
++            auto props = infoPropsJSON( *info );
++            os << ",\"info\":" << props;
+           }
+         } catch ( std::exception& ex ) {
+           error = errMsg( ex );
+diff --git a/tests/scripts/browsedbquery.log b/tests/scripts/browsedbquery.log
+index 0425208..6c52056 100644
+--- a/tests/scripts/browsedbquery.log
++++ b/tests/scripts/browsedbquery.log
+@@ -88,6 +88,32 @@ Overview queries OK
+            'xsect_incoh': 0.0,
+            'mass': 4.0026018729,
+            'nphases': 1}},
++ {'name': 'hd.ncmat',
++  'fullkey': 'virtual::hd.ncmat',
++  'factory': 'virtual',
++  'source': 'virtual',
++  'priority': 130,
++  'hidden': False,
++  'datatype': 'ncmat',
++  'path': None,
++  'comments': ['', ''],
++  'info': {'composition': [[1, [[0, 0.25], [2, 0.75]]]],
++           'xsect_absorption': 0.08353925,
++           'xsect_free': 7.6672669277,
++           'density': 0.0005,
++           'numberdensity': 0.00017083405585,
++           'temperature': 293.15,
++           'stateofmatter': 'Gas',
++           'crystalline': False,
++           'spacegroup': None,
++           'npositions_unitcell': None,
++           'dyninfo_types': ['freegas'],
++           'braggthreshold': None,
++           'cohsl': 4.0685,
++           'xsect_coh': 4.6334358561,
++           'xsect_incoh': 21.6025,
++           'mass': 1.762570327,
++           'nphases': 1}},
+  {'name': 'notncmat.laz',
+   'fullkey': 'virtual::notncmat.laz',
+   'factory': 'virtual',
+@@ -136,6 +162,15 @@ Overview queries OK
+   'datatype': 'ncmat',
+   'path': None,
+   'comments': ['', '']},
++ {'name': 'hd.ncmat',
++  'fullkey': 'virtual::hd.ncmat',
++  'factory': 'virtual',
++  'source': 'virtual',
++  'priority': 130,
++  'hidden': False,
++  'datatype': 'ncmat',
++  'path': None,
++  'comments': ['', '']},
+  {'name': 'notncmat.laz',
+   'fullkey': 'virtual::notncmat.laz',
+   'factory': 'virtual',
+diff --git a/tests/scripts/browsedbquery.py b/tests/scripts/browsedbquery.py
+index 3b76777..43d4e5e 100755
+--- a/tests/scripts/browsedbquery.py
++++ b/tests/scripts/browsedbquery.py
+@@ -61,6 +61,25 @@ _gas = """NCMAT v7
+   type freegas
+ """
+ 
++#Natural H next to D (natural abundances are unknown to the query, so H can
++#not be split into isotopes):
++_hd = """NCMAT v7
++#
++#
++@STATEOFMATTER
++  gas
++@DENSITY
++  0.5 kg_per_m3
++@DYNINFO
++  element H
++  fraction 1/4
++  type freegas
++@DYNINFO
++  element D
++  fraction 3/4
++  type freegas
++"""
++
+ _broken = """NCMAT v7
+ # Broken file
+ @DENSITY
+@@ -129,6 +148,7 @@ def main():
+     NC.registerInMemoryFileData('crystal.ncmat',_crystal)
+     NC.registerInMemoryFileData('gas.ncmat',_gas)
+     NC.registerInMemoryFileData('broken.ncmat',_broken)
++    NC.registerInMemoryFileData('hd.ncmat',_hd)
+     NC.registerInMemoryFileData('notncmat.laz','whatever')
+     #Hides stdlib::Al_sg225.ncmat:
+     NC.registerInMemoryFileData('Al_sg225.ncmat',_gas)
+@@ -137,7 +157,7 @@ def main():
+ 
+     #Overviews (contents otherwise depend on build and environment):
+     counts = q('browsedb')
+-    assert counts['virtual'] == 5 and counts['stdlib'] > 100
++    assert counts['virtual'] == 6 and counts['stdlib'] > 100
+     facts = qtest('browsefactories')
+     assert set(facts) == {'textdata','info','scatter','absorption'}
+     assert 'virtual' in facts['textdata'] and 'stdlib' in facts['textdata']
+@@ -170,7 +190,7 @@ def main():
+                        for i in range(n) ]
+             assert [ e for c in chunks for e in c ] == ref
+             assert max(len(c) for c in chunks) - min(len(c) for c in chunks) <= 1
+-    assert q('browsedb','virtual','1','2') == full[2:]
++    assert q('browsedb','virtual','1','2') == full[3:]
+     print('Chunked queries OK')
+ 
+     #Loading with factory threads gives identical results:
