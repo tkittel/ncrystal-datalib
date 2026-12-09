@@ -218,9 +218,10 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(plot).toContainText('Coherent elastic scattering');
   await expect(plot).not.toContainText('SANS');
 
-  // Switch between wavelength and energy:
-  await page.getByLabel('energy').check();
+  // Switch between energy and wavelength:
   await expect(plot).toContainText('Neutron energy (eV)');
+  await page.getByLabel('wavelength').check();
+  await expect(plot).toContainText('Neutron wavelength (Å)');
 
   // A bad cfg-string gives an error message:
   await cfg.fill('nosuchfile.ncmat');

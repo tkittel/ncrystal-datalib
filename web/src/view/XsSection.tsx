@@ -27,6 +27,7 @@ import {
   type AxisChoices,
   type CfgXs,
   comparisonPlot,
+  defaultXVar,
   hasAxisChoices,
   noAxisChoices,
   type ScatterComponent,
@@ -196,8 +197,14 @@ export function XsSection(props: Props) {
         testid="xs-plot"
         partial={!comparing && !props.complete}
         onRanges={setRanges}
-        changed={hasAxisChoices(axes)}
-        onReset={() => props.onOptions({ ...options, axes: noAxisChoices })}
+        changed={hasAxisChoices(axes) || xvar !== defaultXVar}
+        onReset={() =>
+          props.onOptions({
+            ...options,
+            xvar: defaultXVar,
+            axes: noAxisChoices,
+          })
+        }
         controls={
           plot && (
             <>

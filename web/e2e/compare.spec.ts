@@ -84,17 +84,23 @@ test('scales and ranges of the axes can be chosen', async ({ page }) => {
   const controls = page.getByTestId('plot-controls');
   const reset = controls.getByRole('button', { name: 'Reset' });
   await expect(reset).toBeDisabled();
+  // At first against energy, on logarithmic axes:
+  await expect(controls.getByLabel('energy')).toBeChecked();
+  await expect(controls.getByLabel('log x')).toBeChecked();
+  await expect(controls.getByLabel('log y')).toBeChecked();
   // The fields show the ranges shown:
+  await redrawn(plot, () => controls.getByLabel('wavelength').check());
+  await expect(page).toHaveURL(/&xvar=wavelength$/);
   await expect(controls.getByLabel('x from')).toHaveValue('0');
   await expect(controls.getByLabel('x to')).toHaveValue('12');
 
   // Choices go into the address, and survive it:
   await redrawn(plot, () => controls.getByLabel('log y').check());
-  await expect(page).toHaveURL(/&yscale=log$/);
+  await expect(page).toHaveURL(/&xvar=wavelength&yscale=log$/);
   const to = controls.getByLabel('x to');
   await to.fill('5');
   await redrawn(plot, () => to.press('Enter'));
-  await expect(page).toHaveURL(/&xrange=0%2C5&yscale=log$/);
+  await expect(page).toHaveURL(/&xvar=wavelength&xrange=0%2C5&yscale=log$/);
   await page.reload();
   await drawn(plot);
   await expect(controls.getByLabel('x to')).toHaveValue('5');
@@ -107,12 +113,14 @@ test('scales and ranges of the axes can be chosen', async ({ page }) => {
   await expect(from).toHaveAttribute('aria-invalid', 'true');
   await expect(page).toHaveURL(/&xrange=0%2C5&yscale=log$/);
 
-  // Reset, and the axes also start anew when plotting against energy:
+  // Reset, also of what is plotted against:
   await reset.click();
   await expect(page).toHaveURL(/view=xs$/);
-  await expect(controls.getByLabel('x to')).toHaveValue('12');
+  await expect(controls.getByLabel('energy')).toBeChecked();
   await expect(reset).toBeDisabled();
-  await controls.getByLabel('log y').check();
-  await page.getByLabel('energy').check();
-  await expect(page).toHaveURL(/view=xs&xvar=energy$/);
+  // (and changing what is plotted against starts the axes anew)
+  await controls.getByLabel('log y').uncheck();
+  await expect(page).toHaveURL(/view=xs&yscale=linear$/);
+  await controls.getByLabel('wavelength').check();
+  await expect(page).toHaveURL(/view=xs&xvar=wavelength$/);
 });

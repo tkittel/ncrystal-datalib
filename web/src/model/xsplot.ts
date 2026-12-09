@@ -26,6 +26,8 @@ import type { Axis, PlotSpec } from './plot';
 import { ekin2wl } from './units';
 
 export type XVar = 'energy' | 'wavelength';
+// (energy, as in most data and codes of neutron physics)
+export const defaultXVar: XVar = 'energy';
 
 // Neutron energies (eV) at which cross sections are plotted: n points
 // from lo to hi, evenly spaced on a logarithmic scale (and thus also dense

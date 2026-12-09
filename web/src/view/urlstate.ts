@@ -20,7 +20,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { type Phase, parsePhase, phaseText } from '../model/phases';
-import type { AxisChoice, AxisChoices, XVar } from '../model/xsplot';
+import {
+  type AxisChoice,
+  type AxisChoices,
+  defaultXVar,
+  type XVar,
+} from '../model/xsplot';
 
 // What is shown is kept in the address of the page (after the #), so that
 // links to it can be shared: the cfg-string, which view of it, the
@@ -59,8 +64,6 @@ export interface UrlState {
   axes: AxisChoices;
 }
 
-export const defaultXVar: XVar = 'wavelength';
-
 function parseAxis(scale: string | null, range: string | null): AxisChoice {
   const ends = (range ?? '')
     .split(',')
@@ -93,7 +96,10 @@ export function parseHash(hash: string): UrlState {
     plugins: params.getAll('plugin'),
     phases: params.getAll('phase').map(parsePhase),
     phasesByMass: params.get('phasesby') === 'mass',
-    xvar: params.get('xvar') === 'energy' ? 'energy' : defaultXVar,
+    xvar:
+      (['energy', 'wavelength'] as const).find(
+        (v) => v === params.get('xvar'),
+      ) ?? defaultXVar,
     axes: {
       x: parseAxis(params.get('xscale'), params.get('xrange')),
       y: parseAxis(params.get('yscale'), params.get('yrange')),

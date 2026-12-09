@@ -125,7 +125,7 @@ export function PlotView({
           <button
             type="button"
             disabled={!steps && !changed}
-            title="Back to the axes and view the plot had at first"
+            title="Back to the plot as it is at first"
             onClick={() => {
               if (ref.current) resetView(ref.current);
               onReset?.();

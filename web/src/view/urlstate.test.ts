@@ -29,7 +29,7 @@ test('the state survives the address', () => {
       plugins: [],
       phases: [],
       phasesByMass: false,
-      xvar: 'wavelength',
+      xvar: 'energy',
       axes: { x: {}, y: {} },
     },
     {
@@ -42,7 +42,7 @@ test('the state survives the address', () => {
         { fraction: '', cfg: 'C.ncmat;dcutoff=0.5' },
       ],
       phasesByMass: true,
-      xvar: 'energy',
+      xvar: 'wavelength',
       axes: {
         x: { scale: 'linear', range: [0.001, null] },
         y: { range: [1, 1e3] },
