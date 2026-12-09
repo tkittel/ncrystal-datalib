@@ -66,8 +66,9 @@ test('browse materials, plot cross sections, report errors', async ({
     /^Validation/,
     /^Simulation/,
     /^Data file.*Al_sg225\.ncmat/,
+    /^Loaded objects/,
   ]);
-  await expect(page.getByRole('tab').last()).toHaveText('Data file');
+  await expect(page.getByRole('tab').last()).toHaveText('Loaded objects');
   await expect(page).toHaveURL(/#cfg=stdlib%3A%3AAl_sg225\.ncmat$/);
   await expect(page.getByTestId('buildinfo')).toContainText(
     /NCrystal \d+\.\d+\.\d+/,
@@ -136,7 +137,7 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(cell).toHaveAttribute('data-atoms', '14');
   await drawn(cell);
   await expect(page.getByTestId('unitcell-legend')).toHaveText(
-    'Al: 4 in the cell',
+    'Al: 4 in the cell (1 site)',
   );
   const crystal = page.getByTestId('cell-parameters');
   await expect(crystal).toContainText('Cubic, face-centred lattice');
@@ -172,9 +173,15 @@ test('browse materials, plot cross sections, report errors', async ({
   await drawn(page.getByTestId('vdos-plot'));
   await tab('Data file').click();
   await expect(page.getByTestId('comments')).toContainText('Aluminium');
+  // The objects NCrystal loads: the physics processes, and the Info:
+  await tab('Loaded objects').click();
+  const scatter = page.getByTestId('process-scatter');
+  await expect(scatter.getByRole('listitem').first()).toContainText(
+    'components',
+  );
+  expect(await scatter.getByRole('listitem').count()).toBeGreaterThan(2);
+  await expect(page.getByTestId('process-absorption')).toContainText('Abs');
   const dump = page.getByTestId('dump');
-  await expect(dump).toBeHidden();
-  await page.getByText('Full description by NCrystal').click();
   await expect(dump).toContainText('283.15');
   await expect(dump).toContainText('left out for brevity');
   await page.getByLabel('Detail').selectOption('Everything');

@@ -37,6 +37,7 @@ import { Header } from './Header';
 import { type InfoPart, InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
 import { MiniMCSection } from './MiniMCSection';
+import { ObjectsSection } from './ObjectsSection';
 import { OverviewSection } from './OverviewSection';
 import { PhasesPanel } from './PhasesPanel';
 import { MissingPlugins, PluginFailure, PluginWarning } from './PluginNotices';
@@ -69,6 +70,7 @@ const mainViews: { value: View; label: string }[] = [
   { value: 'dynamics', label: 'Dynamics' },
   { value: 'sim', label: 'Simulation' },
   { value: 'data', label: 'Data file' },
+  { value: 'objects', label: 'Loaded objects' },
 ];
 
 interface Props {
@@ -369,6 +371,13 @@ export function App({ engine, createEngine }: Props) {
               material={material}
               cfg={usable}
               own={ownFile(userFiles, usable)}
+            />
+          )}
+          {usable && current === 'objects' && (
+            <ObjectsSection
+              key={`${dataVersion} ${usable}`}
+              engine={engine}
+              cfg={usable}
             />
           )}
           {usable && infoParts.includes(current as InfoPart) && (

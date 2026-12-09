@@ -36,6 +36,7 @@ import type {
   MaterialInfo,
   MaterialInfoOptions,
   MiniMCResult,
+  ProcessDescription,
   Scatterings,
 } from './api';
 import type { NCWebModule } from './generated/ncrystal.mjs';
@@ -302,6 +303,15 @@ export class Core implements EngineCalls {
     return this.#withString(cfgstr, (cfgptr) =>
       this.#takeString(this.#mod._ncweb_dump(cfgptr, verbosity)),
     );
+  }
+
+  process(cfgstr: string, kind: 'scatter' | 'absorption'): ProcessDescription {
+    const text = this.#withString(cfgstr, (cfgptr) =>
+      this.#takeString(
+        this.#mod._ncweb_process(cfgptr, kind === 'absorption' ? 1 : 0),
+      ),
+    );
+    return processDescription(JSON.parse(text) as RawProcess);
   }
 
   materialInfo(cfgstr: string, options: MaterialInfoOptions): MaterialInfo {
@@ -684,4 +694,33 @@ export class Core implements EngineCalls {
   #error(): Error {
     return new Error(this.#mod.UTF8ToString(this.#mod._ncweb_error()));
   }
+}
+
+// A process as ncrystal_dbg_process gives it.
+interface RawProcess {
+  name: string;
+  materialType: string;
+  processType: string;
+  isOriented: boolean;
+  domain: [number, number];
+  isNull: boolean;
+  specific?: { components?: [number, RawProcess][] } & Record<string, unknown>;
+}
+
+function processDescription(raw: RawProcess): ProcessDescription {
+  const { components = [], ...details } = raw.specific ?? {};
+  return {
+    name: raw.name,
+    materialType: raw.materialType,
+    processType: raw.processType,
+    oriented: raw.isOriented,
+    // (NCrystal writes infinity as 1.0e99999, which JSON.parse reads as such)
+    domain: raw.domain,
+    null: raw.isNull,
+    details,
+    components: components.map(([scale, p]) => ({
+      scale,
+      process: processDescription(p),
+    })),
+  };
 }

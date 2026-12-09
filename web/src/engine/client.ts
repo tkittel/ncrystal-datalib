@@ -152,6 +152,7 @@ export function createEngine(): StoppableEngine {
     listMaterials: call('listMaterials'),
     crossSections: call('crossSections'),
     dump: call('dump'),
+    process: call('process'),
     usePlugins: async (names) => {
       const wanted = [...new Set(names)].sort();
       if (wanted.join() !== plugins.join()) {

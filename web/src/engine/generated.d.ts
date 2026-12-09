@@ -32,6 +32,7 @@ declare module '*/generated/ncrystal.mjs' {
     _ncweb_version(): number;
     _ncweb_query(query: number): number;
     _ncweb_dump(cfgstr: number, verbosity: number): number;
+    _ncweb_process(cfgstr: number, absorption: number): number;
     _ncweb_xsect(
       cfgstr: number,
       n: number,

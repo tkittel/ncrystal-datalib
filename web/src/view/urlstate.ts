@@ -37,6 +37,7 @@ export const views = [
   'dynamics',
   'sim',
   'data',
+  'objects',
 ] as const;
 export type View = (typeof views)[number];
 export const defaultView: View = 'overview';

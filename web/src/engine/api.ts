@@ -275,6 +275,26 @@ export interface CfgParamGroup {
 // them, 1 less so, and 2 gives all of them.
 export type DumpVerbosity = 0 | 1 | 2;
 
+// A physics process of a material (its scattering or its absorption), as
+// NCrystal describes it: a tree of processes, each with a name and the
+// range of neutron energies (eV) where it is not zero.
+export interface ProcessDescription {
+  name: string;
+  // E.g. "Solid" and "Scatter":
+  materialType: string;
+  processType: string;
+  oriented: boolean;
+  domain: [number, number];
+  // Whether it is zero everywhere.
+  null: boolean;
+  // What the process tells of itself besides its components (whatever the
+  // physics in it chooses to tell, also that of plugins).
+  details: Record<string, unknown>;
+  // Of a process made up of others, those with the factors they are scaled
+  // by (none for others).
+  components: { scale: number; process: ProcessDescription }[];
+}
+
 // The calls, as they are carried out next to the NCrystal module. Errors
 // from NCrystal (e.g. for a bad cfg-string) are thrown as Error objects.
 export interface EngineCalls {
@@ -284,6 +304,8 @@ export interface EngineCalls {
   crossSections(cfgstr: string, ekin: Float64Array): CrossSections;
   // Text describing the material, like the output of "nctool --dump".
   dump(cfgstr: string, verbosity: DumpVerbosity): string;
+  // The scattering or absorption process of the material.
+  process(cfgstr: string, kind: 'scatter' | 'absorption'): ProcessDescription;
   // Switches on the plugins named, which must be all that are wanted from
   // now on. Names of plugins which are not known or can not be used are
   // passed over. If some fail to switch on, the others still are, and then

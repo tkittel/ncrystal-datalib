@@ -104,6 +104,27 @@ EMSCRIPTEN_KEEPALIVE char* ncweb_dump( const char* cfgstr, int verbosity )
   return ok ? res : NULL;
 }
 
+EMSCRIPTEN_KEEPALIVE char* ncweb_process( const char* cfgstr, int absorption )
+{
+  // JSON description of the scattering (or absorption) process of a
+  // material, with its components, as from ncrystal_dbg_process.
+  char* res = NULL;
+  if ( absorption ) {
+    ncrystal_absorption_t ab = ncrystal_create_absorption( cfgstr );
+    if ( !ncweb_check() )
+      return NULL;
+    res = ncrystal_dbg_process( ncrystal_cast_abs2proc( ab ) );
+    ncrystal_unref( &ab );
+  } else {
+    ncrystal_scatter_t sc = ncrystal_create_scatter( cfgstr );
+    if ( !ncweb_check() )
+      return NULL;
+    res = ncrystal_dbg_process( ncrystal_cast_scat2proc( sc ) );
+    ncrystal_unref( &sc );
+  }
+  return ncweb_check() ? res : NULL;
+}
+
 EMSCRIPTEN_KEEPALIVE int ncweb_xsect( const char* cfgstr, size_t n,
                                       const double* ekin,
                                       double* scat, double* absn )

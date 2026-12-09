@@ -41,7 +41,6 @@ import { phaseChoice } from '../model/phases';
 import { latticePlanes } from '../model/unitcell';
 import { CopyButton } from './CopyButton';
 import { DataFiles } from './DataFiles';
-import { Dump } from './Dump';
 import { KernelSection } from './KernelSection';
 import { PlotView } from './PlotView';
 import { UnitCellView } from './UnitCellView';
@@ -94,7 +93,6 @@ export function InfoSection({ engine, cfg, part, entry }: Props) {
           </>
         )}
         <DataFiles engine={engine} cfg={cfg} />
-        <Dump engine={engine} cfg={cfg} />
       </section>
     );
   return (

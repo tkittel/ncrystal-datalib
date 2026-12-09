@@ -85,7 +85,8 @@ export function OverviewSection(props: Props) {
   }, [engine, cfg]);
   const { info, error } = result?.cfg === cfg ? result : {};
   const plot = useMemo(
-    () => xs && xsPlot(xs, xvar, cfg, components),
+    () =>
+      xs && { ...xsPlot(xs, xvar, cfg, components), legend: 'below' as const },
     [xs, xvar, cfg, components],
   );
   // (of the material, or else of its first phase which is a crystal)
@@ -113,54 +114,56 @@ export function OverviewSection(props: Props) {
           )}
           {info && <Facts info={info} />}
           {info && <AtomShares info={info} cell={scene} />}
+          <nav class="cards" aria-label="More about the material">
+            <Card view="composition" title="Composition" href={href}>
+              Atoms with their masses, scattering lengths and cross sections.
+            </Card>
+            <Card view="structure" title="Structure" href={href}>
+              {structure ??
+                (info ? 'Not a crystal.' : 'The unit cell and lattice planes.')}
+            </Card>
+            <Card view="dynamics" title="Dynamics" href={href}>
+              {dynamics ?? 'Phonon spectra and scattering kernels.'}
+            </Card>
+            {props.validation && (
+              <Card view="validation" title="Validation" href={href}>
+                Total cross sections compared with measurements.
+              </Card>
+            )}
+            <Card view="sim" title="Simulation" href={href}>
+              A beam of neutrons on a sample of the material, with MiniMC.
+            </Card>
+            <Card view="data" title="Data file" href={href}>
+              {entry
+                ? `${entry.name}, with notes on the sources of its data.`
+                : 'The data the cfg-string is built on.'}
+            </Card>
+            <Card view="objects" title="Loaded objects" href={href}>
+              The Info, Scatter and Absorption objects of NCrystal, with the
+              processes of the physics.
+            </Card>
+          </nav>
         </div>
-        {scene && (
-          <figure class="hero-cell">
-            <UnitCellView scene={scene} crystal={[]} compact />
-            <figcaption>
-              <a href={href('structure')}>Unit cell in 3D</a>
-              {info?.phases.length ? ' (of a phase)' : ''}: drag to turn it.
-            </figcaption>
-          </figure>
-        )}
-      </div>
-
-      <nav class="cards" aria-label="More about the material">
-        <Card view="composition" title="Composition" href={href}>
-          Atoms with their masses, scattering lengths and cross sections.
-        </Card>
-        <Card view="structure" title="Structure" href={href}>
-          {structure ??
-            (info ? 'Not a crystal.' : 'The unit cell and lattice planes.')}
-        </Card>
-        <Card view="dynamics" title="Dynamics" href={href}>
-          {dynamics ?? 'Phonon spectra and scattering kernels.'}
-        </Card>
-        {props.validation && (
-          <Card view="validation" title="Validation" href={href}>
-            Total cross sections compared with measurements.
-          </Card>
-        )}
-        <Card view="sim" title="Simulation" href={href}>
-          A beam of neutrons on a sample of the material, with MiniMC.
-        </Card>
-        <Card view="data" title="Data file" href={href}>
-          {entry
-            ? `${entry.name}, with notes on the sources of its data.`
-            : 'The data the cfg-string is built on.'}
-        </Card>
-      </nav>
-      <div class="xs-card">
-        <div class="card-head">
-          <h3>
-            <a href={href('xs')}>Cross sections</a>
-          </h3>
-          <span class="hint">
-            Compare with other cfg-strings, and choose units and parts.
-          </span>
-          <XVarChoice value={xvar} onChange={props.onXVar} />
+        <div class="hero-side">
+          {scene && (
+            <figure class="hero-cell">
+              <UnitCellView scene={scene} crystal={[]} compact />
+              <figcaption>
+                <a href={href('structure')}>Unit cell in 3D</a>
+                {info?.phases.length ? ' (of a phase)' : ''}: drag to turn it.
+              </figcaption>
+            </figure>
+          )}
+          <div class="xs-card">
+            <div class="card-head">
+              <h3>
+                <a href={href('xs')}>Cross sections</a>
+              </h3>
+              <XVarChoice value={xvar} onChange={props.onXVar} />
+            </div>
+            <PlotView spec={plot} testid="xs-plot" partial={!props.complete} />
+          </div>
         </div>
-        <PlotView spec={plot} testid="xs-plot" partial={!props.complete} />
       </div>
     </section>
   );

@@ -89,6 +89,24 @@ test('dump', () => {
 
 const options = { maxPlanes: 10 };
 
+test('processes', () => {
+  const scatter = core.process('stdlib::Al_sg225.ncmat', 'scatter');
+  expect(scatter.name).toBe('ProcComposition');
+  expect(scatter.processType).toBe('Scatter');
+  expect(scatter.domain).toEqual([0, Number.POSITIVE_INFINITY]);
+  const parts = scatter.components.map((c) => c.process);
+  expect(parts.map((p) => p.name)).toContain('PowderBragg');
+  // (Bragg diffraction from the threshold 4.676 Å, i.e. 3.7413 meV, on)
+  const bragg = parts.find((p) => p.name === 'PowderBragg');
+  expect(bragg?.domain[0]).toBeCloseTo(0.0037413, 6);
+  expect(bragg?.details.nhkl).toBeGreaterThan(100);
+  const abs = core.process('stdlib::Al_sg225.ncmat', 'absorption');
+  expect(abs.processType).toBe('Absorption');
+  expect(abs.components).toEqual([]);
+  expect(abs.details.sigma_abs).toBeCloseTo(0.231);
+  expect(() => core.process('nosuchfile.ncmat', 'scatter')).toThrow();
+});
+
 test('material information', () => {
   const al = core.materialInfo('Al_sg225.ncmat', { ...options, maxPlanes: 3 });
   expect(al.state).toBe('solid');

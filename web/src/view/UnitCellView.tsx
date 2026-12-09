@@ -390,7 +390,8 @@ export function UnitCellView({
                     style={{ background: `rgb(${kindRgb(i).join(' ')})` }}
                   />
                   {k.label}: {k.count} in the cell
-                  {k.sites.length > 1 && ` (${k.sites.length} sites)`}
+                  {k.sites.length > 0 &&
+                    ` (${k.sites.length} site${k.sites.length > 1 ? 's' : ''})`}
                 </label>
               </li>
             ))}

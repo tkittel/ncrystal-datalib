@@ -33,10 +33,8 @@ const levels: { verbosity: DumpVerbosity; label: string }[] = [
   { verbosity: 2, label: 'Everything' },
 ];
 
-// The description of a material as printed by NCrystal, which is only
-// fetched when it is opened.
+// The description of the Info object of a material as printed by NCrystal.
 export function Dump({ engine, cfg }: { engine: Engine; cfg: string }) {
-  const [open, setOpen] = useState(false);
   const [verbosity, setVerbosity] = useState<DumpVerbosity>(0);
   const [dump, setDump] = useState<{
     text: string;
@@ -46,7 +44,6 @@ export function Dump({ engine, cfg }: { engine: Engine; cfg: string }) {
   const [all, setAll] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
     const abort = new AbortController();
     engine.dump(cfg, verbosity, abort.signal).then(
       (text) => {
@@ -58,16 +55,18 @@ export function Dump({ engine, cfg }: { engine: Engine; cfg: string }) {
       (e: Error) => abort.signal.aborted || setError(e.message),
     );
     return () => abort.abort();
-  }, [engine, cfg, open, verbosity]);
+  }, [engine, cfg, verbosity]);
 
   const shown = dump && firstLines(dump.text, all ? Infinity : maxLines);
 
   return (
-    <details onToggle={(ev) => setOpen(ev.currentTarget.open)}>
-      <summary>Full description by NCrystal</summary>
+    <>
+      <h3>Info: raw dump</h3>
       <p class="hint">
-        As printed by the command <code>nctool --dump</code>, which shortens
-        long lists unless it is asked for more.
+        The Info object holds the data of the material, from which the physics
+        processes are set up. This is its description as printed by{' '}
+        <code>nctool --dump</code>, which shortens long lists unless asked for
+        more.
       </p>
       <label class="option">
         Detail{' '}
@@ -102,6 +101,6 @@ export function Dump({ engine, cfg }: { engine: Engine; cfg: string }) {
           )}
         </>
       )}
-    </details>
+    </>
   );
 }
