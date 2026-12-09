@@ -107,6 +107,13 @@ header p {
   border-right: 1px solid var(--border);
 }
 
+.sidebar > [role="tabpanel"]:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .tabs {
   display: flex;
   border-bottom: 1px solid var(--border);
@@ -191,7 +198,7 @@ header p {
   display: block;
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -368,7 +375,7 @@ button.link {
   width: 100%;
 }
 
-.phases input {
+.phases :where(input:not([type="checkbox"])) {
   width: 100%;
   box-sizing: border-box;
   padding: 0.3rem;
@@ -607,13 +614,23 @@ summary {
 
 pre {
   overflow-x: auto;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
 
 @media (max-width: 50rem) {
+  /* (minmax: the page must not grow wider than the screen) */
   #app {
-    grid-template: auto 14rem 1fr / 1fr;
+    grid-template: auto 14rem 1fr / minmax(0, 1fr);
     height: auto;
+  }
+
+  header,
+  form.cfg {
+    flex-wrap: wrap;
+  }
+
+  .tabs {
+    overflow-x: auto;
   }
 
   .sidebar {
@@ -629,7 +646,7 @@ pre {
   border-radius: 3px;
   color: var(--muted);
   font-family: system-ui, sans-serif;
-  font-size: 0.65rem;
+  font-size: 0.8rem;
 }
 
 .minimc h2,
@@ -814,7 +831,7 @@ pre {
   grid-column: 3;
   padding: 0.1rem 0.3rem;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
 
 .param .about {
@@ -880,7 +897,7 @@ pre {
 .info .note {
   display: block;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
 
 .info .scroll {
@@ -988,7 +1005,7 @@ pre {
 
 .userfiles .remove {
   flex: none;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
 
 .plugins {
@@ -1062,7 +1079,7 @@ pre {
   display: block;
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-style: italic;
   text-overflow: ellipsis;
   white-space: nowrap;

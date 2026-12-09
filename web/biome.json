@@ -6,6 +6,8 @@
       "!dist",
       "!src/engine/generated",
       "!public/validation",
+      "!public/plugins",
+      "!playwright-report",
       "!test-results"
     ]
   },

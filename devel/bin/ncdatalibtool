@@ -28,6 +28,6 @@ import sys
 sys.path.insert( 0, str( pathlib.Path(__file__).resolve().parent.parent
                          / 'pypath' ) )
 
-from ncdatalib.cli import main  # noqa: E402
+from ncdatalib.cli import main
 
 main()

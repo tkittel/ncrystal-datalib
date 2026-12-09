@@ -274,7 +274,7 @@ export class Core implements EngineCalls {
     const n = ekin.length;
     return this.#withString(cfgstr, (cfgptr) => {
       // One buffer for the three arrays (ekin, scatter, absorption):
-      const buf = mod._malloc(3 * n * 8);
+      const buf = this.#alloc(3 * n * 8);
       try {
         const i0 = buf / 8;
         mod.HEAPF64.set(ekin, i0);
@@ -512,7 +512,7 @@ export class Core implements EngineCalls {
   sampleScatterings(cfgstr: string, ekin: number, n: number): Scatterings {
     const mod = this.#mod;
     return this.#withString(cfgstr, (cfgptr) => {
-      const buf = mod._malloc(2 * n * 8);
+      const buf = this.#alloc(2 * n * 8);
       try {
         if (!mod._ncweb_sample(cfgptr, ekin, n, 12345, buf, buf + n * 8))
           throw this.#error();
@@ -533,7 +533,7 @@ export class Core implements EngineCalls {
     const vdoslux = this.#vdoslux(cfgstr);
     return this.#withString(cfgstr, (cfgptr) => {
       // The sizes are asked for first, and then the arrays:
-      const meta = mod._malloc(3 * 8);
+      const meta = this.#alloc(3 * 8);
       let buf = 0;
       try {
         if (!mod._ncweb_kernel(cfgptr, index, vdoslux, meta, 0, 0, 0))
@@ -542,7 +542,7 @@ export class Core implements EngineCalls {
           meta / 8,
           meta / 8 + 3,
         );
-        buf = mod._malloc((na + nb + na * nb) * 8);
+        buf = this.#alloc((na + nb + na * nb) * 8);
         const ok = mod._ncweb_kernel(
           cfgptr,
           index,
@@ -645,9 +645,18 @@ export class Core implements EngineCalls {
     );
   }
 
+  // Memory of the module (which gives 0 when it has no more, instead of
+  // failing).
+  #alloc(nbytes: number): number {
+    const ptr = this.#mod._malloc(nbytes);
+    if (!ptr && nbytes > 0) throw new Error('Out of memory');
+    return ptr;
+  }
+
   // Calls fn with a pointer to a temporary copy of str.
   #withString<T>(str: string, fn: (ptr: number) => T): T {
     const ptr = this.#mod.stringToNewUTF8(str);
+    if (!ptr) throw new Error('Out of memory');
     try {
       return fn(ptr);
     } finally {

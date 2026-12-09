@@ -124,6 +124,8 @@ test('formatting of numbers', () => {
   expect(formatNumber(2.69864556469194)).toBe('2.6986');
   expect(formatNumber(4.04958, 8)).toBe('4.04958');
   expect(formatNumber(90)).toBe('90');
+  expect(formatNumber(1.23456e-5)).toBe('1.2346×10⁻⁵');
+  expect(formatNumber(-2e-12)).toBe('-2×10⁻¹²');
   expect(formatPercent(2 / 3)).toBe('66.67 %');
 });
 

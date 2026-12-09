@@ -73,7 +73,8 @@ export function MiniMCSection({ cfg, createEngine }: Props) {
     engine.current
       .miniMC(cfg, scenarioString(scenario, count), miniMCQuantities)
       .then(setResult, (e: Error) => {
-        if (e.name !== 'AbortError') setError(e.message);
+        if (e.name !== 'AbortError')
+          setError(e.message.replace(` ${count} times`, ''));
       })
       .finally(() => setRunning(false));
   };
@@ -100,8 +101,8 @@ export function MiniMCSection({ cfg, createEngine }: Props) {
       <p class="intro">
         NCrystal's MiniMC sends a beam of neutrons onto a sample of the
         material, and counts the neutrons leaving it. Unlike the cross sections,
-        this includes the effects of scattering several times in the sample, and
-        of absorption.
+        this includes neutrons scattering several times in the sample, and the
+        beam weakening on its way through.
       </p>
       <form
         class="scenario"
@@ -169,6 +170,7 @@ export function MiniMCSection({ cfg, createEngine }: Props) {
         class="status"
         data-testid="minimc-status"
         data-state={running ? 'busy' : error ? 'error' : 'done'}
+        role={error ? 'alert' : 'status'}
       >
         {running && 'Simulating...'}
         {!running && error && `Error: ${error}`}

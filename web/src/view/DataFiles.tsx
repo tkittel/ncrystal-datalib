@@ -28,7 +28,7 @@ import { NcmatFormat } from './NcmatFormat';
 // Long files are cut off after this many lines, until all are asked for.
 const maxLines = 1000;
 
-// The data which a cfg-string is built on, in full.
+// The data which a cfg-string is built on.
 export function DataFiles({ engine, cfg }: { engine: Engine; cfg: string }) {
   const names = useMemo(() => dataNames(cfg), [cfg]);
   return (
@@ -70,8 +70,8 @@ function DataFile({ engine, name }: { engine: Engine; name: string }) {
     >
       <summary>Data of {name}</summary>
       <p class="hint">
-        The data in the <NcmatFormat /> of NCrystal, in full: sections start
-        with @, and comments with #.
+        The data in the <NcmatFormat /> of NCrystal: sections start with @, and
+        comments with #.
       </p>
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
       {text === undefined && !error && <p class="status">Fetching...</p>}

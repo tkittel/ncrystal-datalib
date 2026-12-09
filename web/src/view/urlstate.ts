@@ -18,7 +18,7 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { type Phase, parsePhase, phaseText } from '../model/phases';
 
 // What is shown is kept in the address of the page (after the #), so that
@@ -42,8 +42,11 @@ export interface UrlState {
   phasesByMass: boolean;
 }
 
-function readUrl(): UrlState {
-  const params = new URLSearchParams(location.hash.slice(1));
+// The state in the part of an address after the #.
+export function parseHash(hash: string): UrlState {
+  // (a "+" typed by hand, as in gasmix cfg-strings, is meant as such, not
+  // as a space)
+  const params = new URLSearchParams(hash.replaceAll('+', '%2B'));
   const view = views.find((v) => v === params.get('view')) ?? defaultView;
   const cfg = params.get('cfg');
   const rest = {
@@ -56,9 +59,10 @@ function readUrl(): UrlState {
   return cfg ? { cfg, ...rest } : rest;
 }
 
-// No cfg-string is given when the page shows how to use it.
-function writeUrl(state: UrlState): void {
-  if (same(readUrl(), state)) return;
+const readUrl = () => parseHash(location.hash.slice(1));
+
+// The part of the address after the # (empty for the page as at first).
+export function formatHash(state: UrlState): string {
   const params = new URLSearchParams();
   if (state.cfg) params.set('cfg', state.cfg);
   if (state.view !== defaultView) params.set('view', state.view);
@@ -66,10 +70,25 @@ function writeUrl(state: UrlState): void {
   for (const p of state.plugins) params.append('plugin', p);
   for (const p of state.phases) params.append('phase', phaseText(p));
   if (state.phasesByMass) params.set('phasesby', 'mass');
-  const hash = params.toString();
-  if (hash) location.hash = hash;
+  return params.toString();
+}
+
+// No cfg-string is given when the page shows how to use it. Changes of
+// what is shown get an entry in the history of the browser; edits of the
+// phases and of the curves kept replace the entry, so that the back button
+// does not step through them keystroke by keystroke.
+function writeUrl(state: UrlState): void {
+  const now = readUrl();
+  if (same(now, state)) return;
+  const moved =
+    now.cfg !== state.cfg ||
+    now.view !== state.view ||
+    !sameList(now.plugins, state.plugins);
+  const hash = formatHash(state);
   // (setting location.hash to '' would leave a bare # behind)
-  else history.pushState(null, '', location.pathname + location.search);
+  const url = location.pathname + location.search + (hash && `#${hash}`);
+  if (moved) history.pushState(null, '', url);
+  else history.replaceState(null, '', url);
 }
 
 const sameList = (a: string[], b: string[]) =>
@@ -106,12 +125,22 @@ const same = (a: UrlState, b: UrlState) => {
 // (e.g. by the back button of the browser), and a function changing it.
 export function useUrlState(): [UrlState, (change: Partial<UrlState>) => void] {
   const [state, setState] = useState(readUrl);
+  // States read from the address, not to be written back (the address may
+  // have moved on by the time they are rendered, after several steps back).
+  const fromUrl = useRef(new WeakSet<UrlState>());
   useEffect(() => {
-    const onHashChange = () => setState((now) => merge(now, readUrl()));
+    const onHashChange = () =>
+      setState((now) => {
+        const next = merge(now, readUrl());
+        fromUrl.current.add(next);
+        return next;
+      });
     addEventListener('hashchange', onHashChange);
     return () => removeEventListener('hashchange', onHashChange);
   }, []);
-  useEffect(() => writeUrl(state), [state]);
+  useEffect(() => {
+    if (!fromUrl.current.has(state)) writeUrl(state);
+  }, [state]);
   const change = useCallback(
     (c: Partial<UrlState>) => setState((now) => ({ ...now, ...c })),
     [],

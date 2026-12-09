@@ -221,7 +221,7 @@ function SolidForm({ engine, onSelect }: Props) {
         label="Temperature"
         value={temp}
         onInput={setTemp}
-        placeholder="293.15"
+        placeholder={tempUnit === 'K' ? '293.15' : '20'}
       >
         <UnitChoice
           units={temperatureUnits}
@@ -265,7 +265,7 @@ function FreeGasForm({ engine, onSelect }: Props) {
         label="Temperature"
         value={temp}
         onInput={setTemp}
-        placeholder="293.15"
+        placeholder={tempUnit === 'K' ? '293.15' : '20'}
       >
         <UnitChoice
           units={temperatureUnits}
@@ -389,7 +389,7 @@ function GasMixForm({ engine, onSelect }: Props) {
         label="Temperature"
         value={temp}
         onInput={setTemp}
-        placeholder="293.15"
+        placeholder={tempUnit === 'K' ? '293.15' : '20'}
       >
         <UnitChoice
           units={temperatureUnits}

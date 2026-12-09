@@ -21,6 +21,7 @@
 import { expect, test } from 'vitest';
 import {
   densitiesWanted,
+  editablePhases,
   fillFractions,
   parsePhase,
   phaseChoice,
@@ -146,4 +147,36 @@ test('fractions made to add up to 1', () => {
   expect(fractions(['', ''])).toEqual(['0.5', '0.5']);
   expect(fractions(['2', '0', '2'])).toEqual(['0.5', '0', '0.5']);
   expect(fractions(['0.5', '0', ''])).toEqual(['0.5', '0', '0.5']);
+});
+
+test('filled fractions are accepted', () => {
+  const phase = (fraction: string) => ({ cfg: 'Al_sg225.ncmat', fraction });
+  for (const fractions of [
+    ['', '', ''],
+    ['', '', '', '', '', ''],
+    ['0.5', '', '', ''],
+    ['1', '2', '4'],
+    ['0.000001', '3', '0'],
+  ]) {
+    const filled = fillFractions(fractions.map(phase));
+    expect(phasesCfg(filled), fractions.join()).toHaveProperty('cfg');
+  }
+});
+
+test('parameters of the material as a whole are not given to the phases', () => {
+  const cfg = 'phases<0.5*Al_sg225.ncmat&0.5*Mg_sg194.ncmat>;temp=200K';
+  expect(splitPhases(`${cfg};density=2gcm3;phasechoice=0`)).toEqual([
+    { fraction: '0.5', cfg: 'Al_sg225.ncmat;temp=200K' },
+    { fraction: '0.5', cfg: 'Mg_sg194.ncmat;temp=200K' },
+  ]);
+  // (and the phases can then not be edited, which would lose them)
+  expect(editablePhases(cfg)).toHaveLength(2);
+  expect(editablePhases(`${cfg};density=2gcm3`)).toBeUndefined();
+  expect(editablePhases(`${cfg};phasechoice=1`)).toBeUndefined();
+});
+
+test('phases need a cfg-string', () => {
+  expect(phasesCfg([{ cfg: ' ', fraction: '1' }])).toEqual({
+    problem: 'Phase 1 has no cfg-string.',
+  });
 });

@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useEffect, useState } from 'preact/hooks';
-import { type Phase, splitPhases } from '../model/phases';
+import { editablePhases, type Phase } from '../model/phases';
 import { CopyButton } from './CopyButton';
 
 interface Props {
@@ -35,7 +35,7 @@ interface Props {
 export function CfgForm({ cfg, onCfg, onAddPhase, onEditPhases }: Props) {
   const [draft, setDraft] = useState(cfg ?? '');
   useEffect(() => setDraft(cfg ?? ''), [cfg]);
-  const phases = splitPhases(draft);
+  const phases = editablePhases(draft);
   return (
     <form
       class="cfg"

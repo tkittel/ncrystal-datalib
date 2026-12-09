@@ -61,9 +61,11 @@ export function MissingPlugins(props: {
 export function PluginWarning({ plugins }: { plugins: string[] }) {
   return (
     <p class="warning" data-testid="plugin-warning">
-      <strong>Warning:</strong> this material needs the{' '}
+      <strong>Warning:</strong> this cfg-string needs the{' '}
       {plural(plugins, 'plugin', 'plugins')} {plugins.join(', ')}, which{' '}
-      {plural(plugins, 'is', 'are')} not part of NCrystal itself.
+      {plural(plugins, 'is', 'are')} not part of NCrystal. To use it elsewhere,
+      install {plural(plugins, 'the plugin', 'them')} there too (see the sources
+      under Plugins).
     </p>
   );
 }

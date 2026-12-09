@@ -57,7 +57,7 @@ export function phasesCfg(
   const sum = used.reduce((s, p) => s + Number(p.fraction), 0);
   if (Math.abs(sum - 1) > 1e-6)
     return {
-      problem: `The fractions add up to ${Number(sum.toPrecision(6))}, not 1.`,
+      problem: `The fractions add up to ${Number(sum.toPrecision(9))}, not 1.`,
     };
   if (used.length === 1) return { cfg: used[0]?.cfg.trim() ?? '' };
   let fractions = used.map((p) => Number(p.fraction));
@@ -74,13 +74,24 @@ export function phasesCfg(
 
 const round = (x: number) => Number(x.toPrecision(6));
 
-// Positive numbers scaled to add up to 1, with 6 significant digits; the
-// last takes what the rounding of the others leaves.
+// Positive numbers adding up to total, rounded to 6 significant digits but
+// the largest (the last of equals), which takes what the rounding of the
+// others leaves (so that its share of the rounding is the smallest).
+function withRemainder(values: number[], total: number): number[] {
+  const largest = values.lastIndexOf(Math.max(...values));
+  const rounded = values.map(round);
+  const others = rounded.reduce((s, v, i) => (i === largest ? s : s + v), 0);
+  rounded[largest] = Number((total - others).toPrecision(12));
+  return rounded;
+}
+
+// Positive numbers scaled to add up to 1.
 function scaledToOne(values: number[]): number[] {
   const sum = values.reduce((s, v) => s + v, 0);
-  const scaled = values.map((v) => round(v / sum));
-  const others = scaled.slice(0, -1).reduce((s, v) => s + v, 0);
-  return [...scaled.slice(0, -1), Number((1 - others).toPrecision(12))];
+  return withRemainder(
+    values.map((v) => v / sum),
+    1,
+  );
 }
 
 // A phase as NCrystal writes it, "fraction*cfg" (also in the page address).
@@ -95,17 +106,34 @@ export function parsePhase(text: string): Phase {
       };
 }
 
+// Parameters after the phases which are of the material as a whole, not
+// of each phase.
+const wholeParams = ['density', 'phasechoice'];
+const paramName = (p: string) => p.split('=')[0]?.trim().toLowerCase() ?? '';
+
 // The phases of a cfg-string, if it has phases. Parameters after the
-// phases, which apply to all of them, are given to each.
+// phases, which apply to all of them, are given to each (but those of the
+// material as a whole).
 export function splitPhases(cfg: string): Phase[] | undefined {
   const [data = '', ...params] = splitCfg(cfg.trim());
   const inner = /^phases\s*<(.*)>$/s.exec(data.trim())?.[1];
   if (inner === undefined) return undefined;
-  const after = params.map((p) => p.trim()).filter(Boolean);
+  const after = params
+    .map((p) => p.trim())
+    .filter((p) => p && !wholeParams.includes(paramName(p)));
   return inner.split('&').map((part) => {
     const p = parsePhase(part);
     return { ...p, cfg: [p.cfg, ...after].join(';') };
   });
+}
+
+// The phases of a cfg-string, if they can be edited one at a time: not
+// with parameters of the material as a whole, which would be lost.
+export function editablePhases(cfg: string): Phase[] | undefined {
+  const params = splitCfg(cfg.trim()).slice(1);
+  return params.some((p) => wholeParams.includes(paramName(p)))
+    ? undefined
+    : splitPhases(cfg);
 }
 
 // The cfg-string of one phase of a material of several phases, by its index.
@@ -135,10 +163,13 @@ export function fillFractions(phases: Phase[]): Phase[] {
   const sum = phases.filter(given).reduce((s, p) => s + Number(p.fraction), 0);
   const empty = (p: Phase) => p.fraction.trim() === '';
   const open = phases.filter(empty).length;
-  if (open && sum < 1)
+  if (open && sum < 1) {
+    const shares = withRemainder(Array(open).fill((1 - sum) / open), 1 - sum);
+    let k = 0;
     return phases.map((p) =>
-      empty(p) ? { ...p, fraction: String(round((1 - sum) / open)) } : p,
+      empty(p) ? { ...p, fraction: String(shares[k++]) } : p,
     );
+  }
   if (!sum) return phases;
   const scaled = scaledToOne(
     phases.filter(given).map((p) => Number(p.fraction)),

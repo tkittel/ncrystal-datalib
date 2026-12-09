@@ -32,12 +32,16 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   // Setting up several materials for a plot can take seconds on slow machines:
   expect: { timeout: 20_000 },
+  // (with room for a few slow waits)
+  timeout: 60_000,
   use: {
     baseURL: `http://localhost:${port}/`,
     launchOptions: { executablePath: process.env.NCDATALIB_CHROMIUM },
   },
   webServer: {
-    command: `npm run preview -- --port ${port} --strictPort`,
+    // (without the lock, which would keep it from running beside another
+    // preview of the project)
+    command: `npm run preview -- --port ${port} --strictPort --bypass-lock`,
     port,
     reuseExistingServer: false,
   },

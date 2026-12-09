@@ -215,6 +215,7 @@ export function kernelPlot(
       x: recoil,
       y: recoil.map((a) => -a / massRatio),
       style: 'dashes',
+      colour: 'ink',
     },
   ];
   for (const energy of options.energies) {

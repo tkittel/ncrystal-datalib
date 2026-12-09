@@ -55,6 +55,16 @@ test('plot of cross sections', () => {
   expect(byWavelength.x.scale).toBe('linear');
   expect(byWavelength.y.range?.[1]).toBeCloseTo(1.05 * 3.05, 12);
   expect(byWavelength.curves[0]?.x[1]).toBeCloseTo(0.28601, 5);
+  // (wavelengths above 12 Å, at 12.8 Å here, do not set the range)
+  const long = {
+    ekin: Float64Array.of(0.0005, 0.01),
+    scatter: Float64Array.of(100, 2),
+    absorption: Float64Array.of(0, 0),
+  };
+  expect(xsPlot(long, 'wavelength', 'title').y.range?.[1]).toBeCloseTo(
+    1.05 * 2,
+    12,
+  );
 });
 
 test('parts of the scattering', () => {

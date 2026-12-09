@@ -37,3 +37,12 @@ export async function redrawn(l: Locator, action: () => Promise<unknown>) {
   await action();
   await expect.poll(() => drawings(l)).toBeGreaterThan(before);
 }
+
+// Parts of a plot drawn by the plot library, by its own class names (kept
+// here, so that a new version of it which changes them touches only this):
+export const plotParts = (plot: Locator) => ({
+  area: plot.locator('.nsewdrag').first(),
+  xTicks: plot.locator('.xtick'),
+  colourBar: plot.locator('.colorbar'),
+  picture: plot.locator('image'),
+});

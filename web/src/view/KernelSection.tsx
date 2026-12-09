@@ -112,7 +112,14 @@ export function KernelSection({ engine, cfg, info }: Props) {
     return () => abort.abort();
   }, [engine, cfg]);
 
-  const energies = parseEnergies(energyText);
+  // (sampling starts once the typing of energies pauses, as it can not be
+  // stopped once started)
+  const [settledText, setSettledText] = useState(energyText);
+  useEffect(() => {
+    const t = setTimeout(() => setSettledText(energyText), 600);
+    return () => clearTimeout(t);
+  }, [energyText]);
+  const energies = parseEnergies(settledText);
   const perEnergy = many ? 1e6 : 1e5;
   // (elastic scatterings are left out afterwards, so that the material is
   // the same as elsewhere, which plugins can be slow to set up)

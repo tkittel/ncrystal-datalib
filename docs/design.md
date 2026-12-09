@@ -6,8 +6,8 @@ Short record of what has been decided, and why. Details live in the code.
 
 - NCrystal is compiled to plain WebAssembly with Emscripten, and called from
   TypeScript through its C API, mainly the JSON queries. No Python in the
-  browser: the module is small (about 1.5 MB compressed, standard data
-  library included) and starts in milliseconds.
+  browser: the module is small (about 2.5 MB compressed, standard data
+  library and plugin code included) and starts in milliseconds.
 - A custom build also allows extra code to be compiled in, such as curated
   plugins or helper functions.
 - Changes which the website needs in NCrystal itself are kept as patches in
@@ -157,7 +157,9 @@ Short record of what has been decided, and why. Details live in the code.
   neutron energy E, scatterings fall in (α,β) with a density proportional
   to σS(α,β), by the factor kT/(4Eσ(E)), so the counts give σS(α,β) on the
   same scale as the tables. Energies whose reach overlaps are averaged.
-  Elastic scattering is left out with `elas=0` unless asked for. Materials
+  Elastic scatterings (E′ = E) are left out of the counts unless asked
+  for, rather than set up a second material with `elas=0`, which plugins
+  can be slow to do. Materials
   from plugins show the sampled view at first.
 - Plots have a frame all round the axes with ticks inside, as usual in
   physics, and a faint tint inside, which sets them apart from the page

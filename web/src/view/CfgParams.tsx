@@ -18,7 +18,7 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { CfgParam, CfgParamGroup, Engine } from '../engine/api';
 import {
   editableGroups,
@@ -43,8 +43,12 @@ interface Props {
 export function CfgParams({ engine, cfg, onChange, open }: Props) {
   const [groups, setGroups] = useState<CfgParamGroup[]>([]);
   const [groupsError, setGroupsError] = useState<string>();
-  // The cfg-string in standard form (if it is valid):
-  const [normalised, setNormalised] = useState<string>();
+  // The cfg-string in standard form (if it is valid), with the cfg-string
+  // it is of:
+  const [norm, setNorm] = useState<{ cfg: string; text?: string }>();
+  // (for answers which come after the cfg-string changed)
+  const cfgNow = useRef(cfg);
+  cfgNow.current = cfg;
   // The parameter last changed, and what was wrong with its value:
   const [problem, setProblem] = useState<{ name: string; message: string }>();
 
@@ -59,8 +63,8 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
     const abort = new AbortController();
     setProblem(undefined);
     engine.normaliseCfg(cfg, abort.signal).then(
-      (n) => abort.signal.aborted || setNormalised(n),
-      () => abort.signal.aborted || setNormalised(undefined),
+      (text) => abort.signal.aborted || setNorm({ cfg, text }),
+      () => abort.signal.aborted || setNorm({ cfg }),
     );
     return () => abort.abort();
   }, [engine, cfg]);
@@ -71,18 +75,23 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
         Could not get the parameters of cfg-strings from NCrystal: {groupsError}
       </p>
     );
+  const normalised = norm?.text;
   if (normalised === undefined) return null;
   const { params } = parseCfg(normalised);
 
+  // (only for the cfg-string shown, not one before it)
   const change = (name: string, value: string | null) => {
-    if ((params.get(name) ?? null) === value) return;
+    const base = norm?.cfg;
+    if (base !== cfg || (params.get(name) ?? null) === value) return;
     engine.normaliseCfg(withParam(normalised, name, value)).then(
       (next) => {
+        if (cfgNow.current !== base) return;
         setProblem(undefined);
-        setNormalised(next);
+        setNorm({ cfg: next, text: next });
         onChange(next);
       },
-      (e: Error) => setProblem({ name, message: e.message }),
+      (e: Error) =>
+        cfgNow.current === base && setProblem({ name, message: e.message }),
     );
   };
 
@@ -90,7 +99,7 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
     <details class="params" data-testid="cfg-params" open={open}>
       <summary>
         Parameters
-        {params.size > 0 && ` (${params.size} set)`}
+        {params.size > 0 && ` (${params.size} changed)`}
       </summary>
       <p class="hint">
         The parameters which can follow the name of the data in a cfg-string.

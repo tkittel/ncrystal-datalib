@@ -25,6 +25,7 @@ interface Task {
   run: () => Promise<unknown>;
   resolve: (result: never) => void;
   reject: (error: Error) => void;
+  first: boolean;
 }
 
 export class TaskQueue {
@@ -33,7 +34,8 @@ export class TaskQueue {
 
   // Adds a task, returning its result. If the signal is aborted before the
   // task has started, the task is dropped and the result is an "AbortError".
-  // With first, the task goes before those waiting.
+  // With first, the task goes before those waiting which were not added
+  // with first (among themselves, they keep their order).
   add<T>(
     run: () => Promise<T>,
     signal?: AbortSignal,
@@ -43,15 +45,15 @@ export class TaskQueue {
       const cancelled = () =>
         reject(new DOMException('The request was cancelled', 'AbortError'));
       if (signal?.aborted) return cancelled();
-      const task: Task = { run, resolve, reject };
+      const task: Task = { run, resolve, reject, first };
       signal?.addEventListener('abort', () => {
         const i = this.#waiting.indexOf(task);
         if (i < 0) return;
         this.#waiting.splice(i, 1);
         cancelled();
       });
-      if (first) this.#waiting.unshift(task);
-      else this.#waiting.push(task);
+      const later = first ? this.#waiting.findIndex((t) => !t.first) : -1;
+      this.#waiting.splice(later < 0 ? this.#waiting.length : later, 0, task);
       this.#next();
     });
   }

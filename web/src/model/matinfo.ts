@@ -26,9 +26,18 @@ import type { Curve, PlotSpec } from './plot';
 import { type Cell, type CellScene, cellScene } from './unitcell';
 import { kBoltzmann, wl2ekin } from './units';
 
-// A number with at most the given number of significant digits.
+const superscripts = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+
+// A number with at most the given number of significant digits, small ones
+// as 1.2×10⁻⁵.
 export function formatNumber(x: number, digits = 5): string {
-  return Number(x.toPrecision(digits)).toString();
+  const rounded = Number(x.toPrecision(digits));
+  if (rounded === 0 || Math.abs(rounded) >= 1e-3) return rounded.toString();
+  const [mantissa, exponent] = rounded.toExponential().split('e');
+  const power = [...String(Math.abs(Number(exponent)))]
+    .map((d) => superscripts[Number(d)])
+    .join('');
+  return `${mantissa}×10⁻${power}`;
 }
 
 export function formatPercent(fraction: number): string {

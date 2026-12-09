@@ -50,6 +50,11 @@ test('words must all match, in name, description or comments', () => {
   expect(names('beryllium sg194')).toEqual(['Be_sg194.ncmat']);
   expect(names('nosuch')).toEqual([]);
   expect(names('al nosuch')).toEqual([]);
+  // (a match in the name goes before one in the description)
+  const mentions = { name: 'X.ncmat', description: 'Like Al', comments: [] };
+  expect(
+    searchMaterials([mentions, ...entries], 'al').map((e) => e.entry.name),
+  ).toEqual(['Al_sg225.ncmat', 'Al2O3_sg167_Corundum.ncmat', 'X.ncmat']);
 });
 
 test('matches in comments come last, and are shown', () => {

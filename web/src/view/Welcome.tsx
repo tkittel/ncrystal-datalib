@@ -32,7 +32,7 @@ const examples = [
   { label: 'Alpha iron', cfg: 'stdlib::Fe_sg229_Iron-alpha.ncmat' },
   { label: 'Humid air', cfg: 'gasmix::air/0.5relhumidity' },
   {
-    label: 'Aluminium + 5% corundum',
+    label: 'Aluminium + 5 vol.% corundum',
     cfg: 'phases<0.95*stdlib::Al_sg225.ncmat&0.05*stdlib::Al2O3_sg167_Corundum.ncmat>',
   },
 ];
@@ -41,7 +41,7 @@ const examples = [
 const features: { title: string; text: string; go: Go }[] = [
   {
     title: 'Find a material',
-    text: 'Search the list on the left by file name, formula or other names (such as "plexiglass").',
+    text: 'Search the list of materials by file name, formula or other names (such as "plexiglass").',
     go: { tab: 'library' },
   },
   {
@@ -92,8 +92,10 @@ export function Welcome({ version, onSelect, onGo }: Props) {
       <p class="lead">
         Explore the materials of{' '}
         <a href="https://mctools.github.io/ncrystal/">NCrystal</a>, and design
-        the cfg-string of the material you need: it can be used as is in McStas,
-        Geant4, OpenMC and all other simulations with NCrystal. NCrystal
+        the cfg-string of the material you need (its data and parameters, such
+        as <code>Al_sg225.ncmat;temp=200K</code>): it can be used as is in
+        McStas, Geant4, OpenMC and all other simulations with NCrystal (with the
+        same plugins and files of your own, if it uses any). NCrystal
         {version ? ` ${version}` : ''} runs here in your browser, and nothing
         you enter leaves your computer.
       </p>

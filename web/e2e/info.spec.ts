@@ -19,18 +19,19 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from '@playwright/test';
-import { drawn, redrawn } from './helpers';
+import { drawn, plotParts, redrawn } from './helpers';
 
 test('kernels, planes of a family, and data files', async ({ page }) => {
   await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat&view=info');
 
   // The kernel is a picture behind the curves:
   const kernel = page.getByTestId('kernel-plot');
+  const parts = plotParts(kernel);
   await drawn(kernel);
   await expect(kernel).toContainText('Al in stdlib::Al_sg225.ncmat');
   await expect(kernel).toContainText('25.3 meV');
   await expect(kernel).toContainText('Free atom at rest');
-  await expect(kernel.locator('image')).toHaveCount(1);
+  await expect(parts.picture).toHaveCount(1);
   await expect(page.getByTestId('kernel-grid')).toContainText(
     /Tabulated at \d+ values of α and \d+ of β, for 293.15 K/,
   );
@@ -38,12 +39,11 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   const back = page.getByRole('button', { name: 'Zoom out a step' });
   await expect(back).toHaveCount(0);
   await kernel.scrollIntoViewIfNeeded();
-  const area = await kernel.locator('.nsewdrag').first().boundingBox();
+  const area = await parts.area.boundingBox();
   if (!area) throw new Error('No plot area');
   const at = (f: number) => [area.x + f * area.width, area.y + f * area.height];
   // (the labels of the α axis, in any order)
-  const ticks = async () =>
-    (await kernel.locator('.xtick').allTextContents()).sort();
+  const ticks = async () => (await parts.xTicks.allTextContents()).sort();
   const before = await ticks();
   for (const [f0, f1] of [
     [0.1, 0.5],
@@ -68,13 +68,13 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   await expect(kernel).toContainText('5 meV');
   await expect(kernel).not.toContainText('25.3 meV');
   await redrawn(kernel, () => page.getByLabel('Logarithmic α axis').check());
-  await expect(kernel.locator('image')).toHaveCount(1);
+  await expect(parts.picture).toHaveCount(1);
   // Other scales of the colours:
   const colours = page.getByTestId('kernel').getByRole('combobox').last();
   await redrawn(kernel, () => colours.selectOption('linear'));
-  await expect(kernel.locator('.colorbar')).toContainText('0.1');
+  await expect(parts.colourBar).toContainText('0.1');
   await redrawn(kernel, () => colours.selectOption('log10'));
-  await expect(kernel.locator('.colorbar')).toContainText('10⁻¹⁰');
+  await expect(parts.colourBar).toContainText('10⁻¹⁰');
 
   // Scatterings sampled with the physics in use, with and without elastic
   // scattering:
@@ -82,7 +82,7 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   await redrawn(kernel, () => source.selectOption('sampled'));
   await expect(kernel).toContainText('Sampled scatterings in stdlib::Al');
   await expect(kernel).not.toContainText('Free atom at rest');
-  await expect(kernel.locator('image')).toHaveCount(1);
+  await expect(parts.picture).toHaveCount(1);
   await expect(page.getByTestId('kernel-grid')).toContainText('200 by 160');
   await redrawn(kernel, () => page.getByLabel('Elastic scattering').check());
   await source.selectOption('table');
@@ -115,7 +115,7 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   await expect(page.getByTestId('properties')).toBeVisible();
   await page.getByTestId('cfg-input').fill('Al_sg225.ncmat;temp=-5K');
   await page.getByTestId('cfg-input').press('Enter');
-  await expect(page.getByTestId('info')).toContainText('Error');
+  await expect(page.getByTestId('status')).toContainText('Error');
   await expect(page.getByTestId('properties')).toHaveCount(0);
 
   // The legend of the unit cell tells of atoms on several sites:

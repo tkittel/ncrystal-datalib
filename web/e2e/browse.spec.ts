@@ -97,6 +97,16 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(page).toHaveURL(/temp%3D10C&view=info$/);
   const props = page.getByTestId('properties');
   await expect(props).toContainText('283.15 K (10 °C)');
+  // (the back button goes to the view and the cfg-string before)
+  await page.goBack();
+  await expect(tab('Overview')).toHaveAttribute('aria-selected', 'true');
+  await page.goBack();
+  await expect(cfg).toHaveValue('stdlib::Al2O3_sg167_Corundum.ncmat');
+  await page.goForward();
+  await page.goForward();
+  await expect(tab('Information')).toHaveAttribute('aria-selected', 'true');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;temp=10C');
+  await expect(props).toContainText('283.15 K (10 °C)');
   // (the crystal is described beside its unit cell instead)
   await expect(props).not.toContainText('Space group');
   await expect(page.getByTestId('atoms')).toContainText('phonon spectrum');
@@ -172,7 +182,13 @@ test('browse materials, plot cross sections, report errors', async ({
 });
 
 test('the cards of the landing page lead on', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('./');
+  await expect(page.getByTestId('material-list')).toBeVisible();
+  // The landing page fits a laptop screen, with lists scrolling inside.
+  const scroll = () =>
+    page.evaluate(() => document.documentElement.scrollHeight);
+  expect(await scroll()).toBe(720);
   const card = (name: RegExp) => page.getByRole('button', { name });
   await card(/^Look closely/).click();
   await expect(page.getByRole('tab', { name: 'Information' })).toHaveAttribute(
@@ -203,7 +219,7 @@ test('parameters of the cfg-string can be edited', async ({ page }) => {
   const plot = page.getByTestId('xs-plot');
   const panel = page.getByTestId('cfg-params');
   const summary = panel.locator('summary').first();
-  await expect(summary).toHaveText('Parameters (1 set)');
+  await expect(summary).toHaveText('Parameters (1 changed)');
   await summary.click();
 
   // Values are checked and brought to standard form by NCrystal:
@@ -226,7 +242,7 @@ test('parameters of the cfg-string can be edited', async ({ page }) => {
   await coh.click();
   await expect(coh).toBeChecked();
   await expect(cfg).toHaveValue('Al_sg225.ncmat;temp=293.15');
-  await expect(summary).toHaveText('Parameters (1 set)');
+  await expect(summary).toHaveText('Parameters (1 changed)');
   await panel.getByRole('button', { name: 'Reset' }).click();
   await expect(cfg).toHaveValue('Al_sg225.ncmat');
   await expect(summary).toHaveText('Parameters');

@@ -141,3 +141,15 @@ def test_energy_forms():
 def test_unsupported( kwargs, msg ):
     with pytest.raises( DataError, match = f'12345002.*{msg}' ):
         exfor_series( record( **kwargs ) )
+
+def test_units_in_the_cache():
+    # Units used in the cached EXFOR data:
+    s, = exfor_series( record( [ 'EN-MEAN', 'DATA' ], [ 'MEV', 'B' ],
+                               [ [ 2.0 ], [ 3.0 ] ],
+                               common = ( [ 'TEMP' ], [ 'DEG-K' ],
+                                          [ [ 300.0 ] ] ) ) )
+    assert s.ekin == pytest.approx( [ 2e6 ] )
+    assert s.temperature == 300.0
+    s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'KEV', 'B' ],
+                               [ [ 2.0 ], [ 3.0 ] ] ) )
+    assert s.ekin == pytest.approx( [ 2e3 ] )

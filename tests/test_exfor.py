@@ -83,3 +83,17 @@ def test_describe():
     assert info['year'] == '1960'
     assert info['reference'] == 'J,PR,1,2,1960'
     assert info['updated'] == '2020-01-02'
+
+def test_upstream( tmp_path, monkeypatch ):
+    monkeypatch.setattr( exfor, 'exfor_dir', tmp_path )
+    upstream = json.loads( json.dumps( entry ) )
+    monkeypatch.setattr( exfor, 'download_entry', lambda _entry : upstream )
+    exfor.fetch( [ '12345002' ] )
+    assert exfor.check_upstream( [ '12345002' ] ) == []
+    upstream['data_tables']['002']['data']['data'][1][0] = 4.0
+    problem, = exfor.check_upstream( [ '12345002' ] )
+    assert '12345002 differs from upstream' in problem
+    assert 'updated' not in problem
+    upstream['last_updated'] = '2021-01-01'
+    problem, = exfor.check_upstream( [ '12345002' ] )
+    assert 'entry updated 2021-01-01, cache is from 2020-01-02' in problem

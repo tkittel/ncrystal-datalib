@@ -166,7 +166,7 @@ function Material({ engine, info, cfg }: MaterialProps) {
           <h3>Unit cell</h3>
           <p class="hint">
             <strong>Drag</strong> to turn it, <strong>click an atom</strong> to
-            ring all atoms of its site. Atoms on the boundary are cut to the
+            mark all atoms of its site. Atoms on the boundary are cut to the
             cell, and the spheres are drawn smaller than the atoms.
           </p>
           <UnitCellView
@@ -268,7 +268,6 @@ function Planes({ engine, cfg, planes, cell }: PlanesProps) {
   const { total, first } = planes;
   // The family of which the planes are listed (its position in the list):
   const [open, setOpen] = useState<number>();
-  useEffect(() => setOpen(undefined), [cfg]);
   return (
     <>
       <h3>Lattice planes</h3>
@@ -278,9 +277,9 @@ function Planes({ engine, cfg, planes, cell }: PlanesProps) {
             ` spacings, of the ${total} which NCrystal uses.`
           : `The ${total} families of lattice planes which NCrystal uses.`}{' '}
         A family with spacing d diffracts neutrons of wavelengths up to 2d,
-        which gives an edge in the cross section there. Its strength follows the
-        number of planes in the family and the squared structure factor F².
-        Select a family to see its planes.
+        which gives an edge in the cross section there. The height of the edge
+        grows with the number of planes in the family, with the squared
+        structure factor F², and with d. Select a family to see its planes.
       </p>
       <div class="scroll planes">
         <table data-testid="planes">

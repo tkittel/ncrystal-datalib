@@ -39,12 +39,14 @@ interface Props {
   engine: Engine;
   // Name of a material with validation plots.
   material: string;
-  // The cfg-string currently shown on the page (for the same material).
+  // The cfg-string currently shown on the page (for the same material), and
+  // whether it is of a file of the user (in place of the library's).
   cfg: string;
+  own: boolean;
 }
 
 // The validation plots of a material.
-export function ValidationSection({ engine, material, cfg }: Props) {
+export function ValidationSection({ engine, material, cfg, own }: Props) {
   const [data, setData] = useState<MaterialValidation>();
   const [error, setError] = useState<string>();
 
@@ -64,6 +66,12 @@ export function ValidationSection({ engine, material, cfg }: Props) {
   return (
     <section class="validation" data-testid="validation">
       <h2>Validation against measurements</h2>
+      <p class="hint">
+        Each plot compares the total cross sections of NCrystal (lines) with
+        measurements (points). The cfg-string shown above is added as a dashed
+        line where it is not one of the plot's own, so that the effect of
+        changing it can be seen.
+      </p>
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
       {data?.plots.map((plot, i) => (
         <ComparisonPlot
@@ -72,14 +80,15 @@ export function ValidationSection({ engine, material, cfg }: Props) {
           material={data.material}
           plot={plot}
           cfg={cfg}
+          own={own}
         />
       ))}
       {data?.plots.some((p) => p.datasets.some(fromExfor)) && (
         <p class="attribution">
-          Measured data marked EXFOR are from the EXFOR library, maintained by
-          the International Network of Nuclear Reaction Data Centres (NRDC) and
-          published by the IAEA Nuclear Data Section under the CC BY 4.0
-          licence. Values were converted to eV and barn per atom.
+          Measured data with an EXFOR link are from the EXFOR library,
+          maintained by the International Network of Nuclear Reaction Data
+          Centres (NRDC) and published by the IAEA Nuclear Data Section under
+          the CC BY 4.0 licence. Values were converted to eV and barn per atom.
         </p>
       )}
     </section>
@@ -91,23 +100,28 @@ interface PlotProps {
   material: string;
   plot: ValidationPlot;
   cfg: string;
+  own: boolean;
 }
 
 // One comparison plot, with the list of its data sources. In addition to
 // the cfg-strings of the plot, the one currently shown on the page is
 // included, so that the effect of changing it can be seen.
-function ComparisonPlot({ engine, material, plot, cfg }: PlotProps) {
-  const [curves, setCurves] = useState<CfgXs[]>();
-  const [error, setError] = useState<string>();
+function ComparisonPlot({ engine, material, plot, cfg, own }: PlotProps) {
+  // (with the cfg-string they are for)
+  const [result, setResult] = useState<{
+    cfg: string;
+    curves?: CfgXs[];
+    error?: string;
+  }>();
 
+  // (the same cfg-string with and without the prefix of the library is
+  // one curve, unless the file is the user's)
+  const known = plot.cfgs.some((c) =>
+    own ? c.trim() === cfg.trim() : withoutStdlib(c) === withoutStdlib(cfg),
+  );
   useEffect(() => {
     const abort = new AbortController();
     const grid = validationGrid(plot);
-    // (the same cfg-string with and without the prefix of the library is
-    // one curve)
-    const known = plot.cfgs.some(
-      (c) => withoutStdlib(c) === withoutStdlib(cfg),
-    );
     const cfgs = known ? plot.cfgs : [...plot.cfgs, cfg];
     Promise.all(
       cfgs.map(async (c) => ({
@@ -115,26 +129,25 @@ function ComparisonPlot({ engine, material, plot, cfg }: PlotProps) {
         xs: await engine.crossSections(c, grid, abort.signal),
       })),
     ).then(
-      (res) => {
-        if (abort.signal.aborted) return;
-        setCurves(res);
-        setError(undefined);
-      },
-      (e: Error) => abort.signal.aborted || setError(e.message),
+      (curves) => abort.signal.aborted || setResult({ cfg, curves }),
+      (e: Error) =>
+        abort.signal.aborted || setResult({ cfg, error: e.message }),
     );
     return () => abort.abort();
-  }, [engine, plot, cfg]);
+  }, [engine, plot, cfg, known]);
+  const { curves, error } = result?.cfg === cfg ? result : {};
 
   const spec = useMemo(
-    () => curves && validationPlotSpec(material, plot, curves),
-    [material, plot, curves],
+    () =>
+      curves &&
+      validationPlotSpec(material, plot, curves, known ? undefined : cfg),
+    [material, plot, curves, known, cfg],
   );
 
   return (
     <div class="comparison">
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
-      {!spec && !error && <p class="status">Calculating...</p>}
-      {spec && <PlotView spec={spec} testid="validation-plot" />}
+      {!error && <PlotView spec={spec} testid="validation-plot" />}
       {plot.comment && <p class="comment">Note: {plot.comment}</p>}
       <ul class="sources">
         {plot.datasets.map((dataset) => (
@@ -162,7 +175,8 @@ function Source({ dataset }: { dataset: Dataset }) {
   return (
     <>
       <strong>{seriesLabels(dataset).join('; ')}</strong>:{' '}
-      {src.authors.join(', ')}, "{src.title}" ({src.reference}).{' '}
+      {src.authors.join(', ')}
+      {src.title && `, "${src.title}"`} ({src.reference}).{' '}
       <a href={src.url} target="_blank" rel="noreferrer">
         {link}
       </a>

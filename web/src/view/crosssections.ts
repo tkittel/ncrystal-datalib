@@ -47,7 +47,8 @@ export interface XsResults {
 // up a material, and the engine does one thing at a time, so the parts of
 // the scattering come after the total (each part is a material of its own
 // to NCrystal). They are calculated again when version changes (the data
-// files and plugins in use).
+// files and plugins in use). When not needed, the cfg-string is only
+// checked.
 export function useCrossSections(
   engine: Engine,
   cfg: string | undefined,
@@ -58,28 +59,44 @@ export function useCrossSections(
   const [total, setTotal] = useState<{ key: string; xs: CrossSections }>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string>();
-  const totalKey = useRef('');
+  // The last results found (also when what is shown went elsewhere since),
+  // which are not calculated again:
+  const lastTotal = useRef<{ key: string; xs: CrossSections }>(undefined);
   useEffect(() => {
-    if (!cfg || !needed) {
-      if (!cfg) setTotal(undefined);
+    if (!cfg) {
+      setTotal(undefined);
       setError(undefined);
       setBusy(false);
       return;
     }
-    if (totalKey.current === key) return;
+    if (!needed) {
+      // (the cfg-string is still checked, which is quick, so that a bad one
+      // is reported in every view)
+      const abort = new AbortController();
+      setError(undefined);
+      setBusy(false);
+      engine
+        .normaliseCfg(cfg, abort.signal)
+        .catch((e: Error) => abort.signal.aborted || setError(e.message));
+      return () => abort.abort();
+    }
+    setError(undefined);
+    if (lastTotal.current?.key === key) {
+      setTotal(lastTotal.current);
+      setBusy(false);
+      return;
+    }
     const abort = new AbortController();
     setBusy(true);
     engine.crossSections(cfg, ekinGrid, abort.signal).then(
       (xs) => {
         if (abort.signal.aborted) return;
-        totalKey.current = key;
-        setTotal({ key, xs });
-        setError(undefined);
+        lastTotal.current = { key, xs };
+        setTotal(lastTotal.current);
         setBusy(false);
       },
       (e: Error) => {
         if (abort.signal.aborted) return;
-        setTotal(undefined);
         setError(e.message);
         setBusy(false);
       },
@@ -92,12 +109,17 @@ export function useCrossSections(
     list: ScatterComponent[];
     error?: string;
   }>();
-  const partsKey = useRef('');
+  const lastParts = useRef<typeof parts>(undefined);
   const known = total?.key === key;
   useEffect(() => {
-    if (!cfg || !known || !needed || partsKey.current === key) return;
+    if (!cfg || !known || !needed) return;
+    if (lastParts.current?.key === key) return setParts(lastParts.current);
     const abort = new AbortController();
     const list: ScatterComponent[] = [];
+    const done = (error?: string) => {
+      lastParts.current = { key, list, ...(error && { error }) };
+      setParts(lastParts.current);
+    };
     (async () => {
       for (const { comp, label } of scatterComponents) {
         const c = componentCfg(cfg, comp);
@@ -105,12 +127,8 @@ export function useCrossSections(
         list.push({ label, scatter: xs.scatter });
         if (!abort.signal.aborted) setParts({ key, list: [...list] });
       }
-      partsKey.current = key;
-    })().catch((e: Error) => {
-      if (abort.signal.aborted) return;
-      partsKey.current = key;
-      setParts({ key, list, error: e.message });
-    });
+      done();
+    })().catch((e: Error) => abort.signal.aborted || done(e.message));
     return () => abort.abort();
   }, [engine, cfg, key, known, needed]);
 

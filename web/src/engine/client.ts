@@ -27,11 +27,16 @@ import type { Request, Response } from './worker';
 interface Pending {
   resolve: (result: never) => void;
   reject: (error: Error) => void;
-  // What was asked, to ask again if the worker is started anew.
+  // What was asked, to ask again if the worker is started anew (unless
+  // the caller has given up by then).
   request: Request;
+  signal?: AbortSignal;
 }
 
+// (registerData too, so that files are there for normaliseCfg, which reads
+// them)
 const quickCalls: (keyof EngineCalls)[] = [
+  'registerData',
   'buildInfo',
   'listMaterials',
   'cfgParams',
@@ -63,6 +68,8 @@ export function createEngine(): StoppableEngine {
   // Whether the plugins could be switched on in the worker (an error
   // naming those which could not):
   let pluginsReady: Promise<void> = Promise.resolve();
+  // Why the worker failed as a whole, if it did (later calls then fail too):
+  let broken: Error | undefined;
   const failAll = (error: Error) => {
     for (const p of pending.values()) p.reject(error);
     pending.clear();
@@ -87,9 +94,12 @@ export function createEngine(): StoppableEngine {
       else if (p) p.reject(new Error(error));
       else console.error(`NCrystal could not be set up: ${error}`);
     };
+    broken = undefined;
     worker.onerror = (ev) => {
       // The worker failed as a whole (e.g. the module could not be loaded).
-      failAll(new Error(ev.message || 'NCrystal could not be started'));
+      broken = new Error(ev.message || 'NCrystal could not be started');
+      ready(broken.message);
+      failAll(broken);
     };
     // Before anything else, it gets the plugins and data files in use, and
     // then what was asked of the worker before it and not yet answered:
@@ -98,7 +108,13 @@ export function createEngine(): StoppableEngine {
     setUp(pluginsId, 'usePlugins', [plugins]);
     for (const [name, text] of registered)
       setUp(-2, 'registerData', [name, text]);
-    for (const p of pending.values()) worker.postMessage(p.request);
+    for (const [id, p] of pending) {
+      if (!p.signal?.aborted) worker.postMessage(p.request);
+      else {
+        pending.delete(id);
+        p.reject(new DOMException('The request was cancelled', 'AbortError'));
+      }
+    }
     return worker;
   };
   let worker = start();
@@ -114,15 +130,18 @@ export function createEngine(): StoppableEngine {
   const call = <K extends keyof EngineCalls>(method: K): StoppableEngine[K] =>
     ((...args: unknown[]) => {
       const signal =
-        args.at(-1) instanceof AbortSignal ? args.pop() : undefined;
+        args.at(-1) instanceof AbortSignal
+          ? (args.pop() as AbortSignal)
+          : undefined;
       const send = () =>
         new Promise((resolve, reject) => {
+          if (broken) return reject(broken);
           const request: Request = { id: nextId++, method, args };
-          pending.set(request.id, { resolve, reject, request });
+          pending.set(request.id, { resolve, reject, request, signal });
           worker.postMessage(request);
         });
       const quick = quickCalls.includes(method);
-      return queue.add(send, signal as AbortSignal | undefined, quick);
+      return queue.add(send, signal, quick);
     }) as StoppableEngine[K];
 
   const register = call('registerData');

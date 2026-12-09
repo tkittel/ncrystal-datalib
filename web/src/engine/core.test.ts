@@ -126,6 +126,13 @@ test('material information', () => {
     multiplicity: 8,
   });
   expect(al.planes?.first[0]?.dspacing).toBeCloseTo(4.04958 / Math.sqrt(3), 5);
+  expect(al.planes?.first[0]?.fsquared).toBeGreaterThan(0);
+  expect(al.numberDensity).toBeCloseTo(4 / 4.04958 ** 3, 6);
+  // (bound scattering of 1.503 barn, as of free atoms of mass 26.98)
+  expect(al.xsFree).toBeCloseTo(1.503 * (26.98 / 27.98) ** 2, 2);
+  // (b = 3.449 fm, and 1 fm/Å³ is 10 × 10⁻⁶ Å⁻²)
+  expect(al.sld).toBeCloseTo(al.numberDensity * 3.449 * 10, 2);
+  expect(al.atoms[0]?.msd).toBeGreaterThan(0);
   expect(al.braggThreshold).toBeCloseTo((2 * 4.04958) / Math.sqrt(3), 5);
   const [dyn] = al.dynamics;
   if (dyn?.dynamics.model !== 'vdos') throw new Error('No phonon spectrum');
@@ -199,6 +206,17 @@ test('information on other kinds of materials', () => {
     'Al',
     'D',
     'O',
+  ]);
+
+  // A Debye model of the phonons:
+  core.registerData(
+    'debye.ncmat',
+    'NCMAT v4\n@CELL\n cubic 4.04958\n@SPACEGROUP\n 225\n' +
+      '@ATOMPOSITIONS\n Al 0 0 0\n Al 0 1/2 1/2\n Al 1/2 0 1/2\n' +
+      ' Al 1/2 1/2 0\n@DEBYETEMPERATURE\n Al 410.4\n',
+  );
+  expect(core.materialInfo('debye.ncmat', options).dynamics).toMatchObject([
+    { dynamics: { model: 'vdosdebye', debyeTemp: 410.4 } },
   ]);
 
   expect(() => core.materialInfo('nosuchfile.ncmat', options)).toThrow(
@@ -281,6 +299,9 @@ test('MiniMC simulation', () => {
   expect(parts.map((p) => p.name)).toContain('SINGLESCAT_ELAS');
   expect(sum(parts.map((p) => p.sum))).toBeCloseTo(res.leaving, 6);
   expect(sum(theta?.total.content ?? [])).toBeCloseTo(res.leaving, 6);
+  // (with the statistical errors of the bins)
+  expect(theta?.total.errors).toHaveLength(theta?.total.content.length ?? -1);
+  expect(theta?.total.errors?.[0]).toBeGreaterThan(0);
   const noscat = parts.find((p) => p.name === 'NOSCAT');
   expect(noscat?.hist.content[0]).toBeCloseTo(noscat?.sum ?? 0, 6);
   expect((noscat?.sum ?? 0) / res.sent).toBeGreaterThan(0.8);

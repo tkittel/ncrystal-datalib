@@ -45,4 +45,5 @@ repository:
 
 A scheduled job (`.github/workflows/upstream.yml`) runs the comparison with
 upstream. When EXFOR entries are revised, look at what changed before
-updating the files.
+updating the files. GitHub turns scheduled jobs off after 60 days without
+activity in a repository, so check now and then that it still runs.

@@ -35,6 +35,7 @@ be fetched or built is left out, and the reason is noted in buildinfo.json.
 
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import os
 import pathlib
@@ -82,8 +83,9 @@ def parse_args():
     p.add_argument( '--jobs', '-j', type = int, default = 0,
                     help = 'Number of parallel build jobs (default: all)' )
     p.add_argument( '--quick', action = 'store_true',
-                    help = 'Use the NCrystal library built by an earlier run'
-                    ' if there is one (for work on ncweb.c or on plugins)' )
+                    help = 'Use the NCrystal library built by an earlier'
+                    ' run from the same sources (for work on ncweb.c or on'
+                    ' plugins)' )
     p.add_argument( '--no-plugins', action = 'store_true',
                     help = 'Leave out all plugins' )
     args = p.parse_args()
@@ -444,7 +446,19 @@ def main():
         apply_patches( src )
 
     prefix = bld / 'ncrystal_install'
+    # What the library is built from, so that --quick uses it only for the
+    # same sources (else the build info would not tell what runs):
+    stamp = json.dumps( { 'repo' : repo, 'commit' : commit,
+                          'src' : str(src) if args.src else None,
+                          'patches' : { p.name : hashlib.sha256(
+                              p.read_bytes() ).hexdigest()
+                                        for p in find_patches() } } )
+    stampfile = prefix / 'ncweb_sources.json'
     quick = args.quick and prefix.joinpath('lib','cmake','NCrystal').is_dir()
+    if quick and ( not stampfile.exists()
+                   or stampfile.read_text() != stamp ):
+        raise SystemExit( 'The NCrystal library of the earlier run is of'
+                          ' other sources: run without --quick.' )
     for d in ( bld / 'ncweb_bld',
                *( [] if quick else [ prefix, bld / 'ncrystal_bld' ] ) ):
         if d.exists():
@@ -458,6 +472,7 @@ def main():
                          '-DCMAKE_CXX_FLAGS=-fwasm-exceptions' )
         cmake_build( bld / 'ncrystal_bld', args.jobs )
         run( 'cmake', '--install', bld / 'ncrystal_bld' )
+        stampfile.write_text( stamp )
 
     plugins = [] if args.no_plugins else read_plugin_database( src )
     fetch_plugins( plugins, src, repo, commit, bld / 'plugins_src' )

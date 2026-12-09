@@ -112,3 +112,19 @@ test('the tasks waiting can be dropped', async () => {
   await settle();
   expect(log).toEqual(['start a']);
 });
+
+test('tasks going first keep their order among themselves', async () => {
+  const queue = new TaskQueue();
+  const log: string[] = [];
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((name) => gate(log, name));
+  queue.add(a?.run as never);
+  queue.add(b?.run as never);
+  queue.add(c?.run as never, undefined, true);
+  queue.add(d?.run as never, undefined, true);
+  for (const g of [a, c, d, b]) {
+    await settle();
+    g?.release();
+  }
+  await settle();
+  expect(log).toEqual(['start a', 'start c', 'start d', 'start b']);
+});

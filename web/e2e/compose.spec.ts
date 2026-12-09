@@ -79,7 +79,9 @@ test('materials can be composed from a formula', async ({ page }) => {
 test('materials of several phases', async ({ page }) => {
   // (also an example of the landing page)
   await page.goto('./');
-  await page.getByRole('button', { name: 'Aluminium + 5% corundum' }).click();
+  await page
+    .getByRole('button', { name: 'Aluminium + 5 vol.% corundum' })
+    .click();
   await drawn(page.getByTestId('xs-plot'));
   await expect(page.getByTestId('status')).not.toHaveAttribute(
     'data-state',

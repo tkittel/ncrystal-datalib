@@ -190,6 +190,9 @@ extern "C" {
     } catch ( std::exception& e ) {
       ncweb_seterror( e.what() );
       return 0;
+    } catch ( ... ) {
+      ncweb_seterror( "Unknown error" );
+      return 0;
     }
     return 1;
   }
@@ -210,6 +213,9 @@ extern "C" {
       }
     } catch ( std::exception& e ) {
       ncweb_seterror( e.what() );
+      return -1;
+    } catch ( ... ) {
+      ncweb_seterror( "Unknown error" );
       return -1;
     }
     return n;

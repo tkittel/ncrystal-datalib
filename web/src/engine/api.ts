@@ -298,7 +298,8 @@ export interface EngineCalls {
   // these files: all of them get it, also those created later.
   registerData(name: string, text: string): void;
   // The contents of a data file (or of what NCrystal uses in place of one,
-  // for names like "solid::Al/2.7gcm3"). The name is as in a cfg-string.
+  // for names like "solid::Al/2.7gcm3"). The name is as in a cfg-string,
+  // without parameters.
   dataText(name: string): string;
   // The Miller indices of the planes in a family of lattice planes, of which
   // family is the position in the list of the material. Only one of (h,k,l)

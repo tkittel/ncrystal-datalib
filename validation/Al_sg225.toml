@@ -23,6 +23,7 @@ exfor = "11468002"
 
 [[plot.data]]
 exfor = "30528002"
+note = "single crystal"
 
 [[plot.data]]
 exfor = "11361003"

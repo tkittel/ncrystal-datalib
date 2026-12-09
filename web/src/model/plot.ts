@@ -39,9 +39,9 @@ export interface Curve {
   // fill is steps with the area down to the curve before it (or to zero, for
   // the first) filled. Values which are not numbers (NaN) interrupt a line.
   style: 'line' | 'dashes' | 'points' | 'steps' | 'fill';
-  // A CSS colour, or "ink" for that of the text (by default, the curves
-  // take colours in turn).
-  colour?: string;
+  // A CSS colour, "ink" for that of the text, or the number of a colour in
+  // the order in which curves take them by default.
+  colour?: string | number;
 }
 
 // Values on a grid of points, shown by colours behind the curves.

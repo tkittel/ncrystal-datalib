@@ -48,6 +48,8 @@ test('energies typed', () => {
   expect(parseEnergies('1, 25.3;200  1e3')).toEqual([1, 25.3, 200, 1000]);
   expect(parseEnergies('0, -1, x, 5,')).toEqual([5]);
   expect(parseEnergies('')).toEqual([]);
+  // (at most 8)
+  expect(parseEnergies('1 2 3 4 5 6 7 8 9')).toHaveLength(8);
 });
 
 test('kinematic curve', () => {
@@ -156,6 +158,8 @@ test('plot of the part of a kernel which neutrons reach', () => {
 test('energies shown at first', () => {
   expect(defaultEnergies(293.15)).toEqual([1, 25.3, 200, 1000]);
   expect(defaultEnergies(1.3).every((e) => e <= 10)).toBe(true);
+  // (multiples of kT, which is 1.7 meV at 20 K)
+  expect(defaultEnergies(20)).toEqual([2, 7, 20, 70]);
 });
 
 test('kernel from sampled scatterings', () => {

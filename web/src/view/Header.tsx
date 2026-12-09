@@ -63,7 +63,9 @@ export function Header(props: { info?: BuildInfo; onHome: () => void }) {
         )}
         .{info && ` NCrystal ${info.version}`}
         {info?.commit && ` (${info.commit.slice(0, 8)})`}
-        {info?.patches.length ? ', with changes not yet in NCrystal' : ''}
+        {info?.patches.length
+          ? ', with additions for this site not yet in NCrystal'
+          : ''}
       </p>
       <select
         aria-label="Colours of the page"

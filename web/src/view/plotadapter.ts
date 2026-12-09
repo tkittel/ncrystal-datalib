@@ -344,10 +344,13 @@ async function draw(
   const colours = palette.curves;
   const width = spec.field ? 2 : 1.5;
   const traces: Data[] = spec.curves.flatMap((c, i): Data[] => {
+    const nth = typeof c.colour === 'number' ? c.colour : i;
     const colour =
       c.colour === 'ink'
         ? palette.text
-        : (c.colour ?? colours[i % colours.length]);
+        : typeof c.colour === 'string'
+          ? c.colour
+          : colours[nth % colours.length];
     const fill = c.style === 'fill';
     const line = {
       width: fill ? 0 : width,

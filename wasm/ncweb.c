@@ -216,6 +216,7 @@ EMSCRIPTEN_KEEPALIVE const char* ncweb_hklindices( const char* cfgstr,
   } else {
     free( s_json );
     s_json = NULL;
+    ncweb_seterror( "Out of memory" );
   }
   free( hkl );
   ncrystal_unref( &info );

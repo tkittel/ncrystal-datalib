@@ -76,8 +76,13 @@ test('data files of the user', async ({ page }) => {
   await expect(props).toContainText('= 5 Å');
   await expect(list).toHaveCount(1);
 
-  // The files are still there the next time:
+  // The files are still there the next time, and when NCrystal is started
+  // anew for other plugins:
   await page.reload();
+  await expect(props).toContainText('= 5 Å');
+  await page.getByRole('tab', { name: 'Plugins' }).click();
+  await page.getByLabel('DummyPlugin', { exact: true }).check();
+  await expect(page.getByTestId('plugins-changed')).toBeVisible();
   await expect(props).toContainText('= 5 Å');
   await page.getByRole('tab', { name: 'Own files' }).click();
   await expect(list).toHaveCount(1);
@@ -128,8 +133,9 @@ test('plugins of NCrystal', async ({ page }) => {
   await expect(cfg).toHaveValue('plugins::DummyDataPlugin/dummy.ncmat');
   await expect(file).toHaveClass(/selected/);
   await expect(changed).toHaveCount(0);
-  await expect(page.getByTestId('plugin-warning')).toHaveText(
-    'Warning: this material needs the plugin DummyDataPlugin, which is not part of NCrystal itself.',
+  await expect(page.getByTestId('plugin-warning')).toContainText(
+    'this cfg-string needs the plugin DummyDataPlugin, which is not part of' +
+      ' NCrystal. To use it elsewhere, install the plugin there too',
   );
 
   await expect(plot).toContainText('plugins::DummyDataPlugin/dummy.ncmat');

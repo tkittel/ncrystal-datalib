@@ -41,6 +41,7 @@ import { OverviewSection } from './OverviewSection';
 import { PhasesPanel } from './PhasesPanel';
 import { MissingPlugins, PluginFailure, PluginWarning } from './PluginNotices';
 import { Plugins } from './Plugins';
+import { panelProps, Tabs, tabId } from './Tabs';
 import { UserFiles } from './UserFiles';
 import { defaultView, useUrlState, type View } from './urlstate';
 import { type UserFile, useUserFiles } from './userfiles';
@@ -50,19 +51,19 @@ import { type XsOptions, XsSection } from './XsSection';
 
 // What the side of the page offers for choosing a material.
 const tabs = [
-  { tab: 'library', label: 'Data library' },
-  { tab: 'compose', label: 'Compose' },
-  { tab: 'files', label: 'Own files' },
-  { tab: 'plugins', label: 'Plugins' },
+  { value: 'library', label: 'Data library' },
+  { value: 'compose', label: 'Compose' },
+  { value: 'files', label: 'Own files' },
+  { value: 'plugins', label: 'Plugins' },
 ] as const;
-type Tab = (typeof tabs)[number]['tab'];
+type Tab = (typeof tabs)[number]['value'];
 
-const mainViews: { view: View; label: string }[] = [
-  { view: 'overview', label: 'Overview' },
-  { view: 'xs', label: 'Cross sections' },
-  { view: 'validation', label: 'Validation' },
-  { view: 'info', label: 'Information' },
-  { view: 'sim', label: 'Simulation' },
+const mainViews: { value: View; label: string }[] = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'xs', label: 'Cross sections' },
+  { value: 'validation', label: 'Validation' },
+  { value: 'info', label: 'Information' },
+  { value: 'sim', label: 'Simulation' },
 ];
 
 interface Props {
@@ -78,11 +79,17 @@ function libraryEntry(
   userFiles: UserFile[],
   cfg: string,
 ): MaterialEntry | undefined {
+  return ownFile(userFiles, cfg)
+    ? undefined
+    : materials.find((m) => m.name === libraryName(cfg));
+}
+
+// Whether the data file of a cfg-string is one of the user's.
+function ownFile(userFiles: UserFile[], cfg: string): boolean {
   const name = libraryName(cfg);
-  const own =
-    !cfg.trim().startsWith('stdlib::') &&
-    userFiles.some((f) => f.name === name);
-  return own ? undefined : materials.find((m) => m.name === name);
+  return (
+    !cfg.trim().startsWith('stdlib::') && userFiles.some((f) => f.name === name)
+  );
 }
 
 export function App({ engine, createEngine }: Props) {
@@ -150,9 +157,9 @@ export function App({ engine, createEngine }: Props) {
   // is not among them:
   const hasValidation = validated.has(material);
   const offered = mainViews.filter(
-    (v) => v.view !== 'validation' || hasValidation,
+    (v) => v.value !== 'validation' || hasValidation,
   );
-  const current = offered.some((v) => v.view === view) ? view : defaultView;
+  const current = offered.some((v) => v.value === view) ? view : defaultView;
 
   // The plugins whose data the cfg-string uses, and those of them which are
   // not in use: then nothing can be shown but that.
@@ -186,20 +193,9 @@ export function App({ engine, createEngine }: Props) {
         onHome={() => setUrl({ cfg: undefined, view: defaultView })}
       />
       <aside class="sidebar">
-        <div class="tabs" role="tablist">
-          {tabs.map((t) => (
-            <button
-              key={t.tab}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.tab}
-              onClick={() => setTab(t.tab)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        {tab === 'library' ? (
+        <Tabs prefix="side" tabs={[...tabs]} selected={tab} onSelect={setTab} />
+        {/* (all kept, so that what was typed in them stays) */}
+        <div {...panelProps('side', 'library')} hidden={tab !== 'library'}>
           <MaterialList
             materials={libraryMaterials}
             selected={material}
@@ -208,11 +204,14 @@ export function App({ engine, createEngine }: Props) {
             onCompose={() => setTab('compose')}
             focusSearch={searchFocus}
           />
-        ) : tab === 'compose' ? (
+        </div>
+        <div {...panelProps('side', 'compose')} hidden={tab !== 'compose'}>
           <Composer engine={engine} onSelect={setCfg} />
-        ) : tab === 'files' ? (
+        </div>
+        <div {...panelProps('side', 'files')} hidden={tab !== 'files'}>
           <UserFiles engine={engine} selected={material} onSelect={setCfg} />
-        ) : (
+        </div>
+        <div {...panelProps('side', 'plugins')} hidden={tab !== 'plugins'}>
           <Plugins
             plugins={info?.plugins}
             used={plugins}
@@ -223,7 +222,7 @@ export function App({ engine, createEngine }: Props) {
             cfg={cfg}
             onSelect={setCfg}
           />
-        )}
+        </div>
       </aside>
       <main>
         <CfgForm
@@ -234,6 +233,7 @@ export function App({ engine, createEngine }: Props) {
         />
         {phases.length > 0 && (
           <PhasesPanel
+            key={dataVersion}
             engine={engine}
             phases={phases}
             onPhases={(ps) => setUrl({ phases: ps })}
@@ -284,19 +284,14 @@ export function App({ engine, createEngine }: Props) {
           />
         )}
         {active && (
-          <div class="tabs views" role="tablist">
-            {offered.map((v) => (
-              <button
-                key={v.view}
-                type="button"
-                role="tab"
-                aria-selected={current === v.view}
-                onClick={() => setUrl({ view: v.view })}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            prefix="view"
+            class="tabs views"
+            tabs={offered}
+            selected={current}
+            onSelect={(v) => setUrl({ view: v })}
+            panel="view-panel"
+          />
         )}
         {active && cfgPlugins.length > 0 && (
           <PluginWarning plugins={cfgPlugins} />
@@ -312,56 +307,71 @@ export function App({ engine, createEngine }: Props) {
             {startError}
           </p>
         )}
-        <p class="status" data-testid="status" data-state={state}>
+        <p
+          class="status"
+          data-testid="status"
+          data-state={state}
+          role={state === 'error' ? 'alert' : 'status'}
+        >
           {state === 'error' && `Error: ${xs.error}`}
+          {state === 'error' &&
+            xs.error?.startsWith('Could not find data') &&
+            ' (names are case-sensitive; the list of materials shows those of the data library)'}
           {xs.partsError &&
             `Not all parts of the scattering could be calculated: ${xs.partsError}`}
         </p>
-        {usable && current === 'overview' && (
-          <OverviewSection
-            key={dataVersion}
-            {...xsProps}
-            xvar={xsOptions.xvar}
-            onXVar={(xvar) => setXsOptions({ ...xsOptions, xvar })}
-          />
-        )}
-        {usable && current === 'xs' && (
-          <XsSection
-            key={dataVersion}
-            {...xsProps}
-            kept={kept}
-            onKept={(k) => setUrl({ kept: k })}
-            onSelect={setCfg}
-            options={xsOptions}
-            onOptions={setXsOptions}
-          />
-        )}
-        {/* Kept when not shown, so that its results stay: */}
-        {usable && (
-          <div hidden={current !== 'sim'}>
-            <MiniMCSection
+        <div
+          id="view-panel"
+          role="tabpanel"
+          aria-labelledby={tabId('view', current)}
+        >
+          {usable && current === 'overview' && (
+            <OverviewSection
               key={dataVersion}
-              cfg={usable}
-              createEngine={createEngine}
+              {...xsProps}
+              xvar={xsOptions.xvar}
+              onXVar={(xvar) => setXsOptions({ ...xsOptions, xvar })}
             />
-          </div>
-        )}
-        {usable && current === 'validation' && (
-          <ValidationSection
-            key={dataVersion}
-            engine={engine}
-            material={material}
-            cfg={usable}
-          />
-        )}
-        {usable && current === 'info' && (
-          <InfoSection
-            key={`${dataVersion} ${usable}`}
-            engine={engine}
-            cfg={usable}
-            entry={libraryEntry(materials, userFiles, usable)}
-          />
-        )}
+          )}
+          {usable && current === 'xs' && (
+            <XsSection
+              key={dataVersion}
+              {...xsProps}
+              kept={kept}
+              onKept={(k) => setUrl({ kept: k })}
+              onSelect={setCfg}
+              options={xsOptions}
+              onOptions={setXsOptions}
+            />
+          )}
+          {/* Kept when not shown, so that its results stay: */}
+          {usable && (
+            <div hidden={current !== 'sim'}>
+              <MiniMCSection
+                key={dataVersion}
+                cfg={usable}
+                createEngine={createEngine}
+              />
+            </div>
+          )}
+          {usable && current === 'validation' && (
+            <ValidationSection
+              key={dataVersion}
+              engine={engine}
+              material={material}
+              cfg={usable}
+              own={ownFile(userFiles, usable)}
+            />
+          )}
+          {usable && current === 'info' && (
+            <InfoSection
+              key={`${dataVersion} ${usable}`}
+              engine={engine}
+              cfg={usable}
+              entry={libraryEntry(materials, userFiles, usable)}
+            />
+          )}
+        </div>
       </main>
     </BuildContext.Provider>
   );

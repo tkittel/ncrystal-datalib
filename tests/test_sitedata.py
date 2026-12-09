@@ -68,3 +68,29 @@ def test_write( tmp_path ):
     assert dataset['series'][0]['xs'] == pytest.approx(
         [ x / 3 for x in raw[0].xs ] )
     assert dataset['series'][0]['ekin'] == pytest.approx( raw[0].ekin )
+    # (so are the uncertainties)
+    assert raw[0].xs_err
+    assert dataset['series'][0]['xs_err'] == pytest.approx(
+        [ x / 3 for x in raw[0].xs_err ] )
+
+class Source:
+    # A source of data with the given authors.
+    name = 'Test'
+    def __init__( self, authors ):
+        self.authors = authors
+    def load( self, dataid ):
+        return dataid
+    def describe( self, _record ):
+        return { 'authors' : self.authors, 'year' : '1999' }
+    def series( self, _record ):
+        return []
+
+@pytest.mark.parametrize( 'authors, label', [
+    ( [ 'A.Author' ], 'A.Author (1999)' ),
+    ( [ 'A.Author', 'B.Other' ], 'A.Author et al. (1999)' ),
+    ( [], 'Test x (1999)' ),
+] )
+def test_labels( monkeypatch, authors, label ):
+    monkeypatch.setitem( sitedata.sources, 'test', Source( authors ) )
+    dataset = sitedata._dataset( defs.DataRef( source = 'test', id = 'x' ) )
+    assert dataset['label'] == label

@@ -21,6 +21,7 @@
 // Validation plots: NCrystal cross sections compared with measurements.
 
 import type { Dataset, ValidationPlot } from '../data/validation';
+import { parseCfg } from './cfgparams';
 import type { Curve, PlotSpec } from './plot';
 import { type CfgXs, totalXs, xsEnergyGrid } from './xsplot';
 
@@ -76,19 +77,52 @@ export function logRangeY(
   return [low / margin, high * margin];
 }
 
+// The temperature (K) which a cfg-string gives, if it does (in K or C).
+export function cfgTemperature(cfg: string): number | undefined {
+  const temp = parseCfg(cfg).params.get('temp')?.trim() ?? '';
+  const m = /^([-+]?[\d.]+(?:e[-+]?\d+)?)\s*([KC]?)$/i.exec(temp);
+  if (!m) return undefined;
+  const value = Number(m[1]);
+  return m[2]?.toUpperCase() === 'C' ? value + 273.15 : value;
+}
+
 // The plot of a comparison: a line per cfg-string and points per measured
-// series, on logarithmic axes.
+// series, on logarithmic axes. The cfg-string shown on the page, if added
+// to those of the plot, is dashed. When all cfg-strings of the plot give
+// temperatures, measurements at a known temperature have the colour of the
+// line nearest to it.
 export function validationPlotSpec(
   material: string,
   plot: ValidationPlot,
   curves: CfgXs[],
+  shown?: string,
 ): PlotSpec {
-  const lines: Curve[] = curves.map(({ cfg, xs }) => ({
+  const lines: Curve[] = curves.map(({ cfg, xs }, i) => ({
     label: cfg,
     x: xs.ekin,
     y: totalXs(xs),
-    style: 'line',
+    style: cfg === shown ? 'dashes' : 'line',
+    colour: i,
   }));
+  const temps = curves.map(({ cfg }) =>
+    cfg === shown ? undefined : cfgTemperature(cfg),
+  );
+  const own = curves.filter(({ cfg }) => cfg !== shown).length;
+  const byTemperature =
+    own > 1 && temps.filter((t) => t !== undefined).length === own;
+  const nearest = (t: number) => {
+    let best = 0;
+    temps.forEach((u, i) => {
+      const b = temps[best];
+      if (
+        u !== undefined &&
+        (b === undefined || Math.abs(u - t) < Math.abs(b - t))
+      )
+        best = i;
+    });
+    return best;
+  };
+  let next = lines.length;
   const points: Curve[] = plot.datasets.flatMap((dataset) => {
     const labels = seriesLabels(dataset);
     return dataset.series.map((s, i) => ({
@@ -97,6 +131,10 @@ export function validationPlotSpec(
       y: s.xs,
       ...(s.xs_err ? { yerr: s.xs_err } : {}),
       style: 'points' as const,
+      colour:
+        byTemperature && s.temperature !== null
+          ? nearest(s.temperature)
+          : next++,
     }));
   });
   const all = [...lines, ...points];
