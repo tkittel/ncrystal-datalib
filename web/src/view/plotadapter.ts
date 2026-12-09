@@ -398,26 +398,28 @@ async function draw(
   });
   if (spec.field) traces.push(colourScale(spec.field, theme));
   const layout: Partial<Layout> = {
-    title: { text: spec.title },
+    title: { text: spec.title, ...(spec.small && { font: { size: 13 } }) },
     xaxis: axisLayout(spec.x, theme),
     yaxis: axisLayout(spec.y, theme),
-    margin: { t: 50, r: 20 },
+    margin: spec.small ? { t: 30, r: 10, l: 60, b: 45 } : { t: 50, r: 20 },
     // (the page shows through around the axes)
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: palette.area,
     font: { color: palette.text },
-    ...(spec.legend === 'beside'
-      ? {}
-      : spec.legend === 'below'
-        ? { legend: { orientation: 'h', x: 0, y: -0.2, yanchor: 'top' } }
-        : {
-            legend: {
-              x: 1,
-              xanchor: 'right',
-              y: 1,
-              bgcolor: palette.legend,
-            },
-          }),
+    ...(spec.small
+      ? { showlegend: false, hovermode: 'x unified' as const }
+      : spec.legend === 'beside'
+        ? {}
+        : spec.legend === 'below'
+          ? { legend: { orientation: 'h', x: 0, y: -0.2, yanchor: 'top' } }
+          : {
+              legend: {
+                x: 1,
+                xanchor: 'right',
+                y: 1,
+                bgcolor: palette.legend,
+              },
+            }),
   };
   const config = { displaylogo: false };
   await (await loadPlotly()).react(el, traces, layout, config);

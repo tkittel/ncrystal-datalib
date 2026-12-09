@@ -89,7 +89,9 @@ Short record of what has been decided, and why. Details live in the code.
 - The overview comes first, laid out like a landing page: the main facts as
   tiles, the shares of the atoms as a bar in the colours of the unit cell,
   and cards which lead to the other views with a line of what each holds,
-  beside a preview of the unit cell and a small plot of the cross sections. The cards are plain links
+  beside a preview of the unit cell and a small plot of the cross sections
+  (without a legend: pointing at it names the curves, and the cross
+  section view has the legend). The cards are plain links
   to addresses, so they also open in a new tab. Nothing moves by itself.
   Old addresses with the view `info` show the composition.
 - On arrival no material is shown: the page introduces itself, tells how

@@ -111,36 +111,39 @@ export function Plugins(props: Props) {
                 })}
               </div>
             )}
-            {textWithLinks(p.description).map((par, i) => (
-              <p key={i} class="description">
-                {par.map((part, j) =>
-                  part.url ? (
-                    <a key={j} href={part.url} target="_blank" rel="noopener">
-                      {part.text}
+            <details class="about">
+              <summary>About</summary>
+              {textWithLinks(p.description).map((par, i) => (
+                <p key={i} class="description">
+                  {par.map((part, j) =>
+                    part.url ? (
+                      <a key={j} href={part.url} target="_blank" rel="noopener">
+                        {part.text}
+                      </a>
+                    ) : (
+                      part.text
+                    ),
+                  )}
+                </p>
+              ))}
+              <p class="source">
+                <a href={pluginSourceUrl(p)} target="_blank" rel="noopener">
+                  Sources
+                </a>
+                {p.licence && (
+                  <>
+                    {' · '}
+                    <a
+                      href={`plugins/${p.name}/LICENSE`}
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      Licence
                     </a>
-                  ) : (
-                    part.text
-                  ),
+                  </>
                 )}
               </p>
-            ))}
-            <p class="source">
-              <a href={pluginSourceUrl(p)} target="_blank" rel="noopener">
-                Sources
-              </a>
-              {p.licence && (
-                <>
-                  {' · '}
-                  <a
-                    href={`plugins/${p.name}/LICENSE`}
-                    target="_blank"
-                    rel="noopener"
-                  >
-                    Licence
-                  </a>
-                </>
-              )}
-            </p>
+            </details>
           </li>
         ))}
       </ul>

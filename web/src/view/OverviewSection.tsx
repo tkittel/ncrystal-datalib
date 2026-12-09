@@ -85,8 +85,17 @@ export function OverviewSection(props: Props) {
   }, [engine, cfg]);
   const { info, error } = result?.cfg === cfg ? result : {};
   const plot = useMemo(
+    // (the cfg-string is shown above, so a long one is cut short here)
     () =>
-      xs && { ...xsPlot(xs, xvar, cfg, components), legend: 'below' as const },
+      xs && {
+        ...xsPlot(
+          xs,
+          xvar,
+          cfg.length > 40 ? `${cfg.slice(0, 38)}…` : cfg,
+          components,
+        ),
+        small: true,
+      },
     [xs, xvar, cfg, components],
   );
   // (of the material, or else of its first phase which is a crystal)

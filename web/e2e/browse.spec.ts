@@ -45,9 +45,9 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(cfg).toHaveValue('stdlib::Al_sg225.ncmat');
   await expect(welcome).toHaveCount(0);
   await drawn(plot);
-  await expect(plot).toContainText('Total');
-  await expect(plot).toContainText('Coherent elastic scattering');
-  await expect(plot).not.toContainText('SANS');
+  // (small, without a legend: pointing at it names the curves)
+  await expect(plot).toContainText('stdlib::Al_sg225.ncmat');
+  await expect(plot).not.toContainText('Total');
   // (with its main facts, the colours of its atoms, a preview of its unit
   // cell, and cards leading to the other views)
   const overview = page.getByTestId('overview');
@@ -190,6 +190,9 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(plot).toHaveCount(0);
   await tab('Cross sections').click();
   await expect(page).toHaveURL(/temp%3D10C&view=xs$/);
+  await expect(plot).toContainText('Total');
+  await expect(plot).toContainText('Coherent elastic scattering');
+  await expect(plot).not.toContainText('SANS');
 
   // Switch between wavelength and energy:
   await page.getByLabel('energy').check();

@@ -1020,6 +1020,12 @@ pre {
   font-size: 0.8rem;
 }
 
+.plugins .about summary {
+  color: var(--muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
 .plugins .hint .example {
   display: block;
   margin-top: 0.2rem;

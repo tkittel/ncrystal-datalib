@@ -109,6 +109,8 @@ test('plugins of NCrystal', async ({ page }) => {
   await expect(example).toContainText(
     /^DummyDataPlugin1 data file \(\d+ bytes\)/,
   );
+  // (what it is, and links, are under "About")
+  await example.getByText('About').click();
   await expect(example).toContainText('only provides a static set of NCMAT');
   await expect(example.getByRole('link', { name: 'Sources' })).toHaveAttribute(
     'href',
