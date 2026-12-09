@@ -139,6 +139,17 @@ test('plugins of NCrystal', async ({ page }) => {
     'this cfg-string needs the plugin DummyDataPlugin, which is not part of' +
       ' NCrystal. To use it elsewhere, install the plugin there too',
   );
+  await page
+    .getByTestId('plugin-warning')
+    .getByRole('button', { name: 'install the plugin' })
+    .click();
+  await expect(page.getByRole('tab', { name: 'Plugins' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(
+    page.locator('li[data-plugin="DummyDataPlugin"] details.about'),
+  ).toHaveAttribute('open', '');
 
   await expect(plot).toContainText('plugins::DummyDataPlugin/dummy.ncmat');
   await expect(status).toHaveAttribute('data-state', 'done');

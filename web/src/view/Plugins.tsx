@@ -18,6 +18,7 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
+import { useEffect, useRef } from 'preact/hooks';
 import type { PluginInfo } from '../engine/api';
 import { libraryName } from '../model/materials';
 import {
@@ -37,13 +38,30 @@ interface Props {
   // The cfg-string shown, if any, and how to show another.
   cfg?: string;
   onSelect: (cfg: string) => void;
+  // A plugin to bring into view, with what is told about it opened.
+  shown?: { name: string; n: number };
 }
 
 // The plugins of NCrystal, each of which can be put to use or not. The data
 // files of those in use are listed with them, to be shown from there:
 // putting a plugin to use does not by itself change the material shown.
 export function Plugins(props: Props) {
-  const { plugins, used, onUse, cfg, onSelect } = props;
+  const { plugins, used, onUse, cfg, onSelect, shown: asked } = props;
+  const list = useRef<HTMLUListElement>(null);
+  // (each request once, also if it comes before the list)
+  const done = useRef(0);
+  useEffect(() => {
+    if (!asked || asked.n === done.current) return;
+    const item = [...(list.current?.children ?? [])].find(
+      (li) => li.getAttribute('data-plugin') === asked.name,
+    );
+    const about = item?.querySelector('details');
+    if (!item || !about) return;
+    done.current = asked.n;
+    about.open = true;
+    item.scrollIntoView({ block: 'nearest' });
+    about.querySelector('summary')?.focus();
+  }, [asked, plugins]);
   const shown = cfg ? libraryName(cfg) : undefined;
   if (!plugins) return <p class="status">Loading...</p>;
   const usable = usablePlugins(plugins, used);
@@ -75,9 +93,13 @@ export function Plugins(props: Props) {
           <code class="example">{example}</code>
         </p>
       )}
-      <ul data-testid="plugin-list">
+      <ul data-testid="plugin-list" ref={list}>
         {plugins.map((p) => (
-          <li key={p.name} class={p.problem ? 'unusable' : undefined}>
+          <li
+            key={p.name}
+            data-plugin={p.name}
+            class={p.problem ? 'unusable' : undefined}
+          >
             <label class="use">
               <input
                 type="checkbox"

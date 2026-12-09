@@ -114,6 +114,9 @@ export function App({ engine, createEngine }: Props) {
   const [tab, setTab] = useState<Tab>('library');
   // Counts the requests to put the focus on the search for materials:
   const [searchFocus, setSearchFocus] = useState(0);
+  // The plugin last asked to be shown under Plugins (counted, so that the
+  // same one can be asked for again):
+  const [pluginShown, setPluginShown] = useState<{ name: string; n: number }>();
   // Whether the parameters of the cfg-string are shown at first:
   const [paramsOpen, setParamsOpen] = useState(false);
   // Whether the plugins in use changed since the cfg-string did, which
@@ -228,6 +231,7 @@ export function App({ engine, createEngine }: Props) {
             }}
             cfg={cfg}
             onSelect={setCfg}
+            shown={pluginShown}
           />
         </div>
       </aside>
@@ -301,7 +305,13 @@ export function App({ engine, createEngine }: Props) {
           />
         )}
         {active && cfgPlugins.length > 0 && (
-          <PluginWarning plugins={cfgPlugins} />
+          <PluginWarning
+            plugins={cfgPlugins}
+            onShow={(name) => {
+              setTab('plugins');
+              setPluginShown((n) => ({ name, n: (n?.n ?? 0) + 1 }));
+            }}
+          />
         )}
         {active && pluginsChanged && (
           <p class="notice" data-testid="plugins-changed">

@@ -57,15 +57,37 @@ export function MissingPlugins(props: {
   );
 }
 
-// That the material shown needs plugins, which are not NCrystal itself.
-export function PluginWarning({ plugins }: { plugins: string[] }) {
+// That the material shown needs plugins, which are not NCrystal itself,
+// with links to where each is described (with its sources) under Plugins.
+export function PluginWarning(props: {
+  plugins: string[];
+  onShow: (name: string) => void;
+}) {
+  const { plugins, onShow } = props;
+  const link = (name: string, text: string) => (
+    <button
+      key={name}
+      type="button"
+      class="link"
+      title={`${name} under Plugins, with its sources`}
+      onClick={() => onShow(name)}
+    >
+      {text}
+    </button>
+  );
   return (
     <p class="warning" data-testid="plugin-warning">
       <strong>Warning:</strong> this cfg-string needs the{' '}
       {plural(plugins, 'plugin', 'plugins')} {plugins.join(', ')}, which{' '}
-      {plural(plugins, 'is', 'are')} not part of NCrystal. To use it elsewhere,
-      install {plural(plugins, 'the plugin', 'them')} there too (see the sources
-      under Plugins).
+      {plural(plugins, 'is', 'are')} not part of NCrystal. To use it elsewhere,{' '}
+      {plugins.length === 1 ? (
+        <>{link(plugins[0] ?? '', 'install the plugin')} there too.</>
+      ) : (
+        <>
+          install the plugins there too:{' '}
+          {plugins.map((name, i) => [i > 0 && ', ', link(name, name)])}.
+        </>
+      )}
     </p>
   );
 }
