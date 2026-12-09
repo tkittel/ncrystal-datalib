@@ -95,6 +95,8 @@ export interface PluginInfo {
   files: PluginFile[];
   // Whether its licence is with its data files (as the file LICENSE).
   licence: boolean;
+  // The other plugins it needs, which are switched on along with it.
+  needs: string[];
   // Why it can not be used, if so (e.g. its code did not compile).
   problem: string | null;
 }

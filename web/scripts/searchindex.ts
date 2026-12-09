@@ -25,7 +25,9 @@
 
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import type { SearchFacts } from '../src/data/searchindex';
+import type { BrowsedEntry } from '../src/engine/api';
 import { testCore } from '../src/engine/testcore';
+import { usablePlugins } from '../src/model/plugins';
 import { searchFacts } from '../src/model/search';
 
 const web = new URL('../', import.meta.url);
@@ -42,29 +44,41 @@ const written = mtime(out);
 if (written && inputs.every((u) => (mtime(u) ?? Infinity) < written)) {
   console.log('searchindex: up to date');
 } else {
-  const core = await testCore({
-    pluginData: (plugin: string, file: string) =>
-      readFileSync(new URL(`public/plugins/${plugin}/${file}`, web), 'utf8'),
-    // (NCrystal warns of some data files)
-    print: () => {},
-    printErr: () => {},
-  });
-  const plugins = core.buildInfo().plugins.filter((p) => !p.problem);
-  try {
-    core.usePlugins(plugins.map((p) => p.name));
-  } catch (e) {
-    console.warn(`searchindex: ${e instanceof Error ? e.message : e}`);
-  }
+  // Each plugin in a module of its own, and the library in one without
+  // plugins, so that no plugin can change what is found of the others.
+  const start = () =>
+    testCore({
+      pluginData: (plugin: string, file: string) =>
+        readFileSync(new URL(`public/plugins/${plugin}/${file}`, web), 'utf8'),
+      // (NCrystal warns of some data files)
+      print: () => {},
+      printErr: () => {},
+    });
   const index: Record<string, SearchFacts> = {};
-  // (a module built without plugins has no source "plugins")
-  for (const source of plugins.length ? ['stdlib', 'plugins'] : ['stdlib']) {
-    for (const e of core.browse(source)) {
+  const add = (entries: BrowsedEntry[]) => {
+    for (const e of entries) {
       if (e.hidden) continue;
       // (as named in the list of materials)
       const name = e.fullkey.replace(/^stdlib::/, '');
       if (e.info) index[name] = searchFacts(e.info);
       else console.warn(`searchindex: ${name} left out: ${e.error}`);
     }
+  };
+  const core = await start();
+  add(core.browse('stdlib'));
+  // Each plugin in a core of its own, with only the plugins it needs, so
+  // that one plugin can not change what is told of the files of others.
+  const plugins = core.buildInfo().plugins;
+  for (const p of plugins.filter((p) => !p.problem)) {
+    const own = await start();
+    try {
+      own.usePlugins(usablePlugins(plugins, [p.name]));
+    } catch (e) {
+      console.warn(`searchindex: ${e instanceof Error ? e.message : e}`);
+      continue;
+    }
+    const prefix = `plugins::${p.name}/`;
+    add(own.browse('plugins').filter((e) => e.fullkey.startsWith(prefix)));
   }
   writeFileSync(out, `${JSON.stringify(index)}\n`);
   console.log(`searchindex: ${Object.keys(index).length} materials`);

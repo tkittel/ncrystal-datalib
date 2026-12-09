@@ -27,6 +27,7 @@ import {
   pluginSourceUrl,
   textWithLinks,
   usablePlugins,
+  withoutPlugin,
 } from '../model/plugins';
 
 interface Props {
@@ -68,7 +69,7 @@ export function Plugins(props: Props) {
   const toggle = (name: string) =>
     onUse(
       usable.includes(name)
-        ? usable.filter((n) => n !== name)
+        ? withoutPlugin(plugins, usable, name)
         : usablePlugins(plugins, [...usable, name]),
     );
   // A data file of a plugin in use, as it is named in cfg-strings:
@@ -113,6 +114,9 @@ export function Plugins(props: Props) {
               {p.problem
                 ? `Can not be used here. ${p.problem}.`
                 : pluginOffer(p)}
+              {!p.problem &&
+                p.needs.length > 0 &&
+                `. Needs ${p.needs.length === 1 ? 'the plugin' : 'the plugins'} ${p.needs.join(', ')}, which ${p.needs.length === 1 ? 'is' : 'are'} switched on with it.`}
             </p>
             {usable.includes(p.name) && p.files.length > 0 && (
               <div class="files" data-testid="plugin-files">

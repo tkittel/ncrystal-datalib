@@ -28,6 +28,7 @@ import {
   pluginsOfCfg,
   textWithLinks,
   usablePlugins,
+  withoutPlugin,
 } from './plugins';
 
 const plugin = (over: Partial<PluginInfo>): PluginInfo => ({
@@ -39,6 +40,7 @@ const plugin = (over: Partial<PluginInfo>): PluginInfo => ({
   code: false,
   files: [],
   licence: false,
+  needs: [],
   problem: null,
   ...over,
 });
@@ -103,6 +105,23 @@ test('only plugins which can be used are', () => {
   ];
   expect(usablePlugins(all, ['C', 'B', 'A', 'Unknown'])).toEqual(['A', 'C']);
   expect(usablePlugins(all, [])).toEqual([]);
+});
+
+test('plugins needed by others', () => {
+  const all = [
+    plugin({ name: 'A' }),
+    plugin({ name: 'B', needs: ['A'] }),
+    plugin({ name: 'C', needs: ['B'] }),
+    plugin({ name: 'D' }),
+  ];
+  expect(usablePlugins(all, ['C'])).toEqual(['A', 'B', 'C']);
+  expect(usablePlugins(all, ['B', 'D'])).toEqual(['A', 'B', 'D']);
+  expect(withoutPlugin(all, ['A', 'B', 'C', 'D'], 'A')).toEqual(['D']);
+  expect(withoutPlugin(all, ['A', 'B', 'C', 'D'], 'C')).toEqual([
+    'A',
+    'B',
+    'D',
+  ]);
 });
 
 test('plugins of a cfg-string', () => {

@@ -224,6 +224,13 @@ Short record of what has been decided, and why. Details live in the code.
   any of this, which can not be fetched, or whose entry in the database
   makes no sense, is left out with a note of why, shown on the website and
   as a warning of the build.
+- A plugin can need other plugins (`depends_on_plugins` in the database,
+  a patch in `wasm/patches/plugin-dependencies.patch` until NCrystal has
+  it). They are switched on with it, and switching a plugin off also
+  switches off those which need it. A plugin needing one which is left
+  out is left out too. The search index reads each plugin in a module of its own, with
+  only the plugins it needs, so one plugin can not change what is told of
+  the files of another.
 - NCrystal can not take a plugin out again. So when the plugins in use
   change, all workers start anew with the plugins wanted, and what was
   asked of them and not yet answered is asked again. The views need not

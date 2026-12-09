@@ -164,6 +164,10 @@ class Plugin:
         key = str( entry.get('github_repo_key') or '' )
         self.repo = 'https://github.com/' + key
         self.subdir = str( entry.get('repo_subdir') or '' ).strip('/') or None
+        # Names of the other plugins it needs (switched on along with it):
+        needs = entry.get('depends_on_plugins') or []
+        self.needs = ( [ str(n) for n in needs ]
+                       if isinstance( needs, list ) else [] )
         self.commit = None
         # Directory with its sources, once fetched:
         self.dir = None
@@ -181,6 +185,9 @@ class Plugin:
         elif ( not re.fullmatch( r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', key )
                or '..' in ( self.subdir or '' ).split('/') ):
             self.problem = 'The plugin database does not tell where it is'
+        elif not isinstance( needs, list ):
+            self.problem = ( 'The plugin database does not tell which'
+                             ' plugins it needs' )
 
     def info( self ):
         ok = not self.problem
@@ -189,7 +196,34 @@ class Plugin:
                  'commit' : self.commit, 'code' : ok and self.code,
                  'files' : [ file_info(f) for f in self.files ] if ok else [],
                  'licence' : ok and self.licence,
+                 'needs' : self.needs,
                  'problem' : self.problem }
+
+def with_needs( plugin, plugins ):
+    # The plugin, and the plugins it needs (also indirectly), as far as
+    # they are in the database.
+    byname = { p.name : p for p in plugins }
+    out = [ plugin ]
+    for p in out:
+        out += [ byname[n] for n in p.needs
+                 if n in byname and byname[n] not in out ]
+    return out
+
+def leave_out_unmet( plugins ):
+    # Plugins which need a plugin which is left out (or unknown) are left
+    # out as well.
+    byname = { p.name : p for p in plugins }
+    changed = True
+    while changed:
+        changed = False
+        for p in plugins:
+            if p.problem:
+                continue
+            for n in p.needs:
+                if n not in byname or byname[n].problem:
+                    p.problem = f'It needs the plugin {n}, which is left out'
+                    changed = True
+                    break
 
 def file_info( path ):
     # The comments at the top of an NCMAT file tell what it is.
@@ -397,7 +431,8 @@ def build_module( plugins, bld, jobs, prefix ):
             with concurrent.futures.ThreadPoolExecutor(
                     os.cpu_count() ) as pool:
                 passed = list( pool.map(
-                    lambda p: starts( blddir, [ p ], test = True ), linked ) )
+                    lambda p: starts( blddir, with_needs( p, plugins ),
+                                      test = True ), linked ) )
             started = [ p for p, ok in zip( linked, passed, strict = True )
                         if ok ]
             problem = 'Its own test does not pass in the web module'
@@ -477,6 +512,7 @@ def main():
     plugins = [] if args.no_plugins else read_plugin_database( src )
     fetch_plugins( plugins, src, repo, commit, bld / 'plugins_src' )
     build_module( plugins, bld, args.jobs, prefix )
+    leave_out_unmet( plugins )
     write_plugin_data( plugins, reporoot / 'web' / 'public' / 'plugins' )
 
     outdir = reporoot / 'web' / 'src' / 'engine' / 'generated'

@@ -80,12 +80,33 @@ export function textWithLinks(text: string): TextPart[][] {
     });
 }
 
-// The names of plugins asked for which can be used, in the order of the
-// list of plugins.
+// The names of plugins asked for which can be used, with the plugins they
+// need, in the order of the list of plugins.
 export function usablePlugins(all: PluginInfo[], asked: string[]): string[] {
-  return all
-    .filter((p) => !p.problem && asked.includes(p.name))
-    .map((p) => p.name);
+  const ok = new Map(all.filter((p) => !p.problem).map((p) => [p.name, p]));
+  const wanted = new Set(asked.filter((n) => ok.has(n)));
+  for (const n of wanted)
+    for (const m of ok.get(n)?.needs ?? []) if (ok.has(m)) wanted.add(m);
+  return [...ok.keys()].filter((n) => wanted.has(n));
+}
+
+// The plugins in use without a plugin, and without those which need it.
+export function withoutPlugin(
+  all: PluginInfo[],
+  used: string[],
+  name: string,
+): string[] {
+  const gone = new Set([name]);
+  let more = true;
+  while (more) {
+    more = false;
+    for (const p of all)
+      if (!gone.has(p.name) && p.needs.some((n) => gone.has(n))) {
+        gone.add(p.name);
+        more = true;
+      }
+  }
+  return used.filter((n) => !gone.has(n));
 }
 
 // The cfg-string of a data file of a plugin.
