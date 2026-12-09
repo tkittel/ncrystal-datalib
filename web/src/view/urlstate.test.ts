@@ -32,7 +32,7 @@ test('the state survives the address', () => {
     },
     {
       cfg: 'gasmix::0.7xCO2+0.3xAr/1.5bar;temp=50C',
-      view: 'info',
+      view: 'composition',
       kept: ['Al_sg225.ncmat;temp=10K', 'a%b#c'],
       plugins: ['DummyPlugin', 'GraphiticData'],
       phases: [
@@ -54,4 +54,5 @@ test('addresses written by hand', () => {
     cfg: 'gasmix::0.7xCO2+0.3xAr',
     view: 'overview',
   });
+  expect(parseHash('cfg=Al.ncmat&view=info').view).toBe('composition');
 });

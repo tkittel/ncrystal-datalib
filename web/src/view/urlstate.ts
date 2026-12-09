@@ -28,7 +28,16 @@ import { type Phase, parsePhase, phaseText } from '../model/phases';
 // phasesby=mass). Only what differs from what the page shows at first is
 // written, so the address stays bare until something is chosen.
 
-export const views = ['overview', 'xs', 'validation', 'info', 'sim'] as const;
+export const views = [
+  'overview',
+  'xs',
+  'validation',
+  'composition',
+  'structure',
+  'dynamics',
+  'sim',
+  'data',
+] as const;
 export type View = (typeof views)[number];
 export const defaultView: View = 'overview';
 
@@ -47,7 +56,9 @@ export function parseHash(hash: string): UrlState {
   // (a "+" typed by hand, as in gasmix cfg-strings, is meant as such, not
   // as a space)
   const params = new URLSearchParams(hash.replaceAll('+', '%2B'));
-  const view = views.find((v) => v === params.get('view')) ?? defaultView;
+  // ('info' is the name of the composition before it had subpages)
+  const asked = params.get('view')?.replace(/^info$/, 'composition');
+  const view = views.find((v) => v === asked) ?? defaultView;
   const cfg = params.get('cfg');
   const rest = {
     view,

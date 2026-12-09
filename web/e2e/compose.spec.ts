@@ -71,8 +71,10 @@ test('materials can be composed from a formula', async ({ page }) => {
     'data-state',
     'done',
   );
-  await page.getByRole('tab', { name: 'Information' }).click();
+  await page.getByRole('tab', { name: 'Composition' }).click();
   await expect(page.getByTestId('properties')).toContainText('B 80 %, C 20 %');
+  await page.getByRole('tab', { name: 'Structure' }).click();
+  await expect(page.getByTestId('no-structure')).toBeVisible();
   await expect(page.getByTestId('planes')).toHaveCount(0);
 });
 

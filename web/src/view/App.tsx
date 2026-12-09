@@ -34,7 +34,7 @@ import { CfgParams } from './CfgParams';
 import { Composer } from './Composer';
 import { useCrossSections } from './crosssections';
 import { Header } from './Header';
-import { InfoSection } from './InfoSection';
+import { type InfoPart, InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
 import { MiniMCSection } from './MiniMCSection';
 import { OverviewSection } from './OverviewSection';
@@ -43,7 +43,7 @@ import { MissingPlugins, PluginFailure, PluginWarning } from './PluginNotices';
 import { Plugins } from './Plugins';
 import { panelProps, Tabs, tabId } from './Tabs';
 import { UserFiles } from './UserFiles';
-import { defaultView, useUrlState, type View } from './urlstate';
+import { defaultView, formatHash, useUrlState, type View } from './urlstate';
 import { type UserFile, useUserFiles } from './userfiles';
 import { ValidationSection } from './ValidationSection';
 import { Welcome } from './Welcome';
@@ -58,12 +58,17 @@ const tabs = [
 ] as const;
 type Tab = (typeof tabs)[number]['value'];
 
+const infoParts: InfoPart[] = ['composition', 'structure', 'dynamics', 'data'];
+
 const mainViews: { value: View; label: string }[] = [
   { value: 'overview', label: 'Overview' },
   { value: 'xs', label: 'Cross sections' },
   { value: 'validation', label: 'Validation' },
-  { value: 'info', label: 'Information' },
+  { value: 'composition', label: 'Composition' },
+  { value: 'structure', label: 'Structure' },
+  { value: 'dynamics', label: 'Dynamics' },
   { value: 'sim', label: 'Simulation' },
+  { value: 'data', label: 'Data file' },
 ];
 
 interface Props {
@@ -329,6 +334,9 @@ export function App({ engine, createEngine }: Props) {
             <OverviewSection
               key={dataVersion}
               {...xsProps}
+              entry={libraryEntry(materials, userFiles, usable)}
+              validation={hasValidation}
+              href={(v: View) => `#${formatHash({ ...url, view: v })}`}
               xvar={xsOptions.xvar}
               onXVar={(xvar) => setXsOptions({ ...xsOptions, xvar })}
             />
@@ -363,11 +371,12 @@ export function App({ engine, createEngine }: Props) {
               own={ownFile(userFiles, usable)}
             />
           )}
-          {usable && current === 'info' && (
+          {usable && infoParts.includes(current as InfoPart) && (
             <InfoSection
               key={`${dataVersion} ${usable}`}
               engine={engine}
               cfg={usable}
+              part={current as InfoPart}
               entry={libraryEntry(materials, userFiles, usable)}
             />
           )}

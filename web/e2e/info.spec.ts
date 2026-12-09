@@ -21,8 +21,11 @@
 import { expect, test } from '@playwright/test';
 import { drawn, plotParts, redrawn } from './helpers';
 
-test('kernels, planes of a family, and data files', async ({ page }) => {
-  await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat&view=info');
+test('kernels, planes of a family, and data files, in subpages', async ({
+  page,
+}) => {
+  await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat&view=dynamics');
+  const tab = (name: string) => page.getByRole('tab', { name });
 
   // The kernel is a picture behind the curves:
   const kernel = page.getByTestId('kernel-plot');
@@ -89,6 +92,7 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   await expect(kernel).toContainText('Free atom at rest');
 
   // The planes of a family, with their normals:
+  await tab('Structure').click();
   const planes = page.getByTestId('planes');
   const open311 = planes.getByRole('button', { name: '3 1 1', exact: true });
   await open311.click();
@@ -98,7 +102,8 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   await open311.click();
   await expect(family).toHaveCount(0);
 
-  // The data file in full, which is only fetched when asked for:
+  // The data file, which is only fetched when asked for:
+  await tab('Data file').click();
   const ncmat = page.getByTestId('ncmat');
   await expect(ncmat).toHaveCount(0);
   await page.getByText('Data of stdlib::Al_sg225.ncmat').click();
@@ -112,6 +117,7 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   await expect(ncmat).toContainText('@DYNINFO');
 
   // Nothing of the material before is shown for a bad cfg-string:
+  await tab('Composition').click();
   await expect(page.getByTestId('properties')).toBeVisible();
   await page.getByTestId('cfg-input').fill('Al_sg225.ncmat;temp=-5K');
   await page.getByTestId('cfg-input').press('Enter');
@@ -120,7 +126,7 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
 
   // The legend of the unit cell tells of atoms on several sites:
   await page.goto(
-    './#cfg=stdlib%3A%3AAl4C3_sg166_AluminiumCarbide.ncmat&view=info',
+    './#cfg=stdlib%3A%3AAl4C3_sg166_AluminiumCarbide.ncmat&view=structure',
   );
   await expect(page.getByTestId('unitcell-legend')).toContainText(
     'Al: 12 in the cell (2 sites)',

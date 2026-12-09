@@ -23,6 +23,7 @@ import {
   dataNames,
   libraryCfg,
   libraryName,
+  materialTitle,
   searchesForGas,
   searchMaterials,
   withoutStdlib,
@@ -108,4 +109,14 @@ test('names of the data of a cfg-string', () => {
   expect(dataNames('phases<0.5*void.ncmat&0.5*void.ncmat>')).toEqual([
     'void.ncmat',
   ]);
+});
+
+test('titles of data files', () => {
+  expect(materialTitle(['', ' Aluminium (Al, fcc).', 'More.'])).toBe(
+    'Aluminium (Al, fcc)',
+  );
+  expect(
+    materialTitle(['Water based on kernels by J. Doe,', 'adjusted.', 'More']),
+  ).toBe('Water based on kernels by J. Doe, adjusted');
+  expect(materialTitle([])).toBe('');
 });

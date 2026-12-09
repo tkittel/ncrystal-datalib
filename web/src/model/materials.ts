@@ -112,3 +112,16 @@ export function dataNames(cfg: string): string[] {
   const names = cfgs.map((c) => (splitCfg(c)[0] ?? '').trim());
   return [...new Set(names.filter(Boolean))];
 }
+
+// The title of a data file: the first sentence of its comments, which can go
+// on over a few lines.
+export function materialTitle(comments: string[]): string {
+  const lines = comments.map((l) => l.trim());
+  const first = lines.findIndex((l) => l);
+  let title = lines[first] ?? '';
+  for (const line of lines.slice(first + 1, first + 3)) {
+    if (!line || !/[,(]$/.test(title)) break;
+    title += ` ${line}`;
+  }
+  return title.replace(/[.,:;]$/, '');
+}

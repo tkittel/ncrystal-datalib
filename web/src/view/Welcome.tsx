@@ -52,7 +52,7 @@ const features: { title: string; text: string; go: Go }[] = [
   {
     title: 'Look closely',
     text: 'Composition, crystal structure in 3D, lattice planes, phonons, scattering kernels and the data file.',
-    go: { cfg: 'stdlib::Al2O3_sg167_Corundum.ncmat', view: 'info' },
+    go: { cfg: 'stdlib::Al2O3_sg167_Corundum.ncmat', view: 'structure' },
   },
   {
     title: 'Compare and validate',
@@ -136,6 +136,15 @@ export function Welcome({ version, onSelect, onGo }: Props) {
         or shared. More about NCrystal:{' '}
         <a href="https://mctools.github.io/ncrystal/">its home page</a> and{' '}
         <a href="https://github.com/mctools/ncrystal">its source code</a>.
+        Questions about NCrystal:{' '}
+        <a href="https://github.com/mctools/ncrystal/discussions">
+          its discussions
+        </a>
+        . Problems with this page:{' '}
+        <a href="https://github.com/tkittel/ncrystal-datalib/issues">
+          its issues
+        </a>
+        .
       </p>
     </section>
   );

@@ -63,7 +63,7 @@ export interface InfoRow {
   note?: string;
 }
 
-function stateLabel(info: MaterialInfo): string {
+export function stateLabel(info: MaterialInfo): string {
   if (info.phases.length) return `${info.phases.length} phases`;
   if (info.state === 'solid')
     return info.structure ? 'Solid (crystal)' : 'Solid';
@@ -349,4 +349,71 @@ export function unitCellScene(info: MaterialInfo): CellScene | null {
   );
   if (kinds.length !== info.atoms.length) return null;
   return cellScene(info.structure, kinds);
+}
+
+// The main facts about a material, in short, for its overview.
+export function keyFacts(info: MaterialInfo): InfoRow[] {
+  const rows: InfoRow[] = [{ label: 'State', value: stateLabel(info) }];
+  if (info.temperature !== null)
+    rows.push({
+      label: 'Temperature',
+      value: `${formatNumber(info.temperature)} K`,
+    });
+  rows.push({
+    label: 'Density',
+    value: `${formatNumber(info.density, 4)} g/cm³`,
+  });
+  if (info.braggThreshold !== null)
+    rows.push({
+      label: 'Bragg threshold',
+      value: `${formatNumber(info.braggThreshold, 4)} Å`,
+      note: 'Neutrons of longer wavelength are not Bragg diffracted.',
+    });
+  rows.push(
+    {
+      label: 'Absorption',
+      value: `${formatNumber(info.xsAbsorption, 4)} b`,
+      note: 'Cross section per atom, at 2200 m/s (25.3 meV).',
+    },
+    {
+      label: 'Free scattering',
+      value: `${formatNumber(info.xsFree, 4)} b`,
+      note: 'Cross section per atom of unbound atoms at rest, approached at high energies.',
+    },
+  );
+  return rows;
+}
+
+// The crystal structure in one line, if the material (or a phase of it) is
+// a crystal.
+export function structureSummary(info: MaterialInfo): string | undefined {
+  const s = info.structure;
+  if (s) {
+    const system = crystalRows(s)[0]?.value ?? '';
+    const planes = info.planes
+      ? `, ${info.planes.total} families of lattice planes`
+      : '';
+    return `${system}, ${spaceGroupText(s)}, ${cellContents(s)}${planes}.`;
+  }
+  const crystals = info.phases.filter((p) => p.info.structure).length;
+  if (crystals)
+    return `${crystals} of the ${info.phases.length} phases are crystals.`;
+}
+
+// What the inelastic scattering is calculated from, in one line.
+export function dynamicsSummary(info: MaterialInfo): string | undefined {
+  const all = [info, ...info.phases.map((p) => p.info)].flatMap(
+    (i) => i.dynamics,
+  );
+  const byModel = new Map<string, string[]>();
+  for (const d of all) {
+    if (d.dynamics.model === 'sterile') continue;
+    const model = dynamicsLabel(d.dynamics);
+    const labels = byModel.get(model) ?? [];
+    if (!labels.includes(d.label)) labels.push(d.label);
+    byModel.set(model, labels);
+  }
+  if (!byModel.size) return;
+  const parts = [...byModel].map(([m, l]) => `${l.join(', ')}: ${m}`);
+  return `Inelastic scattering from ${parts.join('; ')}.`;
 }

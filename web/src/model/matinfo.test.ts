@@ -24,10 +24,13 @@ import {
   atomRows,
   composition,
   crystalRows,
+  dynamicsSummary,
   formatNumber,
   formatPercent,
   hasVdos,
   isVoid,
+  keyFacts,
+  structureSummary,
   summaryRows,
   unitCellScene,
   vdosPlot,
@@ -269,4 +272,34 @@ test('the crystal beside its unit cell', () => {
   expect(setting('227:2')).toBe('227:2 (origin choice 2)');
   expect(setting('62:cab')).toBe('62:cab (axes in the order cab)');
   expect(setting('225')).toBeUndefined();
+});
+
+test('overview of a material', () => {
+  expect(keyFacts(crystal).map((f) => `${f.label}: ${f.value}`)).toEqual([
+    'State: Solid (crystal)',
+    'Temperature: 293.15 K',
+    'Density: 0.001 g/cm³',
+    'Bragg threshold: 4 Å',
+    'Absorption: 0.2 b',
+    'Free scattering: 4 b',
+  ]);
+  expect(structureSummary(crystal)).toBe(
+    'Trigonal, rhombohedral lattice, R -3 c (number 167), 8 atoms in 228 Å³.',
+  );
+  expect(structureSummary(gas)).toBeUndefined();
+  const mixed = {
+    ...gas,
+    phases: [
+      { fraction: 0.5, info: crystal },
+      { fraction: 0.5, info: gas },
+    ],
+  };
+  expect(structureSummary(mixed)).toBe('1 of the 2 phases are crystals.');
+  expect(dynamicsSummary(crystal)).toBe(
+    'Inelastic scattering from X: phonon spectrum; Y: Debye model (300 K).',
+  );
+  expect(dynamicsSummary(mixed)).toBe(
+    'Inelastic scattering from X: free gas model; X: phonon spectrum;' +
+      ' Y: Debye model (300 K).',
+  );
 });

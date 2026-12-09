@@ -49,21 +49,26 @@ import { UnitCellView } from './UnitCellView';
 // Number of families of lattice planes to list.
 const maxPlanes = 100;
 
+// The subpages of what is known about a material.
+export type InfoPart = 'composition' | 'structure' | 'dynamics' | 'data';
+
 interface Props {
   engine: Engine;
   cfg: string;
+  part: InfoPart;
   // The entry of the data file in the library, if the cfg-string has one.
   entry?: MaterialEntry;
 }
 
-// What is known about a material.
-export function InfoSection({ engine, cfg, entry }: Props) {
+// What is known about a material, one subpage of it.
+export function InfoSection({ engine, cfg, part, entry }: Props) {
   const [info, setInfo] = useState<MaterialInfo>();
   const [error, setError] = useState<string>();
 
   useEffect(() => {
+    if (part === 'data') return;
     const abort = new AbortController();
-    const options = { maxPlanes };
+    const options = { maxPlanes: part === 'structure' ? maxPlanes : 0 };
     engine.materialInfo(cfg, options, abort.signal).then(
       (res) => {
         if (abort.signal.aborted) return;
@@ -73,25 +78,30 @@ export function InfoSection({ engine, cfg, entry }: Props) {
       (e: Error) => abort.signal.aborted || setError(e.message),
     );
     return () => abort.abort();
-  }, [engine, cfg]);
+  }, [engine, cfg, part]);
 
+  if (part === 'data')
+    return (
+      <section class="info" data-testid="info">
+        {entry && (
+          <>
+            <h3>Notes in the data file</h3>
+            <p class="hint">
+              The comments at the top of {entry.name}, which describe the
+              material and give the sources of the data.
+            </p>
+            <pre data-testid="comments">{entry.comments.join('\n')}</pre>
+          </>
+        )}
+        <DataFiles engine={engine} cfg={cfg} />
+        <Dump engine={engine} cfg={cfg} />
+      </section>
+    );
   return (
     <section class="info" data-testid="info">
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
       {!info && !error && <p class="status">Calculating...</p>}
-      {info && <Material engine={engine} info={info} cfg={cfg} />}
-      {entry && (
-        <>
-          <h2>Notes in the data file</h2>
-          <p class="hint">
-            The comments at the top of {entry.name}, which describe the material
-            and give the sources of the data.
-          </p>
-          <pre data-testid="comments">{entry.comments.join('\n')}</pre>
-        </>
-      )}
-      <DataFiles engine={engine} cfg={cfg} />
-      <Dump engine={engine} cfg={cfg} />
+      {info && <Material engine={engine} info={info} cfg={cfg} part={part} />}
     </section>
   );
 }
@@ -101,20 +111,91 @@ interface MaterialProps {
   info: MaterialInfo;
   // The cfg-string of the material (or of the phase).
   cfg: string;
+  part: Exclude<InfoPart, 'data'>;
 }
 
-// The properties of a material, or of one of its phases.
-function Material({ engine, info, cfg }: MaterialProps) {
-  const atoms = useMemo(() => atomRows(info), [info]);
-  const vdosSpec = useMemo(() => vdosPlot(info, cfg), [info, cfg]);
+// A subpage of the properties of a material, or of one of its phases.
+function Material({ engine, info, cfg, part }: MaterialProps) {
   const scene = useMemo(() => unitCellScene(info), [info]);
+  return (
+    <>
+      {part === 'composition' && <Composition info={info} />}
+      {part === 'structure' && (
+        <>
+          {scene && (
+            <>
+              <h3>Unit cell</h3>
+              <p class="hint">
+                <strong>Drag</strong> to turn it, <strong>click an atom</strong>{' '}
+                to mark all atoms of its site. Atoms on the boundary are cut to
+                the cell, and the spheres are drawn smaller than the atoms.
+              </p>
+              <UnitCellView
+                scene={scene}
+                crystal={info.structure ? crystalRows(info.structure) : []}
+              />
+            </>
+          )}
+          {info.planes && info.structure && (
+            <Planes
+              engine={engine}
+              cfg={cfg}
+              planes={info.planes}
+              cell={info.structure}
+            />
+          )}
+          {!scene && !info.planes && info.phases.length === 0 && (
+            <p class="hint" data-testid="no-structure">
+              This material is not a crystal, so it has no unit cell or lattice
+              planes.
+            </p>
+          )}
+        </>
+      )}
+      {part === 'dynamics' && (
+        <>
+          <Vdos info={info} cfg={cfg} />
+          <KernelSection engine={engine} cfg={cfg} info={info} />
+        </>
+      )}
+
+      {info.phases.map((phase, i) => (
+        <section class="phase" key={i} data-testid="phase">
+          <h2>
+            Phase {i + 1}: {formatPercent(phase.fraction)} of the volume
+          </h2>
+          {isVoid(phase.info) ? (
+            <p>Empty space.</p>
+          ) : (
+            <>
+              <p class="phasecfg">
+                On its own: <code>{phaseChoice(cfg, i)}</code>
+                <CopyButton text={phaseChoice(cfg, i)} />
+              </p>
+              <Material
+                engine={engine}
+                info={phase.info}
+                cfg={phaseChoice(cfg, i)}
+                part={part}
+              />
+            </>
+          )}
+        </section>
+      ))}
+    </>
+  );
+}
+
+// The main properties and the kinds of atoms.
+function Composition({ info }: { info: MaterialInfo }) {
+  const atoms = useMemo(() => atomRows(info), [info]);
   const inCrystal = atoms.some((a) => a.count !== null);
   const optional = (x: number | null, digits?: number) =>
     x === null ? '' : formatNumber(x, digits);
+  if (info.phases.length > 0) return <Properties info={info} />;
   return (
     <>
-      <Properties info={info} crystal={!scene} />
-
+      <Properties info={info} />
       <h3>Atoms</h3>
       <div class="scroll">
         <table data-testid="atoms">
@@ -160,73 +241,29 @@ function Material({ engine, info, cfg }: MaterialProps) {
           </tbody>
         </table>
       </div>
+    </>
+  );
+}
 
-      {scene && (
-        <>
-          <h3>Unit cell</h3>
-          <p class="hint">
-            <strong>Drag</strong> to turn it, <strong>click an atom</strong> to
-            mark all atoms of its site. Atoms on the boundary are cut to the
-            cell, and the spheres are drawn smaller than the atoms.
-          </p>
-          <UnitCellView
-            scene={scene}
-            crystal={info.structure ? crystalRows(info.structure) : []}
-          />
-        </>
+// The phonon spectra, if the material has any.
+function Vdos({ info, cfg }: { info: MaterialInfo; cfg: string }) {
+  const spec = useMemo(() => vdosPlot(info, cfg), [info, cfg]);
+  if (!hasVdos(info)) return null;
+  return (
+    <>
+      <h3>Phonon spectra</h3>
+      <p class="hint">
+        The density of vibrational states of each kind of atom (also known as
+        VDOS), from which the inelastic scattering is calculated. Each curve is
+        shown with unit area.
+      </p>
+      {spec ? (
+        <PlotView spec={spec} testid="vdos-plot" />
+      ) : (
+        <p class="hint">
+          The data does not include the curves in their original form.
+        </p>
       )}
-
-      {hasVdos(info) && (
-        <>
-          <h3>Phonon spectra</h3>
-          <p class="hint">
-            The density of vibrational states of each kind of atom (also known
-            as VDOS), from which the inelastic scattering is calculated. Each
-            curve is shown with unit area.
-          </p>
-          {vdosSpec ? (
-            <PlotView spec={vdosSpec} testid="vdos-plot" />
-          ) : (
-            <p class="hint">
-              The data does not include the curves in their original form.
-            </p>
-          )}
-        </>
-      )}
-
-      <KernelSection engine={engine} cfg={cfg} info={info} />
-
-      {info.planes && info.structure && (
-        <Planes
-          engine={engine}
-          cfg={cfg}
-          planes={info.planes}
-          cell={info.structure}
-        />
-      )}
-
-      {info.phases.map((phase, i) => (
-        <section class="phase" key={i} data-testid="phase">
-          <h2>
-            Phase {i + 1}: {formatPercent(phase.fraction)} of the volume
-          </h2>
-          {isVoid(phase.info) ? (
-            <p>Empty space.</p>
-          ) : (
-            <>
-              <p class="phasecfg">
-                On its own: <code>{phaseChoice(cfg, i)}</code>
-                <CopyButton text={phaseChoice(cfg, i)} />
-              </p>
-              <Material
-                engine={engine}
-                info={phase.info}
-                cfg={phaseChoice(cfg, i)}
-              />
-            </>
-          )}
-        </section>
-      ))}
     </>
   );
 }

@@ -83,20 +83,25 @@ Short record of what has been decided, and why. Details live in the code.
   cfg-string in its standard form. The website thus knows nothing about
   single parameters, and follows NCrystal as they change.
 - What is shown for a material is split into views (overview, cross
-  sections, validation, information, simulation), of which one is shown at
-  a time. The overview comes first, with what most want to see: the cross
-  sections and the main properties. The simulation comes last, as it is the
-  most specialised. The view is part of the address of the page, like the
-  cfg-string. Only the view shown is calculated.
+  sections, validation, composition, structure, dynamics, simulation, data
+  file), of which one is shown at a time. The view is part of the address
+  of the page, like the cfg-string. Only the view shown is calculated.
+- The overview comes first, laid out like a landing page: the main facts as
+  tiles, the shares of the atoms as a bar in the colours of the unit cell,
+  a preview of the unit cell, the cross sections, and cards which lead to
+  the other views with a line of what each holds. The cards are plain links
+  to addresses, so they also open in a new tab. The preview turns once,
+  slowly, to show that it is 3D, and not at all for those who ask for
+  reduced motion. Old addresses with the view `info` show the composition.
 - On arrival no material is shown: the page introduces itself, tells how
   to use it, and offers a few examples to start from. The title of the
   page (logo included) leads back there. The address only holds what
   differs from that, so it stays plain until something is chosen.
-- The information view shows the properties of the material as tables and
-  plots, since the text printed by NCrystal (`nctool --dump`) is written for
+- The composition, structure and dynamics views show the properties of the
+  material as tables and plots, since the text printed by NCrystal (`nctool --dump`) is written for
   those who know NCrystal. That text is still available below them, with
-  as much detail as is asked for (the verbosity of the dump), and is only
-  fetched when it is opened. The comments of the data file are shown as
+  as much detail as is asked for (the verbosity of the dump), in the data
+  file view, and is only fetched when it is opened. The comments of the data file are shown as
   they are: they name the sources of the data.
 - The properties come from JSON queries which NCrystal does not have yet.
   They are added by a patch in `wasm/patches/`, rather than by C code of

@@ -40,13 +40,15 @@ import { type Theme, useTheme } from './theme';
 // Radians turned per pixel dragged, and per press of an arrow key.
 const perPixel = 0.01;
 const perKey = 0.1;
+// Radians turned per millisecond by the preview.
+const spinRate = 0.0003;
 // Factor of one step larger or smaller.
 const zoomStep = 1.25;
 // No kinds of atoms hidden.
 const noLabels: ReadonlySet<string> = new Set();
 
 // Red, green and blue (0-255) of the colour for a kind of atom.
-function kindRgb(kind: number): [number, number, number] {
+export function kindRgb(kind: number): [number, number, number] {
   // (from hue, saturation and lightness)
   const [saturation, lightness] = [0.6, 0.52];
   const hue = kindHue(kind) / 60;
@@ -233,10 +235,13 @@ function draw(
 export function UnitCellView({
   scene,
   crystal,
+  compact = false,
 }: {
   scene: CellScene;
   // About the crystal, shown beside it.
   crystal: InfoRow[];
+  // Only the cell, turning once slowly unless it is touched (as a preview).
+  compact?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const ndrawn = useRef(0);
@@ -318,6 +323,30 @@ export function UnitCellView({
 
   const turnBy = (right: number, down: number) =>
     setRotation((r) => turn(r, right, down));
+
+  const [spinning, setSpinning] = useState(
+    () => compact && !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+  useEffect(() => {
+    if (!spinning) return;
+    let frame = 0;
+    let last = performance.now();
+    // (one full turn, after which it stops)
+    let left = 2 * Math.PI;
+    const step = (now: number) => {
+      // (at most about 30 times a second, which is smooth enough)
+      if (now - last > 30) {
+        const angle = Math.min(spinRate * Math.min(now - last, 100), left);
+        turnBy(angle, 0);
+        left -= angle;
+        last = now;
+        if (left <= 0) return setSpinning(false);
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [spinning]);
   const keys: Record<string, [number, number]> = {
     ArrowLeft: [-perKey, 0],
     ArrowRight: [perKey, 0],
@@ -326,15 +355,16 @@ export function UnitCellView({
   };
 
   return (
-    <div class="unitcell">
+    <div class={compact ? 'unitcell compact' : 'unitcell'}>
       <canvas
         ref={ref}
-        data-testid="unitcell"
+        data-testid={compact ? 'unitcell-preview' : 'unitcell'}
         data-atoms={scene.atoms.filter((a) => !hidden.has(a.kind)).length}
         tabIndex={0}
         role="img"
         aria-label="The unit cell with its atoms"
         onPointerDown={(ev) => {
+          setSpinning(false);
           ev.currentTarget.setPointerCapture(ev.pointerId);
           dragged.current = { x: ev.clientX, y: ev.clientY, moved: 0 };
         }}
@@ -366,67 +396,70 @@ export function UnitCellView({
         onKeyDown={(ev) => {
           const step = keys[ev.key];
           if (!step) return;
+          setSpinning(false);
           ev.preventDefault();
           turnBy(...step);
         }}
       />
-      <div class="legend">
-        <ul data-testid="unitcell-legend">
-          {scene.kinds.map((k, i) => (
-            <li key={k.label}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={!labels.has(k.label)}
-                  onChange={() => toggle(k.label)}
-                />
-                <span
-                  class="swatch"
-                  style={{ background: `rgb(${kindRgb(i).join(' ')})` }}
-                />
-                {k.label}: {k.count} in the cell
-                {k.sites.length > 1 && ` (${k.sites.length} sites)`}
-              </label>
-            </li>
-          ))}
-        </ul>
-        <label class="projection">
-          <input
-            type="checkbox"
-            checked={orthographic}
-            onChange={(ev) => setOrthographic(ev.currentTarget.checked)}
-          />
-          Orthographic view
-        </label>
-        <button
-          type="button"
-          disabled={zoom >= 4}
-          onClick={() => setZoom(zoom * zoomStep)}
-        >
-          Larger
-        </button>
-        <button
-          type="button"
-          disabled={zoom <= 0.5}
-          onClick={() => setZoom(zoom / zoomStep)}
-        >
-          Smaller
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setRotation(initialRotation());
-            setZoom(1);
-            setOrthographic(false);
-            setHiding({ kinds, labels: noLabels });
-            setPicking(undefined);
-          }}
-        >
-          Reset
-        </button>
-        {pickedAtom && <Orbit scene={scene} atom={pickedAtom} />}
-        <Crystal rows={crystal} />
-      </div>
+      {!compact && (
+        <div class="legend">
+          <ul data-testid="unitcell-legend">
+            {scene.kinds.map((k, i) => (
+              <li key={k.label}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!labels.has(k.label)}
+                    onChange={() => toggle(k.label)}
+                  />
+                  <span
+                    class="swatch"
+                    style={{ background: `rgb(${kindRgb(i).join(' ')})` }}
+                  />
+                  {k.label}: {k.count} in the cell
+                  {k.sites.length > 1 && ` (${k.sites.length} sites)`}
+                </label>
+              </li>
+            ))}
+          </ul>
+          <label class="projection">
+            <input
+              type="checkbox"
+              checked={orthographic}
+              onChange={(ev) => setOrthographic(ev.currentTarget.checked)}
+            />
+            Orthographic view
+          </label>
+          <button
+            type="button"
+            disabled={zoom >= 4}
+            onClick={() => setZoom(zoom * zoomStep)}
+          >
+            Larger
+          </button>
+          <button
+            type="button"
+            disabled={zoom <= 0.5}
+            onClick={() => setZoom(zoom / zoomStep)}
+          >
+            Smaller
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRotation(initialRotation());
+              setZoom(1);
+              setOrthographic(false);
+              setHiding({ kinds, labels: noLabels });
+              setPicking(undefined);
+            }}
+          >
+            Reset
+          </button>
+          {pickedAtom && <Orbit scene={scene} atom={pickedAtom} />}
+          <Crystal rows={crystal} />
+        </div>
+      )}
     </div>
   );
 }

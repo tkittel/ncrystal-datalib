@@ -67,7 +67,7 @@ test('data files of the user', async ({ page }) => {
   await expect(list).toHaveCount(1);
   await expect(page.getByTestId('cfg-input')).toHaveValue('my_made-up.ncmat');
   await expect(plot).toContainText('my_made-up.ncmat');
-  await page.getByRole('tab', { name: 'Information' }).click();
+  await page.getByRole('tab', { name: 'Structure' }).click();
   const props = page.getByTestId('cell-parameters');
   await expect(props).toContainText('= 4 Å');
 
@@ -147,7 +147,7 @@ test('plugins of NCrystal', async ({ page }) => {
     page.getByTestId('material-list').getByRole('button'),
   ).toHaveCount(0);
   // ... and the data itself can be read:
-  await page.getByRole('tab', { name: 'Information' }).click();
+  await page.getByRole('tab', { name: 'Data file' }).click();
   await page.getByText('Data of plugins::DummyDataPlugin/dummy.ncmat').click();
   await expect(page.getByTestId('ncmat')).toContainText('NCMAT v');
   await page.getByRole('tab', { name: 'Cross sections' }).click();

@@ -48,9 +48,26 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(plot).toContainText('Total');
   await expect(plot).toContainText('Coherent elastic scattering');
   await expect(plot).not.toContainText('SANS');
-  await expect(page.getByTestId('overview')).toContainText('2.69');
-  await expect(page.getByTestId('properties')).toContainText('F m -3 m');
-  await expect(page.getByRole('tab').last()).toHaveText('Simulation');
+  // (with its main facts, the colours of its atoms, a preview of its unit
+  // cell, and cards leading to the other views)
+  const overview = page.getByTestId('overview');
+  await expect(overview.getByRole('heading').first()).toHaveText(
+    'Aluminium (Al, fcc, cubic, SG-225 / Fm-3m)',
+  );
+  await expect(page.getByTestId('facts')).toContainText('2.699 g/cm³');
+  await expect(page.getByTestId('facts')).toContainText('4.676 Å');
+  await expect(page.getByTestId('shares')).toHaveText('Al 100 %');
+  await drawn(page.getByTestId('unitcell-preview'));
+  const cards = overview.getByRole('navigation').getByRole('link');
+  await expect(cards).toHaveText([
+    /^Composition/,
+    /^Structure.*Cubic, face-centred lattice, F m -3 m/,
+    /^Dynamics.*Al: phonon spectrum/,
+    /^Validation/,
+    /^Simulation/,
+    /^Data file.*Al_sg225\.ncmat/,
+  ]);
+  await expect(page.getByRole('tab').last()).toHaveText('Data file');
   await expect(page).toHaveURL(/#cfg=stdlib%3A%3AAl_sg225\.ncmat$/);
   await expect(page.getByTestId('buildinfo')).toContainText(
     /NCrystal \d+\.\d+\.\d+/,
@@ -93,8 +110,8 @@ test('browse materials, plot cross sections, report errors', async ({
   await redrawn(plot, () => cfg.press('Enter'));
   // Other views of the material are in tabs, and in the address:
   const tab = (name: string) => page.getByRole('tab', { name });
-  await tab('Information').click();
-  await expect(page).toHaveURL(/temp%3D10C&view=info$/);
+  await tab('Composition').click();
+  await expect(page).toHaveURL(/temp%3D10C&view=composition$/);
   const props = page.getByTestId('properties');
   await expect(props).toContainText('283.15 K (10 °C)');
   // (the back button goes to the view and the cfg-string before)
@@ -104,12 +121,16 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(cfg).toHaveValue('stdlib::Al2O3_sg167_Corundum.ncmat');
   await page.goForward();
   await page.goForward();
-  await expect(tab('Information')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab('Composition')).toHaveAttribute('aria-selected', 'true');
   await expect(cfg).toHaveValue('Al_sg225.ncmat;temp=10C');
   await expect(props).toContainText('283.15 K (10 °C)');
-  // (the crystal is described beside its unit cell instead)
-  await expect(props).not.toContainText('Space group');
+  await expect(props).toContainText('F m -3 m');
   await expect(page.getByTestId('atoms')).toContainText('phonon spectrum');
+  // The cards of the overview lead to the other views:
+  await tab('Overview').click();
+  await cards.filter({ hasText: /^Structure/ }).click();
+  await expect(tab('Structure')).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/temp%3D10C&view=structure$/);
   // The unit cell, with the atoms at its 8 corners and on its 6 faces:
   const cell = page.getByTestId('unitcell');
   await expect(cell).toHaveAttribute('data-atoms', '14');
@@ -146,9 +167,10 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(orbit).toContainText('a site of Al, multiplicity 4');
   await cell.click({ position: { x: 5, y: 5 } });
   await expect(orbit).toHaveCount(0);
-  const vdos = page.getByTestId('vdos-plot');
-  await drawn(vdos);
   await expect(page.getByTestId('planes').getByRole('row')).toHaveCount(101);
+  await tab('Dynamics').click();
+  await drawn(page.getByTestId('vdos-plot'));
+  await tab('Data file').click();
   await expect(page.getByTestId('comments')).toContainText('Aluminium');
   const dump = page.getByTestId('dump');
   await expect(dump).toBeHidden();
@@ -191,7 +213,7 @@ test('the cards of the landing page lead on', async ({ page }) => {
   expect(await scroll()).toBe(720);
   const card = (name: RegExp) => page.getByRole('button', { name });
   await card(/^Look closely/).click();
-  await expect(page.getByRole('tab', { name: 'Information' })).toHaveAttribute(
+  await expect(page.getByRole('tab', { name: 'Structure' })).toHaveAttribute(
     'aria-selected',
     'true',
   );
@@ -250,7 +272,9 @@ test('parameters of the cfg-string can be edited', async ({ page }) => {
 
 test('light and dark colours', async ({ page }) => {
   // The page follows the system, unless a choice is made:
-  await page.emulateMedia({ colorScheme: 'dark' });
+  // (without the turning unit cell, while which Chromium can miss emulated
+  // changes of the colour scheme)
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat');
   const html = page.locator('html');
   const logo = page.getByRole('img', { name: 'NCrystal' });
