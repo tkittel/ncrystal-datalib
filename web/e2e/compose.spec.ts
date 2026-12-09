@@ -71,12 +71,15 @@ test('materials can be composed from a formula', async ({ page }) => {
   await composer.getByLabel('Chemical formula').fill('B4C');
   await composer.getByLabel('Density').fill('2.52');
   await expect(composed).toHaveText('"solid::B4C/2.52gcm3"');
+  await composer.getByText('Atom vibrations (optional)').click();
   await composer.getByLabel('Mean-squared displacement (msd)').check();
   await composer.getByLabel('msd (Å²)').fill('0.01');
   await expect(composer).toContainText('temperature of the msd');
   await expect(show).toBeDisabled();
   await composer.getByLabel('at temperature (K)').fill('300');
   await expect(composed).toHaveText('"solid::B4C/2.52gcm3/msd0.01at300K"');
+  await composer.getByText('Atom vibrations (optional)').click();
+  await expect(composed).toHaveText('"solid::B4C/2.52gcm3"');
   await show.click();
   await expect(page.getByTestId('status')).toHaveAttribute(
     'data-state',

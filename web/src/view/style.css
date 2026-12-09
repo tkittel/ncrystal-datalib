@@ -784,6 +784,14 @@ pre {
   font: inherit;
 }
 
+.composer .vibrations {
+  margin-bottom: 0.5rem;
+}
+
+.composer .vibrations summary {
+  margin-bottom: 0.5rem;
+}
+
 .composer button,
 .composer select {
   padding: 0.3rem 0.5rem;
