@@ -40,8 +40,6 @@ import { type Theme, useTheme } from './theme';
 // Radians turned per pixel dragged, and per press of an arrow key.
 const perPixel = 0.01;
 const perKey = 0.1;
-// Radians turned per millisecond by the preview.
-const spinRate = 0.0003;
 // Factor of one step larger or smaller.
 const zoomStep = 1.25;
 // No kinds of atoms hidden.
@@ -240,7 +238,7 @@ export function UnitCellView({
   scene: CellScene;
   // About the crystal, shown beside it.
   crystal: InfoRow[];
-  // Only the cell, turning once slowly unless it is touched (as a preview).
+  // Only the cell, without controls (as a preview).
   compact?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -324,29 +322,6 @@ export function UnitCellView({
   const turnBy = (right: number, down: number) =>
     setRotation((r) => turn(r, right, down));
 
-  const [spinning, setSpinning] = useState(
-    () => compact && !matchMedia('(prefers-reduced-motion: reduce)').matches,
-  );
-  useEffect(() => {
-    if (!spinning) return;
-    let frame = 0;
-    let last = performance.now();
-    // (one full turn, after which it stops)
-    let left = 2 * Math.PI;
-    const step = (now: number) => {
-      // (at most about 30 times a second, which is smooth enough)
-      if (now - last > 30) {
-        const angle = Math.min(spinRate * Math.min(now - last, 100), left);
-        turnBy(angle, 0);
-        left -= angle;
-        last = now;
-        if (left <= 0) return setSpinning(false);
-      }
-      frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [spinning]);
   const keys: Record<string, [number, number]> = {
     ArrowLeft: [-perKey, 0],
     ArrowRight: [perKey, 0],
@@ -364,7 +339,6 @@ export function UnitCellView({
         role="img"
         aria-label="The unit cell with its atoms"
         onPointerDown={(ev) => {
-          setSpinning(false);
           ev.currentTarget.setPointerCapture(ev.pointerId);
           dragged.current = { x: ev.clientX, y: ev.clientY, moved: 0 };
         }}
@@ -396,7 +370,6 @@ export function UnitCellView({
         onKeyDown={(ev) => {
           const step = keys[ev.key];
           if (!step) return;
-          setSpinning(false);
           ev.preventDefault();
           turnBy(...step);
         }}

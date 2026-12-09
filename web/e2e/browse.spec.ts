@@ -272,9 +272,7 @@ test('parameters of the cfg-string can be edited', async ({ page }) => {
 
 test('light and dark colours', async ({ page }) => {
   // The page follows the system, unless a choice is made:
-  // (without the turning unit cell, while which Chromium can miss emulated
-  // changes of the colour scheme)
-  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat');
   const html = page.locator('html');
   const logo = page.getByRole('img', { name: 'NCrystal' });

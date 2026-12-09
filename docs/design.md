@@ -90,9 +90,8 @@ Short record of what has been decided, and why. Details live in the code.
   tiles, the shares of the atoms as a bar in the colours of the unit cell,
   a preview of the unit cell, the cross sections, and cards which lead to
   the other views with a line of what each holds. The cards are plain links
-  to addresses, so they also open in a new tab. The preview turns once,
-  slowly, to show that it is 3D, and not at all for those who ask for
-  reduced motion. Old addresses with the view `info` show the composition.
+  to addresses, so they also open in a new tab. Nothing moves by itself.
+  Old addresses with the view `info` show the composition.
 - On arrival no material is shown: the page introduces itself, tells how
   to use it, and offers a few examples to start from. The title of the
   page (logo included) leads back there. The address only holds what
