@@ -135,21 +135,17 @@ export function fillFractions(phases: Phase[]): Phase[] {
   const sum = phases.filter(given).reduce((s, p) => s + Number(p.fraction), 0);
   const empty = (p: Phase) => p.fraction.trim() === '';
   const open = phases.filter(empty).length;
-  const round = (x: number) => String(Number(x.toPrecision(6)));
   if (open && sum < 1)
     return phases.map((p) =>
-      empty(p) ? { ...p, fraction: round((1 - sum) / open) } : p,
+      empty(p) ? { ...p, fraction: String(round((1 - sum) / open)) } : p,
     );
   if (!sum) return phases;
-  // (the last takes what the rounding of the others leaves)
-  const scaled = phases.map((p) =>
-    given(p) ? Number(round(Number(p.fraction) / sum)) : 0,
+  const scaled = scaledToOne(
+    phases.filter(given).map((p) => Number(p.fraction)),
   );
-  let lastGiven = scaled.length - 1;
-  while (lastGiven > 0 && !scaled[lastGiven]) lastGiven--;
-  const others = scaled.reduce((s, f, i) => (i === lastGiven ? s : s + f), 0);
-  return phases.map((p, i) => ({
+  let k = 0;
+  return phases.map((p) => ({
     ...p,
-    fraction: i === lastGiven ? round(1 - others) : String(scaled[i]),
+    fraction: given(p) ? String(scaled[k++]) : '0',
   }));
 }

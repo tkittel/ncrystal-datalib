@@ -43,14 +43,19 @@ export function PlotView({
   const [steps, setSteps] = useState(0);
   // Whether a plot has been drawn, which stays while a new one is calculated:
   const [drawn, setDrawn] = useState(false);
+  const [error, setError] = useState<string>();
 
   useEffect(() => {
     const el = ref.current;
     if (!el || !spec) return;
-    drawPlot(el, spec, theme, setSteps).then(() => {
-      setDrawn(true);
-      if (!partial) el.dataset.drawn = String(++ndrawn.current);
-    });
+    drawPlot(el, spec, theme, setSteps).then(
+      () => {
+        setDrawn(true);
+        setError(undefined);
+        if (!partial) el.dataset.drawn = String(++ndrawn.current);
+      },
+      (e: Error) => setError(e.message),
+    );
   }, [spec, theme, partial]);
 
   // The plot follows the size of its element (which is also how a plot
@@ -69,6 +74,11 @@ export function PlotView({
   return (
     <div class="plotview">
       <div class="plot" data-testid={testid} ref={ref} />
+      {error && (
+        <p class="status" data-state="error">
+          Could not draw the plot: {error}
+        </p>
+      )}
       {!spec && (
         // (before the first plot, an empty frame where its axes will be)
         <p class={drawn ? 'plotpending' : 'plotpending empty'}>

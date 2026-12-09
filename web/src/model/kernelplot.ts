@@ -166,10 +166,7 @@ interface KernelPart {
 
 // The part of a kernel which neutrons of energy e (in units of kT) can
 // reach, within the limits of the kernel (undefined if none).
-export function reachPart(
-  e: number,
-  limits: KernelPart,
-): KernelPart | undefined {
+function reachPart(e: number, limits: KernelPart): KernelPart | undefined {
   const curve = kinematicCurve(e, limits);
   const alpha = curve.alpha.filter((a) => !Number.isNaN(a));
   const beta = curve.beta.filter((b) => !Number.isNaN(b));
@@ -288,12 +285,14 @@ function reaches(e: number, alpha: number, beta: number): boolean {
 // the kinds of atoms, in barn per atom). Where several energies reach, the
 // mean of their estimates is taken. Without elastic, scatterings which keep
 // the energy of the neutron are left out (but still count in the total).
+// Size of the grid of sampled kernels (alpha by beta).
+export const sampledGrid = [200, 160] as const;
+
 export function sampledKernel(
   samples: SampledEnergy[],
   temperature: number,
   elastic = true,
-  na = 200,
-  nb = 160,
+  [na, nb]: readonly [number, number] = sampledGrid,
 ): { alpha: Float64Array; beta: Float64Array; values: Float64Array } {
   const kT = 1000 * kBoltzmann * temperature;
   const es = samples.map((s) => s.energy / kT);

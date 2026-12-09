@@ -19,7 +19,6 @@
 ##                                                                            ##
 ################################################################################
 
-
 """The covalent radii of the elements in 3rdparty/wikidata/.
 
 The radii are those which Wikidata holds for the chemical elements, and

@@ -113,7 +113,7 @@ function Material({ engine, info, cfg }: MaterialProps) {
     x === null ? '' : formatNumber(x, digits);
   return (
     <>
-      <Properties info={info} />
+      <Properties info={info} crystal={!scene} />
 
       <h3>Atoms</h3>
       <div class="scroll">
@@ -231,13 +231,19 @@ function Material({ engine, info, cfg }: MaterialProps) {
   );
 }
 
-// The cfg-string of a phase of a material.
-// The main properties of a material, as a table.
-export function Properties({ info }: { info: MaterialInfo }) {
+// The main properties of a material, as a table (with the crystal
+// structure unless it is shown elsewhere).
+export function Properties({
+  info,
+  crystal = true,
+}: {
+  info: MaterialInfo;
+  crystal?: boolean;
+}) {
   return (
     <table class="properties" data-testid="properties">
       <tbody>
-        {summaryRows(info).map((row) => (
+        {summaryRows(info, crystal).map((row) => (
           <tr key={row.label}>
             <th scope="row">{row.label}</th>
             <td>

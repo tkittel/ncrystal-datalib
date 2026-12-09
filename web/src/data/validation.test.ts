@@ -23,22 +23,17 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, expect, test } from 'vitest';
-import { Core } from '../engine/core';
-import createModule from '../engine/generated/ncrystal.mjs';
+import type { Core } from '../engine/core';
+import { testCore } from '../engine/testcore';
 import type { MaterialValidation } from './validation';
 
-const generated = new URL('../engine/generated/', import.meta.url);
 const datadir = new URL('../../public/validation/', import.meta.url);
 const readJson = (name: string) =>
   JSON.parse(readFileSync(new URL(name, datadir), 'utf8'));
 let core: Core;
 
 beforeAll(async () => {
-  const mod = await createModule({
-    wasmBinary: readFileSync(new URL('ncrystal.wasm', generated)),
-  });
-  const info = readFileSync(new URL('buildinfo.json', generated), 'utf8');
-  core = new Core(mod, JSON.parse(info));
+  core = await testCore();
 });
 
 test('index lists the files', () => {

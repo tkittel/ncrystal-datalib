@@ -29,7 +29,7 @@ import dataclasses
 import tomllib
 
 from . import exfor, literature
-from .errors import DataError
+from .errors import DataError, no_more
 from .paths import validation_dir
 
 plot_kinds = ( 'total_xs', )
@@ -86,10 +86,6 @@ def _take( table, key, kind, default = None, *, required = False ):
         raise DataError( f'invalid value of "{key}"' )
     return value
 
-def _no_more( table, what ):
-    if table:
-        raise DataError( f'unknown keys in {what}: {sorted(table)}' )
-
 def _limits( table, axis ):
     # The optional lower and upper limit of an axis (logarithmic).
     lo, hi = ( _take( table, axis + m, float ) for m in ( 'min', 'max' ) )
@@ -108,7 +104,7 @@ def _dataref( table ):
                    id = _take( table, used[0], str, required = True ),
                    divide_by = _take( table, 'divide_by', float, 1.0 ),
                    note = _take( table, 'note', str, '' ) )
-    _no_more( table, 'data' )
+    no_more( table, 'data' )
     sources[ref.source].check_id( ref.id )
     if not ref.divide_by > 0:
         raise DataError( '"divide_by" must be positive' )
@@ -122,7 +118,7 @@ def _plotdef( table ):
                     data = _take( table, 'data', list, required = True ),
                     comment = _take( table, 'comment', str, '' ),
                     xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax )
-    _no_more( table, 'plot' )
+    no_more( table, 'plot' )
     if plot.kind not in plot_kinds:
         raise DataError( f'unknown kind of plot: "{plot.kind}"' )
     if not plot.cfg or not all( isinstance( c, str ) for c in plot.cfg ):
@@ -139,7 +135,7 @@ def load_file( path ):
     try:
         table = tomllib.loads( path.read_text() )
         plots = _take( table, 'plot', list, required = True )
-        _no_more( table, 'file' )
+        no_more( table, 'file' )
         if not plots or not all( isinstance( p, dict ) for p in plots ):
             raise DataError( 'at least one [[plot]] table is needed' )
         return MaterialDef( material = path.stem + '.ncmat',

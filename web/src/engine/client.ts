@@ -159,7 +159,12 @@ export function createEngine(): StoppableEngine {
       registering.delete(register);
       restarting.delete(restart);
       worker.terminate();
-      failAll(new DOMException('The calculation was stopped', 'AbortError'));
+      const stopped = new DOMException(
+        'The calculation was stopped',
+        'AbortError',
+      );
+      queue.clear(stopped);
+      failAll(stopped);
     },
   };
 }

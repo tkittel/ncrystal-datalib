@@ -21,20 +21,14 @@
 // Tests of the engine calls, directly on the WebAssembly module (which must
 // have been built with wasm/build.py first).
 
-import { readFileSync } from 'node:fs';
 import { beforeAll, expect, test } from 'vitest';
-import { Core } from './core';
-import createModule from './generated/ncrystal.mjs';
+import type { Core } from './core';
+import { testCore } from './testcore';
 
-const generated = new URL('./generated/', import.meta.url);
 let core: Core;
 
 beforeAll(async () => {
-  const mod = await createModule({
-    wasmBinary: readFileSync(new URL('ncrystal.wasm', generated)),
-  });
-  const info = readFileSync(new URL('buildinfo.json', generated), 'utf8');
-  core = new Core(mod, JSON.parse(info));
+  core = await testCore();
 });
 
 test('build info', () => {

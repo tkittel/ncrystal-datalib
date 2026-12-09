@@ -46,7 +46,7 @@ which the website is built with: the Info queries by cfg-string
 
 Not covered yet, and likely wanted later: custom sections, plane normals and
 the full lists of hkl indices, scattering kernels, the text dump, and cross
-sections (the last two are functions in `ncweb.c` today).
+sections (all but the first two are functions in `ncweb.c` today).
 
 ## Scattering length of helium
 

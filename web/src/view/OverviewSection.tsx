@@ -42,22 +42,25 @@ interface Props {
 // properties. The other views have more of each.
 export function OverviewSection(props: Props) {
   const { engine, cfg, xs, components, xvar } = props;
-  const [info, setInfo] = useState<MaterialInfo>();
-  const [error, setError] = useState<string>();
+  // (with the cfg-string it is of, so that nothing of the material before
+  // is shown, while the plot stays to be drawn again)
+  const [result, setResult] = useState<{
+    cfg: string;
+    info?: MaterialInfo;
+    error?: string;
+  }>();
 
   useEffect(() => {
     const abort = new AbortController();
-    const options = { maxPlanes: 0 };
-    engine.materialInfo(cfg, options, abort.signal).then(
-      (res) => {
-        if (abort.signal.aborted) return;
-        setInfo(res);
-        setError(undefined);
-      },
-      (e: Error) => abort.signal.aborted || setError(e.message),
+    const done = (r: { info?: MaterialInfo; error?: string }) =>
+      abort.signal.aborted || setResult({ cfg, ...r });
+    engine.materialInfo(cfg, { maxPlanes: 0 }, abort.signal).then(
+      (info) => done({ info }),
+      (e: Error) => done({ error: e.message }),
     );
     return () => abort.abort();
   }, [engine, cfg]);
+  const { info, error } = result?.cfg === cfg ? result : {};
   const plot = useMemo(
     () => xs && xsPlot(xs, xvar, cfg, components),
     [xs, xvar, cfg, components],

@@ -17,6 +17,7 @@
 //  limitations under the License.                                            //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
+
 // Cfg-strings for materials which are not data files, but are composed on
 // demand by NCrystal from a chemical formula and a few numbers: gas
 // mixtures (gasmix::), amorphous solids (solid::) and free gases

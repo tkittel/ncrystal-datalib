@@ -17,6 +17,7 @@
 //  limitations under the License.                                            //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
+
 // Carries out tasks one at a time, in the order they were added (except
 // for those asked to go first).
 
@@ -53,6 +54,11 @@ export class TaskQueue {
       else this.#waiting.push(task);
       this.#next();
     });
+  }
+
+  // Drops the tasks waiting, which fail with the error.
+  clear(error: Error): void {
+    for (const task of this.#waiting.splice(0)) task.reject(error);
   }
 
   #next(): void {

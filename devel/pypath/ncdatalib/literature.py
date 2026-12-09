@@ -29,7 +29,7 @@ file of that directory for the format.
 import json
 import re
 
-from .errors import DataError
+from .errors import DataError, no_more
 from .normalise import Series
 from .paths import literature_dir
 
@@ -64,10 +64,6 @@ def _numbers( table, key, n = None, *, optional = False ):
         raise DataError( f'missing or invalid "{key}"' )
     return [ float( v ) for v in value ]
 
-def _no_more( table, what ):
-    if table:
-        raise DataError( f'unknown keys in {what}: {sorted(table)}' )
-
 def load( dataid ):
     # The validated contents of the file of a data set.
     path = cache_path( dataid )
@@ -90,7 +86,7 @@ def load( dataid ):
         if not any( [ _text( ref, 'doi', optional = True ),
                       _text( ref, 'url', optional = True ) ] ):
             raise DataError( 'reference needs "doi" or "url"' )
-        _no_more( ref, 'reference' )
+        no_more( ref, 'reference' )
         _text( rest, 'origin' )
         _text( rest, 'licence' )
         series = rest.pop( 'series', None )
@@ -103,8 +99,8 @@ def load( dataid ):
             n = len( _numbers( s, 'energy_eV' ) )
             _numbers( s, 'xs_barn', n )
             _numbers( s, 'xs_err_barn', n, optional = True )
-            _no_more( s, 'series' )
-        _no_more( rest, 'file' )
+            no_more( s, 'series' )
+        no_more( rest, 'file' )
     except ( DataError, ValueError, TypeError ) as e:
         raise DataError( f'{path.name}: {e}' ) from e
     return data

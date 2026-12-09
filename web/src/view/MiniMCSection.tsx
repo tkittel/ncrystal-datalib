@@ -27,6 +27,7 @@ import {
   miniMCSummary,
   type NeutronCount,
   neutronCounts,
+  percent,
   quantityLabel,
   scenarioExamples,
   scenarioString,
@@ -48,9 +49,6 @@ const countLabels: Record<NeutronCount, string> = {
   '1e6': '1 million (slower)',
   '1e7': '10 million (slow)',
 };
-
-const percent = (fraction: number) =>
-  `${+(100 * fraction).toPrecision(fraction < 0.1 ? 2 : 3)}%`;
 
 // Simulation of neutrons sent onto a sample of the material, with NCrystal's
 // MiniMC. It runs when asked for, and its result stays until the next run.

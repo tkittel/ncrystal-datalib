@@ -102,7 +102,7 @@ export function withoutStdlib(cfg: string): string {
 // The name of the data file of a cfg-string, as in the list of materials
 // (for cfg-strings which are not of several phases or otherwise composed).
 export function libraryName(cfg: string): string {
-  return withoutStdlib(cfg.split(';')[0] ?? '').trim();
+  return withoutStdlib(splitCfg(cfg)[0] ?? '').trim();
 }
 
 // The names of the data which a cfg-string is built on (data files or the

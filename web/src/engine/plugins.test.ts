@@ -25,27 +25,21 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import type { BuildInfo, PluginInfo } from './api';
-import { Core } from './core';
-import createModule from './generated/ncrystal.mjs';
+import type { PluginInfo } from './api';
+import type { Core } from './core';
+import { testBuildInfo as info, testCore } from './testcore';
 
-const generated = new URL('./generated/', import.meta.url);
 const pluginsDir = new URL('../../public/plugins/', import.meta.url);
-const info: BuildInfo = JSON.parse(
-  readFileSync(new URL('buildinfo.json', generated), 'utf8'),
-);
 
 const asked: string[] = [];
 async function makeCore(): Promise<Core> {
-  const mod = await createModule({
-    wasmBinary: readFileSync(new URL('ncrystal.wasm', generated)),
+  return testCore({
     pluginData: (plugin, file) => {
       asked.push(`${plugin}/${file}`);
       const path = new URL(`${plugin}/${file}`, pluginsDir);
       return existsSync(path) ? readFileSync(path, 'utf8') : null;
     },
   });
-  return new Core(mod, info);
 }
 
 const ekin = Float64Array.of(0.0818 / 2 ** 2, 0.0818 / 5 ** 2);
@@ -132,11 +126,8 @@ test('a plugin which fails does not keep others from being used', async () => {
     ...(info.plugins.find((p) => p.name === 'DummyPlugin') as PluginInfo),
     name: 'Bad::Name',
   };
-  const mod = await createModule({
-    wasmBinary: readFileSync(new URL('ncrystal.wasm', generated)),
-  });
   const plugins = [broken, ...info.plugins];
-  const core = new Core(mod, { ...info, plugins });
+  const core = await testCore({}, { ...info, plugins });
   expect(() => core.usePlugins(['Bad::Name', 'DummyDataPlugin'])).toThrow(
     /could not be switched on: Bad::Name/,
   );

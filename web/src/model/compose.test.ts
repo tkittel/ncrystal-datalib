@@ -17,10 +17,10 @@
 //  limitations under the License.                                            //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
-import { readFileSync } from 'node:fs';
+
 import { beforeAll, expect, test } from 'vitest';
-import { Core } from '../engine/core';
-import createModule from '../engine/generated/ncrystal.mjs';
+import type { Core } from '../engine/core';
+import { testCore } from '../engine/testcore';
 import {
   formulaProblem,
   freeGasCfg,
@@ -29,15 +29,10 @@ import {
   solidCfg,
 } from './compose';
 
-const generated = new URL('../engine/generated/', import.meta.url);
 let core: Core;
 
 beforeAll(async () => {
-  const mod = await createModule({
-    wasmBinary: readFileSync(new URL('ncrystal.wasm', generated)),
-  });
-  const info = readFileSync(new URL('buildinfo.json', generated), 'utf8');
-  core = new Core(mod, JSON.parse(info));
+  core = await testCore();
 });
 
 const air: GasMixSpec = {

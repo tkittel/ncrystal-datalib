@@ -97,7 +97,8 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(page).toHaveURL(/temp%3D10C&view=info$/);
   const props = page.getByTestId('properties');
   await expect(props).toContainText('283.15 K (10 °C)');
-  await expect(props).toContainText('F m -3 m (number 225)');
+  // (the crystal is described beside its unit cell instead)
+  await expect(props).not.toContainText('Space group');
   await expect(page.getByTestId('atoms')).toContainText('phonon spectrum');
   // The unit cell, with the atoms at its 8 corners and on its 6 faces:
   const cell = page.getByTestId('unitcell');
@@ -108,6 +109,7 @@ test('browse materials, plot cross sections, report errors', async ({
   );
   const crystal = page.getByTestId('cell-parameters');
   await expect(crystal).toContainText('Cubic, face-centred lattice');
+  await expect(crystal).toContainText('F m -3 m (number 225)');
   await expect(crystal).toContainText('192 operations');
   await expect(crystal).toContainText('a = b = c = 4.04958 Å');
   await cell.focus();

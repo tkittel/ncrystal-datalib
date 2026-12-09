@@ -28,6 +28,7 @@ import {
   kernelPlot,
   parseEnergies,
   type SampledEnergy,
+  sampledGrid,
   sampledPlot,
 } from '../model/kernelplot';
 import { dataNames } from '../model/materials';
@@ -48,9 +49,8 @@ export function KernelSection({ engine, cfg, info }: Props) {
   const entries = useMemo(() => kernelEntries(info), [info]);
   const [chosen, setChosen] = useState(0);
   // (other materials can have other energies at first)
-  const energiesAtFirst = defaultEnergies(info.temperature ?? 293.15).join(
-    ', ',
-  );
+  const temperature = info.temperature ?? 293.15;
+  const energiesAtFirst = defaultEnergies(temperature).join(', ');
   const [energyText, setEnergyText] = useState(energiesAtFirst);
   useEffect(() => setEnergyText(energiesAtFirst), [energiesAtFirst]);
   const [logAlpha, setLogAlpha] = useState(false);
@@ -66,13 +66,17 @@ export function KernelSection({ engine, cfg, info }: Props) {
   useEffect(() => setColours(sampling ? 'log3' : 'log10'), [sampling]);
   const [elastic, setElastic] = useState(false);
   const [many, setMany] = useState(false);
+  // The results, or why there are none, with what they are of:
   const [sampled, setSampled] = useState<{
     key: string;
-    samples: SampledEnergy[];
+    samples?: SampledEnergy[];
+    error?: string;
   }>();
-  // The kernel, with what it is of:
-  const [result, setResult] = useState<{ key: string; kernel: Kernel }>();
-  const [error, setError] = useState<string>();
+  const [result, setResult] = useState<{
+    key: string;
+    kernel?: Kernel;
+    error?: string;
+  }>();
   // Sections of the data with data for plugins, which can scatter in ways
   // which the kernel does not show:
   const [custom, setCustom] = useState<string[]>([]);
@@ -82,18 +86,17 @@ export function KernelSection({ engine, cfg, info }: Props) {
   const key = `${index} ${cfg}`;
 
   useEffect(() => {
-    if (index === undefined) return;
+    if (index === undefined || sampling) return;
     const abort = new AbortController();
+    const done = (r: { kernel?: Kernel; error?: string }) =>
+      abort.signal.aborted || setResult({ key, ...r });
     engine.kernel(cfg, index, abort.signal).then(
-      (kernel) => {
-        if (abort.signal.aborted) return;
-        setResult({ key: `${index} ${cfg}`, kernel });
-        setError(undefined);
-      },
-      (e: Error) => abort.signal.aborted || setError(e.message),
+      (kernel) => done({ kernel }),
+      (e: Error) => done({ error: e.message }),
     );
     return () => abort.abort();
-  }, [engine, cfg, index]);
+    // (cfg and index are in the key)
+  }, [engine, key, sampling]);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -118,7 +121,6 @@ export function KernelSection({ engine, cfg, info }: Props) {
     if (!sampling) return;
     const abort = new AbortController();
     const { signal } = abort;
-    setError(undefined);
     (async () => {
       const samples: SampledEnergy[] = [];
       for (const energy of energies) {
@@ -133,12 +135,9 @@ export function KernelSection({ engine, cfg, info }: Props) {
       }
       return samples;
     })().then(
-      (samples) => {
-        if (signal.aborted) return;
-        setSampled({ key: sampledKey, samples });
-        setError(undefined);
-      },
-      (e: Error) => signal.aborted || setError(e.message),
+      (samples) => signal.aborted || setSampled({ key: sampledKey, samples }),
+      (e: Error) =>
+        signal.aborted || setSampled({ key: sampledKey, error: e.message }),
     );
     return () => abort.abort();
     // (energies and the rest are in the key)
@@ -146,17 +145,17 @@ export function KernelSection({ engine, cfg, info }: Props) {
 
   const spec = useMemo(() => {
     if (sampling) {
-      if (sampled?.key !== sampledKey) return undefined;
+      if (sampled?.key !== sampledKey || !sampled.samples) return undefined;
       return sampledPlot(
         sampled.samples,
-        info.temperature ?? 293.15,
+        temperature,
         elastic,
         `Sampled scatterings in ${cfg}`,
         colours,
       );
     }
     const atom = index === undefined ? undefined : info.dynamics[index];
-    if (!result || !atom || result.key !== key) return undefined;
+    if (!result?.kernel || !atom || result.key !== key) return undefined;
     return kernelPlot(result.kernel, atom, `${atom.label} in ${cfg}`, {
       energies: parseEnergies(energyText),
       logAlpha,
@@ -180,7 +179,11 @@ export function KernelSection({ engine, cfg, info }: Props) {
   ]);
 
   if (!entry) return null;
-  const { kernel } = result ?? {};
+  const current = sampling
+    ? sampled?.key === sampledKey && sampled
+    : result?.key === key && result;
+  const error = current ? current.error : undefined;
+  const kernel = result?.key === key ? result.kernel : undefined;
   return (
     <div class="kernel" data-testid="kernel">
       <h3>Scattering kernels</h3>
@@ -328,9 +331,9 @@ export function KernelSection({ engine, cfg, info }: Props) {
       {!error && <PlotView spec={spec} testid="kernel-plot" />}
       {spec && sampling && (
         <p class="hint" data-testid="kernel-grid">
-          On a grid of 200 by 160 cells, for{' '}
-          {formatNumber(info.temperature ?? 293.15, 6)} K. Cells which no
-          scattering fell in are left blank.
+          On a grid of {sampledGrid[0]} by {sampledGrid[1]} cells, for{' '}
+          {formatNumber(temperature, 6)} K. Cells which no scattering fell in
+          are left blank.
         </p>
       )}
       {spec && !sampling && kernel && (

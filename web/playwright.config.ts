@@ -28,6 +28,8 @@ export default defineConfig({
   testDir: 'e2e',
   // (the tests are independent, and the module is slow to start)
   fullyParallel: true,
+  // (a test.only left in by mistake must not shrink the run in CI)
+  forbidOnly: !!process.env.CI,
   // Setting up several materials for a plot can take seconds on slow machines:
   expect: { timeout: 20_000 },
   use: {

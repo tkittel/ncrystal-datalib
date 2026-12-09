@@ -42,7 +42,7 @@ export interface UrlState {
   phasesByMass: boolean;
 }
 
-export function readUrl(): UrlState {
+function readUrl(): UrlState {
   const params = new URLSearchParams(location.hash.slice(1));
   const view = views.find((v) => v === params.get('view')) ?? defaultView;
   const cfg = params.get('cfg');

@@ -271,11 +271,11 @@ export interface CfgParamGroup {
   params: CfgParam[];
 }
 
-// The calls, as they are carried out next to the NCrystal module. Errors
 // How much of long lists the description of a material gives: 0 shortens
 // them, 1 less so, and 2 gives all of them.
 export type DumpVerbosity = 0 | 1 | 2;
 
+// The calls, as they are carried out next to the NCrystal module. Errors
 // from NCrystal (e.g. for a bad cfg-string) are thrown as Error objects.
 export interface EngineCalls {
   buildInfo(): BuildInfo;

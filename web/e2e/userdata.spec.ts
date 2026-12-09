@@ -68,7 +68,7 @@ test('data files of the user', async ({ page }) => {
   await expect(page.getByTestId('cfg-input')).toHaveValue('my_made-up.ncmat');
   await expect(plot).toContainText('my_made-up.ncmat');
   await page.getByRole('tab', { name: 'Information' }).click();
-  const props = page.getByTestId('properties');
+  const props = page.getByTestId('cell-parameters');
   await expect(props).toContainText('= 4 Å');
 
   // A new file of the same name takes its place:

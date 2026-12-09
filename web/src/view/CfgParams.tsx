@@ -42,13 +42,17 @@ interface Props {
 // Changing one gives a new cfg-string.
 export function CfgParams({ engine, cfg, onChange, open }: Props) {
   const [groups, setGroups] = useState<CfgParamGroup[]>([]);
+  const [groupsError, setGroupsError] = useState<string>();
   // The cfg-string in standard form (if it is valid):
   const [normalised, setNormalised] = useState<string>();
   // The parameter last changed, and what was wrong with its value:
   const [problem, setProblem] = useState<{ name: string; message: string }>();
 
   useEffect(() => {
-    engine.cfgParams().then((g) => setGroups(editableGroups(g)));
+    engine.cfgParams().then(
+      (g) => setGroups(editableGroups(g)),
+      (e: Error) => setGroupsError(e.message),
+    );
   }, [engine]);
 
   useEffect(() => {
@@ -61,6 +65,12 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
     return () => abort.abort();
   }, [engine, cfg]);
 
+  if (groupsError)
+    return (
+      <p class="status" data-state="error">
+        Could not get the parameters of cfg-strings from NCrystal: {groupsError}
+      </p>
+    );
   if (normalised === undefined) return null;
   const { params } = parseCfg(normalised);
 

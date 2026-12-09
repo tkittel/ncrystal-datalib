@@ -23,3 +23,8 @@
 
 class DataError( Exception ):
     pass
+
+def no_more( table, what ):
+    """Fails if keys are left in a table of which the known ones were taken."""
+    if table:
+        raise DataError( f'unknown keys in {what}: {sorted(table)}' )

@@ -17,6 +17,7 @@
 //  limitations under the License.                                            //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
+
 import { expect, test } from 'vitest';
 import { TaskQueue } from './taskqueue';
 
@@ -95,4 +96,19 @@ test('a task can go before those waiting', async () => {
   }
   await settle();
   expect(log).toEqual(['start a', 'start c', 'start b']);
+});
+
+test('the tasks waiting can be dropped', async () => {
+  const queue = new TaskQueue();
+  const log: string[] = [];
+  const [a, b] = ['a', 'b'].map((name) => gate(log, name));
+  const pa = queue.add(a?.run as never);
+  const pb = queue.add(b?.run as never);
+  await settle();
+  queue.clear(new Error('stopped'));
+  await expect(pb).rejects.toThrow('stopped');
+  a?.release();
+  await pa;
+  await settle();
+  expect(log).toEqual(['start a']);
 });

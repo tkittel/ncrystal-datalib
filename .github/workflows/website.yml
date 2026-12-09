@@ -6,8 +6,8 @@ name: website
 #
 # When run manually, another NCrystal repository or branch can be given, to
 # test the website against it (the result is then not published). The weekly
-# run tests against the tip of the NCrystal development branch in the same
-# way, to see early what an update of the commit in wasm/ncrystal.toml needs.
+# run tests in the same way against the tip of the development branch given
+# in wasm/ncrystal.toml, to see early what an update of its commit needs.
 
 on:
   push:
@@ -40,6 +40,10 @@ jobs:
         node-version: '24'
         cache: npm
         cache-dependency-path: web/package-lock.json
+    #(the version of Python which the code is for)
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.11'
     #(ruff is limited to 0.16.x, since new minor versions can add rules, which
     #should not make CI fail unexpectedly. Update it deliberately.)
     - name: Lint the Python code
@@ -72,12 +76,15 @@ jobs:
     - name: Build NCrystal as WebAssembly
       env:
         NCRYSTAL_REPO: ${{ inputs.ncrystal_repo }}
-        NCRYSTAL_REF: ${{ github.event_name == 'schedule' && 'tk_volatile' || inputs.ncrystal_ref }}
+        NCRYSTAL_REF: ${{ inputs.ncrystal_ref }}
         CCACHE_MAXSIZE: 1G
       run: |
         set -eu
         source "${RUNNER_TEMP}/emsdk/emsdk_env.sh"
         set -x
+        if [ "${{ github.event_name }}" = schedule ]; then
+          NCRYSTAL_REF=$(python3 -c "import tomllib, pathlib; print(tomllib.loads(pathlib.Path('wasm/ncrystal.toml').read_text())['branch'])")
+        fi
         ccache --zero-stats
         ./wasm/build.py ${NCRYSTAL_REPO:+--repo "${NCRYSTAL_REPO}"} ${NCRYSTAL_REF:+--ref "${NCRYSTAL_REF}"}
         ccache --show-stats

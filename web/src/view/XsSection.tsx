@@ -30,6 +30,7 @@ import {
   xsQuantities,
 } from '../model/xsplot';
 import { CopyButton } from './CopyButton';
+import { ekinGrid } from './crosssections';
 import { PlotView } from './PlotView';
 
 // How the cross sections are plotted.
@@ -41,8 +42,6 @@ export interface XsOptions {
 
 interface Props {
   engine: Engine;
-  // Neutron energies of all curves (eV).
-  ekin: Float64Array;
   // The cfg-string currently shown on the page, with its results.
   cfg: string;
   // (undefined while being calculated)
@@ -63,7 +62,7 @@ interface Props {
 // cross sections with the parts of the scattering, or, when curves are
 // kept, one cross section compared between cfg-strings.
 export function XsSection(props: Props) {
-  const { engine, ekin, cfg, xs, components, kept, options } = props;
+  const { engine, cfg, xs, components, kept, options } = props;
   const [others, setOthers] = useState<CfgXs[]>([]);
   const [error, setError] = useState<string>();
   // Results so far, so that changes to the list cost no new calculations:
@@ -76,7 +75,8 @@ export function XsSection(props: Props) {
     Promise.all(
       kept.map(async (k) => {
         const res =
-          known.get(k) ?? (await engine.crossSections(k, ekin, abort.signal));
+          known.get(k) ??
+          (await engine.crossSections(k, ekinGrid, abort.signal));
         known.set(k, res);
         return { cfg: k, xs: res };
       }),
@@ -89,7 +89,7 @@ export function XsSection(props: Props) {
       (e: Error) => abort.signal.aborted || setError(e.message),
     );
     return () => abort.abort();
-  }, [engine, ekin, kept]);
+  }, [engine, kept]);
 
   // The curves to compare: those kept, and the one of the page.
   const curves = useMemo(() => {
@@ -156,7 +156,7 @@ export function XsSection(props: Props) {
         </ul>
       </div>
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
-      {!error && curves.length < new Set([...kept, cfg]).size && (
+      {!error && kept.some((k) => !others.some((o) => o.cfg === k)) && (
         <p class="status">Calculating the curves kept...</p>
       )}
       <XVarChoice

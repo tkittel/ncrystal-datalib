@@ -73,7 +73,7 @@ function namedValues(names: string[], values: number[], unit: string) {
 }
 
 // The lengths and angles of a unit cell, as "a = b = 4.05 Å" and the like.
-export function cellParameters(cell: Cell): string[] {
+function cellParameters(cell: Cell): string[] {
   const { a, b, c, alpha, beta, gamma } = cell;
   return [
     ...namedValues(['a', 'b', 'c'], [a, b, c], ' Å'),
@@ -123,6 +123,9 @@ function settingText(code: string): string {
   return `axes in the order ${code}`;
 }
 
+const cellContents = (s: CrystalStructure) =>
+  `${formatNumber(s.atomsPerCell)} atoms in ${formatNumber(s.volume)} Å³`;
+
 // About the crystal: its symmetry and its unit cell.
 export function crystalRows(s: CrystalStructure): InfoRow[] {
   const system = systems.find(([last]) => s.spacegroup <= last)?.[1] ?? '';
@@ -153,17 +156,14 @@ export function crystalRows(s: CrystalStructure): InfoRow[] {
     });
   rows.push(
     { label: 'Cell', value: cellParameters(s).join('\n') },
-    {
-      label: 'Cell contents',
-      value:
-        `${formatNumber(s.atomsPerCell)} atoms in` +
-        ` ${formatNumber(s.volume)} Å³`,
-    },
+    { label: 'Cell contents', value: cellContents(s) },
   );
   return rows;
 }
 
-export function summaryRows(info: MaterialInfo): InfoRow[] {
+// The main properties, with the crystal structure unless it is shown
+// elsewhere (by crystalRows).
+export function summaryRows(info: MaterialInfo, crystal = true): InfoRow[] {
   const rows: InfoRow[] = [{ label: 'State', value: stateLabel(info) }];
   const add = (label: string, value: string, note?: string) =>
     rows.push({ label, value, note });
@@ -194,14 +194,10 @@ export function summaryRows(info: MaterialInfo): InfoRow[] {
       ' approached at high neutron energies.',
   );
   add('Scattering length density', `${formatNumber(info.sld)} × 10⁻⁶ Å⁻²`);
-  if (structure) {
+  if (structure && crystal) {
     add('Space group', spaceGroupText(structure));
     add('Unit cell', cellParameters(structure).join(', '));
-    add(
-      'Unit cell contents',
-      `${formatNumber(structure.atomsPerCell)} atoms in` +
-        ` ${formatNumber(structure.volume)} Å³`,
-    );
+    add('Unit cell contents', cellContents(structure));
   }
   if (braggThreshold !== null) {
     const mev = formatNumber(1000 * wl2ekin(braggThreshold));

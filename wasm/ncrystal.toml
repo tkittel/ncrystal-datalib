@@ -2,10 +2,13 @@
 # and by the CI workflows.
 
 # NCrystal sources: a git repository, and a branch, tag or full commit ID.
-# A commit, so that the site changes NCrystal only when this is updated (the
-# weekly run of the workflow tries the tip of the branch, without deploying):
+# A commit, so that the site changes NCrystal only when this is updated:
 repo = "https://github.com/tkittel/ncrystal"
 ref = "64bed52d78d2197f7f037c54ad5ed92180d4c34a"
+
+# The development branch, whose tip the weekly run of the website workflow
+# tries (without deploying), to see early what an update of ref needs:
+branch = "tk_volatile"
 
 # Emscripten version (as given to "emsdk install"):
 emscripten = "7.0.3"

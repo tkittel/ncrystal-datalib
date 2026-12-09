@@ -79,13 +79,12 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   // Scatterings sampled with the physics in use, with and without elastic
   // scattering:
   const source = page.getByTestId('kernel-source');
-  await source.selectOption('sampled');
+  await redrawn(kernel, () => source.selectOption('sampled'));
   await expect(kernel).toContainText('Sampled scatterings in stdlib::Al');
   await expect(kernel).not.toContainText('Free atom at rest');
   await expect(kernel.locator('image')).toHaveCount(1);
   await expect(page.getByTestId('kernel-grid')).toContainText('200 by 160');
-  await page.getByLabel('Elastic scattering').check();
-  await expect(page.getByTestId('kernel-grid')).toContainText('200 by 160');
+  await redrawn(kernel, () => page.getByLabel('Elastic scattering').check());
   await source.selectOption('table');
   await expect(kernel).toContainText('Free atom at rest');
 
@@ -111,4 +110,11 @@ test('kernels, planes of a family, and data files', async ({ page }) => {
   await expect(ncmat.locator('.heading')).toContainText(['@CELL']);
   await expect(ncmat.locator('.comment').first()).toContainText('#');
   await expect(ncmat).toContainText('@DYNINFO');
+
+  // Nothing of the material before is shown for a bad cfg-string:
+  await expect(page.getByTestId('properties')).toBeVisible();
+  await page.getByTestId('cfg-input').fill('Al_sg225.ncmat;temp=-5K');
+  await page.getByTestId('cfg-input').press('Enter');
+  await expect(page.getByTestId('info')).toContainText('Error');
+  await expect(page.getByTestId('properties')).toHaveCount(0);
 });

@@ -31,7 +31,7 @@ import { pluginsOfCfg, usablePlugins } from '../model/plugins';
 import { CfgForm } from './CfgForm';
 import { CfgParams } from './CfgParams';
 import { Composer } from './Composer';
-import { ekinGrid, useCrossSections } from './crosssections';
+import { useCrossSections } from './crosssections';
 import { Header } from './Header';
 import { InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
@@ -43,7 +43,7 @@ import { MissingPlugins, PluginFailure, PluginWarning } from './PluginNotices';
 import { Plugins } from './Plugins';
 import { UserFiles } from './UserFiles';
 import { defaultView, useUrlState, type View } from './urlstate';
-import { useUserFiles } from './userfiles';
+import { type UserFile, useUserFiles } from './userfiles';
 import { ValidationSection } from './ValidationSection';
 import { Welcome } from './Welcome';
 import { type XsOptions, XsSection } from './XsSection';
@@ -71,6 +71,20 @@ interface Props {
   createEngine: () => StoppableEngine;
 }
 
+// The entry of the list of materials for the data file of a cfg-string,
+// unless a file of the user takes its place.
+function libraryEntry(
+  materials: MaterialEntry[],
+  userFiles: UserFile[],
+  cfg: string,
+): MaterialEntry | undefined {
+  const name = libraryName(cfg);
+  const own =
+    !cfg.trim().startsWith('stdlib::') &&
+    userFiles.some((f) => f.name === name);
+  return own ? undefined : materials.find((m) => m.name === name);
+}
+
 export function App({ engine, createEngine }: Props) {
   const [info, setInfo] = useState<BuildInfo>();
   const [materials, setMaterials] = useState<MaterialEntry[]>([]);
@@ -92,10 +106,14 @@ export function App({ engine, createEngine }: Props) {
   // calculates the material shown anew:
   const [pluginsChanged, setPluginsChanged] = useState(false);
   const [pluginError, setPluginError] = useState<string>();
+  // What could not be loaded at the start:
+  const [startError, setStartError] = useState<string>();
+  const failed = (what: string) => (e: Error) =>
+    setStartError(`Could not load ${what}: ${e.message}`);
   // Results are calculated again when the user's own data files change,
   // as a file can take the place of one with the same name, and when the
   // plugins in use change, which can add both physics and data files:
-  const { version: filesVersion } = useUserFiles();
+  const { version: filesVersion, files: userFiles } = useUserFiles();
   const pluginsUsed = plugins.join(' ');
   const dataVersion = `${filesVersion} ${pluginsUsed}`;
 
@@ -107,12 +125,15 @@ export function App({ engine, createEngine }: Props) {
       () => setPluginError(undefined),
       (e: Error) => setPluginError(e.message),
     );
-    engine.listMaterials().then(setMaterials);
+    engine.listMaterials().then(setMaterials, failed('the list of materials'));
   }, [engine, pluginsUsed]);
 
   useEffect(() => {
-    engine.buildInfo().then(setInfo);
-    loadValidationIndex().then((names) => setValidated(new Set(names)));
+    engine.buildInfo().then(setInfo, failed('the version of NCrystal'));
+    loadValidationIndex().then(
+      (names) => setValidated(new Set(names)),
+      failed('the validation plots'),
+    );
   }, [engine]);
 
   useEffect(() => setPluginsChanged(false), [cfg]);
@@ -285,6 +306,11 @@ export function App({ engine, createEngine }: Props) {
             again: plugins can change the physics of any material.
           </p>
         )}
+        {startError && (
+          <p class="status" data-state="error">
+            {startError}
+          </p>
+        )}
         <p class="status" data-testid="status" data-state={state}>
           {state === 'error' && `Error: ${xs.error}`}
           {xs.partsError &&
@@ -302,7 +328,6 @@ export function App({ engine, createEngine }: Props) {
           <XsSection
             key={dataVersion}
             {...xsProps}
-            ekin={ekinGrid}
             kept={kept}
             onKept={(k) => setUrl({ kept: k })}
             onSelect={setCfg}
@@ -313,7 +338,11 @@ export function App({ engine, createEngine }: Props) {
         {/* Kept when not shown, so that its results stay: */}
         {usable && (
           <div hidden={current !== 'sim'}>
-            <MiniMCSection cfg={usable} createEngine={createEngine} />
+            <MiniMCSection
+              key={dataVersion}
+              cfg={usable}
+              createEngine={createEngine}
+            />
           </div>
         )}
         {usable && current === 'validation' && (
@@ -326,10 +355,10 @@ export function App({ engine, createEngine }: Props) {
         )}
         {usable && current === 'info' && (
           <InfoSection
-            key={dataVersion}
+            key={`${dataVersion} ${usable}`}
             engine={engine}
             cfg={usable}
-            entry={materials.find((m) => m.name === libraryName(usable))}
+            entry={libraryEntry(materials, userFiles, usable)}
           />
         )}
       </main>

@@ -109,9 +109,18 @@ const palettes = {
 };
 
 // Plotly is large, so it is only loaded when the first plot is drawn.
-let plotly: Promise<typeof import('plotly.js-basic-dist-min').default>;
+let plotly:
+  | Promise<typeof import('plotly.js-basic-dist-min').default>
+  | undefined;
 function loadPlotly() {
-  plotly ??= import('plotly.js-basic-dist-min').then((m) => m.default);
+  // (a failed load is tried again the next time)
+  plotly ??= import('plotly.js-basic-dist-min').then(
+    (m) => m.default,
+    (e) => {
+      plotly = undefined;
+      throw e;
+    },
+  );
   return plotly;
 }
 

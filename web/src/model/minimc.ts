@@ -115,7 +115,8 @@ function edges({ xmin, xmax, content }: Histogram): number[] {
 // Contents as steps, with a point at each bin edge.
 const steps = (content: number[]) => [...content, content.at(-1) ?? 0];
 
-const percent = (fraction: number) =>
+// A share as a percentage, e.g. "12.3%".
+export const percent = (fraction: number) =>
   `${+(100 * fraction).toPrecision(fraction < 0.1 ? 2 : 3)}%`;
 
 // Range of a logarithmic axis for bin contents: up to six decades below

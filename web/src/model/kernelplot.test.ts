@@ -174,8 +174,7 @@ test('kernel from sampled scatterings', () => {
     ],
     temperature,
     true,
-    4,
-    5,
+    [4, 5],
   );
   // The part reached (alpha up to 40, beta from -10 to 0) in bins of 10 by 2:
   expect(Array.from(est.alpha, (a) => Number(a.toFixed(9)))).toEqual([
@@ -192,8 +191,7 @@ test('kernel from sampled scatterings', () => {
     [{ energy: 10, xs: 2, ekinFinal: [0.01], mu: [-0.25] }],
     temperature,
     false,
-    4,
-    5,
+    [4, 5],
   );
   expect(Array.from(none.values).every((v) => v === 0)).toBe(true);
 });
