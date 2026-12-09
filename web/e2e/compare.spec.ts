@@ -81,39 +81,38 @@ test('scales and ranges of the axes can be chosen', async ({ page }) => {
   await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat&view=xs');
   const plot = page.getByTestId('xs-plot');
   await drawn(plot);
-  const axes = page.getByTestId('axes');
-  const x = axes.getByTestId('axis-x');
-  const y = axes.getByTestId('axis-y');
-  await axes.getByText('Axes (optional)').click();
+  const controls = page.getByTestId('plot-controls');
+  const reset = controls.getByRole('button', { name: 'Reset' });
+  await expect(reset).toBeDisabled();
   // The fields show the ranges shown:
-  await expect(x.getByLabel('from')).toHaveValue('0');
-  await expect(x.getByLabel('to')).toHaveValue('12');
+  await expect(controls.getByLabel('x from')).toHaveValue('0');
+  await expect(controls.getByLabel('x to')).toHaveValue('12');
 
   // Choices go into the address, and survive it:
-  await redrawn(plot, () => y.getByLabel('logarithmic').check());
+  await redrawn(plot, () => controls.getByLabel('log y').check());
   await expect(page).toHaveURL(/&yscale=log$/);
-  const to = x.getByLabel('to');
+  const to = controls.getByLabel('x to');
   await to.fill('5');
   await redrawn(plot, () => to.press('Enter'));
   await expect(page).toHaveURL(/&xrange=0%2C5&yscale=log$/);
   await page.reload();
   await drawn(plot);
-  await expect(axes).toHaveAttribute('open');
-  await expect(x.getByLabel('to')).toHaveValue('5');
-  await expect(y.getByLabel('logarithmic')).toBeChecked();
+  await expect(controls.getByLabel('x to')).toHaveValue('5');
+  await expect(controls.getByLabel('log y')).toBeChecked();
 
   // Numbers a logarithmic axis can not have are refused:
-  const from = y.getByLabel('from');
+  const from = controls.getByLabel('y from');
   await from.fill('-1');
   await from.press('Enter');
   await expect(from).toHaveAttribute('aria-invalid', 'true');
   await expect(page).toHaveURL(/&xrange=0%2C5&yscale=log$/);
 
-  // Back to the axes as at first, and they also are when plotting against
-  // energy:
-  await axes.getByRole('button', { name: 'As at first' }).click();
+  // Reset, and the axes also start anew when plotting against energy:
+  await reset.click();
   await expect(page).toHaveURL(/view=xs$/);
-  await y.getByLabel('logarithmic').check();
+  await expect(controls.getByLabel('x to')).toHaveValue('12');
+  await expect(reset).toBeDisabled();
+  await controls.getByLabel('log y').check();
   await page.getByLabel('energy').check();
   await expect(page).toHaveURL(/view=xs&xvar=energy$/);
 });

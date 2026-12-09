@@ -73,12 +73,13 @@ Short record of what has been decided, and why. Details live in the code.
   plot then shows one cross section for each of them, named by how the
   cfg-strings differ. Those kept are part of the address of the page.
 - Cross sections are plotted against wavelength on linear axes, or
-  against energy on logarithmic ones. Other scales and ranges are chosen
-  in a closed fold under the plot, with fields, so that they can be set
-  exactly and also with a keyboard. Its fields show the ranges shown, also
-  after zooming. The choices, and what is plotted against, are part of the
-  address; the zooming is not, as it would redraw the plot and lose the
-  steps back. Changing what is plotted against starts the axes anew.
+  against energy on logarithmic ones. A row of small controls right under
+  the plot chooses other scales ("log x", "log y") and ranges, with fields
+  so that they can be set exactly and also with a keyboard. The fields
+  show the ranges shown, also after zooming. "Reset" undoes the choices
+  and the zooming. The choices, and what is plotted against, are part of
+  the address; the zooming is not, as it would redraw the plot and lose
+  the steps back. Changing what is plotted against resets the axes.
 - The search of the list is a single field without syntax, for casual
   users. It looks in the names of the data files, in words for what
   NCrystal finds on loading them, the first line of their notes, and the

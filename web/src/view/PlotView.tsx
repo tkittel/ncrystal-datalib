@@ -18,12 +18,14 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PlotSpec } from '../model/plot';
 import {
   drawPlot,
   type PlotRanges,
   removePlot,
+  resetView,
   resizePlot,
   zoomBack,
 } from './plotadapter';
@@ -31,6 +33,8 @@ import { useTheme } from './theme';
 
 // Shows a plot, with a button to go back from zooming one step at a time.
 // onRanges is told the ranges of the axes shown, whenever they change.
+// With controls, these are in a row under the plot, with the button to go
+// back and one to reset the view and what was changed (onReset, changed).
 // The data-drawn attribute counts the drawings done, so that tests can see
 // when the plot is ready (not counting partial ones, which will be followed
 // by more). Without a spec, the plot is being calculated (and an earlier one
@@ -40,11 +44,17 @@ export function PlotView({
   testid,
   partial = false,
   onRanges,
+  controls,
+  changed = false,
+  onReset,
 }: {
   spec: PlotSpec | undefined;
   testid: string;
   partial?: boolean;
   onRanges?: (ranges: PlotRanges) => void;
+  controls?: ComponentChildren;
+  changed?: boolean;
+  onReset?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const ndrawn = useRef(0);
@@ -101,15 +111,41 @@ export function PlotView({
           Calculating...
         </p>
       )}
-      {spec && steps > 0 && (
-        <button
-          type="button"
-          class="zoomback"
-          title="Back to the view before the last zoom (a double click shows all)"
-          onClick={() => ref.current && zoomBack(ref.current)}
-        >
-          Zoom out a step
-        </button>
+      {controls ? (
+        <div class="plotcontrols" data-testid="plot-controls">
+          {controls}
+          <button
+            type="button"
+            disabled={!steps}
+            title="Back to the view before the last zoom"
+            onClick={() => ref.current && zoomBack(ref.current)}
+          >
+            Zoom out a step
+          </button>
+          <button
+            type="button"
+            disabled={!steps && !changed}
+            title="Back to the axes and view the plot had at first"
+            onClick={() => {
+              if (ref.current) resetView(ref.current);
+              onReset?.();
+            }}
+          >
+            Reset
+          </button>
+        </div>
+      ) : (
+        spec &&
+        steps > 0 && (
+          <button
+            type="button"
+            class="zoomback"
+            title="Back to the view before the last zoom (a double click shows all)"
+            onClick={() => ref.current && zoomBack(ref.current)}
+          >
+            Zoom out a step
+          </button>
+        )
       )}
     </div>
   );

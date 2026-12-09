@@ -1424,53 +1424,33 @@ pre {
   font-size: 0.85rem;
 }
 
-.axes {
-  margin: 0.5rem 0;
-  font-size: 0.85rem;
-}
-
-.axes .hint {
-  margin: 0.4rem 0;
-}
-
-.axes .axis {
+.plotcontrols {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem 1rem;
-  min-width: 0;
-  margin: 0 0 0.5rem;
-  padding: 0.25rem 0.5rem 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  margin: 0.25rem 0 0.5rem;
+  font-size: 0.8rem;
 }
 
-.axes .axis legend {
-  padding: 0 0.25rem;
-  color: var(--muted);
-}
-
-.axes .axis label {
+.plotcontrols .check,
+.plotcontrols .range {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
 }
 
-.axes input[type="text"] {
-  width: 7em;
+.plotcontrols input[type="text"] {
+  width: 5.5em;
+  padding: 0.1rem 0.25rem;
   font: inherit;
 }
 
-.axes input[aria-invalid="true"] {
+.plotcontrols input[aria-invalid="true"] {
   border-color: var(--error);
   outline-color: var(--error);
 }
 
-.axes button {
+.plotcontrols button {
   font: inherit;
-}
-
-.axes .range {
-  display: inline-flex;
-  gap: 1rem;
 }

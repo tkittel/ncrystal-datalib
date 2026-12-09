@@ -202,16 +202,20 @@ export function XsSection(props: Props) {
         testid="xs-plot"
         partial={!comparing && !props.complete}
         onRanges={setRanges}
+        changed={hasAxisChoices(axes)}
+        onReset={() => props.onOptions({ ...options, axes: noAxisChoices })}
+        controls={
+          plot && (
+            <AxesControls
+              x={plot.x}
+              y={plot.y}
+              ranges={ranges}
+              choices={axes}
+              onChange={(a) => props.onOptions({ ...options, axes: a })}
+            />
+          )
+        }
       />
-      {plot && (
-        <AxesChoice
-          x={plot.x}
-          y={plot.y}
-          ranges={ranges}
-          choices={axes}
-          onChange={(a) => props.onOptions({ ...options, axes: a })}
-        />
-      )}
     </>
   );
 }
@@ -255,7 +259,7 @@ function fieldNumber(v: number | undefined): string {
 }
 
 // A field for an end of the range of an axis, which shows the end shown
-// until something else is typed. Empty means following the data.
+// until something else is typed. Empty means fitting it to the curves.
 function RangeEnd(props: {
   label: string;
   shown: number | undefined;
@@ -277,24 +281,21 @@ function RangeEnd(props: {
     if (ok) props.onEnd(t ? v : null);
   };
   return (
-    <label>
-      {props.label}
-      <input
-        type="text"
-        inputMode="decimal"
-        size={8}
-        value={text}
-        aria-invalid={bad}
-        title={props.log ? 'A number above zero' : 'A number'}
-        onInput={(e) => setText(e.currentTarget.value)}
-        onChange={commit}
-      />
-    </label>
+    <input
+      type="text"
+      inputMode="decimal"
+      aria-label={props.label}
+      value={text}
+      aria-invalid={bad}
+      title={`${props.log ? 'A number above zero' : 'A number'} (clear it to fit this end to the curves)`}
+      onInput={(e) => setText(e.currentTarget.value)}
+      onChange={commit}
+    />
   );
 }
 
-// Scale and range of one axis.
-function AxisFields(props: {
+// The range of an axis, as two fields.
+function AxisRange(props: {
   name: 'x' | 'y';
   axis: Axis;
   shown: [number, number] | undefined;
@@ -302,7 +303,6 @@ function AxisFields(props: {
   onChange: (c: AxisChoice) => void;
 }) {
   const { name, axis, shown, choice } = props;
-  const log = axis.scale === 'log';
   // A typed end goes with the other end as shown, which is then kept too.
   const setEnd = (i: 0 | 1, v: number | null) => {
     const range: [number | null, number | null] = [
@@ -314,41 +314,30 @@ function AxisFields(props: {
       range[1 - i] = null;
     props.onChange({ ...choice, range });
   };
+  const log = axis.scale === 'log';
   return (
-    <fieldset class="axis" data-testid={`axis-${name}`}>
-      <legend>{axis.label}</legend>
-      {(['linear', 'log'] as const).map((s) => (
-        <label key={s}>
-          <input
-            type="radio"
-            name={`${name}scale`}
-            checked={axis.scale === s}
-            onChange={() => props.onChange({ scale: s })}
-          />
-          {s === 'log' ? 'logarithmic' : s}
-        </label>
-      ))}
-      <span class="range">
-        <RangeEnd
-          label="from"
-          shown={shown?.[0]}
-          log={log}
-          onEnd={(v) => setEnd(0, v)}
-        />
-        <RangeEnd
-          label="to"
-          shown={shown?.[1]}
-          log={log}
-          onEnd={(v) => setEnd(1, v)}
-        />
-      </span>
-    </fieldset>
+    <span class="range" data-testid={`range-${name}`}>
+      {name}
+      <RangeEnd
+        label={`${name} from`}
+        shown={shown?.[0]}
+        log={log}
+        onEnd={(v) => setEnd(0, v)}
+      />
+      –
+      <RangeEnd
+        label={`${name} to`}
+        shown={shown?.[1]}
+        log={log}
+        onEnd={(v) => setEnd(1, v)}
+      />
+    </span>
   );
 }
 
-// The scales and ranges of the axes, for those who want them otherwise
-// than at first (zooming in the plot also changes the ranges shown here).
-function AxesChoice(props: {
+// Small controls of the axes, under the plot: logarithmic or not, and the
+// ranges, whose fields show the ranges shown (also after zooming).
+function AxesControls(props: {
   x: Axis;
   y: Axis;
   ranges: PlotRanges | undefined;
@@ -356,36 +345,37 @@ function AxesChoice(props: {
   onChange: (c: AxisChoices) => void;
 }) {
   const { choices, ranges } = props;
-  // (open at first if something is chosen, as in a shared address)
-  const [open] = useState(hasAxisChoices(choices));
+  const axes = [
+    { name: 'x', axis: props.x, shown: ranges?.[0] },
+    { name: 'y', axis: props.y, shown: ranges?.[1] },
+  ] as const;
   return (
-    <details class="axes" open={open} data-testid="axes">
-      <summary>Axes (optional)</summary>
-      <p class="hint">
-        Leave an end empty to have it follow the curves. Zooming in the plot
-        also changes the ranges.
-      </p>
-      <AxisFields
-        name="x"
-        axis={props.x}
-        shown={ranges?.[0]}
-        choice={choices.x}
-        onChange={(x) => props.onChange({ ...choices, x })}
-      />
-      <AxisFields
-        name="y"
-        axis={props.y}
-        shown={ranges?.[1]}
-        choice={choices.y}
-        onChange={(y) => props.onChange({ ...choices, y })}
-      />
-      <button
-        type="button"
-        disabled={!hasAxisChoices(choices)}
-        onClick={() => props.onChange(noAxisChoices)}
-      >
-        As at first
-      </button>
-    </details>
+    <>
+      {axes.map(({ name, axis }) => (
+        <label key={name} class="check">
+          <input
+            type="checkbox"
+            checked={axis.scale === 'log'}
+            onChange={(e) =>
+              props.onChange({
+                ...choices,
+                [name]: { scale: e.currentTarget.checked ? 'log' : 'linear' },
+              })
+            }
+          />
+          log {name}
+        </label>
+      ))}
+      {axes.map(({ name, axis, shown }) => (
+        <AxisRange
+          key={name}
+          name={name}
+          axis={axis}
+          shown={shown}
+          choice={choices[name]}
+          onChange={(c) => props.onChange({ ...choices, [name]: c })}
+        />
+      ))}
+    </>
   );
 }

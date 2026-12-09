@@ -226,8 +226,9 @@ type PlotElement = HTMLElement & {
 // (the plot library only goes back all the way). A view is the ranges of
 // the axes. Drawing the plot anew forgets them.
 interface ZoomState {
-  // The view shown, and those before it.
+  // The view shown, those before it, and the first one.
   current?: unknown[];
+  first?: unknown[];
   earlier: unknown[][];
   // Called with the number of steps back there are, and the view shown.
   onChange?: (steps: number, view: PlotRanges) => void;
@@ -267,6 +268,19 @@ function followZoom(el: PlotElement, change: Record<string, unknown>): void {
   state.restoring = false;
   state.current = viewOf(el);
   state.onChange?.(state.earlier.length, shownView(el));
+}
+
+// Goes back to the view the plot was drawn with, forgetting the zooming.
+export async function resetView(el: HTMLElement): Promise<void> {
+  const state = zoomStates.get(el);
+  const view = state?.first as [unknown[], unknown[]] | undefined;
+  if (!state || !view || !state.earlier.length) return;
+  state.earlier = [];
+  state.restoring = true;
+  await (await loadPlotly()).relayout(el, {
+    'xaxis.range': view[0],
+    'yaxis.range': view[1],
+  } as never);
 }
 
 // Goes back to the view shown before the last zoom, if any.
@@ -445,6 +459,7 @@ async function draw(
     plot.on('plotly_relayout', (c) => followZoom(plot, c));
   zoomStates.set(el, {
     current: viewOf(plot),
+    first: viewOf(plot),
     earlier: [],
     onChange: onZoom,
     restoring: false,

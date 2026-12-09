@@ -179,10 +179,15 @@ const same = (a: UrlState, b: UrlState) => {
 // The state in the page address, which follows changes of the address
 // (e.g. by the back button of the browser), and a function changing it.
 export function useUrlState(): [UrlState, (change: Partial<UrlState>) => void] {
-  const [state, setState] = useState(readUrl);
   // States read from the address, not to be written back (the address may
-  // have moved on by the time they are rendered, after several steps back).
+  // have moved on by the time they are rendered, after several steps back,
+  // or before the page has started).
   const fromUrl = useRef(new WeakSet<UrlState>());
+  const [state, setState] = useState(() => {
+    const first = readUrl();
+    fromUrl.current.add(first);
+    return first;
+  });
   useEffect(() => {
     const onHashChange = () =>
       setState((now) => {
