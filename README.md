@@ -10,7 +10,7 @@
 ncrystal-datalib
 ================
 
-Interactive explorer for [NCrystal](https://mctools.github.io/ncrystal/)
+Interactive explorer for [NCrystal](https://github.com/mctools/ncrystal)
 materials and cfg-strings, with validation of the standard data library.
 
 **Status: early development.** A first version of the website is at

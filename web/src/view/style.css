@@ -1428,7 +1428,7 @@ pre {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 1rem;
+  gap: 0.4rem 0.6rem;
   margin: 0.25rem 0 0.5rem;
   font-size: 0.8rem;
 }
@@ -1441,7 +1441,7 @@ pre {
 }
 
 .plotcontrols input[type="text"] {
-  width: 5.5em;
+  width: 5.2em;
   padding: 0.1rem 0.25rem;
   font: inherit;
 }
@@ -1453,4 +1453,18 @@ pre {
 
 .plotcontrols button {
   font: inherit;
+}
+
+.plotview .plotcontrols .xvar {
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: inherit;
+}
+
+.overview .xs-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
 }

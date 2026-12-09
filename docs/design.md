@@ -74,7 +74,8 @@ Short record of what has been decided, and why. Details live in the code.
   cfg-strings differ. Those kept are part of the address of the page.
 - Cross sections are plotted against wavelength on linear axes, or
   against energy on logarithmic ones. A row of small controls right under
-  the plot chooses other scales ("log x", "log y") and ranges, with fields
+  the plot chooses between the two, other scales ("log x", "log y") and
+  ranges, with fields
   so that they can be set exactly and also with a keyboard. The fields
   show the ranges shown, also after zooming. "Reset" undoes the choices
   and the zooming. The choices, and what is plotted against, are part of
@@ -113,8 +114,9 @@ Short record of what has been decided, and why. Details live in the code.
   tiles, the shares of the atoms as a bar in the colours of the unit cell,
   and cards which lead to the other views with a line of what each holds,
   beside a preview of the unit cell and a small plot of the cross sections
-  (without a legend: pointing at it names the curves, and the cross
-  section view has the legend). The cards are plain links
+  (without a legend: pointing at a curve names it, and the cross section
+  view has the legend). All of the small plot is a link to that view, so
+  it can not be zoomed. The cards are plain links
   to addresses, so they also open in a new tab. Nothing moves by itself.
   Old addresses with the view `info` show the composition.
 - On arrival no material is shown: the page introduces itself, tells how

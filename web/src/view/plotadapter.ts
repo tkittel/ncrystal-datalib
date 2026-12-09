@@ -21,7 +21,7 @@
 // Draws plot descriptions with the Plotly library. This is the only file
 // using Plotly, so that it can be replaced by another plot library here.
 
-import type { Data, Layout, LayoutAxis } from 'plotly.js';
+import type { Config, Data, Layout, LayoutAxis } from 'plotly.js';
 import { colourPosition } from '../model/colourscale';
 import { fieldColours, fieldImage } from '../model/fieldimage';
 import type { Axis, Field, PlotSpec } from '../model/plot';
@@ -398,6 +398,9 @@ async function draw(
             marker: { color: colour, size: 5, opacity: 0.6 },
           }
         : { mode: 'lines', line: { ...line, color: colour } }),
+      ...(spec.small
+        ? { hovertemplate: '%{fullData.name}<extra></extra>' }
+        : {}),
       ...(fill
         ? { fill: after ? 'tonexty' : 'tozeroy', fillcolor: colour }
         : {}),
@@ -428,15 +431,15 @@ async function draw(
   if (spec.field) traces.push(colourScale(spec.field, theme));
   const layout: Partial<Layout> = {
     title: { text: spec.title, ...(spec.small && { font: { size: 13 } }) },
-    xaxis: axisLayout(spec.x, theme),
-    yaxis: axisLayout(spec.y, theme),
+    xaxis: { ...axisLayout(spec.x, theme), fixedrange: !!spec.small },
+    yaxis: { ...axisLayout(spec.y, theme), fixedrange: !!spec.small },
     margin: spec.small ? { t: 30, r: 10, l: 60, b: 45 } : { t: 50, r: 20 },
     // (the page shows through around the axes)
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: palette.area,
     font: { color: palette.text },
     ...(spec.small
-      ? { showlegend: false, hovermode: 'x unified' as const }
+      ? { showlegend: false, hovermode: 'closest' as const, dragmode: false }
       : spec.legend === 'beside'
         ? {}
         : spec.legend === 'below'
@@ -450,7 +453,9 @@ async function draw(
               },
             }),
   };
-  const config = { displaylogo: false };
+  const config: Partial<Config> = spec.small
+    ? { displayModeBar: false, doubleClick: false, scrollZoom: false }
+    : { displaylogo: false };
   await (await loadPlotly()).react(el, traces, layout, config);
   // The field is drawn now, and again whenever the view changes (which
   // also happens when the picture itself is put in):

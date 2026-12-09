@@ -170,7 +170,18 @@ export function OverviewSection(props: Props) {
               </h3>
               <XVarChoice value={xvar} onChange={props.onXVar} />
             </div>
-            <PlotView spec={plot} testid="xs-plot" partial={!props.complete} />
+            {/* (all of the plot leads to the larger one) */}
+            <a
+              class="xs-link"
+              href={href('xs')}
+              title="The cross sections in a larger plot"
+            >
+              <PlotView
+                spec={plot}
+                testid="xs-plot"
+                partial={!props.complete}
+              />
+            </a>
           </div>
         </div>
       </div>

@@ -70,6 +70,12 @@ test('browse materials, plot cross sections, report errors', async ({
   ]);
   await expect(page.getByRole('tab').last()).toHaveText('Loaded objects');
   await expect(page).toHaveURL(/#cfg=stdlib%3A%3AAl_sg225\.ncmat$/);
+  // (all of the small plot leads to the larger one)
+  await plot.click();
+  await expect(page).toHaveURL(/#cfg=stdlib%3A%3AAl_sg225\.ncmat&view=xs$/);
+  await expect(page.getByTestId('plot-controls')).toBeVisible();
+  await page.goBack();
+  await expect(overview).toBeVisible();
   await expect(page.getByTestId('buildinfo')).toContainText(
     /NCrystal \d+\.\d+\.\d+/,
   );

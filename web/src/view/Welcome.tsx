@@ -93,7 +93,7 @@ export function Welcome({ version, onSelect, onGo }: Props) {
       <h2>Neutron scattering in the materials of NCrystal</h2>
       <p class="lead">
         Explore the materials of{' '}
-        <a href="https://mctools.github.io/ncrystal/">NCrystal</a>, and design
+        <a href="https://github.com/mctools/ncrystal">NCrystal</a>, and design
         the cfg-string of the material you need (its data and parameters, such
         as <code>"Al_sg225.ncmat;temp=200K"</code>): it can be used as is in
         McStas, Geant4, OpenMC and all other simulations with NCrystal (with the
@@ -143,8 +143,7 @@ export function Welcome({ version, onSelect, onGo }: Props) {
       <p class="hint">
         The address of the page describes what it shows, so it can be bookmarked
         or shared. More about NCrystal:{' '}
-        <a href="https://mctools.github.io/ncrystal/">its home page</a> and{' '}
-        <a href="https://github.com/mctools/ncrystal">its source code</a>.
+        <a href="https://github.com/mctools/ncrystal">its home page</a>.
         Questions about NCrystal:{' '}
         <a href="https://github.com/mctools/ncrystal/discussions">
           its discussions

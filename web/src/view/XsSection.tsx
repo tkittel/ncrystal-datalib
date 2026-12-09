@@ -173,12 +173,6 @@ export function XsSection(props: Props) {
       {!error && kept.some((k) => !others.some((o) => o.cfg === k)) && (
         <p class="status">Calculating the curves kept...</p>
       )}
-      <XVarChoice
-        value={options.xvar}
-        onChange={(xvar) =>
-          props.onOptions({ ...options, xvar, axes: noAxisChoices })
-        }
-      />
       {comparing && (
         <fieldset class="xvar">
           <legend>Cross section</legend>
@@ -206,13 +200,21 @@ export function XsSection(props: Props) {
         onReset={() => props.onOptions({ ...options, axes: noAxisChoices })}
         controls={
           plot && (
-            <AxesControls
-              x={plot.x}
-              y={plot.y}
-              ranges={ranges}
-              choices={axes}
-              onChange={(a) => props.onOptions({ ...options, axes: a })}
-            />
+            <>
+              <XVarChoice
+                value={options.xvar}
+                onChange={(xvar) =>
+                  props.onOptions({ ...options, xvar, axes: noAxisChoices })
+                }
+              />
+              <AxesControls
+                x={plot.x}
+                y={plot.y}
+                ranges={ranges}
+                choices={axes}
+                onChange={(a) => props.onOptions({ ...options, axes: a })}
+              />
+            </>
           )
         }
       />
