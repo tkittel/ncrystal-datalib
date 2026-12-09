@@ -140,11 +140,8 @@ export function Welcome({ version, onSelect, onGo }: Props) {
         <a href="https://github.com/mctools/ncrystal/discussions">
           its discussions
         </a>
-        . Problems with this page:{' '}
-        <a href="https://github.com/tkittel/ncrystal-datalib/issues">
-          its issues
-        </a>
-        .
+        . Problems with NCrystal or this page:{' '}
+        <a href="https://github.com/mctools/ncrystal/issues">its issues</a>.
       </p>
     </section>
   );
