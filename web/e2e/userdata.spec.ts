@@ -51,7 +51,7 @@ test('data files of the user', async ({ page }) => {
   await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat');
   const plot = page.getByTestId('xs-plot');
   await drawn(plot);
-  await page.getByRole('tab', { name: 'Own files' }).click();
+  await page.getByRole('tab', { name: 'Upload' }).click();
   const input = page.getByTestId('userfile-input');
   const list = page.getByTestId('userfile-list').getByRole('listitem');
 
@@ -84,7 +84,7 @@ test('data files of the user', async ({ page }) => {
   await page.getByLabel('DummyPlugin', { exact: true }).check();
   await expect(page.getByTestId('plugins-changed')).toBeVisible();
   await expect(props).toContainText('= 5 Å');
-  await page.getByRole('tab', { name: 'Own files' }).click();
+  await page.getByRole('tab', { name: 'Upload' }).click();
   await expect(list).toHaveCount(1);
   await page.getByRole('button', { name: 'Remove my_made-up.ncmat' }).click();
   await expect(list).toHaveCount(0);

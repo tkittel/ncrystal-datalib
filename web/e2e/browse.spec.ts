@@ -100,7 +100,7 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(pointer).toHaveCount(0);
   await page.getByLabel('Search materials').fill('helium gas');
   await pointer.getByRole('button').click();
-  await expect(page.getByRole('tab', { name: 'Compose' })).toHaveAttribute(
+  await expect(page.getByRole('tab', { name: 'Gases & more' })).toHaveAttribute(
     'aria-selected',
     'true',
   );

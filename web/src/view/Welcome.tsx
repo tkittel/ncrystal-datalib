@@ -61,7 +61,7 @@ const features: { title: string; text: string; go: Go }[] = [
   },
   {
     title: 'Make new materials',
-    text: 'Gas mixtures and more from a formula ("Compose"), and mixtures of phases ("Add as a phase").',
+    text: 'Gas mixtures and more from a formula ("Gases & more"), and mixtures of phases ("Add as a phase").',
     go: { tab: 'compose' },
   },
   {

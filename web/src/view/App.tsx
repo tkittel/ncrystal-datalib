@@ -53,8 +53,8 @@ import { type XsOptions, XsSection } from './XsSection';
 // What the side of the page offers for choosing a material.
 const tabs = [
   { value: 'library', label: 'Data library' },
-  { value: 'compose', label: 'Compose' },
-  { value: 'files', label: 'Own files' },
+  { value: 'compose', label: 'Gases & more' },
+  { value: 'files', label: 'Upload' },
   { value: 'plugins', label: 'Plugins' },
 ] as const;
 type Tab = (typeof tabs)[number]['value'];

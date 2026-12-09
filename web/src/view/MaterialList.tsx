@@ -74,7 +74,7 @@ export function MaterialList({
             : 'Gases and their mixtures can be defined for any composition,' +
               ' pressure and temperature.'}{' '}
           <button type="button" onClick={onCompose}>
-            Compose a material
+            Gases & more
           </button>
         </p>
       )}
