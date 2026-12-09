@@ -1,0 +1,926 @@
+Support msd values in solid:: requests
+
+Entries like "msd0.015at300K" (msd in Aa^2, at a temperature in K) can now be
+used in solid:: requests instead of "TDebye<T>K", globally or per element
+(e.g. "solid::Al2O3/4gcm3/msd0.004at20K_Al/TDebye1000K_O"). They are written
+as "msd <value> at_temperature <T>" in the generated NCMAT data, which is now
+always NCMAT v8. The value limits are those of the NCMAT keywords, which
+lowers the limit for TDebye from 1e9K to 1e6K (larger values were accepted,
+but the generated data then failed to load). As before, an element gets at
+most one entry, and global and per-element entries can not be mixed. A browse
+example is added for fused silica, SiO2/2.2gcm3/msd0.015at300K (between the
+Debye-model estimate of 0.010 Aa^2 from the Debye energy of 42 meV in Fabiani
+et al., arXiv:cond-mat/0502207, and twice that, as vitreous silica has
+displacements well above the Debye expectation).
+
+Made against the tk_volatile branch at commit 64bed52d, where the tests and
+"ncdevtool check" pass with it. Apply with "git apply".
+
+Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/docs/info/24_amorphous_solids.md b/docs/info/24_amorphous_solids.md
+index 49eb80a..6b839c0 100644
+--- a/docs/info/24_amorphous_solids.md
++++ b/docs/info/24_amorphous_solids.md
+@@ -54,7 +54,10 @@ incoherent approximation is the standard choice anyway.
+ - The quick material `solid::<formula>/<density>[/TDebye<T>K]` (e.g.
+   `solid::Al2O3/3.9gcm3/TDebye500K`) builds an amorphous solid with
+   Debye-model dynamics (default Debye temperature 300 K), giving a quick
+-  elastic plus inelastic model of any composition and density.
++  elastic plus inelastic model of any composition and density. Instead of
++  `TDebye<T>K`, `msd<msd>at<T>K` gives an msd in Aa$^2$ at a temperature (e.g.
++  `solid::SiO2/2.2gcm3/msd0.015at300K`). Both can also be per element, as
++  in `TDebye500K_Al/msd0.01at300K_O`.
+ - A plugin can take over the coherent part with its own $S(Q)$-based model
+   (an unofficial switch disables the incoherent approximation for it).
+ 
+diff --git a/ncrystal_core/src/quickfact/NCQuickFact.cc b/ncrystal_core/src/quickfact/NCQuickFact.cc
+index 90d2464..f1774b4 100644
+--- a/ncrystal_core/src/quickfact/NCQuickFact.cc
++++ b/ncrystal_core/src/quickfact/NCQuickFact.cc
+@@ -29,7 +29,8 @@
+ // simple chemical formulas for material composition. Two instances of the
+ // factory exist, "freegas" and "solid". The former will model materials with the
+ // free gas model, and the latter as amorphous solids assuming a Debye model
+-// phonon DOS and a Debye temperature (defaults to 300K).
++// phonon DOS and a Debye temperature (defaults to 300K), which can also be
++// given indirectly through a mean-squared displacement (msd) value.
+ 
+ namespace NC = NCrystal;
+ 
+@@ -41,7 +42,7 @@ namespace NCRYSTAL_NAMESPACE {
+                                     QuickType qtype,
+                                     const std::string& request )
+     {
+-      constexpr static int ncmat_version = 7;//deliberately v7 (not latest_version): sufficient for the emitted data
++      constexpr static int ncmat_version = 8;//v8 needed for msd
+ 
+       //accepted units and their NCMAT version (NB: Put kgcm3 before gcm3 since kgcm3 ends with gcm3):
+       std::array<PairSS,3> density_units
+@@ -59,8 +60,9 @@ namespace NCRYSTAL_NAMESPACE {
+ 
+       Optional<std::pair<std::string,std::string>> density_line;
+       Optional<std::pair<std::string,DecodedChemForm>> chemform;
+-      std::map<AtomSymbol,std::string> debyeTemps;
+-      Optional<std::string> globalDebyeTemp;
++      //@DYNINFO lines with debye_temp or msd, per element or global:
++      std::map<AtomSymbol,std::string> dynLines;
++      Optional<std::string> globalDynLine;
+       SmallVector<VectS,5> atomdb_lines;
+ 
+       std::string request_normalised;
+@@ -71,16 +73,23 @@ namespace NCRYSTAL_NAMESPACE {
+         if ( !request_normalised.empty() )
+           request_normalised += "/";
+         request_normalised += e;
+-        //Debye temperatures (solids only):
+-        if ( startswith(e,"TDebye") ) {
++        //Debye temperatures or msd values (solids only):
++        const bool is_tdebye = startswith(e,"TDebye");
++        if ( is_tdebye || startswith(e,"msd") ) {
++          const char * what = is_tdebye ? "Debye temperature" : "msd";
+           if ( qtype == QuickType::FreeGas ) {
+-            NCRYSTAL_THROW2(BadInput,errmsgprefix<<"Debye temperature entries like \""
++            NCRYSTAL_THROW2(BadInput,errmsgprefix<<what<<" entries like \""
+                             <<e<<"\" are only allowed for a solid.");
+           }
+-          //Allow per-element or global debye temperatures like:
++          //Allow per-element or global entries like:
+           //   "solid:Al2O3/3gcm/TDebye200K_Al"
+           //   "solid:Al2O3/3gcm/TDebye200K"
+-          auto parts = trimEntries(split2(e.substr(6),0,'_'));
++          //   "solid:Al2O3/3gcm/msd0.01at300K_Al" (msd in Aa^2)
++          //   "solid:Al2O3/3gcm/msd0.01at300K"
++          if ( !is_tdebye && !contains(e,"at") )
++            NCRYSTAL_THROW2(BadInput,errmsgprefix<<"Invalid msd syntax (temperature"
++                            " must be given, like \"msd0.01at300K\"): \""<<e<<"\".");
++          auto parts = trimEntries(split2(e.substr(is_tdebye?6:3),0,'_'));
+           if ( parts.empty() || parts.size() > 2 || !(endswith(parts.front(),'K'))
+                || [&parts]()
+                {
+@@ -89,24 +98,44 @@ namespace NCRYSTAL_NAMESPACE {
+                      return true;
+                  return false;
+                }() ) {
+-            NCRYSTAL_THROW2(BadInput,errmsgprefix<<"Invalid Debye temperature syntax: \""<<e<<"\".");
++            NCRYSTAL_THROW2(BadInput,errmsgprefix<<"Invalid "<<what<<" syntax: \""<<e<<"\".");
+           }
+           auto tmp_valstr = parts.front().substr(0,parts.front().size()-1);
+-          double tmp_val;
+-          if ( !safe_str2dbl( tmp_valstr, tmp_val ) || std::isinf(tmp_val) || std::isnan(tmp_val) || !(tmp_val>0.0) || !(tmp_val<1e9) )
+-            NCRYSTAL_THROW2(BadInput,errmsgprefix<<"Invalid value in Debye temperature specification: \""<<tmp_valstr<<"\".");
++          auto checkval = [&errmsgprefix,&what]( const std::string& vs, double hi,
++                                                 const char * vname )
++          {
++            double v;
++            if ( !safe_str2dbl( vs, v ) || std::isinf(v) || std::isnan(v) || !(v>0.0) || !(v<hi) )
++              NCRYSTAL_THROW2(BadInput,errmsgprefix<<"Invalid "<<vname<<" in "<<what
++                              <<" specification: \""<<vs<<"\".");
++          };
++          //Value limits as for the NCMAT keywords:
++          std::string dynline;
++          if ( is_tdebye ) {
++            checkval( tmp_valstr, 1e6, "value" );
++            dynline = "debye_temp "+tmp_valstr;
++          } else {
++            auto i = tmp_valstr.find("at");
++            if ( i == std::string::npos )
++              NCRYSTAL_THROW2(BadInput,errmsgprefix<<"Invalid msd syntax: \""<<e<<"\".");
++            auto msdstr = tmp_valstr.substr(0,i);
++            auto tstr = tmp_valstr.substr(i+2);
++            checkval( msdstr, 100.0, "value" );
++            checkval( tstr, 1e6, "temperature" );
++            dynline = "msd "+msdstr+" at_temperature "+tstr;
++          }
+           if ( parts.size() == 1 ) {
+-            if ( globalDebyeTemp.has_value() )
+-              NCRYSTAL_THROW2(BadInput,errmsgprefix<<"More than one global Debye temperature specified.");
+-            globalDebyeTemp = tmp_valstr;
++            if ( globalDynLine.has_value() )
++              NCRYSTAL_THROW2(BadInput,errmsgprefix<<"More than one global Debye temperature or msd specified.");
++            globalDynLine = std::move(dynline);
+           } else {
+             nc_assert_always(parts.size()==2);
+             AtomSymbol as(parts.back());
+             if (!as.isElement())
+               NCRYSTAL_THROW2(BadInput,errmsgprefix<<"Not a valid natural element \""<<parts.back()<<"\"");
+-            auto test = debyeTemps.insert( decltype(debyeTemps)::value_type{ as, tmp_valstr } );
++            auto test = dynLines.insert( decltype(dynLines)::value_type{ as, std::move(dynline) } );
+             if ( !test.second )
+-              NCRYSTAL_THROW2(BadInput,errmsgprefix<<"More than one Debye temperature for"
++              NCRYSTAL_THROW2(BadInput,errmsgprefix<<"More than one Debye temperature or msd for"
+                               " element \""<<parts.back()<<"\" specified.");
+           }
+           continue;
+@@ -179,7 +208,7 @@ namespace NCRYSTAL_NAMESPACE {
+ 
+       if ( qtype == QuickType::Solid ) {
+         //using DecodedChemForm = SmallVector<std::pair<std::uint_least32_t,AtomSymbol>,4>;
+-        for ( const auto& e : debyeTemps ) {
++        for ( const auto& e : dynLines ) {
+           bool found = false;
+           for ( auto ec : chemform.value().second ) {
+             if ( ec.second == e.first ) {
+@@ -188,14 +217,14 @@ namespace NCRYSTAL_NAMESPACE {
+             }
+           }
+           if (!found)
+-            NCRYSTAL_THROW2(BadInput,errmsgprefix<<"Debye temperature specified for invalid (or unused) atom.");
++            NCRYSTAL_THROW2(BadInput,errmsgprefix<<"Debye temperature or msd specified for invalid (or unused) atom.");
+         }
+-        //User should not specify both global and per-element Debye temperatures:
+-        if ( !debyeTemps.empty() && globalDebyeTemp.has_value() )
+-          NCRYSTAL_THROW2(BadInput,errmsgprefix<<"Do not specify both per-element and global Debye temperatures.");
+-        //Nonetheless, we (ab)use the globalDebyeTemp variable to hold the fall-back choice:
+-        if ( !globalDebyeTemp.has_value() )
+-          globalDebyeTemp = "300";
++        //User should not specify both global and per-element entries:
++        if ( !dynLines.empty() && globalDynLine.has_value() )
++          NCRYSTAL_THROW2(BadInput,errmsgprefix<<"Do not specify both per-element and global Debye temperatures or msd values.");
++        //Nonetheless, we (ab)use the globalDynLine variable to hold the fall-back choice:
++        if ( !globalDynLine.has_value() )
++          globalDynLine = std::string("debye_temp 300");
+       }
+ 
+       auto atomsymb2name = [](const AtomSymbol& as) { nc_assert(as.isElement()); return elementZToName(as.Z()); };
+@@ -231,10 +260,10 @@ namespace NCRYSTAL_NAMESPACE {
+         if ( qtype == QuickType::FreeGas ) {
+           os <<"\n  type     freegas\n";
+         } else {
+-          auto it = debyeTemps.find(e.second);
+-          nc_assert(globalDebyeTemp.has_value());
+-          std::string dt_str = ( it == debyeTemps.end() ) ? globalDebyeTemp.value() : it->second;
+-          os <<"\n  type     vdosdebye\n  debye_temp "<<dt_str<<"\n";
++          auto it = dynLines.find(e.second);
++          nc_assert(globalDynLine.has_value());
++          const std::string& dl = ( it == dynLines.end() ) ? globalDynLine.value() : it->second;
++          os <<"\n  type     vdosdebye\n  "<<dl<<"\n";
+         }
+       }
+       return request_normalised;
+@@ -276,13 +305,14 @@ namespace NCRYSTAL_NAMESPACE {
+           b.push_back( {"He/0.17kgm3/He_is_He3", descr,p} );
+           b.push_back( {"Ar/2.5e-5perAa3", descr,p} );
+         } else {
+-          b.reserve(6);
++          b.reserve(7);
+           b.push_back( {"CH2/1gcm3", descr,p} );
+           b.push_back( {"Gd2O3/7.07gcm3", descr,p} );
+           b.push_back( {"B4C/2.52gcm3/B_is_0.95_B10_0.05_B11", descr,p} );
+           b.push_back( {"Al2O3/4gcm3", descr,p} );
+           b.push_back( {"Al2O3/4gcm3/TDebye900K", descr,p} );
+           b.push_back( {"Al2O3/4gcm3/TDebye750K_Al/TDebye1000K_O", descr,p} );
++          b.push_back( {"SiO2/2.2gcm3/msd0.015at300K", descr,p} );
+         }
+         return b;
+       }
+diff --git a/tests/scripts/browsefiles.log b/tests/scripts/browsefiles.log
+index e822b92..0d9f8b3 100644
+--- a/tests/scripts/browsefiles.log
++++ b/tests/scripts/browsefiles.log
+@@ -154,6 +154,7 @@ solid::Al2O3/4gcm3/TDebye900K
+ solid::B4C/2.52gcm3/B_is_0.95_B10_0.05_B11
+ solid::CH2/1gcm3
+ solid::Gd2O3/7.07gcm3
++solid::SiO2/2.2gcm3/msd0.015at300K
+ 
+ ========= Sorted order ===========
+ 
+@@ -176,6 +177,7 @@ solid::Al2O3/4gcm3/TDebye900K
+ solid::B4C/2.52gcm3/B_is_0.95_B10_0.05_B11
+ solid::CH2/1gcm3
+ solid::Gd2O3/7.07gcm3
++solid::SiO2/2.2gcm3/msd0.015at300K
+ stdlib::AcrylicGlass_C5O2H8.ncmat
+ stdlib::AgBr_sg225_SilverBromide.ncmat
+ stdlib::Ag_sg225.ncmat
+diff --git a/tests/scripts/clibrowse.log b/tests/scripts/clibrowse.log
+index b134ec5..9840ca8 100644
+--- a/tests/scripts/clibrowse.log
++++ b/tests/scripts/clibrowse.log
+@@ -428,7 +428,7 @@ lazlau: relative paths disabled again
+ ============= CLI >>browse B10<< =============
+   -> 2 lines of output
+ ============= CLI >>browse D<< =============
+-  -> 64 lines of output
++  -> 65 lines of output
+ ============= CLI >>browse 'absxs>100'<< =============
+   -> 7 lines of output
+ ============= CLI >>browse sg==225 'density<3'<< =============
+@@ -454,7 +454,7 @@ lazlau: relative paths disabled again
+ ============= CLI >>browse 'state!=solid'<< =============
+   -> 21 lines of output
+ ============= CLI >>browse crystal=no<< =============
+-  -> 46 lines of output
++  -> 47 lines of output
+ ============= CLI >>browse -x mytestmat.ncmat<< =============
+ NCMAT v7
+ #
+diff --git a/tests/scripts/quickfact.log b/tests/scripts/quickfact.log
+index f390122..2f1105d 100644
+--- a/tests/scripts/quickfact.log
++++ b/tests/scripts/quickfact.log
+@@ -3,7 +3,7 @@
+ Trying to load "solid::Pb/+2.02e-30gcm3"
+ 
+ Got TextData(uid=1) with contents:
+-----> NCMAT v7
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Pb (amorphous solid, Debye model)
+ ----> #
+@@ -24,7 +24,7 @@ Got TextData(uid=1) with contents:
+ Trying to load "solid::Pb/+2.02e-30gcm3"
+ 
+ Got TextData(uid=1) with contents:
+-----> NCMAT v7
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Pb (amorphous solid, Debye model)
+ ----> #
+@@ -45,7 +45,7 @@ Got TextData(uid=1) with contents:
+ Trying to load " solid ::  Pb/+2.02e-30gcm3 "
+ 
+ Got TextData(uid=1) with contents:
+-----> NCMAT v7
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Pb (amorphous solid, Debye model)
+ ----> #
+@@ -66,7 +66,7 @@ Got TextData(uid=1) with contents:
+ Trying to load "solid::Pb/ +2.02e-30gcm3"
+ 
+ Got TextData(uid=1) with contents:
+-----> NCMAT v7
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Pb (amorphous solid, Debye model)
+ ----> #
+@@ -97,7 +97,7 @@ Got expected error: >>>Syntax error in solid specification: Density value is inv
+ Trying to load "solid::Al2O3/0.06perAa3/TDebye100K"
+ 
+ Got TextData(uid=2) with contents:
+-----> NCMAT v7
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Al2O3 (amorphous solid, Debye model)
+ ----> #
+@@ -128,7 +128,7 @@ Got expected error: >>>Syntax error in solid specification: Unrecognised syntax:
+ Trying to load "solid::Al2O3/2.0kgm3/TDebye100K"
+ 
+ Got TextData(uid=3) with contents:
+-----> NCMAT v7
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Al2O3 (amorphous solid, Debye model)
+ ----> #
+@@ -169,7 +169,7 @@ Got expected error: >>>Syntax error in freegas specification: Debye temperature
+ Trying to load "freegas::Ar/0.06perAa3"
+ 
+ Got TextData(uid=4) with contents:
+-----> NCMAT v7
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Ar (free gas model)
+ ----> #
+@@ -189,7 +189,7 @@ Got TextData(uid=4) with contents:
+ Trying to load "solid::B4C/2.52gcm3"
+ 
+ Got TextData(uid=5) with contents:
+-----> NCMAT v7
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for B4C (amorphous solid, Debye model)
+ ----> #
+@@ -215,7 +215,7 @@ Got TextData(uid=5) with contents:
+ Trying to load "solid::B4C/2.383gcm3/B_is_0.95_B10_0.05_B11"
+ 
+ Got TextData(uid=6) with contents:
+-----> NCMAT v7
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for B4C (amorphous solid, Debye model)
+ ----> #
+@@ -243,7 +243,7 @@ Got TextData(uid=6) with contents:
+ Trying to load "solid::B4C/2.383gcm3/B_is_0.95_B10_0.05_B11"
+ 
+ Got TextData(uid=6) with contents:
+-----> NCMAT v7
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for B4C (amorphous solid, Debye model)
+ ----> #
+@@ -286,7 +286,7 @@ Got expected error: >>>Syntax error in solid specification: Do not use spaces or
+ Trying to load "solid::B4C/2.383gcm3/   B_is_0.95_B10_0.05_B11  "
+ 
+ Got TextData(uid=6) with contents:
+-----> NCMAT v7
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for B4C (amorphous solid, Debye model)
+ ----> #
+@@ -314,7 +314,7 @@ Got TextData(uid=6) with contents:
+ Trying to load "solid::B4C/2.383gcm3/B_is_0.95_B10_0.05_B11/Al_26.98u_0.3449fm_0.0082b_0.231b"
+ 
+ Got TextData(uid=7) with contents:
+-----> NCMAT v7
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for B4C (amorphous solid, Debye model)
+ ----> #
+@@ -357,7 +357,7 @@ Got expected error: >>>Syntax error in solid specification: Do not use spaces or
+ 
+ Trying to load "solid::B4C/2.52gcm3/TDebye123K_U"
+ 
+-Got expected error: >>>Syntax error in solid specification: Debye temperature specified for invalid (or unused) atom.<<<
++Got expected error: >>>Syntax error in solid specification: Debye temperature or msd specified for invalid (or unused) atom.<<<
+ ====================================================================================================
+ 
+ Trying to load "solid::B4C/2.383gcm3/B:is:0.95:B10:0.05:2B11"
+@@ -368,7 +368,7 @@ Got expected error: >>>Syntax error in solid specification: Do not use spaces or
+ Trying to load "solid::B4C/2.383gcm3/B_is_0.95_B10_0.05_B11/TDebye100K_C/TDebye123.44K_B"
+ 
+ Got TextData(uid=8) with contents:
+-----> NCMAT v7
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for B4C (amorphous solid, Debye model)
+ ----> #
+@@ -431,7 +431,7 @@ Got expected error: >>>Syntax error in solid specification: Invalid value in Deb
+ Trying to load "solid::Al2O3/2.0kgm3/TDebye1e-300K"
+ 
+ Got TextData(uid=9) with contents:
+-----> NCMAT v7
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Al2O3 (amorphous solid, Debye model)
+ ----> #
+@@ -454,9 +454,40 @@ Got TextData(uid=9) with contents:
+ 
+ ====================================================================================================
+ 
++Trying to load "solid::Al2O3/2.0kgm3/TDebye9.99e5K"
++
++Got TextData(uid=10) with contents:
++----> NCMAT v8
++----> #
++----> # Automatically generated NCMAT data for Al2O3 (amorphous solid, Debye model)
++----> #
++----> # Request: "solid::Al2O3/2.0kgm3/TDebye9.99e5K"
++----> #
++----> @STATEOFMATTER
++---->   solid
++----> @DENSITY
++---->   2.0 kg_per_m3
++----> @DYNINFO
++---->   element  Al
++---->   fraction 2/5
++---->   type     vdosdebye
++---->   debye_temp 9.99e5
++----> @DYNINFO
++---->   element  O
++---->   fraction 3/5
++---->   type     vdosdebye
++---->   debye_temp 9.99e5
++
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/TDebye1e6K"
++
++Got expected error: >>>Syntax error in solid specification: Invalid value in Debye temperature specification: "1e6".<<<
++====================================================================================================
++
+ Trying to load "solid::Al2O3/2.0kgm3/TDebye300K/TDebye300K"
+ 
+-Got expected error: >>>Syntax error in solid specification: More than one global Debye temperature specified.<<<
++Got expected error: >>>Syntax error in solid specification: More than one global Debye temperature or msd specified.<<<
+ ====================================================================================================
+ 
+ Trying to load "solid::Al2O3/2.0kgm3/TDebye200K_AL"
+@@ -516,8 +547,8 @@ Got expected error: >>>Syntax error in solid specification: Missing density spec
+ 
+ Trying to load "solid::Al2O3/2.0kgm3/TDebye200K_Al"
+ 
+-Got TextData(uid=10) with contents:
+-----> NCMAT v7
++Got TextData(uid=11) with contents:
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Al2O3 (amorphous solid, Debye model)
+ ----> #
+@@ -542,8 +573,8 @@ Got TextData(uid=10) with contents:
+ 
+ Trying to load "solid::Al2O3/2.0kgm3/TDebye200K_Al/TDebye1000K_O"
+ 
+-Got TextData(uid=11) with contents:
+-----> NCMAT v7
++Got TextData(uid=12) with contents:
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Al2O3 (amorphous solid, Debye model)
+ ----> #
+@@ -568,18 +599,201 @@ Got TextData(uid=11) with contents:
+ 
+ Trying to load "solid::Al2O3/2.0kgm3/TDebye200K_Al/TDebye1000K_B"
+ 
+-Got expected error: >>>Syntax error in solid specification: Debye temperature specified for invalid (or unused) atom.<<<
++Got expected error: >>>Syntax error in solid specification: Debye temperature or msd specified for invalid (or unused) atom.<<<
+ ====================================================================================================
+ 
+ Trying to load "solid::Al2O3/2.0kgm3/TDebye200K_Al/TDebye1000K"
+ 
+-Got expected error: >>>Syntax error in solid specification: Do not specify both per-element and global Debye temperatures.<<<
++Got expected error: >>>Syntax error in solid specification: Do not specify both per-element and global Debye temperatures or msd values.<<<
++====================================================================================================
++
++Trying to load "solid::SiO2/2.2gcm3/msd0.015at300K"
++
++Got TextData(uid=13) with contents:
++----> NCMAT v8
++----> #
++----> # Automatically generated NCMAT data for SiO2 (amorphous solid, Debye model)
++----> #
++----> # Request: "solid::SiO2/2.2gcm3/msd0.015at300K"
++----> #
++----> @STATEOFMATTER
++---->   solid
++----> @DENSITY
++---->   2.2 g_per_cm3
++----> @DYNINFO
++---->   element  O
++---->   fraction 2/3
++---->   type     vdosdebye
++---->   msd 0.015 at_temperature 300
++----> @DYNINFO
++---->   element  Si
++---->   fraction 1/3
++---->   type     vdosdebye
++---->   msd 0.015 at_temperature 300
++
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd0.004at20K_Al/TDebye1000K_O"
++
++Got TextData(uid=14) with contents:
++----> NCMAT v8
++----> #
++----> # Automatically generated NCMAT data for Al2O3 (amorphous solid, Debye model)
++----> #
++----> # Request: "solid::Al2O3/2.0kgm3/msd0.004at20K_Al/TDebye1000K_O"
++----> #
++----> @STATEOFMATTER
++---->   solid
++----> @DENSITY
++---->   2.0 kg_per_m3
++----> @DYNINFO
++---->   element  Al
++---->   fraction 2/5
++---->   type     vdosdebye
++---->   msd 0.004 at_temperature 20
++----> @DYNINFO
++---->   element  O
++---->   fraction 3/5
++---->   type     vdosdebye
++---->   debye_temp 1000
++
++====================================================================================================
++
++Trying to load "solid::B4C/2.383gcm3/B_is_0.95_B10_0.05_B11/msd1e-2at1.5e2K_B/msd0.009at150K_C"
++
++Got TextData(uid=15) with contents:
++----> NCMAT v8
++----> #
++----> # Automatically generated NCMAT data for B4C (amorphous solid, Debye model)
++----> #
++----> # Request: "solid::B4C/2.383gcm3/B_is_0.95_B10_0.05_B11/msd1e-2at1.5e2K_B/msd0.009at150K_C"
++----> #
++----> @STATEOFMATTER
++---->   solid
++----> @DENSITY
++---->   2.383 g_per_cm3
++----> @ATOMDB
++---->   B is 0.95 B10 0.05 B11
++----> @DYNINFO
++---->   element  C
++---->   fraction 1/5
++---->   type     vdosdebye
++---->   msd 0.009 at_temperature 150
++----> @DYNINFO
++---->   element  B
++---->   fraction 4/5
++---->   type     vdosdebye
++---->   msd 1e-2 at_temperature 1.5e2
++
++====================================================================================================
++
++Trying to load "freegas::Ar/0.06perAa3/msd0.01at300K"
++
++Got expected error: >>>Syntax error in freegas specification: msd entries like "msd0.01at300K" are only allowed for a solid.<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd0.01"
++
++Got expected error: >>>Syntax error in solid specification: Invalid msd syntax (temperature must be given, like "msd0.01at300K"): "msd0.01".<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd0.01K"
++
++Got expected error: >>>Syntax error in solid specification: Invalid msd syntax (temperature must be given, like "msd0.01at300K"): "msd0.01K".<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd0.01at300"
++
++Got expected error: >>>Syntax error in solid specification: Invalid msd syntax: "msd0.01at300".<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd0.01atK"
++
++Got expected error: >>>Syntax error in solid specification: Invalid temperature in msd specification: "".<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msdat300K"
++
++Got expected error: >>>Syntax error in solid specification: Invalid value in msd specification: "".<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/MSD0.01at300K"
++
++Got expected error: >>>Syntax error in solid specification: Unrecognised syntax: "MSD0.01at300K".<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd0.01Aa2at300K"
++
++Got expected error: >>>Syntax error in solid specification: Invalid value in msd specification: "0.01Aa2".<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd0at300K"
++
++Got expected error: >>>Syntax error in solid specification: Invalid value in msd specification: "0".<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd-0.01at300K"
++
++Got expected error: >>>Syntax error in solid specification: Invalid value in msd specification: "-0.01".<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd100at300K"
++
++Got expected error: >>>Syntax error in solid specification: Invalid value in msd specification: "100".<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msdnanat300K"
++
++Got expected error: >>>Syntax error in solid specification: Invalid value in msd specification: "nan".<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd0.01at0K"
++
++Got expected error: >>>Syntax error in solid specification: Invalid temperature in msd specification: "0".<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd0.01at1e6K"
++
++Got expected error: >>>Syntax error in solid specification: Invalid temperature in msd specification: "1e6".<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd0.01at300K/TDebye400K"
++
++Got expected error: >>>Syntax error in solid specification: More than one global Debye temperature or msd specified.<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd0.01at300K/msd0.02at300K"
++
++Got expected error: >>>Syntax error in solid specification: More than one global Debye temperature or msd specified.<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd0.01at300K_Al/TDebye400K_Al"
++
++Got expected error: >>>Syntax error in solid specification: More than one Debye temperature or msd for element "Al" specified.<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd0.01at300K/TDebye400K_O"
++
++Got expected error: >>>Syntax error in solid specification: Do not specify both per-element and global Debye temperatures or msd values.<<<
++====================================================================================================
++
++Trying to load "solid::Al2O3/2.0kgm3/msd0.01at300K_B"
++
++Got expected error: >>>Syntax error in solid specification: Debye temperature or msd specified for invalid (or unused) atom.<<<
++
++Loading Info for "solid::SiO2/2.2gcm3/msd0.015at300K":
++  O: TDebye=438.749K
++  Si: TDebye=327.13K
++
++Loading Info for "solid::Al2O3/4gcm3/msd0.004at20K_Al/TDebye1000K_O":
++  O: TDebye=1000K
++  Al: TDebye=344.569K
+ ====================================================================================================
+ 
+ Trying to load "solid::Al2O3/4gcm3"
+ 
+-Got TextData(uid=12) with contents:
+-----> NCMAT v7
++Got TextData(uid=26) with contents:
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Al2O3 (amorphous solid, Debye model)
+ ----> #
+@@ -604,8 +818,8 @@ Got TextData(uid=12) with contents:
+ 
+ Trying to load "solid::Al2O3/4gcm3/TDebye750K_Al/TDebye1000K_O"
+ 
+-Got TextData(uid=13) with contents:
+-----> NCMAT v7
++Got TextData(uid=27) with contents:
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Al2O3 (amorphous solid, Debye model)
+ ----> #
+@@ -630,8 +844,8 @@ Got TextData(uid=13) with contents:
+ 
+ Trying to load "solid::Al2O3/4gcm3/TDebye900K"
+ 
+-Got TextData(uid=14) with contents:
+-----> NCMAT v7
++Got TextData(uid=28) with contents:
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Al2O3 (amorphous solid, Debye model)
+ ----> #
+@@ -656,8 +870,8 @@ Got TextData(uid=14) with contents:
+ 
+ Trying to load "solid::B4C/2.52gcm3/B_is_0.95_B10_0.05_B11"
+ 
+-Got TextData(uid=15) with contents:
+-----> NCMAT v7
++Got TextData(uid=29) with contents:
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for B4C (amorphous solid, Debye model)
+ ----> #
+@@ -684,8 +898,8 @@ Got TextData(uid=15) with contents:
+ 
+ Trying to load "solid::CH2/1gcm3"
+ 
+-Got TextData(uid=16) with contents:
+-----> NCMAT v7
++Got TextData(uid=30) with contents:
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for CH2 (amorphous solid, Debye model)
+ ----> #
+@@ -710,8 +924,8 @@ Got TextData(uid=16) with contents:
+ 
+ Trying to load "solid::Gd2O3/7.07gcm3"
+ 
+-Got TextData(uid=17) with contents:
+-----> NCMAT v7
++Got TextData(uid=31) with contents:
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Gd2O3 (amorphous solid, Debye model)
+ ----> #
+@@ -734,10 +948,36 @@ Got TextData(uid=17) with contents:
+ 
+ ====================================================================================================
+ 
++Trying to load "solid::SiO2/2.2gcm3/msd0.015at300K"
++
++Got TextData(uid=13) with contents:
++----> NCMAT v8
++----> #
++----> # Automatically generated NCMAT data for SiO2 (amorphous solid, Debye model)
++----> #
++----> # Request: "solid::SiO2/2.2gcm3/msd0.015at300K"
++----> #
++----> @STATEOFMATTER
++---->   solid
++----> @DENSITY
++---->   2.2 g_per_cm3
++----> @DYNINFO
++---->   element  O
++---->   fraction 2/3
++---->   type     vdosdebye
++---->   msd 0.015 at_temperature 300
++----> @DYNINFO
++---->   element  Si
++---->   fraction 1/3
++---->   type     vdosdebye
++---->   msd 0.015 at_temperature 300
++
++====================================================================================================
++
+ Trying to load "freegas::Ar/2.5e-5perAa3"
+ 
+-Got TextData(uid=18) with contents:
+-----> NCMAT v7
++Got TextData(uid=32) with contents:
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for Ar (free gas model)
+ ----> #
+@@ -756,8 +996,8 @@ Got TextData(uid=18) with contents:
+ 
+ Trying to load "freegas::CF4/3.72kgm3"
+ 
+-Got TextData(uid=19) with contents:
+-----> NCMAT v7
++Got TextData(uid=33) with contents:
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for CF4 (free gas model)
+ ----> #
+@@ -780,8 +1020,8 @@ Got TextData(uid=19) with contents:
+ 
+ Trying to load "freegas::CO2/1.98kgm3"
+ 
+-Got TextData(uid=20) with contents:
+-----> NCMAT v7
++Got TextData(uid=34) with contents:
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for CO2 (free gas model)
+ ----> #
+@@ -804,8 +1044,8 @@ Got TextData(uid=20) with contents:
+ 
+ Trying to load "freegas::He/0.17kgm3/He_is_He3"
+ 
+-Got TextData(uid=21) with contents:
+-----> NCMAT v7
++Got TextData(uid=35) with contents:
++----> NCMAT v8
+ ----> #
+ ----> # Automatically generated NCMAT data for He (free gas model)
+ ----> #
+@@ -826,7 +1066,7 @@ Got TextData(uid=21) with contents:
+ 
+ Trying to load "gasmix::0.72xCO2+0.28xAr/massfractions/1.5atm/250K"
+ 
+-Got TextData(uid=25) with contents:
++Got TextData(uid=38) with contents:
+ ----> NCMAT v7
+ ----> #
+ ----> # Automatically generated NCMAT data for gas mixture
+@@ -862,7 +1102,7 @@ Got TextData(uid=25) with contents:
+ 
+ Trying to load "gasmix::0.7xCO2+0.3xAr/0.001relhumidity"
+ 
+-Got TextData(uid=27) with contents:
++Got TextData(uid=40) with contents:
+ ----> NCMAT v7
+ ----> #
+ ----> # Automatically generated NCMAT data for gas mixture
+@@ -902,7 +1142,7 @@ Got TextData(uid=27) with contents:
+ 
+ Trying to load "gasmix::0.7xCO2+0.3xAr/1.5atm/250K"
+ 
+-Got TextData(uid=28) with contents:
++Got TextData(uid=41) with contents:
+ ----> NCMAT v7
+ ----> #
+ ----> # Automatically generated NCMAT data for gas mixture
+@@ -938,7 +1178,7 @@ Got TextData(uid=28) with contents:
+ 
+ Trying to load "gasmix::BF3/2atm/25C/B_is_0.95_B10_0.05_B11"
+ 
+-Got TextData(uid=33) with contents:
++Got TextData(uid=46) with contents:
+ ----> NCMAT v7
+ ----> #
+ ----> # Automatically generated NCMAT data for gas mixture
+@@ -972,7 +1212,7 @@ Got TextData(uid=33) with contents:
+ 
+ Trying to load "gasmix::CO2"
+ 
+-Got TextData(uid=34) with contents:
++Got TextData(uid=47) with contents:
+ ----> NCMAT v7
+ ----> #
+ ----> # Automatically generated NCMAT data for gas mixture
+@@ -1004,7 +1244,7 @@ Got TextData(uid=34) with contents:
+ 
+ Trying to load "gasmix::He/1.64kgm3"
+ 
+-Got TextData(uid=36) with contents:
++Got TextData(uid=49) with contents:
+ ----> NCMAT v7
+ ----> #
+ ----> # Automatically generated NCMAT data for gas mixture
+@@ -1032,7 +1272,7 @@ Got TextData(uid=36) with contents:
+ 
+ Trying to load "gasmix::He/10bar"
+ 
+-Got TextData(uid=37) with contents:
++Got TextData(uid=50) with contents:
+ ----> NCMAT v7
+ ----> #
+ ----> # Automatically generated NCMAT data for gas mixture
+@@ -1060,7 +1300,7 @@ Got TextData(uid=37) with contents:
+ 
+ Trying to load "gasmix::air"
+ 
+-Got TextData(uid=42) with contents:
++Got TextData(uid=55) with contents:
+ ----> NCMAT v7
+ ----> #
+ ----> # Automatically generated NCMAT data for gas mixture
+@@ -1120,7 +1360,7 @@ Got TextData(uid=42) with contents:
+ 
+ Trying to load "gasmix::air/-10C/0.8atm/0.30relhumidity"
+ 
+-Got TextData(uid=43) with contents:
++Got TextData(uid=56) with contents:
+ ----> NCMAT v7
+ ----> #
+ ----> # Automatically generated NCMAT data for gas mixture
+diff --git a/tests/scripts/quickfact.py b/tests/scripts/quickfact.py
+index 33110bb..b5c0398 100755
+--- a/tests/scripts/quickfact.py
++++ b/tests/scripts/quickfact.py
+@@ -86,6 +86,8 @@ testbad('solid::Al2O3/2.0kgm3/TDebyeinfK')
+ testbad('solid::Al2O3/2.0kgm3/TDebyenanK')
+ testbad('solid::Al2O3/2.0kgm3/TDebye1e-500K')
+ test('solid::Al2O3/2.0kgm3/TDebye1e-300K')
++test('solid::Al2O3/2.0kgm3/TDebye9.99e5K')
++testbad('solid::Al2O3/2.0kgm3/TDebye1e6K')
+ testbad('solid::Al2O3/2.0kgm3/TDebye300K/TDebye300K')
+ 
+ testbad('solid::Al2O3/2.0kgm3/TDebye200K_AL')
+@@ -106,6 +108,37 @@ test('solid::Al2O3/2.0kgm3/TDebye200K_Al/TDebye1000K_O')
+ testbad('solid::Al2O3/2.0kgm3/TDebye200K_Al/TDebye1000K_B')
+ testbad('solid::Al2O3/2.0kgm3/TDebye200K_Al/TDebye1000K')
+ 
++test('solid::SiO2/2.2gcm3/msd0.015at300K')
++test('solid::Al2O3/2.0kgm3/msd0.004at20K_Al/TDebye1000K_O')
++test('solid::B4C/2.383gcm3/B_is_0.95_B10_0.05_B11/msd1e-2at1.5e2K_B/msd0.009at150K_C')
++testbad('freegas::Ar/0.06perAa3/msd0.01at300K')
++testbad('solid::Al2O3/2.0kgm3/msd0.01')
++testbad('solid::Al2O3/2.0kgm3/msd0.01K')
++testbad('solid::Al2O3/2.0kgm3/msd0.01at300')
++testbad('solid::Al2O3/2.0kgm3/msd0.01atK')
++testbad('solid::Al2O3/2.0kgm3/msdat300K')
++testbad('solid::Al2O3/2.0kgm3/MSD0.01at300K')
++testbad('solid::Al2O3/2.0kgm3/msd0.01Aa2at300K')
++testbad('solid::Al2O3/2.0kgm3/msd0at300K')
++testbad('solid::Al2O3/2.0kgm3/msd-0.01at300K')
++testbad('solid::Al2O3/2.0kgm3/msd100at300K')
++testbad('solid::Al2O3/2.0kgm3/msdnanat300K')
++testbad('solid::Al2O3/2.0kgm3/msd0.01at0K')
++testbad('solid::Al2O3/2.0kgm3/msd0.01at1e6K')
++testbad('solid::Al2O3/2.0kgm3/msd0.01at300K/TDebye400K')
++testbad('solid::Al2O3/2.0kgm3/msd0.01at300K/msd0.02at300K')
++testbad('solid::Al2O3/2.0kgm3/msd0.01at300K_Al/TDebye400K_Al')
++testbad('solid::Al2O3/2.0kgm3/msd0.01at300K/TDebye400K_O')
++testbad('solid::Al2O3/2.0kgm3/msd0.01at300K_B')
++
++#msd values give per-element Debye temperatures via the NCMAT parser:
++for cfg in ('solid::SiO2/2.2gcm3/msd0.015at300K',
++            'solid::Al2O3/4gcm3/msd0.004at20K_Al/TDebye1000K_O'):
++    print(f'\nLoading Info for "{cfg}":')
++    info = NC.createInfo(cfg)
++    for di in info.dyninfos:
++        print(f'  {di.atomData.displayLabel()}: TDebye={di.debyeTemperature():.6g}K')
++
+ for fn in ('solid','freegas','gasmix'):
+     for f in NC.browseFiles(factory=fn):
+         test(f.fullKey)
