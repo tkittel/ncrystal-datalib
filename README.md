@@ -39,8 +39,12 @@ The website is intended to replace the
 the NCrystal wiki.
 
 The NCrystal code and the data files themselves are not kept here, but in the
-[NCrystal repository](https://github.com/mctools/ncrystal). Requests for new
-materials, and bug reports concerning NCrystal itself, should go there as well.
+[NCrystal repository](https://github.com/mctools/ncrystal). This repository
+has no issue tracker or discussion forum of its own: all bug reports and
+requests, also those concerning the website or this repository, go to the
+[NCrystal issue tracker](https://github.com/mctools/ncrystal/issues), and
+questions to the [NCrystal Q&A
+forum](https://github.com/mctools/ncrystal/discussions/categories/q-a).
 
 Contributing
 ------------
