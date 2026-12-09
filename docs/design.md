@@ -72,12 +72,25 @@ Short record of what has been decided, and why. Details live in the code.
   moving on to others (as with several cfg-strings given to `nctool`). The
   plot then shows one cross section for each of them, named by how the
   cfg-strings differ. Those kept are part of the address of the page.
-- The search of the list looks in the names of the data files, the first
-  line of their notes, and the rest of the notes, in that order of rank.
-  The notes give other names of the materials ("also known as ..."), so
-  those are found without a list of our own. A match in the notes is shown
-  with its line. Searches for gases, and those finding nothing, point to
-  the forms composing materials.
+- The search of the list is a single field without syntax, for casual
+  users. It looks in the names of the data files, in words for what
+  NCrystal finds on loading them, the first line of their notes, and the
+  rest of the notes, in that order of rank. The notes give other names of
+  the materials ("also known as ..."), so those are found without a list of
+  our own. A match in the notes is shown with its line. The words are for
+  the state of matter, crystal or not, the crystal system and space group,
+  and the elements and isotopes (symbols and names), so that "liquid",
+  "cubic aluminium" or "deuterium" work. A few such searches are shown as
+  examples while the field is empty.
+- What NCrystal finds on loading the data files (of the library and of all
+  plugins) comes from its browse query (as `ncrystal browse` uses it),
+  written at build time to an index (`web/scripts/searchindex.ts`), as
+  loading all of them in the browser would take too long. The user's own
+  files are not searched.
+- Searches for gases (or finding any), for non-crystalline solids, and
+  those finding nothing, offer the forms composing materials as entries
+  before what they find: gas mixtures are much used, but are not data files
+  which could be listed.
 - The parameter panel takes the list of parameters and their documentation
   from NCrystal, and lets NCrystal check each change and write the resulting
   cfg-string in its standard form. The website thus knows nothing about

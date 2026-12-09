@@ -106,6 +106,11 @@ const systems: [number, string][] = [
   [230, 'Cubic'],
 ];
 
+// The crystal system of a space group (1-230).
+export function crystalSystem(spacegroup: number): string {
+  return systems.find(([last]) => spacegroup <= last)?.[1] ?? '';
+}
+
 // Centring of the lattice, by the first letter of the symbol.
 const centrings: Record<string, string> = {
   P: 'primitive',
@@ -137,7 +142,7 @@ const cellContents = (s: CrystalStructure) =>
 
 // About the crystal: its symmetry and its unit cell.
 export function crystalRows(s: CrystalStructure): InfoRow[] {
-  const system = systems.find(([last]) => s.spacegroup <= last)?.[1] ?? '';
+  const system = crystalSystem(s.spacegroup);
   const centring = s.symbol && centrings[s.symbol[0] ?? ''];
   const rows: InfoRow[] = [
     {

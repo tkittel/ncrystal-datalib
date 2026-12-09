@@ -23,6 +23,7 @@
 import type { MaterialEntry } from '../engine/api';
 import { splitCfg } from './cfgparams';
 import { splitPhases } from './phases';
+import { matchesFact } from './search';
 
 // An entry found by a search. If some of the words searched for are only
 // in the comments of the data file, the first line having one is given.
@@ -32,15 +33,16 @@ export interface FoundMaterial {
 }
 
 // How much a word counts by where it is found: the further up, the better.
-const foundIn = { name: 100, description: 10, comments: 1 };
+const foundIn = { name: 100, facts: 20, description: 10, comments: 1 };
 
 // The entries containing all words of the search text (ignoring case), in
-// their name, their description, or the comments of the data file. Those
-// with the words in their name come first, then those with them in the
-// description, each in the order given.
+// their name, the words for what is known of them (see factWords), their
+// description, or the comments of the data file. Those with the words in
+// their name come first, and so on, each in the order given.
 export function searchMaterials(
   entries: MaterialEntry[],
   search: string,
+  facts: (entry: MaterialEntry) => string[] = () => [],
 ): FoundMaterial[] {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return entries.map((entry) => ({ entry }));
@@ -50,8 +52,10 @@ export function searchMaterials(
     const description = entry.description.toLowerCase();
     let score = 0;
     let context: string | undefined;
+    const known = facts(entry);
     for (const word of words) {
       if (name.includes(word)) score += foundIn.name;
+      else if (known.some((f) => matchesFact(word, f))) score += foundIn.facts;
       else if (description.includes(word)) score += foundIn.description;
       else {
         const line = entry.comments.find((c) => c.toLowerCase().includes(word));
@@ -70,13 +74,6 @@ export function searchMaterials(
   return found
     .sort((a, b) => b.score - a.score)
     .map(({ score, ...rest }) => rest);
-}
-
-// Whether a search text is about gases, which are composed from formulas
-// rather than taken from the list (apart from a few examples there).
-export function searchesForGas(search: string): boolean {
-  const words = search.toLowerCase().split(/\s+/);
-  return words.some((w) => /^(gas(es|mix)?|air|vapou?r)$/.test(w));
 }
 
 // In cfg-strings, data files of the standard data library are marked with

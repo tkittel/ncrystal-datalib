@@ -24,7 +24,6 @@ import {
   libraryCfg,
   libraryName,
   materialTitle,
-  searchesForGas,
   searchMaterials,
   withoutStdlib,
 } from './materials';
@@ -71,14 +70,6 @@ test('matches in comments come last, and are shown', () => {
   expect(searchMaterials(entries, 'corundum')[0]?.context).toBeUndefined();
 });
 
-test('searches for gases', () => {
-  expect(searchesForGas('helium gas')).toBe(true);
-  expect(searchesForGas('Air')).toBe(true);
-  expect(searchesForGas('water vapour')).toBe(true);
-  expect(searchesForGas('GaSe')).toBe(false);
-  expect(searchesForGas('AgAs fair')).toBe(false);
-});
-
 test('cfg-strings of library files', () => {
   expect(libraryCfg('Al_sg225.ncmat')).toBe('stdlib::Al_sg225.ncmat');
   expect(libraryCfg('plugins::WaterData/H2O_T300K.ncmat')).toBe(
@@ -119,4 +110,21 @@ test('titles of data files', () => {
     materialTitle(['Water based on kernels by J. Doe,', 'adjusted.', 'More']),
   ).toBe('Water based on kernels by J. Doe, adjusted');
   expect(materialTitle([])).toBe('');
+});
+
+test('words for what is known of materials count after the name', () => {
+  const known: Record<string, string[]> = {
+    'Al_sg225.ncmat': ['crystal', 'cubic', 'aluminium'],
+    'Be_sg194.ncmat': ['crystal', 'hexagonal'],
+  };
+  const found = (search: string) =>
+    searchMaterials(entries, search, (e) => known[e.name] ?? []).map(
+      (e) => e.entry.name,
+    );
+  expect(found('cubic')).toEqual(['Al_sg225.ncmat']);
+  expect(found('crystal')).toEqual(['Al_sg225.ncmat', 'Be_sg194.ncmat']);
+  // (the start of a longer word is enough)
+  expect(found('hexa')).toEqual(['Be_sg194.ncmat']);
+  // Before a match in the description (or comments):
+  expect(found('beryllium hexagonal')).toEqual(['Be_sg194.ncmat']);
 });

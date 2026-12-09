@@ -23,7 +23,7 @@ import { drawn } from './helpers';
 
 test('materials can be composed from a formula', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('tab', { name: 'Gases & more' }).click();
+  await page.getByRole('tab', { name: 'Compose' }).click();
   const composer = page.getByTestId('composer');
   const composed = composer.getByTestId('composed-cfg');
   const cfg = page.getByTestId('cfg-input');

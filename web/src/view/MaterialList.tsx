@@ -18,9 +18,12 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
+import { Fragment } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { searchIndex } from '../data/searchindex';
 import type { MaterialEntry } from '../engine/api';
-import { searchesForGas, searchMaterials } from '../model/materials';
+import { searchMaterials } from '../model/materials';
+import { type ComposeOffer, composeOffers, factWords } from '../model/search';
 
 interface Props {
   materials: MaterialEntry[];
@@ -29,11 +32,32 @@ interface Props {
   // Names of the entries which have validation plots.
   validated: Set<string>;
   onSelect: (name: string) => void;
-  // Called to go where materials are composed instead.
-  onCompose: () => void;
+  // Called to go to a form composing a material instead.
+  onCompose: (kind: ComposeOffer) => void;
   // The search field gets the focus when this changes (from 0).
   focusSearch?: number;
 }
+
+// Offered before what a search finds:
+const offers: Record<ComposeOffer, { title: string; text: string }> = {
+  gasmix: {
+    title: 'Gas mixture of your choice',
+    text: 'Any gases, at any pressure and temperature, made by NCrystal from their formulas.',
+  },
+  solid: {
+    title: 'Non-crystalline solid of your choice',
+    text: 'Any chemical formula and density (such as a glass), made by NCrystal.',
+  },
+};
+
+// Searches to try, shown while the search field is empty.
+const examples = ['liquid', 'gas', 'amorphous', 'cubic', 'deuterium'];
+
+// The words for what is known of each entry (none for unknown ones).
+const knownWords = new Map(
+  Object.entries(searchIndex).map(([name, f]) => [name, factWords(f)]),
+);
+const known = (e: MaterialEntry) => knownWords.get(e.name) ?? [];
 
 // Searchable list of the materials in the standard data library.
 export function MaterialList({
@@ -50,9 +74,16 @@ export function MaterialList({
     if (focusSearch) field.current?.focus();
   }, [focusSearch]);
   const shown = useMemo(
-    () => searchMaterials(materials, search),
+    () => searchMaterials(materials, search, known),
     [materials, search],
   );
+  // (none while the list is still being loaded)
+  const offered = materials.length
+    ? composeOffers(
+        search,
+        shown.map((f) => searchIndex[f.entry.name]),
+      )
+    : [];
   return (
     <nav class="materials">
       <input
@@ -66,19 +97,33 @@ export function MaterialList({
       <p class="count">
         {shown.length} of {materials.length} materials
       </p>
-      {(searchesForGas(search) || shown.length === 0) && (
-        <p class="pointer" data-testid="compose-pointer">
-          {shown.length === 0
-            ? 'Materials which are not in the list can often be defined from' +
-              ' their chemical formula and density.'
-            : 'Gases and their mixtures can be defined for any composition,' +
-              ' pressure and temperature.'}{' '}
-          <button type="button" onClick={onCompose}>
-            Gases & more
-          </button>
+      {!search.trim() && (
+        <p class="examples">
+          Try:{' '}
+          {examples.map((w, i) => (
+            <Fragment key={w}>
+              {i > 0 && ', '}
+              <button type="button" class="link" onClick={() => setSearch(w)}>
+                {w}
+              </button>
+            </Fragment>
+          ))}
         </p>
       )}
       <ul data-testid="material-list">
+        {offered.map((kind) => (
+          <li key={kind}>
+            <button
+              type="button"
+              class="entry offer"
+              data-testid={`offer-${kind}`}
+              onClick={() => onCompose(kind)}
+            >
+              <span class="name">{offers[kind].title} →</span>
+              <span class="description">{offers[kind].text}</span>
+            </button>
+          </li>
+        ))}
         {shown.map(({ entry: m, context }) => (
           <li key={m.name}>
             <button

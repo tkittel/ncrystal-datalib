@@ -31,7 +31,7 @@ import { pluginsOfCfg, usablePlugins } from '../model/plugins';
 import { BuildContext } from './buildcontext';
 import { CfgForm } from './CfgForm';
 import { CfgParams } from './CfgParams';
-import { Composer } from './Composer';
+import { type ComposeKind, Composer } from './Composer';
 import { useCrossSections } from './crosssections';
 import { Header } from './Header';
 import { type InfoPart, InfoSection } from './InfoSection';
@@ -53,7 +53,7 @@ import { type XsOptions, XsSection } from './XsSection';
 // What the side of the page offers for choosing a material.
 const tabs = [
   { value: 'library', label: 'Data library' },
-  { value: 'compose', label: 'Gases & more' },
+  { value: 'compose', label: 'Compose' },
   { value: 'files', label: 'Upload' },
   { value: 'plugins', label: 'Plugins' },
 ] as const;
@@ -117,6 +117,11 @@ export function App({ engine, createEngine }: Props) {
   // The plugin last asked to be shown under Plugins (counted, so that the
   // same one can be asked for again):
   const [pluginShown, setPluginShown] = useState<{ name: string; n: number }>();
+  // The form of the composer asked for from the list of materials:
+  const [composeAsked, setComposeAsked] = useState<{
+    kind: ComposeKind;
+    n: number;
+  }>();
   // Whether the parameters of the cfg-string are shown at first:
   const [paramsOpen, setParamsOpen] = useState(false);
   // Whether the plugins in use changed since the cfg-string did, which
@@ -211,12 +216,15 @@ export function App({ engine, createEngine }: Props) {
             selected={material}
             validated={validated}
             onSelect={(name) => setCfg(libraryCfg(name))}
-            onCompose={() => setTab('compose')}
+            onCompose={(kind) => {
+              setTab('compose');
+              setComposeAsked((a) => ({ kind, n: (a?.n ?? 0) + 1 }));
+            }}
             focusSearch={searchFocus}
           />
         </div>
         <div {...panelProps('side', 'compose')} hidden={tab !== 'compose'}>
-          <Composer engine={engine} onSelect={setCfg} />
+          <Composer engine={engine} onSelect={setCfg} asked={composeAsked} />
         </div>
         <div {...panelProps('side', 'files')} hidden={tab !== 'files'}>
           <UserFiles engine={engine} selected={material} onSelect={setCfg} />

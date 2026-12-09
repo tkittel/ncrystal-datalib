@@ -1121,12 +1121,27 @@ pre {
   white-space: nowrap;
 }
 
-.materials .pointer {
-  margin: 0 0 0.5rem;
-  padding: 0.4rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+.materials .examples {
+  margin: 0 0 0.4rem;
+  color: var(--muted);
   font-size: 0.8rem;
+}
+
+/* (forms composing a material, offered before the entries found) */
+.materials .entry.offer {
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  margin-bottom: 0.25rem;
+}
+
+.materials .entry.offer .description {
+  white-space: normal;
+}
+
+.materials .entry.offer .name {
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--accent);
 }
 
 /* The overview of a material: its main facts and the cards leading to the

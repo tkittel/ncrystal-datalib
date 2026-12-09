@@ -95,15 +95,30 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(items).toContainText(
     'Also known as Acrylic (glass), Plexiglass',
   );
-  // Gases are composed rather than listed:
-  const pointer = page.getByTestId('compose-pointer');
-  await expect(pointer).toHaveCount(0);
-  await page.getByLabel('Search materials').fill('helium gas');
-  await pointer.getByRole('button').click();
-  await expect(page.getByRole('tab', { name: 'Gases & more' })).toHaveAttribute(
+  // The search knows more than names and comments, and offers to compose
+  // gas mixtures and other materials:
+  const search = page.getByLabel('Search materials');
+  const gasmix = page.getByTestId('offer-gasmix');
+  await search.fill('');
+  await expect(gasmix).toHaveCount(0);
+  await page.getByRole('button', { name: 'liquid', exact: true }).click();
+  await expect(search).toHaveValue('liquid');
+  await expect(items.first()).toContainText('.ncmat');
+  await expect(gasmix).toHaveCount(0);
+  await search.fill('cubic aluminium');
+  await expect(items).toContainText(['Al_sg225.ncmat']);
+  await search.fill('glass');
+  await page.getByTestId('offer-solid').click();
+  await expect(page.getByRole('tab', { name: 'Compose' })).toHaveAttribute(
     'aria-selected',
     'true',
   );
+  await expect(page.getByLabel('Amorphous solid')).toBeChecked();
+  await page.getByRole('tab', { name: 'Data library' }).click();
+  await search.fill('helium');
+  await expect(items).toContainText(['He_Gas_STP.ncmat']);
+  await gasmix.click();
+  await expect(page.getByLabel('Gas mixture')).toBeChecked();
   await page.getByRole('tab', { name: 'Data library' }).click();
 
   // Edit the cfg-string:

@@ -41,7 +41,7 @@ const examples = [
 const features: { title: string; text: string; go: Go }[] = [
   {
     title: 'Find a material',
-    text: 'Search the list of materials by file name, formula or other names (such as "plexiglass").',
+    text: 'Search the list of materials by name, formula, elements, or words such as "plexiglass", "liquid" or "cubic".',
     go: { tab: 'library' },
   },
   {
@@ -61,7 +61,7 @@ const features: { title: string; text: string; go: Go }[] = [
   },
   {
     title: 'Make new materials',
-    text: 'Gas mixtures and more from a formula ("Gases & more"), and mixtures of phases ("Add as a phase").',
+    text: 'Gas mixtures and more from a formula ("Compose"), and mixtures of phases ("Add as a phase").',
     go: { tab: 'compose' },
   },
   {

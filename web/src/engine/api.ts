@@ -33,6 +33,26 @@ export interface MaterialEntry {
   plugin?: string;
 }
 
+// An entry of a source of data files (e.g. "stdlib" or "plugins") with
+// what NCrystal finds on loading it, or why it could not be loaded.
+export interface BrowsedEntry {
+  // E.g. "stdlib::Al_sg225.ncmat".
+  fullkey: string;
+  hidden: boolean;
+  info?: BrowsedInfo;
+  error?: string;
+}
+
+// Of a loaded material (only the fields used here).
+export interface BrowsedInfo {
+  // (Z, [(A, fraction), ...]), with A = 0 for natural elements.
+  composition: [number, [number, number][]][];
+  stateofmatter: string;
+  crystalline: boolean;
+  spacegroup: number | null;
+  nphases: number;
+}
+
 // Cross sections in barn per atom, at the given neutron energies in eV.
 export interface CrossSections {
   ekin: Float64Array;

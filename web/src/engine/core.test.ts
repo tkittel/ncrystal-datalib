@@ -89,6 +89,41 @@ test('dump', () => {
 
 const options = { maxPlanes: 10 };
 
+test('browse', () => {
+  const al = core
+    .browse('stdlib')
+    .find((e) => e.fullkey === 'stdlib::Al_sg225.ncmat');
+  expect(al?.info).toMatchObject({
+    composition: [[13, [[0, 1]]]],
+    stateofmatter: 'Solid',
+    crystalline: true,
+    spacegroup: 225,
+    nphases: 1,
+  });
+  // Natural hydrogen next to deuterium (which NCrystal could not browse
+  // before wasm/patches/browse-composition.patch):
+  core.registerData(
+    'hd.ncmat',
+    'NCMAT v7\n@STATEOFMATTER\n gas\n@DENSITY\n 0.5 kg_per_m3\n' +
+      '@DYNINFO\n element H\n fraction 1/4\n type freegas\n' +
+      '@DYNINFO\n element D\n fraction 3/4\n type freegas\n',
+  );
+  const hd = core
+    .browse('virtual')
+    .find((e) => e.fullkey === 'virtual::hd.ncmat');
+  expect(hd?.error).toBeUndefined();
+  expect(hd?.info?.composition).toEqual([
+    [
+      1,
+      [
+        [0, 0.25],
+        [2, 0.75],
+      ],
+    ],
+  ]);
+  expect(hd?.info?.crystalline).toBe(false);
+});
+
 test('processes', () => {
   const scatter = core.process('stdlib::Al_sg225.ncmat', 'scatter');
   expect(scatter.name).toBe('ProcComposition');

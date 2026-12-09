@@ -156,9 +156,7 @@ test('plugins of NCrystal', async ({ page }) => {
   // ... but not in the list of the standard data library:
   await page.getByRole('tab', { name: 'Data library' }).click();
   await page.getByPlaceholder('Search materials').fill('dummy');
-  await expect(
-    page.getByTestId('material-list').getByRole('button'),
-  ).toHaveCount(0);
+  await expect(page.getByText('0 of ')).toBeVisible();
   // ... and the data itself can be read:
   await page.getByRole('tab', { name: 'Data file' }).click();
   await page.getByText('Data of plugins::DummyDataPlugin/dummy.ncmat').click();

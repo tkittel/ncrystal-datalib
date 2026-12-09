@@ -76,6 +76,9 @@ declare module '*/generated/ncrystal.mjs' {
     // had. It is called when NCrystal needs the file, and must answer at
     // once.
     pluginData?: (plugin: string, file: string) => string | null;
+    // Where messages of NCrystal go (standard output and error).
+    print?: (text: string) => void;
+    printErr?: (text: string) => void;
   }): Promise<NCWebModule>;
 }
 

@@ -40,19 +40,25 @@ const kinds = {
   solid: 'Amorphous solid',
   freegas: 'Free gas',
 } as const;
-type Kind = keyof typeof kinds;
+export type ComposeKind = keyof typeof kinds;
 
 interface Props {
   // Checks the composed materials.
   engine: Engine;
   // Called with the cfg-string of the composed material.
   onSelect: (cfg: string) => void;
+  // The form to show, when asked for from elsewhere (each time n changes).
+  asked?: { kind: ComposeKind; n: number };
 }
 
 // Forms for materials which NCrystal composes from a chemical formula and a
 // few numbers, rather than from a data file.
 export function Composer(props: Props) {
-  const [kind, setKind] = useState<Kind>('gasmix');
+  const [kind, setKind] = useState<ComposeKind>('gasmix');
+  const { asked } = props;
+  useEffect(() => {
+    if (asked) setKind(asked.kind);
+  }, [asked]);
   return (
     <div class="composer" data-testid="composer">
       <p class="hint">
@@ -67,7 +73,7 @@ export function Composer(props: Props) {
               type="radio"
               name="compose-kind"
               checked={kind === k}
-              onChange={() => setKind(k as Kind)}
+              onChange={() => setKind(k as ComposeKind)}
             />
             {label}
           </label>

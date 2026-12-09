@@ -23,6 +23,7 @@
 
 import type {
   AtomData,
+  BrowsedEntry,
   BuildInfo,
   CfgParamGroup,
   CrossSections,
@@ -236,6 +237,12 @@ export class Core implements EngineCalls {
         })),
       );
     return [...stdlib, ...ofPlugins];
+  }
+
+  // What NCrystal finds on loading each entry of a source of data files
+  // (slow: for use at build time).
+  browse(source: string): BrowsedEntry[] {
+    return this.#query(['util', 'browsedb', source]) as BrowsedEntry[];
   }
 
   usePlugins(names: string[]): void {

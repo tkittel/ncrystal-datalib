@@ -4,13 +4,15 @@
   "type": "module",
   "scripts": {
     "sitedata": "../devel/bin/ncdatalibtool sitedata",
-    "predev": "npm run sitedata",
+    "searchindex": "node scripts/searchindex.mjs",
+    "predev": "npm run sitedata && npm run searchindex",
     "dev": "vite",
-    "prebuild": "npm run sitedata",
+    "prebuild": "npm run sitedata && npm run searchindex",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "precheck": "npm run searchindex",
     "check": "tsc --noEmit && biome check",
-    "pretest": "npm run sitedata",
+    "pretest": "npm run sitedata && npm run searchindex",
     "test": "vitest run",
     "e2e": "playwright test"
   },
