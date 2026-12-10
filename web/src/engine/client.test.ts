@@ -22,7 +22,6 @@
 // same thread (the module must have been built with wasm/build.py first).
 
 import { beforeAll, expect, test } from 'vitest';
-import { xsEnergyGrid } from '../model/xsplot';
 import { testCore } from './testcore';
 import type { Request, Response } from './worker';
 
@@ -30,6 +29,8 @@ import type { Request, Response } from './worker';
 // a log of what it was asked.
 class FakeWorker {
   static started: FakeWorker[] = [];
+  // A method whose call traps, as a module whose memory is broken:
+  static trap = '';
   log: string[] = [];
   onmessage?: (ev: { data: Response }) => void;
   onerror?: (ev: { message: string }) => void;
@@ -48,9 +49,12 @@ class FakeWorker {
       >;
       let data: Response;
       try {
+        if (method === FakeWorker.trap) throw new Error('trap');
         data = { id, ok: true, result: core[method]?.(...args) };
       } catch (e) {
-        data = { id, ok: false, error: (e as Error).message };
+        if (method === FakeWorker.trap)
+          data = { id, ok: false, error: 'trap', fatal: 'state' };
+        else data = { id, ok: false, error: (e as Error).message };
       }
       await new Promise((r) => setTimeout(r));
       if (!this.#terminated) this.onmessage?.({ data });
@@ -72,7 +76,10 @@ beforeAll(async () => {
   text = (await testCore()).dataText('stdlib::Al_sg225.ncmat');
 });
 
-const grid = xsEnergyGrid();
+const grid = Float64Array.from(
+  { length: 300 },
+  (_, i) => 1e-5 * 1e6 ** (i / 299),
+);
 
 test('quick calls do not go before the files they need', async () => {
   const engine = client.createEngine();
@@ -106,4 +113,23 @@ test('a stopped engine fails the calls waiting', async () => {
   engine.stop();
   await expect(running).rejects.toThrow(/stopped/);
   await expect(waiting).rejects.toThrow(/stopped/);
+});
+
+test('a stopped engine fails later calls at once', async () => {
+  const engine = client.createEngine();
+  engine.stop();
+  await expect(engine.dump('Al_sg225.ncmat', 0)).rejects.toThrow(/stopped/);
+});
+
+test('a worker whose module failed is replaced', async () => {
+  const engine = client.createEngine();
+  const before = FakeWorker.started.length;
+  FakeWorker.trap = 'dump';
+  const failing = engine.dump('Al_sg225.ncmat', 0);
+  const after = engine.normaliseCfg('Al_sg225.ncmat;temp=200K');
+  await expect(failing).rejects.toThrow(/trap/);
+  FakeWorker.trap = '';
+  await expect(after).resolves.toMatch(/temp=200/);
+  expect(FakeWorker.started.length).toBe(before + 1);
+  engine.stop();
 });

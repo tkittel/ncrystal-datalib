@@ -266,3 +266,17 @@ export const recipeGroups: RecipeGroup[] = [
     ],
   },
 ];
+
+// Materials to start from (on the landing page), as cfg-strings.
+export const examples = [
+  { label: 'Aluminium', cfg: 'stdlib::Al_sg225.ncmat' },
+  { label: 'Aluminium at 600 K', cfg: 'stdlib::Al_sg225.ncmat;temp=600K' },
+  { label: 'Light water', cfg: 'stdlib::LiquidWaterH2O_T293.6K.ncmat' },
+  { label: 'Polyethylene', cfg: 'stdlib::Polyethylene_CH2.ncmat' },
+  { label: 'Alpha iron', cfg: 'stdlib::Fe_sg229_Iron-alpha.ncmat' },
+  { label: 'Humid air', cfg: 'gasmix::air/0.5relhumidity' },
+  {
+    label: 'Aluminium + 5 vol.% corundum',
+    cfg: 'phases<0.95*stdlib::Al_sg225.ncmat&0.05*stdlib::Al2O3_sg167_Corundum.ncmat>',
+  },
+];

@@ -21,7 +21,7 @@
 import { beforeAll, expect, test } from 'vitest';
 import type { Core } from '../engine/core';
 import { testCore } from '../engine/testcore';
-import { recipeGroups } from './recipes';
+import { examples, recipeGroups } from './recipes';
 
 let core: Core;
 
@@ -31,9 +31,12 @@ beforeAll(async () => {
 
 const recipes = recipeGroups.flatMap((g) => g.recipes);
 
-test.each(recipes.map((r) => [r.label, r.cfg]))('%s', (_, cfg) => {
-  expect(core.dump(cfg, 0)).toMatch(/\S/);
-});
+test.each([...recipes, ...examples].map((r) => [r.label, r.cfg]))(
+  '%s',
+  (_, cfg) => {
+    expect(core.dump(cfg, 0)).toMatch(/\S/);
+  },
+);
 
 test('cfg-strings and labels are not repeated', () => {
   expect(new Set(recipes.map((r) => r.cfg)).size).toBe(recipes.length);

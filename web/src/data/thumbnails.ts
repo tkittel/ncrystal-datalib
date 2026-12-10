@@ -22,6 +22,25 @@
 // build time by scripts/thumbnails.ts.
 
 import made from '../engine/generated/thumbnails.json';
-import type { Thumbnail } from '../model/thumbnail';
+
+// (made in model/thumbnail.ts)
+export type Mark =
+  // (colours as in curves of plots)
+  | { type: 'line'; d: string; colour: string | number; dashed?: boolean }
+  | { type: 'fill'; d: string; colour: string | number }
+  // (drawn as dots at the points of the path)
+  | { type: 'points'; d: string; colour: string | number }
+  | { type: 'atom'; x: number; y: number; r: number; kind: number }
+  | { type: 'edges'; d: string; axis: boolean }
+  // (a cell of a table, from faint (0) to full (1))
+  | { type: 'cell'; x: number; y: number; w: number; h: number; shade: number };
+
+export interface Thumbnail {
+  width: number;
+  height: number;
+  marks: Mark[];
+  // Whether it is a plot, with lines for its axes.
+  axes?: boolean;
+}
 
 export const thumbnails = made as Record<string, Thumbnail>;
