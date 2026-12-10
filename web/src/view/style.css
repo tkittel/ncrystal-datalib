@@ -909,6 +909,12 @@ pre {
   font-size: 0.8rem;
 }
 
+.param .switch {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
 .param input[type="checkbox"] {
   justify-self: start;
 }

@@ -321,6 +321,21 @@ test('parameters of the cfg-string can be edited', async ({ page }) => {
   await panel.getByRole('button', { name: 'Reset' }).click();
   await expect(cfg).toHaveValue('Al_sg225.ncmat');
   await expect(summary).toHaveText('Parameters');
+
+  // Inelastic scattering is switched off and on with a box, or a model is
+  // chosen next to it:
+  const inelas = panel.getByLabel('inelas', { exact: true });
+  const model = panel.getByLabel('inelas value');
+  await inelas.click();
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;inelas=0');
+  await expect(inelas).not.toBeChecked();
+  await expect(model).toBeDisabled();
+  await inelas.click();
+  await expect(cfg).toHaveValue('Al_sg225.ncmat');
+  await model.fill('freegas');
+  await model.press('Enter');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;inelas=freegas');
+  await expect(inelas).toBeChecked();
 });
 
 test('light and dark colours', async ({ page }) => {

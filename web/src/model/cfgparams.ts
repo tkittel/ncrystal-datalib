@@ -126,6 +126,11 @@ const layout: { title: string; open?: boolean; names: string[] }[] = [
 export const paramNotes: Record<string, string> = {
   coh_elas: 'incl. Bragg diffraction',
 };
+// Parameters which are also switched on and off with a box: the value
+// set to switch off, and all values which mean off.
+export const switches: Record<string, { off: string; offValues: string[] }> = {
+  inelas: { off: '0', offValues: ['0', 'none', 'false', 'sterile'] },
+};
 export const defaultTexts: Record<string, string> = {
   temp: 'from the material',
   dcutoff: 'automatic',

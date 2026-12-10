@@ -28,6 +28,7 @@ import {
   paramNotes,
   parseCfg,
   splitDescription,
+  switches,
   typedValue,
   withParam,
 } from '../model/cfgparams';
@@ -140,6 +141,26 @@ function ParamRow({ param, value, problem, onChange }: RowProps) {
   const id = `param-${param.name}`;
   const flag = param.type === 'boolean';
   const enabled = isEnabled(param, value);
+  const toggle = switches[param.name];
+  const on = !toggle?.offValues.includes(value ?? '');
+  const field = (
+    <input
+      id={toggle ? `${id}-value` : id}
+      aria-label={toggle ? `${param.name} value` : undefined}
+      spellcheck={false}
+      autocomplete="off"
+      disabled={!on}
+      placeholder={
+        defaultTexts[param.name] ?? (param.defaultValue || 'not set')
+      }
+      value={on ? draft : ''}
+      onInput={(ev) => setDraft(ev.currentTarget.value)}
+      onBlur={() => onChange(typedValue(param, draft))}
+      onKeyDown={(ev) => {
+        if (ev.key === 'Enter') onChange(typedValue(param, draft));
+      }}
+    />
+  );
 
   return (
     <div class="param" data-set={value !== undefined}>
@@ -158,21 +179,20 @@ function ParamRow({ param, value, problem, onChange }: RowProps) {
             onChange(typedValue(param, ev.currentTarget.checked ? '1' : '0'))
           }
         />
+      ) : toggle ? (
+        <span class="switch">
+          <input
+            id={id}
+            type="checkbox"
+            checked={on}
+            onChange={(ev) =>
+              onChange(ev.currentTarget.checked ? null : toggle.off)
+            }
+          />
+          {field}
+        </span>
       ) : (
-        <input
-          id={id}
-          spellcheck={false}
-          autocomplete="off"
-          placeholder={
-            defaultTexts[param.name] ?? (param.defaultValue || 'not set')
-          }
-          value={draft}
-          onInput={(ev) => setDraft(ev.currentTarget.value)}
-          onBlur={() => onChange(typedValue(param, draft))}
-          onKeyDown={(ev) => {
-            if (ev.key === 'Enter') onChange(typedValue(param, draft));
-          }}
-        />
+        field
       )}
       {value !== undefined && (
         <button
