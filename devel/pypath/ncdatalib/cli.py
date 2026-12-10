@@ -23,7 +23,7 @@
 
 import argparse
 
-from . import defs, exfor, radii, sitedata
+from . import defs, exfor, radii, repochecks, sitedata
 from .errors import DataError
 
 def _check():
@@ -48,6 +48,30 @@ def _check():
     print( f'Checked the radii of {len(radii.load()["radii"])} elements' )
     return matdefs
 
+def _checks():
+    # All checks, by name: the data first, then the files of the repository.
+    return { 'data': _check, **repochecks.checks }
+
+def _check_all( names, negate ):
+    available = _checks()
+    unknown = [ n for n in names if n not in available ]
+    if unknown:
+        raise DataError( f'Unknown checks: {", ".join( unknown )} (available:'
+                         f' {", ".join( available )})' )
+    chosen = [ n for n in available
+               if ( n in names ) != negate ] if names else list( available )
+    failed = []
+    for name in chosen:
+        print( f'>>> {name}' )
+        problems = available[name]() if name != 'data' else _check() and []
+        for p in problems:
+            print( f'  {p}' )
+        if problems:
+            failed.append( name )
+    if failed:
+        raise DataError( f'Problems found by: {", ".join( failed )}' )
+    print( f'All {len( chosen )} checks passed: {", ".join( chosen )}' )
+
 def _fetch( update ):
     needed = set( defs.data_ids( defs.load_all(), 'exfor' ) )
     if not update:
@@ -71,8 +95,14 @@ def main():
                                       description = 'Developer tool of the'
                                       ' ncrystal-datalib repository.' )
     sub = parser.add_subparsers( dest = 'mode', required = True )
-    sub.add_parser( 'check', help = 'check the validation definitions and'
-                    ' the cached data (needs no network)' )
+    p = sub.add_parser( 'check', help = 'run all checks, or those named'
+                        ' (needs no network; use before committing)' )
+    p.add_argument( 'names', nargs = '*', metavar = 'CHECK',
+                    help = 'a check to run (see --list)' )
+    p.add_argument( '-n', '--negate', action = 'store_true',
+                    help = 'run all checks except those named' )
+    p.add_argument( '-l', '--list', action = 'store_true',
+                    help = 'list the checks' )
     p = sub.add_parser( 'fetch', help = 'download data referred to by the'
                         ' validation definitions but missing in the cache' )
     p.add_argument( '--update', action = 'store_true',
@@ -85,8 +115,10 @@ def main():
                     ' website to web/public/validation/' )
     args = parser.parse_args()
     try:
-        if args.mode == 'check':
-            _check()
+        if args.mode == 'check' and args.list:
+            print( '\n'.join( _checks() ) )
+        elif args.mode == 'check':
+            _check_all( args.names, args.negate )
         elif args.mode == 'fetch':
             _fetch( args.update )
         elif args.mode == 'upstream':

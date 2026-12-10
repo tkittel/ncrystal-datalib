@@ -17,6 +17,7 @@
 ##  See the License for the specific language governing permissions and       ##
 ##  limitations under the License.                                            ##
 ##                                                                            ##
+################################################################################
 
 """Tests of how wasm/build.py reads plugins (the building itself is tested by
 the tests of the website, which use the module)."""

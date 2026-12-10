@@ -55,18 +55,18 @@ jobs:
       with:
         python-version: '3.11'
     #(ruff is limited to 0.16.x, since new minor versions can add rules, which
-    #should not make CI fail unexpectedly. Update it deliberately.)
-    - name: Lint the Python code
-      run: |
-        python3 -m pip install "ruff>=0.16.10,<0.17"
-        python3 -m ruff check
-    #(PyYAML is for wasm/build.py, which reads the plugin database of NCrystal)
+    #should not make CI fail unexpectedly. Update it deliberately. PyYAML is for
+    #wasm/build.py, which reads the plugin database of NCrystal.)
+    - name: Install the Python tools
+      run: python3 -m pip install "ruff>=0.16.10,<0.17" "pytest>=9,<10" "pyyaml>=6,<7"
+    - name: Install the dependencies of the website
+      working-directory: web
+      run: npm ci
+    #(all but the check for work-in-progress markers, which may be there)
+    - name: Check the repository
+      run: ./devel/bin/ncdatalibtool check -n "fix""me"
     - name: Test the Python code
-      run: |
-        python3 -m pip install "pytest>=9,<10" "pyyaml>=6,<7"
-        python3 -m pytest -rs tests
-    - name: Check the validation data
-      run: ./devel/bin/ncdatalibtool check
+      run: python3 -m pytest -rs tests
     #(ccache, kept between runs, saves compiling unchanged sources again)
     - name: Install ccache
       run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ccache
@@ -95,9 +95,6 @@ jobs:
         ccache --zero-stats
         ./wasm/build.py ${NCRYSTAL_REPO:+--repo "${NCRYSTAL_REPO}"} ${NCRYSTAL_REF:+--ref "${NCRYSTAL_REF}"}
         ccache --show-stats
-    - name: Install the dependencies of the website
-      working-directory: web
-      run: npm ci
     - name: Check and test the website code
       working-directory: web
       run: |

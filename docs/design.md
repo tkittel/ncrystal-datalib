@@ -385,3 +385,9 @@ Short record of what has been decided, and why. Details live in the code.
   builds would need the deployment to merge them in, and grow the site.
 - Tests: unit tests next to the TypeScript sources, browser tests of the
   built site in `web/e2e/`, and tests of the Python tooling in `tests/`.
+- `ncdatalibtool check` runs all checks of the repository which need no
+  network, after `ncdevtool check` of NCrystal: the validation data,
+  licence banners (identical to those of NCrystal), text format (UTF-8,
+  no tabs or trailing spaces) and file sizes, work-in-progress markers,
+  that JSON and TOML files parse, ruff and biome. CI runs all but the
+  check for work-in-progress markers.
