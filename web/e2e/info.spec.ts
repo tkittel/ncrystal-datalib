@@ -27,19 +27,16 @@ test('kernels, planes of a family, and data files, in subpages', async ({
   await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat&view=dynamics');
   const tab = (name: string) => page.getByRole('tab', { name });
 
-  // At first scatterings sampled with the physics in use, as a picture
-  // behind the curves:
+  // The table of a kind of atom, as a picture behind the curves:
   const kernel = page.getByTestId('kernel-plot');
   const parts = plotParts(kernel);
-  const back = page.getByRole('button', { name: 'Zoom out a step' });
-  const area = async () => {
-    await kernel.scrollIntoViewIfNeeded();
-    const box = await parts.area.boundingBox();
+  const back = page
+    .getByTestId('kernel')
+    .getByRole('button', { name: 'Zoom out a step' });
+  const zoom = async (plot: typeof kernel, f0: number, f1: number) => {
+    await plot.scrollIntoViewIfNeeded();
+    const box = await plotParts(plot).area.boundingBox();
     if (!box) throw new Error('No plot area');
-    return box;
-  };
-  const zoom = async (f0: number, f1: number) => {
-    const box = await area();
     await page.mouse.move(box.x + f0 * box.width, box.y + f0 * box.height);
     await page.mouse.down();
     await page.mouse.move(box.x + f1 * box.width, box.y + f1 * box.height, {
@@ -48,21 +45,6 @@ test('kernels, planes of a family, and data files, in subpages', async ({
     await page.mouse.up();
   };
   await drawn(kernel);
-  await expect(kernel).toContainText('Sampled scatterings in "stdlib::Al');
-  await expect(kernel).not.toContainText('Free atom at rest');
-  await expect(parts.picture).toHaveCount(1);
-  await expect(page.getByTestId('kernel-grid')).toContainText('200 by 160');
-  // Showing elastic scattering keeps the zoom:
-  await zoom(0.1, 0.5);
-  await expect(back).toBeVisible();
-  await redrawn(kernel, () =>
-    page.getByLabel('Elastic scattering').selectOption('smeared'),
-  );
-  await expect(back).toBeVisible();
-
-  // The table of a kind of atom:
-  const source = page.getByTestId('kernel-source');
-  await redrawn(kernel, () => source.selectOption('table'));
   await expect(kernel).toContainText('Al in "stdlib::Al_sg225.ncmat"');
   await expect(kernel).toContainText('25.3 meV');
   await expect(kernel).toContainText('Free atom at rest');
@@ -70,13 +52,40 @@ test('kernels, planes of a family, and data files, in subpages', async ({
   await expect(page.getByTestId('kernel-grid')).toContainText(
     /Tabulated at \d+ values of α and \d+ of β, for 293.15 K/,
   );
+
+  // Below it, scatterings sampled with the physics in use, at one energy,
+  // with their distributions of energy and angle:
+  const sampled = page.getByTestId('sampled-kernel');
+  await drawn(sampled);
+  await expect(sampled).toContainText('25.3 meV neutrons in "stdlib::Al');
+  await expect(sampled).toContainText('Reach');
+  await expect(plotParts(sampled).picture).toHaveCount(1);
+  await expect(page.getByTestId('sampled-grid')).toContainText('200 by 160');
+  await drawn(page.getByTestId('sampled-energy'));
+  await expect(page.getByTestId('sampled-angle')).toContainText('cos θ');
+  // Showing elastic scattering keeps the zoom:
+  const sampledBack = page
+    .getByTestId('sampled')
+    .getByRole('button', { name: 'Zoom out a step' });
+  await zoom(sampled, 0.1, 0.5);
+  await expect(sampledBack).toBeVisible();
+  await redrawn(sampled, () =>
+    page.getByLabel('Elastic scattering').selectOption('smeared'),
+  );
+  await expect(sampledBack).toBeVisible();
+  // Another energy:
+  await redrawn(sampled, () =>
+    page.getByLabel('Neutron energy (meV)').fill('5'),
+  );
+  await expect(sampled).toContainText('5 meV neutrons');
+
   // Zooming in can be undone one step at a time:
   await expect(back).toHaveCount(0);
   // (the labels of the α axis, in any order)
   const ticks = async () => (await parts.xTicks.allTextContents()).sort();
   const before = await ticks();
-  await zoom(0.1, 0.5);
-  await zoom(0.2, 0.6);
+  await zoom(kernel, 0.1, 0.5);
+  await zoom(kernel, 0.2, 0.6);
   await expect(back).toBeVisible();
   await back.click();
   await back.click();

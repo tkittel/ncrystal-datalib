@@ -1,0 +1,140 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+import { expect, test } from 'vitest';
+import {
+  type Sampled,
+  sampledKernel,
+  sampledPlot,
+  sampledSpectra,
+} from './sampled';
+import { kBoltzmann } from './units';
+
+// With kT = 1 meV, neutrons of 10 meV scattered n times without change of
+// energy with cos(theta) = -1/4, so at alpha = 25 and beta = 0:
+const temperature = 1 / (1000 * kBoltzmann);
+const atOnePoint = (n: number): Sampled => ({
+  energy: 10,
+  xs: 2,
+  ekinFinal: new Float64Array(n).fill(0.01),
+  mu: new Float64Array(n).fill(-0.25),
+});
+
+test('kernel from sampled scatterings', () => {
+  const est = sampledKernel(atOnePoint(50), temperature, 'shown', [4, 5]);
+  // The part reached (alpha up to 40, beta from -10 to 0) in cells of 10 by 2:
+  expect(Array.from(est.alpha, (a) => Number(a.toFixed(9)))).toEqual([
+    5, 15, 25, 35,
+  ]);
+  expect(est.beta[0]).toBeCloseTo(-9);
+  expect(est.beta[4]).toBeCloseTo(-1);
+  // All in one cell, where sigma S = 4 (E/kT) sigma / (cell area):
+  const values = Array.from(est.values);
+  expect(values[4 * 4 + 2]).toBeCloseTo((4 * 10 * 2) / (10 * 2));
+  // (elastic ones are not pooled with the cells around them)
+  expect(values.filter((v) => v > 0)).toHaveLength(1);
+  // Again on a grid of the part around it, in cells of 2.5 by 0.5:
+  const zoomed = est.regrid([20, 30], [-1, 1.5]);
+  expect(zoomed.alpha[2]).toBeCloseTo(26.25);
+  expect(zoomed.beta[2]).toBeCloseTo(0.25);
+  expect(zoomed.values[2 * 4 + 2]).toBeCloseTo((4 * 10 * 2) / (2.5 * 0.5));
+  // These keep their energy, so they are elastic:
+  const none = sampledKernel(atOnePoint(1), temperature, 'none', [4, 5]);
+  expect(Array.from(none.values).every((v) => v === 0)).toBe(true);
+  // Smeared, they spread around that cell, keeping their sum:
+  const smeared = sampledKernel(
+    atOnePoint(10),
+    temperature,
+    'smeared',
+    [40, 50],
+  );
+  const spread = Array.from(smeared.values);
+  expect(spread.filter((v) => v > 0).length).toBeGreaterThan(10);
+  // (cells of 1 by 0.2, apart from what falls beyond the reach or the grid)
+  const sum = spread.reduce((a, b) => a + b) * 1 * 0.2;
+  expect(sum).toBeGreaterThan(0.5 * 4 * 10 * 2);
+  expect(sum).toBeLessThan(4 * 10 * 2 + 1e-9);
+});
+
+test('cells with few inelastic scatterings are pooled', () => {
+  // Losing 1 meV at cos(theta) = 1/2: alpha = 10 + 9 - 9.49 and beta = -1.
+  const one = (n: number): Sampled => ({
+    ...atOnePoint(n),
+    ekinFinal: new Float64Array(n).fill(0.009),
+    mu: new Float64Array(n).fill(0.5),
+  });
+  // Enough of them, in one cell (of 10 by 2, the first of the top row):
+  const many = sampledKernel(one(100), temperature, 'none', [4, 5]);
+  const area = 10 * 2;
+  expect(many.values[4 * 4]).toBeCloseTo((4 * 10 * 2) / area);
+  // A single one is pooled with all reached cells around it (all of the
+  // grid here), which all get the same value:
+  const single = sampledKernel(one(1), temperature, 'none', [4, 5]);
+  const values = Array.from(single.values).filter((v) => v > 0);
+  expect(values.length).toBeGreaterThan(5);
+  expect(Math.min(...values)).toBeCloseTo(Math.max(...values));
+  expect(values.length * (values[0] ?? 0)).toBeCloseTo((4 * 10 * 2) / area);
+});
+
+test('sampled kernels are shown where they are large', () => {
+  const spec = sampledPlot(
+    atOnePoint(10),
+    temperature,
+    'shown',
+    'title',
+    'log10',
+  );
+  // All at alpha = 25 and beta = 0, in a reach up to alpha = 40 and
+  // beta from -10 to 0:
+  const [a0, a1] = spec.x.range ?? [];
+  const [b0, b1] = spec.y.range ?? [];
+  expect(a0).toBe(0);
+  expect(a1).toBeGreaterThan(25);
+  expect(a1).toBeLessThan(26);
+  expect(b0).toBeGreaterThan(-1);
+  expect(b1).toBeCloseTo(0, 6);
+  expect(spec.curves).toHaveLength(1);
+});
+
+test('distributions of energy and angle', () => {
+  // Half of them elastic at cos(theta) = -1/4, half losing 4 meV at 1/2:
+  const s: Sampled = {
+    energy: 10,
+    xs: 2,
+    ekinFinal: [0.01, 0.006, 0.01, 0.006],
+    mu: [-0.25, 0.5, -0.25, 0.5],
+  };
+  const integral = (c: { x: ArrayLike<number>; y: ArrayLike<number> }) => {
+    let sum = 0;
+    for (let k = 0; k + 1 < c.x.length; k++)
+      sum += (c.y[k] ?? 0) * ((c.x[k + 1] ?? 0) - (c.x[k] ?? 0));
+    return sum;
+  };
+  const all = sampledSpectra(s, true, 'title');
+  const [de, mu] = [all.energy.curves[0], all.angle.curves[0]];
+  if (!de || !mu) throw new Error('no curves');
+  // (summing up to the cross section)
+  expect(integral(de)).toBeCloseTo(2);
+  expect(integral(mu)).toBeCloseTo(2);
+  expect(all.energy.x.range).toEqual([-4, 0]);
+  // Without the elastic ones, half of it:
+  const inelastic = sampledSpectra(s, false, 'title');
+  expect(integral(inelastic.angle.curves[0] ?? de)).toBeCloseTo(1);
+});

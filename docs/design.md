@@ -202,23 +202,27 @@ Short record of what has been decided, and why. Details live in the code.
   the plot pass for what the plugin computes.
 - Plugins can bring physics of their own, which NCrystal's kernel tables
   do not show, and the website must not rely on what is inside plugins.
-  So the kernel view can also show scatterings sampled by NCrystal with
-  whatever physics is in use, which works the same for any plugin. At a
-  neutron energy E, scatterings fall in (α,β) with a density proportional
-  to σS(α,β), by the factor kT/(4Eσ(E)), so the counts give σS(α,β) on the
-  same scale as the tables. Where the reach of energies overlaps, their
-  counts are added up and divided by the sum of what each expects per unit
-  of σS: a plain mean of their estimates jumps at the edges of the reach,
-  where one energy has far fewer counts. Elastic scatterings (E′ = E) are
-  left out of the counts unless asked for, rather than set up a second
-  material with `elas=0`, which plugins can be slow to do. They all fall on
-  β = 0, too narrow to be seen, so they can be smeared over a few cells.
-  This view comes first, as it shows what is used, also for plugins. The
-  counts are binned anew over the part shown whenever the plot is zoomed (a
-  field can have a `regrid` for this), since a grid fixed for the reach of
-  the highest energy leaves the thermal region in a few cells. At first,
-  the plot leaves out the sparse tails (the last 0.1% of the sum of the
-  values), which for heavy atoms are most of the reach.
+  So the Dynamics view also shows scatterings sampled by NCrystal with
+  whatever physics is in use, which works the same for any plugin, in a
+  section of its own below the tables. It samples one neutron energy at a
+  time: several energies together mix regions of very different counts,
+  which looked like steps in the kernel at the edges of their reach, and
+  left unclear which curve belonged to which sampling. At a neutron energy
+  E, scatterings fall in (α,β) with a density proportional to σS(α,β), by
+  the factor kT/(4Eσ(E)), so the counts give σS(α,β) on the same scale as
+  the tables. Where cells have few counts (one count where a tenth is
+  expected shows ten times the true value), each cell pools the counts of
+  the smallest square of cells around it which holds at least 25, up to 6
+  cells to each side; this blurs only where counts are few. The same
+  scatterings also give distributions of E′ − E and of cos θ, as cross
+  sections per unit of them. Elastic scatterings (E′ = E) are left out of
+  the counts unless asked for, rather than set up a second material with
+  `elas=0`, which plugins can be slow to do. They all fall on β = 0, too
+  narrow to be seen in a kernel, so they can be smeared over a few cells
+  (and are not pooled). The counts are binned anew over the part shown
+  whenever the plot is zoomed (a field can have a `regrid` for this). At
+  first, the plot leaves out the sparse tails (the last 0.1% of the sum of
+  the values), which for heavy atoms are most of the reach.
 - A plot drawn anew with other values but the same axes (e.g. other
   colours, or elastic scattering shown) keeps the zoom: plots say when
   with a key (`keepZoom`).

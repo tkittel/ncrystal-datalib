@@ -22,15 +22,11 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Engine, Kernel, MaterialInfo } from '../engine/api';
 import {
   defaultEnergies,
-  type ElasticShown,
   type KernelColours,
   kernelColours,
   kernelEntries,
   kernelPlot,
   parseEnergies,
-  type SampledEnergy,
-  sampledGrid,
-  sampledPlot,
 } from '../model/kernelplot';
 import { dataNames, quoted } from '../model/materials';
 import { formatNumber } from '../model/matinfo';
@@ -56,19 +52,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
   const [logAlpha, setLogAlpha] = useState(false);
   const [whole, setWhole] = useState(false);
   const [colours, setColours] = useState<KernelColours>('log10');
-  // What is shown: scatterings sampled with the physics in use (also that
-  // of plugins), or the tabulated kernel of a kind of atom.
-  const [sampling, setSampling] = useState(true);
-  // (sampled kernels are noisy, so fewer powers of ten suit them)
-  useEffect(() => setColours(sampling ? 'log3' : 'log10'), [sampling]);
-  const [elastic, setElastic] = useState<ElasticShown>('none');
-  const [many, setMany] = useState(false);
-  // The results, or why there are none, with what they are of:
-  const [sampled, setSampled] = useState<{
-    key: string;
-    samples?: SampledEnergy[];
-    error?: string;
-  }>();
+  // The result, or why there is none, with what it is of:
   const [result, setResult] = useState<{
     key: string;
     kernel?: Kernel;
@@ -83,7 +67,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
   const key = `${index} ${cfg}`;
 
   useEffect(() => {
-    if (index === undefined || sampling) return;
+    if (index === undefined) return;
     const abort = new AbortController();
     const done = (r: { kernel?: Kernel; error?: string }) =>
       abort.signal.aborted || setResult({ key, ...r });
@@ -93,7 +77,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
     );
     return () => abort.abort();
     // (cfg and index are in the key)
-  }, [engine, key, sampling]);
+  }, [engine, key]);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -109,59 +93,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
     return () => abort.abort();
   }, [engine, cfg]);
 
-  // (sampling starts once the typing of energies pauses, as it can not be
-  // stopped once started)
-  const [settledText, setSettledText] = useState(energyText);
-  useEffect(() => {
-    const t = setTimeout(() => setSettledText(energyText), 600);
-    return () => clearTimeout(t);
-  }, [energyText]);
-  const energies = parseEnergies(settledText);
-  const perEnergy = many ? 1e6 : 1e5;
-  // (elastic scatterings are left out afterwards, so that the material is
-  // the same as elsewhere, which plugins can be slow to set up)
-  const sampledKey = `${cfg} ${energies.join()} ${perEnergy}`;
-  useEffect(() => {
-    if (!sampling) return;
-    const abort = new AbortController();
-    const { signal } = abort;
-    (async () => {
-      const samples: SampledEnergy[] = [];
-      for (const energy of energies) {
-        const ekin = energy / 1000;
-        const xs = await engine.crossSections(
-          cfg,
-          Float64Array.of(ekin),
-          signal,
-        );
-        const s = await engine.sampleScatterings(cfg, ekin, perEnergy, signal);
-        samples.push({ energy, xs: xs.scatter[0] ?? 0, ...s });
-      }
-      return samples;
-    })().then(
-      (samples) => signal.aborted || setSampled({ key: sampledKey, samples }),
-      (e: Error) =>
-        signal.aborted || setSampled({ key: sampledKey, error: e.message }),
-    );
-    return () => abort.abort();
-    // (energies and the rest are in the key)
-  }, [engine, sampling, sampledKey]);
-
   const spec = useMemo(() => {
-    if (sampling) {
-      if (sampled?.key !== sampledKey || !sampled.samples) return undefined;
-      return {
-        ...sampledPlot(
-          sampled.samples,
-          temperature,
-          elastic,
-          `Sampled scatterings in ${quoted(cfg)}`,
-          colours,
-        ),
-        // (other elastic scatterings or colours keep the zoom)
-        keepZoom: sampledKey,
-      };
-    }
     const atom = index === undefined ? undefined : info.dynamics[index];
     if (!result?.kernel || !atom || result.key !== key) return undefined;
     return {
@@ -173,72 +105,30 @@ export function KernelSection({ engine, cfg, info }: Props) {
       }),
       keepZoom: `${key} ${energyText} ${logAlpha} ${whole}`,
     };
-  }, [
-    sampling,
-    sampled,
-    sampledKey,
-    elastic,
-    result,
-    key,
-    info,
-    index,
-    cfg,
-    energyText,
-    logAlpha,
-    colours,
-    whole,
-  ]);
+  }, [result, key, info, index, cfg, energyText, logAlpha, colours, whole]);
 
   if (!entry) return null;
-  const current = sampling
-    ? sampled?.key === sampledKey && sampled
-    : result?.key === key && result;
-  const error = current ? current.error : undefined;
+  const error = result?.key === key ? result.error : undefined;
   const kernel = result?.key === key ? result.kernel : undefined;
   return (
     <div class="kernel" data-testid="kernel">
       <h3>Scattering kernels</h3>
       <p class="hint">
-        S(α,β) describes inelastic scattering on a kind of atom. A neutron going
-        from energy E to E′ at angle θ has β = (E′−E)/kT and α = (E + E′ −
-        2√(EE′) cos θ)/kT (this α is not divided by the mass of the atom). Each
-        curve encloses what neutrons of one energy can reach: forward scattering
-        at low α, backward at high α.
-        {!sampling && ' The dashed line is a free atom at rest.'} Drag in the
-        plot to zoom.
+        S(α,β) describes inelastic scattering on a kind of atom. {alphaBeta}{' '}
+        Each curve encloses what neutrons of one energy can reach: forward
+        scattering at low α, backward at high α. The dashed line is a free atom
+        at rest. Drag in the plot to zoom.
       </p>
-      <div class="options">
-        <label>
-          Show{' '}
-          <select
-            value={sampling ? 'sampled' : 'table'}
-            onChange={(ev) => setSampling(ev.currentTarget.value === 'sampled')}
-            data-testid="kernel-source"
-          >
-            <option value="sampled">Sampled scatterings</option>
-            <option value="table">Tabulated kernel</option>
-          </select>
-        </label>
-      </div>
-      {sampling && (
-        <p class="hint">
-          {many ? 'A million' : 'A hundred thousand'} scatterings per energy,
-          with the physics in use (plugins included). Their density in (α,β)
-          gives σS(α,β), with σ the bound scattering cross section, summed over
-          the kinds of atoms (barn per atom) and averaged where several energies
-          reach.
-        </p>
-      )}
       {custom.length > 0 && (
         <p class="notice" data-testid="kernel-custom">
           The data of this material also has data for a plugin (
           {custom.join(', ')}). With it, a plugin can calculate scattering in
           its own way, which the tabulated kernel does not show. The sampled
-          scatterings show what is used.
+          scatterings below show what is used.
         </p>
       )}
       <div class="options">
-        {!sampling && entries.length > 1 && (
+        {entries.length > 1 && (
           <label>
             Atom{' '}
             <select
@@ -267,66 +157,23 @@ export function KernelSection({ engine, cfg, info }: Props) {
             onInput={(ev) => setEnergyText(ev.currentTarget.value)}
           />
         </label>
-        {sampling && (
-          <>
-            <label>
-              Elastic scattering{' '}
-              <select
-                value={elastic}
-                onChange={(ev) =>
-                  setElastic(ev.currentTarget.value as ElasticShown)
-                }
-              >
-                <option value="none">left out</option>
-                <option value="shown">shown</option>
-                <option value="smeared">smeared (for visibility)</option>
-              </select>
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={many}
-                onChange={(ev) => setMany(ev.currentTarget.checked)}
-              />
-              Ten times more scatterings (slower)
-            </label>
-          </>
-        )}
-        {!sampling && (
-          <>
-            <label>
-              <input
-                type="checkbox"
-                checked={logAlpha}
-                onChange={(ev) => setLogAlpha(ev.currentTarget.checked)}
-              />
-              Logarithmic α axis
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={whole}
-                onChange={(ev) => setWhole(ev.currentTarget.checked)}
-              />
-              Whole table
-            </label>
-          </>
-        )}
         <label>
-          Colours{' '}
-          <select
-            value={colours}
-            onChange={(ev) =>
-              setColours(ev.currentTarget.value as KernelColours)
-            }
-          >
-            {kernelColours.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+          <input
+            type="checkbox"
+            checked={logAlpha}
+            onChange={(ev) => setLogAlpha(ev.currentTarget.checked)}
+          />
+          Logarithmic α axis
         </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={whole}
+            onChange={(ev) => setWhole(ev.currentTarget.checked)}
+          />
+          Whole table
+        </label>
+        <ColourChoice value={colours} onChange={setColours} />
       </div>
       <p class="hint">{kernelColours.find((c) => c.id === colours)?.note}</p>
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
@@ -336,14 +183,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
         </p>
       )}
       {!error && <PlotView spec={spec} testid="kernel-plot" />}
-      {spec && sampling && (
-        <p class="hint" data-testid="kernel-grid">
-          On a grid of {sampledGrid[0]} by {sampledGrid[1]} cells over the part
-          shown, so zooming in shows more detail. For{' '}
-          {formatNumber(temperature, 6)} K. Empty cells are blank.
-        </p>
-      )}
-      {spec && !sampling && kernel && (
+      {spec && kernel && (
         <p class="hint" data-testid="kernel-grid">
           Tabulated at {kernel.alpha.length} values of α and{' '}
           {kernel.beta.length} of β, for {formatNumber(kernel.temperature, 6)}{' '}
@@ -352,5 +192,36 @@ export function KernelSection({ engine, cfg, info }: Props) {
         </p>
       )}
     </div>
+  );
+}
+
+// What alpha and beta are.
+export const alphaBeta =
+  'A neutron going from energy E to E′ at angle θ has β = (E′−E)/kT and' +
+  ' α = (E + E′ − 2√(EE′) cos θ)/kT (this α is not divided by the mass of' +
+  ' the atom).';
+
+// A choice of the scale of colours of a kernel.
+export function ColourChoice({
+  value,
+  onChange,
+}: {
+  value: KernelColours;
+  onChange: (c: KernelColours) => void;
+}) {
+  return (
+    <label>
+      Colours{' '}
+      <select
+        value={value}
+        onChange={(ev) => onChange(ev.currentTarget.value as KernelColours)}
+      >
+        {kernelColours.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

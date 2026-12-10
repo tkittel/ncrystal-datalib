@@ -28,8 +28,6 @@ import {
   kernelPlot,
   kinematicCurve,
   parseEnergies,
-  sampledKernel,
-  sampledPlot,
 } from './kernelplot';
 import { kBoltzmann, neutronMass } from './units';
 
@@ -182,127 +180,9 @@ test('plot of a kernel where it has colour', () => {
   expect(narrow.y.range).toEqual([-1, 1]);
 });
 
-test('sampled kernels of several energies, and elastic scatterings', () => {
-  const temperature = 1 / (1000 * kBoltzmann);
-  // Two samplings of the same energy, of 10 and 30 scatterings, all at
-  // (alpha, beta) = (25, 0): their counts are added up.
-  const est = sampledKernel(
-    [
-      {
-        energy: 10,
-        xs: 2,
-        ekinFinal: new Float64Array(10).fill(0.01),
-        mu: new Float64Array(10).fill(-0.25),
-      },
-      {
-        energy: 10,
-        xs: 2,
-        ekinFinal: new Float64Array(30).fill(0.01),
-        mu: new Float64Array(30).fill(-0.25),
-      },
-    ],
-    temperature,
-    'shown',
-    [4, 5],
-  );
-  // (40 counts, expecting (10 + 30) * 20 / 80 per unit of sigma S)
-  expect(est.values[4 * 4 + 2]).toBeCloseTo((4 * 10 * 2) / 20);
-  // Smeared, they spread around that bin, keeping their sum:
-  const smeared = sampledKernel(
-    [
-      {
-        energy: 10,
-        xs: 2,
-        ekinFinal: new Float64Array(10).fill(0.01),
-        mu: new Float64Array(10).fill(-0.25),
-      },
-    ],
-    temperature,
-    'smeared',
-    [40, 50],
-  );
-  const values = Array.from(smeared.values);
-  expect(values.filter((v) => v > 0).length).toBeGreaterThan(10);
-  // (bins of 1 by 0.2, apart from what falls beyond the reach or the grid)
-  const sum = values.reduce((a, b) => a + b) * 1 * 0.2;
-  expect(sum).toBeGreaterThan(0.5 * 4 * 10 * 2);
-  expect(sum).toBeLessThan(4 * 10 * 2 + 1e-9);
-});
-
-test('sampled kernels are shown where they are large', () => {
-  const temperature = 1 / (1000 * kBoltzmann);
-  const spec = sampledPlot(
-    [
-      {
-        energy: 10,
-        xs: 2,
-        ekinFinal: new Float64Array(10).fill(0.01),
-        mu: new Float64Array(10).fill(-0.25),
-      },
-    ],
-    temperature,
-    'shown',
-    'title',
-    'log10',
-  );
-  // All at alpha = 25 and beta = 0, in a reach up to alpha = 40 and
-  // beta from -10 to 0:
-  const [a0, a1] = spec.x.range ?? [];
-  const [b0, b1] = spec.y.range ?? [];
-  expect(a0).toBe(0);
-  expect(a1).toBeGreaterThan(25);
-  expect(a1).toBeLessThan(26);
-  expect(b0).toBeGreaterThan(-1);
-  expect(b1).toBeCloseTo(0, 6);
-});
-
 test('energies shown at first', () => {
   expect(defaultEnergies(293.15)).toEqual([1, 25.3, 200, 1000]);
   expect(defaultEnergies(1.3).every((e) => e <= 10)).toBe(true);
   // (multiples of kT, which is 1.7 meV at 20 K)
   expect(defaultEnergies(20)).toEqual([2, 7, 20, 70]);
-});
-
-test('kernel from sampled scatterings', () => {
-  // With kT = 1 meV, neutrons of 10 meV scattered without change of energy
-  // with cos(theta) = -1/4, so at alpha = 25 and beta = 0:
-  const temperature = 1 / (1000 * kBoltzmann);
-  const n = 50;
-  const est = sampledKernel(
-    [
-      {
-        energy: 10,
-        xs: 2,
-        ekinFinal: new Float64Array(n).fill(0.01),
-        mu: new Float64Array(n).fill(-0.25),
-      },
-    ],
-    temperature,
-    'shown',
-    [4, 5],
-  );
-  // The part reached (alpha up to 40, beta from -10 to 0) in bins of 10 by 2:
-  expect(Array.from(est.alpha, (a) => Number(a.toFixed(9)))).toEqual([
-    5, 15, 25, 35,
-  ]);
-  expect(est.beta[0]).toBeCloseTo(-9);
-  expect(est.beta[4]).toBeCloseTo(-1);
-  // All in one bin, where sigma S = 4 (E/kT) sigma / (bin area):
-  const values = Array.from(est.values);
-  expect(values[4 * 4 + 2]).toBeCloseTo((4 * 10 * 2) / (10 * 2));
-  expect(values.filter((v) => v > 0)).toHaveLength(1);
-  // Again on a grid of the part around it, in bins of 2.5 by 0.5:
-  const zoomed = est.regrid([20, 30], [-1, 1.5]);
-  expect(zoomed.alpha[2]).toBeCloseTo(26.25);
-  expect(zoomed.beta[2]).toBeCloseTo(0.25);
-  expect(zoomed.values[2 * 4 + 2]).toBeCloseTo((4 * 10 * 2) / (2.5 * 0.5));
-  expect(Array.from(zoomed.values).filter((v) => v > 0)).toHaveLength(1);
-  // These keep their energy, so they are elastic:
-  const none = sampledKernel(
-    [{ energy: 10, xs: 2, ekinFinal: [0.01], mu: [-0.25] }],
-    temperature,
-    'none',
-    [4, 5],
-  );
-  expect(Array.from(none.values).every((v) => v === 0)).toBe(true);
 });
