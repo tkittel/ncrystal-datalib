@@ -61,8 +61,8 @@ export function UserFiles({ engine, selected, onSelect }: Props) {
         );
         continue;
       }
-      const text = await file.text();
       try {
+        const text = await file.text();
         await addUserFile(engine, { name, text });
         last = name;
       } catch (e) {

@@ -68,18 +68,25 @@ export function MiniMCSection({ cfg, shown, createEngine }: Props) {
   const stop = () => {
     engine.current?.stop();
     engine.current = undefined;
+    setRunning(false);
   };
   const run = () => {
     engine.current ??= createEngine();
+    // (answers of an engine since stopped are of an earlier run)
+    const used = engine.current;
+    const current = () => engine.current === used;
     setRunning(true);
     setError(undefined);
-    engine.current
+    used
       .miniMC(cfg, scenarioString(scenario, count), miniMCQuantities)
-      .then(setResult, (e: Error) => {
-        if (e.name !== 'AbortError')
-          setError(e.message.replace(` ${count} times`, ''));
-      })
-      .finally(() => setRunning(false));
+      .then(
+        (r) => current() && setResult(r),
+        (e: Error) => {
+          if (current() && e.name !== 'AbortError')
+            setError(e.message.replace(` ${count} times`, ''));
+        },
+      )
+      .finally(() => current() && setRunning(false));
   };
 
   // A simulation of another material is of no use, and neither is one for

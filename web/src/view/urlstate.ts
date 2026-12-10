@@ -125,7 +125,8 @@ export function formatHash(state: UrlState): string {
     writeAxis(params, 'x', state.axes.x);
     writeAxis(params, 'y', state.axes.y);
   }
-  return params.toString();
+  // (a space as %20, since a "+" is read as itself)
+  return params.toString().replaceAll('+', '%20');
 }
 
 // No cfg-string is given when the page shows how to use it. Changes of

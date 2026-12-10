@@ -75,7 +75,7 @@ interface Props {
 export function XsSection(props: Props) {
   const { engine, cfg, xs, components, kept, options } = props;
   const [others, setOthers] = useState<CfgXs[]>([]);
-  const [error, setError] = useState<string>();
+  const [errors, setErrors] = useState<{ cfg: string; message: string }[]>([]);
   // Results so far, so that changes to the list cost no new calculations:
   const cache = useRef(new Map<string, CrossSections>());
   if (xs) cache.current.set(cfg, xs);
@@ -83,7 +83,8 @@ export function XsSection(props: Props) {
   useEffect(() => {
     const abort = new AbortController();
     const known = cache.current;
-    Promise.all(
+    // (each on its own, so that one which fails hides no other)
+    Promise.allSettled(
       kept.map(async (k) => {
         const res =
           known.get(k) ??
@@ -91,14 +92,19 @@ export function XsSection(props: Props) {
         known.set(k, res);
         return { cfg: k, xs: res };
       }),
-    ).then(
-      (res) => {
-        if (abort.signal.aborted) return;
-        setOthers(res);
-        setError(undefined);
-      },
-      (e: Error) => abort.signal.aborted || setError(e.message),
-    );
+    ).then((res) => {
+      if (abort.signal.aborted) return;
+      setOthers(
+        res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
+      );
+      setErrors(
+        res.flatMap((r, i) =>
+          r.status === 'rejected'
+            ? [{ cfg: kept[i] as string, message: (r.reason as Error).message }]
+            : [],
+        ),
+      );
+    });
     return () => abort.abort();
   }, [engine, kept]);
 
@@ -170,10 +176,15 @@ export function XsSection(props: Props) {
           ))}
         </ul>
       </div>
-      {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
-      {!error && kept.some((k) => !others.some((o) => o.cfg === k)) && (
-        <p class="status">Calculating the curves kept...</p>
-      )}
+      {errors.map((e) => (
+        <p key={e.cfg} class="status" data-state="error">
+          {`Error in ${quoted(e.cfg)}: ${e.message}`}
+        </p>
+      ))}
+      {kept.some(
+        (k) =>
+          !others.some((o) => o.cfg === k) && !errors.some((e) => e.cfg === k),
+      ) && <p class="status">Calculating the curves kept...</p>}
       {comparing && (
         <fieldset class="xvar">
           <legend>Cross section</legend>

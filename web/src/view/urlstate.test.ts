@@ -35,11 +35,11 @@ test('the state survives the address', () => {
     {
       cfg: 'gasmix::0.7xCO2+0.3xAr/1.5bar;temp=50C',
       view: 'composition',
-      kept: ['Al_sg225.ncmat;temp=10K', 'a%b#c'],
+      kept: ['Al_sg225.ncmat; temp=10K', 'a%b#c'],
       plugins: ['DummyPlugin', 'GraphiticData'],
       phases: [
         { fraction: '0.25', cfg: 'phases<0.5*A.ncmat&0.5*B.ncmat>' },
-        { fraction: '', cfg: 'C.ncmat;dcutoff=0.5' },
+        { fraction: '', cfg: 'C.ncmat; dcutoff=0.5' },
       ],
       phasesByMass: true,
       xvar: 'wavelength',

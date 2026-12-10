@@ -26,7 +26,7 @@ import {
   type ValidationPlot,
 } from '../data/validation';
 import type { Engine } from '../engine/api';
-import { withoutStdlib } from '../model/materials';
+import { quoted, withoutStdlib } from '../model/materials';
 import {
   seriesLabels,
   validationGrid,
@@ -110,8 +110,8 @@ function ComparisonPlot({ engine, material, plot, cfg, own }: PlotProps) {
   // (with the cfg-string they are for)
   const [result, setResult] = useState<{
     cfg: string;
-    curves?: CfgXs[];
-    error?: string;
+    curves: CfgXs[];
+    errors: string[];
   }>();
 
   // (the same cfg-string with and without the prefix of the library is
@@ -123,19 +123,29 @@ function ComparisonPlot({ engine, material, plot, cfg, own }: PlotProps) {
     const abort = new AbortController();
     const grid = validationGrid(plot);
     const cfgs = known ? plot.cfgs : [...plot.cfgs, cfg];
-    Promise.all(
+    // (each on its own: the measured data are shown even if a curve fails)
+    Promise.allSettled(
       cfgs.map(async (c) => ({
         cfg: c,
         xs: await engine.crossSections(c, grid, abort.signal),
       })),
-    ).then(
-      (curves) => abort.signal.aborted || setResult({ cfg, curves }),
-      (e: Error) =>
-        abort.signal.aborted || setResult({ cfg, error: e.message }),
-    );
+    ).then((res) => {
+      if (abort.signal.aborted) return;
+      setResult({
+        cfg,
+        curves: res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
+        errors: res.flatMap((r, i) =>
+          r.status === 'rejected'
+            ? [
+                `Error in ${quoted(cfgs[i] as string)}: ${(r.reason as Error).message}`,
+              ]
+            : [],
+        ),
+      });
+    });
     return () => abort.abort();
   }, [engine, plot, cfg, known]);
-  const { curves, error } = result?.cfg === cfg ? result : {};
+  const { curves, errors = [] } = result?.cfg === cfg ? result : {};
 
   const spec = useMemo(
     () =>
@@ -146,8 +156,12 @@ function ComparisonPlot({ engine, material, plot, cfg, own }: PlotProps) {
 
   return (
     <div class="comparison">
-      {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
-      {!error && <PlotView spec={spec} testid="validation-plot" />}
+      {errors.map((e) => (
+        <p key={e} class="status" data-state="error">
+          {e}
+        </p>
+      ))}
+      <PlotView spec={spec} testid="validation-plot" />
       {plot.comment && <p class="comment">Note: {plot.comment}</p>}
       <ul class="sources">
         {plot.datasets.map((dataset) => (

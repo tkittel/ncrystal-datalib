@@ -53,6 +53,8 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
   // (for answers which come after the cfg-string changed)
   const cfgNow = useRef(cfg);
   cfgNow.current = cfg;
+  // The edits of parameters, one after the other:
+  const edits = useRef<Promise<string | undefined>>(undefined);
   // The parameter last changed, and what was wrong with its value:
   const [problem, setProblem] = useState<{ name: string; message: string }>();
 
@@ -83,20 +85,33 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
   if (normalised === undefined) return null;
   const { data, params } = parseCfg(normalised);
 
-  // (only for the cfg-string shown, not one before it)
+  // (only for the cfg-string shown, not one before it; an edit made before
+  // the answer to the one before starts from that answer)
   const change = (name: string, value: string | null) => {
-    const base = norm?.cfg;
-    if (base !== cfg || (params.get(name) ?? null) === value) return;
-    engine.normaliseCfg(withParam(normalised, name, value)).then(
-      (next) => {
-        if (cfgNow.current !== base) return;
+    if (norm?.cfg !== cfg) return;
+    const start = cfg;
+    const before = edits.current ?? Promise.resolve(undefined);
+    edits.current = before.then(async (last) => {
+      // (from the result of the edit before, unless the cfg-string was
+      // changed elsewhere meanwhile)
+      const now = cfgNow.current;
+      const from = now === last ? last : now === start ? normalised : undefined;
+      if (from === undefined) return last;
+      if ((parseCfg(from).params.get(name) ?? null) === value) return from;
+      try {
+        const next = await engine.normaliseCfg(withParam(from, name, value));
+        if (cfgNow.current !== now) return last;
         setProblem(undefined);
         setNorm({ cfg: next, text: next });
+        cfgNow.current = next;
         onChange(next);
-      },
-      (e: Error) =>
-        cfgNow.current === base && setProblem({ name, message: e.message }),
-    );
+        return next;
+      } catch (e) {
+        if (cfgNow.current === now)
+          setProblem({ name, message: (e as Error).message });
+        return from;
+      }
+    });
   };
 
   return (

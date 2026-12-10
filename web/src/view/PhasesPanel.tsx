@@ -55,16 +55,14 @@ export function PhasesPanel(props: Props) {
   const next = byMass ? densitiesWanted(phases, densities)[0] : undefined;
   useEffect(() => {
     if (next === undefined) return;
-    let stop = false;
+    const abort = new AbortController();
     const found = (v: number | string) =>
-      stop || setDensities((d) => new Map(d).set(next, v));
-    engine.materialInfo(next, { maxPlanes: 0 }).then(
+      abort.signal.aborted || setDensities((d) => new Map(d).set(next, v));
+    engine.materialInfo(next, { maxPlanes: 0 }, abort.signal).then(
       (info) => found(info.density),
       (e: Error) => found(e.message),
     );
-    return () => {
-      stop = true;
-    };
+    return () => abort.abort();
   }, [engine, next]);
   const result = phasesCfg(phases, byMass ? densities : undefined);
   const change = (i: number, p: Partial<Phase>) =>
