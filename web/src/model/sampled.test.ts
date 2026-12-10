@@ -19,6 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from 'vitest';
+import { testCore } from '../engine/testcore';
 import {
   type Sampled,
   sampledKernel,
@@ -32,6 +33,7 @@ import { kBoltzmann } from './units';
 const temperature = 1 / (1000 * kBoltzmann);
 const atOnePoint = (n: number): Sampled => ({
   energy: 10,
+  ekin: 0.01,
   xs: 2,
   ekinFinal: new Float64Array(n).fill(0.01),
   mu: new Float64Array(n).fill(-0.25),
@@ -117,6 +119,7 @@ test('distributions of energy and angle', () => {
   // Half of them elastic at cos(theta) = -1/4, half losing 4 meV at 1/2:
   const s: Sampled = {
     energy: 10,
+    ekin: 0.01,
     xs: 2,
     ekinFinal: [0.01, 0.006, 0.01, 0.006],
     mu: [-0.25, 0.5, -0.25, 0.5],
@@ -137,4 +140,26 @@ test('distributions of energy and angle', () => {
   // Without the elastic ones, half of it:
   const inelastic = sampledSpectra(s, false);
   expect(integral(inelastic.angle.curves[0] ?? de)).toBeCloseTo(1);
+});
+
+test('sampled kernels keep the cross section', async () => {
+  // The kernel integrates to 4 (E/kT) sigma / sigma_b, also where the
+  // kinematic limit is narrow compared with the cells (cold neutrons):
+  const core = await testCore();
+  const cfg = 'stdlib::LiquidWaterH2O_T293.6K.ncmat';
+  for (const energy of [1, 25.3]) {
+    const xs = core.crossSections(cfg, Float64Array.of(energy / 1000))
+      .scatter[0] as number;
+    const s = core.sampleScatterings(cfg, energy / 1000, 1e5);
+    const { alpha, beta, values } = sampledKernel(
+      { energy, ekin: energy / 1000, xs, ...s },
+      293.6,
+      'none',
+    );
+    const da = (alpha[1] ?? 0) - (alpha[0] ?? 0);
+    const db = (beta[1] ?? 0) - (beta[0] ?? 0);
+    const e = energy / (1000 * kBoltzmann * 293.6);
+    const sum = values.reduce((x, y) => x + y, 0);
+    expect((sum * da * db) / (4 * e * xs)).toBeCloseTo(1, 6);
+  }
 });

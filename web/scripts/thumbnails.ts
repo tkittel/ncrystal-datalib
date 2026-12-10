@@ -22,7 +22,7 @@
 // cards of the landing page (see model/thumbnail.ts), by the name of each
 // card. Run by run.mjs, and only when what they are made from changed.
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { covalentRadius, elementOf } from '../src/data/radii';
 import type { SearchFacts } from '../src/data/searchindex';
 import type { MaterialValidation } from '../src/data/validation';
@@ -50,16 +50,16 @@ import { upToDate } from './uptodate';
 const web = new URL('../', import.meta.url);
 const generated = new URL('src/engine/generated/', web);
 const out = new URL('thumbnails.json', generated);
-const model = new URL('src/model/', web);
 const validation = new URL('public/validation/Al_sg225.ncmat.json', web);
 const index = new URL('searchindex.json', generated);
 const inputs = [
   new URL('ncrystal.wasm', generated),
-  new URL('scripts/thumbnails.ts', web),
+  // (all code, as it is run)
+  new URL('scripts/', web),
+  new URL('src/', web),
   validation,
   index,
   new URL('3rdparty/wikidata/covalent_radii.json', new URL('../', web)),
-  ...readdirSync(model).map((f) => new URL(f, model)),
 ];
 
 // Size of the pictures (CSS pixels).

@@ -31,8 +31,11 @@ export function searchFacts(info: BrowsedInfo): SearchFacts {
   const atoms = info.composition.flatMap(([z, isotopes]) =>
     isotopes.map(([a]) => atomLabel(z, a)),
   );
+  const state = info.stateofmatter.toLowerCase();
   return {
-    state: info.stateofmatter.toLowerCase() as SearchFacts['state'],
+    state:
+      (['solid', 'liquid', 'gas'] as const).find((s) => s === state) ??
+      'unknown',
     crystal: info.crystalline,
     atoms,
     ...(info.spacegroup ? { spacegroup: info.spacegroup } : {}),
@@ -48,8 +51,8 @@ function atomLabel(z: number, a: number): string {
 }
 
 // Conditions on what is known of a material, typed in the search as
-// key:value: "is:crystal" (a material with a space group), "is:amorphous"
-// (a solid without one), "is:solid", "is:liquid", "is:gas",
+// key:value: "is:crystal" (a crystalline material), "is:amorphous" (a
+// solid which is not), "is:solid", "is:liquid", "is:gas",
 // "is:multiphase", "is:element" (of one element), "system:cubic" (and the
 // other crystal systems), "sg:225", and "has:B" (an element or isotope, by
 // symbol or name: "has:B10", "has:D", "has:boron").
@@ -110,7 +113,7 @@ function conditionValue(key: Condition['key'], typed: string) {
   if (key === 'is') return kinds.includes(v) ? v : undefined;
   if (key === 'system') return systems.includes(v) ? v : undefined;
   if (key === 'sg')
-    return /^\d+$/.test(v) && +v >= 1 && +v <= 230 ? v : undefined;
+    return /^\d+$/.test(v) && +v >= 1 && +v <= 230 ? String(+v) : undefined;
   return atomSymbol(v);
 }
 
@@ -129,8 +132,8 @@ function atomSymbol(typed: string): string | undefined {
 // Whether a material meets a condition.
 export function meets(f: SearchFacts, c: Condition): boolean {
   if (c.key === 'is') {
-    if (c.value === 'crystal') return !!f.spacegroup;
-    if (c.value === 'amorphous') return f.state === 'solid' && !f.spacegroup;
+    if (c.value === 'crystal') return f.crystal;
+    if (c.value === 'amorphous') return f.state === 'solid' && !f.crystal;
     if (c.value === 'multiphase') return f.phases > 1;
     if (c.value === 'element')
       return new Set(f.atoms.map((a) => elementOf(a) ?? a)).size === 1;

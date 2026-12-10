@@ -18,11 +18,26 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-// Whether a file written at build time is newer than all it is made from.
+// Whether a file written at build time is newer than all it is made from
+// (in folders: all files in them, but those of folders named "generated",
+// which hold what is written).
 
-import { statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 
-const mtime = (u: URL) => statSync(u, { throwIfNoEntry: false })?.mtimeMs;
+function mtime(u: URL): number | undefined {
+  const stat = statSync(u, { throwIfNoEntry: false });
+  if (!stat?.isDirectory()) return stat?.mtimeMs;
+  const dir = u.href.endsWith('/') ? u : new URL(`${u.href}/`);
+  return Math.max(
+    0,
+    ...readdirSync(dir, { withFileTypes: true })
+      .filter((e) => !(e.isDirectory() && e.name === 'generated'))
+      .map(
+        (e) =>
+          mtime(new URL(e.isDirectory() ? `${e.name}/` : e.name, dir)) ?? 0,
+      ),
+  );
+}
 
 export function upToDate(out: URL, inputs: URL[]): boolean {
   const written = mtime(out);

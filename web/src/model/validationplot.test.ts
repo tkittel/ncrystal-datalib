@@ -21,6 +21,7 @@
 import { expect, test } from 'vitest';
 import type { ValidationPlot } from '../data/validation';
 import {
+  cfgTemperature,
   logRangeY,
   seriesLabels,
   validationGrid,
@@ -106,4 +107,14 @@ test('range of a logarithmic y-axis', () => {
   expect(low).toBeCloseTo(1 / 1e4 ** 0.05, 10);
   expect(high).toBeCloseTo(1e4 * 1e4 ** 0.05, 6);
   expect(logRangeY(curves, [100, 200])).toEqual([null, null]);
+});
+
+test('temperatures of cfg-strings', () => {
+  const t = (cfg: string) => cfgTemperature(`Al_sg225.ncmat;${cfg}`);
+  expect(t('temp=200')).toBe(200);
+  expect(t('temp = 200K ;dcutoff=0.5')).toBe(200);
+  expect(t('temp=20C')).toBeCloseTo(293.15);
+  expect(t('temp=70F')).toBeCloseTo(294.261);
+  for (const bad of ['temp=300k', 'temp=-1', 'temp=1.2.3', 'dcutoff=0.5'])
+    expect(t(bad)).toBeUndefined();
 });

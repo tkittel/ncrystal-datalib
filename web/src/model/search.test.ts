@@ -105,6 +105,11 @@ test('materials meeting conditions', () => {
   expect(ok(glass, 'is:amorphous is:solid has:Si')).toBe(true);
   expect(ok(glass, 'is:crystal')).toBe(false);
   expect(ok(glass, 'is:element')).toBe(false);
+  // (crystals without a single space group, as of several phases)
+  const clathrate: SearchFacts = { ...glassy, atoms: ['O', 'D'], phases: 2 };
+  expect(ok(clathrate, 'is:crystal is:multiphase')).toBe(true);
+  expect(ok(clathrate, 'is:amorphous')).toBe(false);
+  expect(ok(al, 'sg:0225')).toBe(true);
 });
 
 test('forms offered by searches', () => {

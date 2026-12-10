@@ -37,8 +37,9 @@ const out = new URL('searchindex.json', generated);
 const inputs = [
   new URL('ncrystal.wasm', generated),
   new URL('buildinfo.json', generated),
-  new URL('scripts/searchindex.ts', web),
-  new URL('src/model/search.ts', web),
+  // (all code, as it is run)
+  new URL('scripts/', web),
+  new URL('src/', web),
 ];
 if (upToDate(out, inputs)) {
   console.log('searchindex: up to date');

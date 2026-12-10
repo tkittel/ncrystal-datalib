@@ -92,7 +92,7 @@ export function SampledSection({ engine, cfg }: Props) {
         signal.aborted ||
         setSampled({
           key,
-          sampled: { energy, xs: xs.scatter[0] ?? 0, ...s },
+          sampled: { energy, ekin, xs: xs.scatter[0] ?? 0, ...s },
         }),
       (e: Error) => signal.aborted || setSampled({ key, error: e.message }),
     );

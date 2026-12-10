@@ -147,6 +147,12 @@ test('fractions made to add up to 1', () => {
   expect(fractions(['', ''])).toEqual(['0.5', '0.5']);
   expect(fractions(['2', '0', '2'])).toEqual(['0.5', '0', '0.5']);
   expect(fractions(['0.5', '0', ''])).toEqual(['0.5', '0', '0.5']);
+  expect(fractions(['2', 'abc', '-0.2', '2'])).toEqual([
+    '0.5',
+    'abc',
+    '-0.2',
+    '0.5',
+  ]);
 });
 
 test('filled fractions are accepted', () => {

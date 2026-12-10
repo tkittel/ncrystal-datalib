@@ -129,6 +129,8 @@ test('formatting of numbers', () => {
   expect(formatNumber(90)).toBe('90');
   expect(formatNumber(1.23456e-5)).toBe('1.2346×10⁻⁵');
   expect(formatNumber(-2e-12)).toBe('-2×10⁻¹²');
+  expect(formatNumber(1.2e25)).toBe('1.2×10²⁵');
+  expect(formatNumber(Number.NaN)).toBe('NaN');
   expect(formatPercent(2 / 3)).toBe('66.67 %');
 });
 

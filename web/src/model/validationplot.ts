@@ -21,7 +21,6 @@
 // Validation plots: NCrystal cross sections compared with measurements.
 
 import type { Dataset, ValidationPlot } from '../data/validation';
-import { parseCfg } from './cfgparams';
 import { quoted } from './materials';
 import type { Curve, PlotSpec } from './plot';
 import { type CfgXs, totalXs, xsEnergyGrid } from './xsplot';
@@ -78,13 +77,19 @@ export function logRangeY(
   return [low / margin, high * margin];
 }
 
-// The temperature (K) which a cfg-string gives, if it does (in K or C).
+// The temperature (K) which a cfg-string gives, if it does (in K, C or F,
+// as NCrystal reads them; a negative value is the material's own).
 export function cfgTemperature(cfg: string): number | undefined {
-  const temp = parseCfg(cfg).params.get('temp')?.trim() ?? '';
-  const m = /^([-+]?[\d.]+(?:e[-+]?\d+)?)\s*([KC]?)$/i.exec(temp);
-  if (!m) return undefined;
-  const value = Number(m[1]);
-  return m[2]?.toUpperCase() === 'C' ? value + 273.15 : value;
+  const m =
+    /(?:^|;)\s*temp\s*=\s*([-+]?[\d.]+(?:e[-+]?\d+)?)\s*([KCF]?)\s*(?:;|$)/i.exec(
+      cfg,
+    );
+  const value = Number(m?.[1]);
+  if (!m || !Number.isFinite(value) || value < 0) return undefined;
+  const unit = m[2] ?? '';
+  if (unit === 'C') return value + 273.15;
+  if (unit === 'F') return ((value - 32) * 5) / 9 + 273.15;
+  return unit === 'K' || unit === '' ? value : undefined;
 }
 
 // The plot of a comparison: a line per cfg-string and points per measured

@@ -33,7 +33,9 @@ const out = new URL('fileextensions.json', generated);
 const inputs = [
   new URL('ncrystal.wasm', generated),
   new URL('buildinfo.json', generated),
-  new URL('scripts/fileextensions.ts', web),
+  // (all code, as it is run)
+  new URL('scripts/', web),
+  new URL('src/', web),
 ];
 if (upToDate(out, inputs)) {
   console.log('fileextensions: up to date');

@@ -27,10 +27,11 @@ import type { Curve, PlotSpec } from './plot';
 import { kBoltzmann } from './units';
 
 // Scatterings of neutrons of one energy (meV), with the scattering cross
-// section (barn per atom) at that energy. NCrystal samples them for an energy
-// in eV of energy / 1000.
+// section (barn per atom) at that energy. NCrystal sampled them for ekin, the
+// same energy in eV exactly as given to it (elastic ones keep it).
 export interface Sampled {
   energy: number;
+  ekin: number;
   xs: number;
   ekinFinal: ArrayLike<number>;
   mu: ArrayLike<number>;
@@ -43,7 +44,7 @@ export type ElasticShown = 'none' | 'shown' | 'smeared';
 
 // Whether a scattering is elastic.
 function isElastic(s: Sampled, i: number): boolean {
-  return s.ekinFinal[i] === s.energy / 1000;
+  return s.ekinFinal[i] === s.ekin;
 }
 
 // Size of the grid of sampled kernels (alpha by beta).
@@ -97,12 +98,12 @@ function smear(counts: Float64Array, na: number, nb: number): Float64Array {
 const pooledCounts = 25;
 const pooledReach = 6;
 
-// The kernel in each cell within the kinematic limit, from the counts of the square of cells
-// around it, as small as gives enough counts: single cells would show the
-// noise of a few counts where the kernel is small (one count where a tenth is
-// expected gives ten times the true value, none gives zero). Elastic counts
-// lie on a line, so they are not pooled. Each reached cell expects perS
-// counts per unit of sigma_b S.
+// The kernel in each cell within the kinematic limit, with the counts of each
+// cell spread over the square of cells around it, as small as holds enough
+// counts: single cells would show the noise of a few counts where the kernel
+// is small (one count where a tenth is expected gives ten times the true
+// value, none gives zero). Elastic counts lie on a line, so they are not
+// pooled. Each reached cell expects perS counts per unit of sigma_b S.
 function pooled(
   counts: Float64Array,
   elastic: ArrayLike<number>,
@@ -134,16 +135,22 @@ function pooled(
       (s[j0 * (na + 1) + i0] ?? 0)
     );
   };
+  // (each cell spreads its counts over its square, so that none is counted
+  // twice)
   const values = new Float64Array(counts.length);
+  for (let at = 0; at < values.length; at++)
+    if (reached[at]) values[at] = (elastic[at] ?? 0) / perS;
   for (let j = 0; j < nb; j++)
     for (let i = 0; i < na; i++) {
-      const at = j * na + i;
-      if (!reached[at]) continue;
+      const c = counts[j * na + i] ?? 0;
+      if (!c) continue;
       let r = 0;
       while (r < pooledReach && within(sc, i, j, r) < pooledCounts) r++;
-      values[at] =
-        within(sc, i, j, r) / (within(sr, i, j, r) * perS) +
-        (elastic[at] ?? 0) / perS;
+      const share = c / (within(sr, i, j, r) * perS);
+      for (let jj = Math.max(0, j - r); jj < Math.min(nb, j + r + 1); jj++)
+        for (let ii = Math.max(0, i - r); ii < Math.min(na, i + r + 1); ii++)
+          if (reached[jj * na + ii])
+            values[jj * na + ii] = (values[jj * na + ii] ?? 0) + share;
     }
   return values;
 }
@@ -200,9 +207,18 @@ export function sampledKernel(
         into[jb * na + ia] = (into[jb * na + ia] ?? 0) + 1;
       }
     }
+    // (a cell is reached by its centre, or as it has counts, which are never
+    // to be lost)
     for (let j = 0; j < nb; j++)
-      for (let i = 0; i < na; i++)
-        reached[j * na + i] = reaches(e, alpha[i] ?? 0, beta[j] ?? 0) ? 1 : 0;
+      for (let i = 0; i < na; i++) {
+        const at = j * na + i;
+        reached[at] =
+          counts[at] ||
+          elasticCounts[at] ||
+          reaches(e, alpha[i] ?? 0, beta[j] ?? 0)
+            ? 1
+            : 0;
+      }
     const perS = (n * da * db) / (4 * e * s.xs);
     const shown =
       elastic === 'smeared' ? smear(elasticCounts, na, nb) : elasticCounts;
@@ -340,8 +356,9 @@ function histogram(
 }
 
 // The range of all but a small share of the values at each end, and zero.
-function mainRange(values: number[]): Range {
-  const sorted = values.slice().sort((x, y) => x - y);
+function mainRange(values: Float64Array): Range {
+  // (numeric sort of a typed array: fast also for 10⁷ values)
+  const sorted = values.slice().sort();
   const at = (q: number) =>
     sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
   const [lo, hi] = [Math.min(0, at(5e-4)), Math.max(0, at(1 - 5e-4))];
@@ -357,8 +374,10 @@ export function sampledSpectra(
   const n = s.mu.length;
   const keep = (i: number) => withElastic || !isElastic(s, i);
   const de = (i: number) => 1000 * (s.ekinFinal[i] ?? 0) - s.energy;
-  const kept = Array.from({ length: n }, (_, i) => i).filter(keep);
-  const deRange = mainRange(kept.map(de));
+  const kept = new Float64Array(n);
+  let m = 0;
+  for (let i = 0; i < n; i++) if (keep(i)) kept[m++] = de(i);
+  const deRange = mainRange(kept.subarray(0, m));
   return {
     energy: {
       title: 'Energy transfer',

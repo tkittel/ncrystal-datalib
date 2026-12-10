@@ -157,7 +157,8 @@ const nested = (cfg: string) => /[<>&]/.test(cfg);
 
 // The fractions made to add up to 1: those not given (empty) share what the
 // others leave (if they leave anything), and otherwise all are scaled.
-// Those of 0 stay 0.
+// Those of 0 stay 0, and those which are no number stay as they are (to be
+// pointed out).
 export function fillFractions(phases: Phase[]): Phase[] {
   const given = (p: Phase) => Number(p.fraction) > 0;
   const sum = phases.filter(given).reduce((s, p) => s + Number(p.fraction), 0);
@@ -177,6 +178,10 @@ export function fillFractions(phases: Phase[]): Phase[] {
   let k = 0;
   return phases.map((p) => ({
     ...p,
-    fraction: given(p) ? String(scaled[k++]) : '0',
+    fraction: given(p)
+      ? String(scaled[k++])
+      : empty(p) || Number(p.fraction) === 0
+        ? '0'
+        : p.fraction,
   }));
 }
