@@ -154,6 +154,7 @@ interface ZoomState {
   onChange?: (steps: number, view: PlotRanges) => void;
   // Set while going back, which is not a step of its own.
   restoring: boolean;
+  keepZoom?: string;
 }
 const zoomStates = new WeakMap<HTMLElement, ZoomState>();
 
@@ -385,20 +386,32 @@ async function draw(
   const config: Partial<Config> = spec.small
     ? { displayModeBar: false, doubleClick: false, scrollZoom: false }
     : { displaylogo: false };
+  const kept = zoomStates.get(el);
+  const keep = !!spec.keepZoom && kept?.keepZoom === spec.keepZoom;
+  if (keep && kept?.current) {
+    const [x, y] = kept.current as [unknown[], unknown[]];
+    layout.xaxis = { ...layout.xaxis, range: x, autorange: false };
+    layout.yaxis = { ...layout.yaxis, range: y, autorange: false };
+  }
   await (await loadPlotly()).react(el, traces, layout, config);
   // The field is drawn now, and again whenever the view changes (which
   // also happens when the picture itself is put in):
   const plot = el as PlotElement;
   if (!zoomStates.has(el))
     plot.on('plotly_relayout', (c) => followZoom(plot, c));
-  zoomStates.set(el, {
-    current: viewOf(plot),
-    first: viewOf(plot),
-    earlier: [],
-    onChange: onZoom,
-    restoring: false,
-  });
-  onZoom?.(0, shownView(plot));
+  const state: ZoomState =
+    keep && kept
+      ? { ...kept, onChange: onZoom }
+      : {
+          current: viewOf(plot),
+          first: viewOf(plot),
+          earlier: [],
+          onChange: onZoom,
+          restoring: false,
+          ...(spec.keepZoom && { keepZoom: spec.keepZoom }),
+        };
+  zoomStates.set(el, state);
+  onZoom?.(state.earlier.length, shownView(plot));
   if (spec.field && !fieldStates.has(el))
     plot.on('plotly_relayout', () => drawField(plot));
   if (spec.field || fieldStates.has(el)) {

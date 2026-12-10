@@ -27,10 +27,42 @@ test('kernels, planes of a family, and data files, in subpages', async ({
   await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat&view=dynamics');
   const tab = (name: string) => page.getByRole('tab', { name });
 
-  // The kernel is a picture behind the curves:
+  // At first scatterings sampled with the physics in use, as a picture
+  // behind the curves:
   const kernel = page.getByTestId('kernel-plot');
   const parts = plotParts(kernel);
+  const back = page.getByRole('button', { name: 'Zoom out a step' });
+  const area = async () => {
+    await kernel.scrollIntoViewIfNeeded();
+    const box = await parts.area.boundingBox();
+    if (!box) throw new Error('No plot area');
+    return box;
+  };
+  const zoom = async (f0: number, f1: number) => {
+    const box = await area();
+    await page.mouse.move(box.x + f0 * box.width, box.y + f0 * box.height);
+    await page.mouse.down();
+    await page.mouse.move(box.x + f1 * box.width, box.y + f1 * box.height, {
+      steps: 5,
+    });
+    await page.mouse.up();
+  };
   await drawn(kernel);
+  await expect(kernel).toContainText('Sampled scatterings in "stdlib::Al');
+  await expect(kernel).not.toContainText('Free atom at rest');
+  await expect(parts.picture).toHaveCount(1);
+  await expect(page.getByTestId('kernel-grid')).toContainText('200 by 160');
+  // Showing elastic scattering keeps the zoom:
+  await zoom(0.1, 0.5);
+  await expect(back).toBeVisible();
+  await redrawn(kernel, () =>
+    page.getByLabel('Elastic scattering').selectOption('smeared'),
+  );
+  await expect(back).toBeVisible();
+
+  // The table of a kind of atom:
+  const source = page.getByTestId('kernel-source');
+  await redrawn(kernel, () => source.selectOption('table'));
   await expect(kernel).toContainText('Al in "stdlib::Al_sg225.ncmat"');
   await expect(kernel).toContainText('25.3 meV');
   await expect(kernel).toContainText('Free atom at rest');
@@ -39,26 +71,12 @@ test('kernels, planes of a family, and data files, in subpages', async ({
     /Tabulated at \d+ values of α and \d+ of β, for 293.15 K/,
   );
   // Zooming in can be undone one step at a time:
-  const back = page.getByRole('button', { name: 'Zoom out a step' });
   await expect(back).toHaveCount(0);
-  await kernel.scrollIntoViewIfNeeded();
-  const area = await parts.area.boundingBox();
-  if (!area) throw new Error('No plot area');
-  const at = (f: number) => [area.x + f * area.width, area.y + f * area.height];
   // (the labels of the α axis, in any order)
   const ticks = async () => (await parts.xTicks.allTextContents()).sort();
   const before = await ticks();
-  for (const [f0, f1] of [
-    [0.1, 0.5],
-    [0.2, 0.6],
-  ]) {
-    const [x0 = 0, y0 = 0] = at(f0 as number);
-    const [x1 = 0, y1 = 0] = at(f1 as number);
-    await page.mouse.move(x0, y0);
-    await page.mouse.down();
-    await page.mouse.move(x1, y1, { steps: 5 });
-    await page.mouse.up();
-  }
+  await zoom(0.1, 0.5);
+  await zoom(0.2, 0.6);
   await expect(back).toBeVisible();
   await back.click();
   await back.click();
@@ -78,18 +96,6 @@ test('kernels, planes of a family, and data files, in subpages', async ({
   await expect(parts.colourBar).toContainText('0.1');
   await redrawn(kernel, () => colours.selectOption('log10'));
   await expect(parts.colourBar).toContainText('10⁻¹⁰');
-
-  // Scatterings sampled with the physics in use, with and without elastic
-  // scattering:
-  const source = page.getByTestId('kernel-source');
-  await redrawn(kernel, () => source.selectOption('sampled'));
-  await expect(kernel).toContainText('Sampled scatterings in "stdlib::Al');
-  await expect(kernel).not.toContainText('Free atom at rest');
-  await expect(parts.picture).toHaveCount(1);
-  await expect(page.getByTestId('kernel-grid')).toContainText('200 by 160');
-  await redrawn(kernel, () => page.getByLabel('Elastic scattering').check());
-  await source.selectOption('table');
-  await expect(kernel).toContainText('Free atom at rest');
 
   // The planes of a family, with their normals, and one of them shown in
   // the unit cell (each one can be):

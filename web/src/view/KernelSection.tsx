@@ -22,6 +22,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Engine, Kernel, MaterialInfo } from '../engine/api';
 import {
   defaultEnergies,
+  type ElasticShown,
   type KernelColours,
   kernelColours,
   kernelEntries,
@@ -34,7 +35,6 @@ import {
 import { dataNames, quoted } from '../model/materials';
 import { formatNumber } from '../model/matinfo';
 import { customSections } from '../model/ncmat';
-import { pluginsOfCfg } from '../model/plugins';
 import { PlotView } from './PlotView';
 
 interface Props {
@@ -55,17 +55,13 @@ export function KernelSection({ engine, cfg, info }: Props) {
   useEffect(() => setEnergyText(energiesAtFirst), [energiesAtFirst]);
   const [logAlpha, setLogAlpha] = useState(false);
   const [whole, setWhole] = useState(false);
-  const [trimmed, setTrimmed] = useState(true);
   const [colours, setColours] = useState<KernelColours>('log10');
-  // What is shown: the tabulated kernel of a kind of atom, or scatterings
-  // sampled with the physics in use (at first for materials of plugins,
-  // which can have physics of their own).
-  const fromPlugin = pluginsOfCfg(cfg).length > 0;
-  const [sampling, setSampling] = useState(fromPlugin);
-  useEffect(() => setSampling(fromPlugin), [fromPlugin]);
+  // What is shown: scatterings sampled with the physics in use (also that
+  // of plugins), or the tabulated kernel of a kind of atom.
+  const [sampling, setSampling] = useState(true);
   // (sampled kernels are noisy, so fewer powers of ten suit them)
   useEffect(() => setColours(sampling ? 'log3' : 'log10'), [sampling]);
-  const [elastic, setElastic] = useState(false);
+  const [elastic, setElastic] = useState<ElasticShown>('none');
   const [many, setMany] = useState(false);
   // The results, or why there are none, with what they are of:
   const [sampled, setSampled] = useState<{
@@ -154,23 +150,29 @@ export function KernelSection({ engine, cfg, info }: Props) {
   const spec = useMemo(() => {
     if (sampling) {
       if (sampled?.key !== sampledKey || !sampled.samples) return undefined;
-      return sampledPlot(
-        sampled.samples,
-        temperature,
-        elastic,
-        `Sampled scatterings in ${quoted(cfg)}`,
-        colours,
-      );
+      return {
+        ...sampledPlot(
+          sampled.samples,
+          temperature,
+          elastic,
+          `Sampled scatterings in ${quoted(cfg)}`,
+          colours,
+        ),
+        // (other elastic scatterings or colours keep the zoom)
+        keepZoom: sampledKey,
+      };
     }
     const atom = index === undefined ? undefined : info.dynamics[index];
     if (!result?.kernel || !atom || result.key !== key) return undefined;
-    return kernelPlot(result.kernel, atom, `${atom.label} in ${quoted(cfg)}`, {
-      energies: parseEnergies(energyText),
-      logAlpha,
-      colours,
-      whole,
-      trimmed,
-    });
+    return {
+      ...kernelPlot(result.kernel, atom, `${atom.label} in ${quoted(cfg)}`, {
+        energies: parseEnergies(energyText),
+        logAlpha,
+        colours,
+        whole,
+      }),
+      keepZoom: `${key} ${energyText} ${logAlpha} ${whole}`,
+    };
   }, [
     sampling,
     sampled,
@@ -185,7 +187,6 @@ export function KernelSection({ engine, cfg, info }: Props) {
     logAlpha,
     colours,
     whole,
-    trimmed,
   ]);
 
   if (!entry) return null;
@@ -214,8 +215,8 @@ export function KernelSection({ engine, cfg, info }: Props) {
             onChange={(ev) => setSampling(ev.currentTarget.value === 'sampled')}
             data-testid="kernel-source"
           >
-            <option value="table">Tabulated kernel</option>
             <option value="sampled">Sampled scatterings</option>
+            <option value="table">Tabulated kernel</option>
           </select>
         </label>
       </div>
@@ -269,12 +270,17 @@ export function KernelSection({ engine, cfg, info }: Props) {
         {sampling && (
           <>
             <label>
-              <input
-                type="checkbox"
-                checked={elastic}
-                onChange={(ev) => setElastic(ev.currentTarget.checked)}
-              />
-              Elastic scattering
+              Elastic scattering{' '}
+              <select
+                value={elastic}
+                onChange={(ev) =>
+                  setElastic(ev.currentTarget.value as ElasticShown)
+                }
+              >
+                <option value="none">left out</option>
+                <option value="shown">shown</option>
+                <option value="smeared">smeared, to be seen</option>
+              </select>
             </label>
             <label>
               <input
@@ -303,14 +309,6 @@ export function KernelSection({ engine, cfg, info }: Props) {
                 onChange={(ev) => setWhole(ev.currentTarget.checked)}
               />
               Whole table
-            </label>
-            <label title="Untick to show the whole range, also where the values are below the lowest colour">
-              <input
-                type="checkbox"
-                checked={trimmed}
-                onChange={(ev) => setTrimmed(ev.currentTarget.checked)}
-              />
-              Only where it has colour
             </label>
           </>
         )}

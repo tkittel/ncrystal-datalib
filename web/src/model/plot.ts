@@ -75,4 +75,7 @@ export interface PlotSpec {
   // A small plot: a smaller title, no legend (pointing at a curve names
   // it instead), and no zooming (a click on it can lead on).
   small?: boolean;
+  // A plot drawn in place of one with the same keepZoom keeps the part
+  // shown, and the steps of zooming back.
+  keepZoom?: string;
 }

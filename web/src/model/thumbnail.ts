@@ -22,6 +22,7 @@
 // page: made at build time, they are kept as SVG paths in a box of the
 // given size, without axes, labels or anything else to read.
 
+import { elementPlaces } from './periodictable';
 import type { PlotSpec } from './plot';
 import { type CellScene, initialRotation, projectScene } from './unitcell';
 
@@ -32,12 +33,16 @@ export type Mark =
   // (drawn as dots at the points of the path)
   | { type: 'points'; d: string; colour: string | number }
   | { type: 'atom'; x: number; y: number; r: number; kind: number }
-  | { type: 'edges'; d: string; axis: boolean };
+  | { type: 'edges'; d: string; axis: boolean }
+  // (a cell of a table, from faint (0) to full (1))
+  | { type: 'cell'; x: number; y: number; w: number; h: number; shade: number };
 
 export interface Thumbnail {
   width: number;
   height: number;
   marks: Mark[];
+  // Whether it is a plot, with lines for its axes.
+  axes?: boolean;
 }
 
 type Point = [number, number];
@@ -211,7 +216,7 @@ export function plotThumbnail(
         ...(c.style === 'dashes' && { dashed: true }),
       });
   });
-  return { width, height, marks };
+  return { width, height, marks, axes: true };
 }
 
 // The unit cell as at first in its own view, as large as it fits, without
@@ -264,5 +269,62 @@ export function cellThumbnail(
       else marks.push({ type: 'edges', d, axis: s.axis });
     }
   }
+  return { width, height, marks };
+}
+
+// The periodic table, with the elements shaded by a number for each (such
+// as of the materials which have them; on a logarithmic scale).
+export function elementsThumbnail(
+  numbers: Record<string, number>,
+  width: number,
+  height: number,
+): Thumbnail {
+  const most = Math.max(1, ...Object.values(numbers));
+  // (18 columns, and 9 rows with half a row between the main table and
+  // the two rows below it)
+  const [w, h] = [width / 18, height / 9.5];
+  const round = (v: number) => +v.toFixed(2);
+  const marks: Mark[] = elementPlaces.map(({ symbol, row, column }) => {
+    const n = numbers[symbol] ?? 0;
+    return {
+      type: 'cell',
+      x: round(column * w),
+      y: round((row < 7 ? row : row + 0.5) * h),
+      w: round(w - 0.6),
+      h: round(h - 0.6),
+      shade: n > 0 ? round(Math.log1p(n) / Math.log1p(most)) : 0,
+    };
+  });
+  return { width, height, marks };
+}
+
+// A ring divided in shares (such as of the atoms of a material), each in
+// the colour of the next curve after the first.
+export function sharesThumbnail(
+  shares: number[],
+  width: number,
+  height: number,
+): Thumbnail {
+  const total = shares.reduce((a, b) => a + b, 0) || 1;
+  const [cx, cy] = [width / 2, height / 2];
+  const outer = Math.min(width, height) / 2 - 1;
+  const inner = 0.55 * outer;
+  const at = (r: number, turn: number): Point => [
+    cx + r * Math.sin(2 * Math.PI * turn),
+    cy - r * Math.cos(2 * Math.PI * turn),
+  ];
+  let start = 0;
+  const marks: Mark[] = shares.map((share, i) => {
+    const end = start + share / total;
+    // (arcs as many short lines, which is simple and fine at this size)
+    const steps = Math.max(1, Math.ceil(64 * (end - start)));
+    const edge = (r: number) =>
+      Array.from({ length: steps + 1 }, (_, k) =>
+        at(r, start + ((end - start) * k) / steps),
+      );
+    const d = path([...edge(outer), ...edge(inner).reverse()], true);
+    start = end;
+    return { type: 'fill', d, colour: i + 1 };
+  });
   return { width, height, marks };
 }

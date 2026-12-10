@@ -20,7 +20,12 @@
 
 import { expect, test } from 'vitest';
 import type { PlotSpec } from './plot';
-import { cellThumbnail, plotThumbnail } from './thumbnail';
+import {
+  cellThumbnail,
+  elementsThumbnail,
+  plotThumbnail,
+  sharesThumbnail,
+} from './thumbnail';
 import { cellScene } from './unitcell';
 
 const spec = (curves: PlotSpec['curves'], log = false): PlotSpec => ({
@@ -96,4 +101,23 @@ test('unit cells fill the box, tall ones turned on their side', () => {
   expect(Math.min(...xs)).toBeLessThan(5);
   expect(Math.max(...xs)).toBeGreaterThan(95);
   expect(t.marks.filter((m) => m.type === 'atom')).toHaveLength(1);
+});
+
+test('the elements in the periodic table, shaded', () => {
+  const t = elementsThumbnail({ H: 9, Og: 1 }, 18, 9.5);
+  const cells = t.marks.flatMap((m) => (m.type === 'cell' ? m : []));
+  expect(cells).toHaveLength(118);
+  expect(cells[0]).toMatchObject({ x: 0, y: 0, shade: 1 });
+  expect(cells[1]).toMatchObject({ x: 17, shade: 0 });
+  expect(cells[117]).toMatchObject({ x: 17, y: 6, shade: 0.3 });
+  // (the lanthanides below, after a gap)
+  expect(cells[56]).toMatchObject({ x: 2, y: 7.5 });
+});
+
+test('shares as a ring', () => {
+  const t = sharesThumbnail([3, 1], 20, 20);
+  expect(t.marks.map((m) => m.type === 'fill' && m.colour)).toEqual([1, 2]);
+  // (starting at the top, going round clockwise)
+  const d = t.marks[0]?.type === 'fill' ? t.marks[0].d : '';
+  expect(d.startsWith('M10 1L')).toBe(true);
 });

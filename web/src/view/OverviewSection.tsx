@@ -127,10 +127,12 @@ export function OverviewSection(props: Props) {
             <Card view="composition" title="Composition" href={href}>
               Atoms with their masses, scattering lengths and cross sections.
             </Card>
-            <Card view="structure" title="Structure" href={href}>
-              {structure ??
-                (info ? 'Not a crystal.' : 'The unit cell and lattice planes.')}
-            </Card>
+            {/* (nothing to see of a material without a structure) */}
+            {(!info || structure) && (
+              <Card view="structure" title="Structure" href={href}>
+                {structure ?? 'The unit cell and lattice planes.'}
+              </Card>
+            )}
             <Card view="dynamics" title="Dynamics" href={href}>
               {dynamics ?? 'Phonon spectra and scattering kernels.'}
             </Card>

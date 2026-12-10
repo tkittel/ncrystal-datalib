@@ -99,7 +99,9 @@ test('plugins of NCrystal', async ({ page }) => {
   const cfg = page.getByTestId('cfg-input');
   const status = page.getByTestId('status');
   await drawn(plot);
-  await expect(page.getByTestId('material-list')).not.toContainText('dummy');
+  // (the list of materials also has the data files of plugins, after a
+  // heading)
+  await expect(page.getByTestId('from-plugins')).toBeVisible();
 
   // The plugins known are listed, with what they are and where from. (Only
   // the examples of NCrystal itself are sure to be in every build.)

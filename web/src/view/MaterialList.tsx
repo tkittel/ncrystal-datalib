@@ -98,9 +98,8 @@ export function MaterialList({
     () => searchMaterials(materials, search, known),
     [materials, search],
   );
-  // (only for searches)
   const ofPlugins = useMemo(
-    () => (search.trim() ? searchMaterials(fromPlugins, search, known) : []),
+    () => searchMaterials(fromPlugins, search, known),
     [fromPlugins, search],
   );
   const { unknown } = parseSearch(search);
@@ -147,7 +146,8 @@ export function MaterialList({
       />
       <p class="count">
         {shown.length} of {materials.length} materials
-        {ofPlugins.length > 0 && `, and ${ofPlugins.length} of plugins`}
+        {fromPlugins.length > 0 &&
+          `, ${ofPlugins.length} of ${fromPlugins.length} from plugins`}
       </p>
       <p class="examples">
         Try:{' '}

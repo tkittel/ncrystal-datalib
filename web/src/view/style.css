@@ -336,6 +336,14 @@ button.link {
   stroke-width: 0.7;
 }
 
+.thumbnail .cell {
+  fill: var(--border);
+}
+
+.thumbnail .cell.used {
+  fill: var(--accent);
+}
+
 .thumbnail .axis {
   stroke: var(--fg);
   stroke-width: 1.2;

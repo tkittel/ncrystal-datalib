@@ -34,7 +34,6 @@ export function ThumbnailView({ thumbnail }: { thumbnail: Thumbnail }) {
   const kinds = [
     ...new Set(marks.flatMap((m) => (m.type === 'atom' ? m.kind : []))),
   ];
-  const plot = !kinds.length;
   return (
     <svg
       class="thumbnail"
@@ -62,7 +61,7 @@ export function ThumbnailView({ thumbnail }: { thumbnail: Thumbnail }) {
           );
         })}
       </defs>
-      {plot && (
+      {thumbnail.axes && (
         <path class="frame" d={`M0.5 0V${height - 0.5}H${width}`} fill="none" />
       )}
       {marks.map((m, i) => {
@@ -93,6 +92,18 @@ export function ThumbnailView({ thumbnail }: { thumbnail: Thumbnail }) {
                 stroke-width="2"
                 stroke-linecap="round"
                 opacity="0.6"
+              />
+            );
+          case 'cell':
+            return (
+              <rect
+                key={key}
+                class={m.shade ? 'cell used' : 'cell'}
+                x={m.x}
+                y={m.y}
+                width={m.w}
+                height={m.h}
+                {...(m.shade && { 'fill-opacity': 0.25 + 0.75 * m.shade })}
               />
             );
           case 'edges':

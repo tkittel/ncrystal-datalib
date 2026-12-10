@@ -94,9 +94,10 @@ Short record of what has been decided, and why. Details live in the code.
   word such as "crystal" is also part of other words ("NCrystal"). Unknown
   conditions are pointed out with what is known. A few conditions are
   offered, and a click adds one to the search, so that the syntax need not
-  be learnt first. Searches also find the data files of all plugins (after
-  those of the library), whether the plugins are in use or not: choosing
-  one puts its plugin to use.
+  be learnt first. The list also holds the data files of all plugins
+  (after those of the library, and counted apart), whether the plugins are
+  in use or not: choosing one puts its plugin to use. It shows the same
+  with or without a search.
 - What NCrystal finds on loading the data files (of the library and of all
   plugins) comes from its browse query (as `ncrystal browse` uses it),
   written at build time to an index (`web/scripts/searchindex.ts`), as
@@ -189,7 +190,7 @@ Short record of what has been decided, and why. Details live in the code.
   first are multiples of kT rather than fixed values. Of that part, only
   where the values get a colour is shown at first (with a margin of a point
   of the table), as some tables are mostly too small to be seen, e.g. water
-  far above β = 10; a checkbox shows the rest.
+  far above β = 10. One checkbox shows the whole table instead.
 - Some data files hold `@CUSTOM_` sections for a plugin, whose physics
   may differ from NCrystal's kernel made from `@DYNINFO` (the dispersion
   of superfluid helium is one). The kernel view says so, rather than let
@@ -200,14 +201,22 @@ Short record of what has been decided, and why. Details live in the code.
   whatever physics is in use, which works the same for any plugin. At a
   neutron energy E, scatterings fall in (α,β) with a density proportional
   to σS(α,β), by the factor kT/(4Eσ(E)), so the counts give σS(α,β) on the
-  same scale as the tables. Energies whose reach overlaps are averaged.
-  Elastic scatterings (E′ = E) are left out of the counts unless asked
-  for, rather than set up a second material with `elas=0`, which plugins
-  can be slow to do. Materials
-  from plugins show the sampled view at first. The counts are binned anew
-  over the part shown whenever the plot is zoomed (a field can have a
-  `regrid` for this), since a grid fixed for the reach of the highest
-  energy leaves the thermal region in a few cells.
+  same scale as the tables. Where the reach of energies overlaps, their
+  counts are added up and divided by the sum of what each expects per unit
+  of σS: a plain mean of their estimates jumps at the edges of the reach,
+  where one energy has far fewer counts. Elastic scatterings (E′ = E) are
+  left out of the counts unless asked for, rather than set up a second
+  material with `elas=0`, which plugins can be slow to do. They all fall on
+  β = 0, too narrow to be seen, so they can be smeared over a few cells.
+  This view comes first, as it shows what is used, also for plugins. The
+  counts are binned anew over the part shown whenever the plot is zoomed (a
+  field can have a `regrid` for this), since a grid fixed for the reach of
+  the highest energy leaves the thermal region in a few cells. At first,
+  the plot leaves out the sparse tails (the last 0.1% of the sum of the
+  values), which for heavy atoms are most of the reach.
+- A plot drawn anew with other values but the same axes (e.g. other
+  colours, or elastic scattering shown) keeps the zoom: plots say when
+  with a key (`keepZoom`).
 - Plots have a frame all round the axes with ticks inside, as usual in
   physics, and a faint tint inside, which sets them apart from the page
   and shows where a field has no value. A plot not yet calculated is an
@@ -266,8 +275,7 @@ Short record of what has been decided, and why. Details live in the code.
   with them also work elsewhere: a small factory of our own takes the
   place of the one in NCrystal, which looks in directories on disk. They
   are listed under each plugin in use in the list of plugins, from what
-  the build noted of them, without fetching them. The list of materials
-  holds only the standard data library, so that the two are not mixed.
+  the build noted of them, without fetching them.
 - Putting a plugin to use does not change the material shown, but it is
   calculated again, as plugins can change the physics of any material.
 - The plugins in use are part of the address of the page, as a cfg-string
@@ -291,10 +299,12 @@ Short record of what has been decided, and why. Details live in the code.
   are plain data in the model layer, and each is loaded in NCrystal by the
   tests. It has no landing card, so that the landing page still fits a
   laptop screen.
-- The cards of the landing page have small plots, made at build time with
-  NCrystal in Node (`web/scripts/thumbnails.ts`) from the same plot
-  descriptions as the views, and drawn as SVG in the colours of the page:
-  the landing page then shows them at once, without NCrystal or Plotly.
+- The cards of the landing page have small pictures, made at build time
+  with NCrystal in Node (`web/scripts/thumbnails.ts`), mostly from the
+  same plot descriptions as the views, and drawn as SVG in the colours of
+  the page: the landing page then shows them at once, without NCrystal or
+  Plotly. They differ from card to card (the elements of the library, a
+  unit cell, a composition, plots), so that they tell the cards apart.
 
 ## Simulations
 

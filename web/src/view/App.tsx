@@ -56,8 +56,8 @@ import { type XsOptions, XsSection } from './XsSection';
 const tabs = [
   { value: 'library', label: 'Data library' },
   { value: 'compose', label: 'Compose' },
-  { value: 'files', label: 'Upload' },
   { value: 'plugins', label: 'Plugins' },
+  { value: 'files', label: 'Upload' },
 ] as const;
 type Tab = (typeof tabs)[number]['value'];
 
