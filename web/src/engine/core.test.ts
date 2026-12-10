@@ -286,6 +286,12 @@ test('elements', () => {
   expect(elements.at(-1)).toBe('Og');
 });
 
+test('file extensions', () => {
+  expect(core.fileExtensions()).toEqual(
+    expect.arrayContaining(['ncmat', 'cif', 'laz', 'lau']),
+  );
+});
+
 test('parameters of cfg-strings', () => {
   const groups = core.cfgParams();
   expect(groups[0]?.title).toBe('Base parameters');

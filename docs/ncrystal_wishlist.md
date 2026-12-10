@@ -55,6 +55,14 @@ Ready for adoption as [000300-util-elements.patch](../wasm/patches/000300-util-e
 `atomdb` query only has those with data). NCrystal's Python module
 `atomdata` then uses it instead of its own copy of the list.
 
+## Recognised file extensions
+
+Ready for adoption as
+[000400-util-fileextensions.patch](../wasm/patches/000400-util-fileextensions.patch):
+`["util","fileextensions"]` gives the extensions of the names of data files
+which the factories and plugins loaded can read, so that the upload of the
+website accepts them without a list of its own.
+
 ## Plugins depending on other plugins
 
 Ready for adoption as

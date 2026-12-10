@@ -19,6 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { fileExtensions } from '../data/fileextensions';
 import { loadValidationIndex } from '../data/validation';
 import type {
   BuildInfo,
@@ -185,7 +186,7 @@ export function App({ engine, createEngine }: Props) {
 
   // The plugins whose data the cfg-string uses, and those of them which are
   // not in use: then nothing can be shown but that.
-  const cfgPlugins = cfg ? pluginsOfCfg(cfg) : [];
+  const cfgPlugins = cfg ? pluginsOfCfg(cfg, fileExtensions.plugins) : [];
   const missing = cfgPlugins.filter((p) => !plugins.includes(p));
   const active = missing.length ? undefined : cfg;
 

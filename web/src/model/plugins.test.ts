@@ -130,6 +130,11 @@ test('plugins of a cfg-string', () => {
     pluginsOfCfg('phases<0.5*plugins::A/x.ncmat&0.5*plugins::A/y.ncmat>'),
   ).toEqual(['A']);
   expect(pluginsOfCfg('stdlib::Al_sg225.ncmat')).toEqual([]);
+  // Plugins which read files by the extension of their names:
+  const extensions = { B: ['nxs'] };
+  expect(pluginsOfCfg('my.nxs;temp=10K', extensions)).toEqual(['B']);
+  expect(pluginsOfCfg('plugins::A/x.nxs', extensions)).toEqual(['A', 'B']);
+  expect(pluginsOfCfg('my.ncmat', extensions)).toEqual([]);
 });
 
 test('data files of plugins as entries of the list of materials', () => {

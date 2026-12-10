@@ -58,7 +58,7 @@ test('data files of the user', async ({ page }) => {
   // Other files are turned down:
   await input.setInputFiles(file('notes.txt', 'Not a data file'));
   await expect(page.locator('.userfiles')).toContainText(
-    'notes.txt is not in the NCMAT format.',
+    'notes.txt is neither in the NCMAT format',
   );
   await expect(list).toHaveCount(0);
 
@@ -88,6 +88,26 @@ test('data files of the user', async ({ page }) => {
   await expect(list).toHaveCount(1);
   await page.getByRole('button', { name: 'Remove my_made-up.ncmat' }).click();
   await expect(list).toHaveCount(0);
+
+  // Files of other formats which NCrystal reads, told by their names:
+  await expect(input).toHaveAttribute('accept', /\.cif/);
+  const cif = [
+    'data_Al',
+    ...['a', 'b', 'c'].map((x) => `_cell_length_${x} 4.04958`),
+    ...['alpha', 'beta', 'gamma'].map((x) => `_cell_angle_${x} 90`),
+    '_space_group_IT_number 225',
+    'loop_',
+    ...['label', 'type_symbol', 'fract_x', 'fract_y', 'fract_z'].map(
+      (x) => `_atom_site_${x}`,
+    ),
+    '_atom_site_U_iso_or_equiv',
+    'Al1 Al 0 0 0 0.0076',
+    '',
+  ].join('\n');
+  await input.setInputFiles(file('Al.CIF', cif));
+  await expect(page.getByTestId('cfg-input')).toHaveValue('Al.cif');
+  await page.getByRole('tab', { name: 'Cross sections' }).click();
+  await expect(plot).toContainText('Al.cif');
 });
 
 test('plugins of NCrystal', async ({ page }) => {

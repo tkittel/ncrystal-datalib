@@ -235,12 +235,18 @@ Short record of what has been decided, and why. Details live in the code.
 - Data files are shown in full with their section headings and comments
   marked. They are fetched when asked for, and long ones are cut off at
   first, as some hold kernels of several megabytes.
-- Users can add NCMAT files of their own, which are registered with
+- Users can add data files of their own, which are registered with
   NCrystal as in-memory files and then used by name like any other. They
   never leave the browser: the page has no server to send them to. They are
   kept in the storage of the browser, so that addresses of the page naming
   them still work the next time. All workers running NCrystal get them,
-  also those started later.
+  also those started later. Besides NCMAT files (recognised by their first
+  line), files of the other formats which NCrystal or a plugin reads are
+  taken, told by the extension of their names, as NCrystal does. Which
+  extensions those are comes from NCrystal itself, also for each plugin
+  (`scripts/fileextensions.ts` at build time), rather than a list here. A
+  file of a format which only a plugin not in use reads is handled like a
+  cfg-string using the data files of a plugin not in use.
 - The plugins in the plugin database of NCrystal
   (`devel/plugin_database.yml` in its sources) can be put to use, each
   with a tick box. That list is the curation: nothing here adds to it.

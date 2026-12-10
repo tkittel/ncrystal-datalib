@@ -114,10 +114,22 @@ export function pluginDataCfg(plugin: string, file: string): string {
   return `plugins::${plugin}/${file}`;
 }
 
-// The plugins whose data files a cfg-string uses.
-export function pluginsOfCfg(cfg: string): string[] {
-  const names = dataNames(cfg).map((n) => /^plugins::([^/]+)\//.exec(n)?.[1]);
-  return [...new Set(names.filter((n) => n !== undefined))];
+// The plugins whose data files a cfg-string uses, and those which read the
+// data files it uses, by the extensions of the names of the files which they
+// add (by plugin, without the dot).
+export function pluginsOfCfg(
+  cfg: string,
+  extensions: Record<string, string[]> = {},
+): string[] {
+  const names = dataNames(cfg).flatMap((n) => {
+    const own = /^plugins::([^/]+)\//.exec(n)?.[1];
+    const ext = /\.([^./]+)$/.exec(n)?.[1] ?? '';
+    const readers = Object.keys(extensions).filter((p) =>
+      extensions[p]?.includes(ext),
+    );
+    return own ? [own, ...readers] : readers;
+  });
+  return [...new Set(names)];
 }
 
 // The data files of the plugins which can be used, as entries of the list

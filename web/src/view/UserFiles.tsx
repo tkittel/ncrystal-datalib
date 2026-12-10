@@ -19,8 +19,9 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useState } from 'preact/hooks';
+import { fileExtensions } from '../data/fileextensions';
 import type { Engine } from '../engine/api';
-import { dataFileName, looksLikeNcmat } from '../model/userfiles';
+import { dataFileName } from '../model/userfiles';
 import { NcmatFormat } from './NcmatFormat';
 import { addUserFile, removeUserFile, useUserFiles } from './userfiles';
 
@@ -30,6 +31,19 @@ interface Props {
   selected: string | undefined;
   onSelect: (name: string) => void;
 }
+
+// The extensions of the names of data files which NCrystal reads, also with
+// plugins, and the other formats than NCMAT, as told to users.
+const allExtensions = [
+  ...fileExtensions.base,
+  ...Object.values(fileExtensions.plugins).flat(),
+];
+const otherFormats = [
+  ...fileExtensions.base.filter((x) => x !== 'ncmat').map((x) => `.${x}`),
+  ...Object.entries(fileExtensions.plugins).flatMap(([p, xs]) =>
+    xs.map((x) => `.${x} (with the plugin ${p})`),
+  ),
+].join(', ');
 
 // Data files of the user's own: adding them, and choosing among them.
 export function UserFiles({ engine, selected, onSelect }: Props) {
@@ -41,11 +55,13 @@ export function UserFiles({ engine, selected, onSelect }: Props) {
     let last: string | undefined;
     for (const file of chosen) {
       const text = await file.text();
-      if (!looksLikeNcmat(text)) {
-        failed.push(`${file.name} is not in the NCMAT format.`);
+      const name = dataFileName(file.name, text, allExtensions);
+      if (!name) {
+        failed.push(
+          `${file.name} is neither in the NCMAT format nor named as a file of another format (${otherFormats}).`,
+        );
         continue;
       }
-      const name = dataFileName(file.name);
       try {
         await addUserFile(engine, { name, text });
         last = name;
@@ -60,15 +76,16 @@ export function UserFiles({ engine, selected, onSelect }: Props) {
   return (
     <div class="userfiles">
       <p class="hint">
-        Use data files of your own, in the <NcmatFormat /> of NCrystal. They
-        stay in this browser and are not sent anywhere.
+        Use data files of your own, in the <NcmatFormat /> of NCrystal, or in
+        another format it reads, which it tells by the end of the name:{' '}
+        {otherFormats}. They stay in this browser and are not sent anywhere.
       </p>
       <label class="add">
         Add files{' '}
         <input
           type="file"
           multiple
-          accept=".ncmat,text/plain"
+          accept={[...allExtensions.map((x) => `.${x}`), 'text/plain'].join()}
           data-testid="userfile-input"
           onChange={(ev) => {
             const input = ev.currentTarget;
