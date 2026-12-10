@@ -70,7 +70,7 @@ const features: { name: string; title: string; text: string; go: Go }[] = [
   {
     name: 'compose',
     title: 'Make new materials',
-    text: 'Gas mixtures and more from a formula, and mixtures of phases.',
+    text: 'Gas mixtures and amorphous solids from a formula.',
     go: { tab: 'compose' },
   },
   {
