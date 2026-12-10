@@ -386,6 +386,11 @@ button.link {
   border-radius: 4px;
 }
 
+.phases .thumbnail {
+  float: right;
+  margin: 0 0 0.2rem 0.5rem;
+}
+
 .phases h3 {
   margin: 0;
 }

@@ -19,6 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useEffect, useState } from 'preact/hooks';
+import { thumbnails } from '../data/thumbnails';
 import type { Engine } from '../engine/api';
 import { quoted } from '../model/materials';
 import {
@@ -28,6 +29,7 @@ import {
   phasesCfg,
 } from '../model/phases';
 import { CopyButton } from './CopyButton';
+import { ThumbnailView } from './Thumbnail';
 
 interface Props {
   // Finds the densities of the phases.
@@ -69,6 +71,7 @@ export function PhasesPanel(props: Props) {
     onPhases(phases.map((q, j) => (i === j ? { ...q, ...p } : q)));
   return (
     <section class="phases" data-testid="phases">
+      {thumbnails.phases && <ThumbnailView thumbnail={thumbnails.phases} />}
       <h3>Phases</h3>
       <p class="hint">
         A material of several phases, each taking up a fraction of the volume

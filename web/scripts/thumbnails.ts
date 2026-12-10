@@ -122,11 +122,10 @@ if (upToDate(out, inputs)) {
     );
   }
   // What can be composed, side by side: a gas mixture (molecules of
-  // humid air: N2, O2, H2O, Ar), an amorphous solid (two kinds of atoms in
-  // no order), and a material of two phases (grains of two crystals).
-  // (positions in pixels, at 5 pixels per angstrom for the molecules, from
-  // their bond lengths and the angle of water; colours by kind as in unit
-  // cells, oxygen alike in all)
+  // humid air: N2, O2, H2O, Ar) and an amorphous solid (two kinds of atoms
+  // in no order). (positions in pixels, at 5 pixels per angstrom for the
+  // molecules, from their bond lengths and the angle of water; colours by
+  // kind as in unit cells, oxygen alike in all)
   const at = (label: string, x: number, y: number, kind: number) => ({
     x: 5 * x,
     y: 5 * y,
@@ -141,26 +140,34 @@ if (upToDate(out, inputs)) {
     at('H', 0.76, 0.59, 2),
   ];
   const ar = [at('Ar', 0, 0, 3)];
-  const panel = (i: number) => ({
-    x: (i * (width + 3)) / 3,
-    y: 0,
-    width: (width - 6) / 3,
-    height,
-  });
+  const half = (width - 4) / 2;
   const random = randomNumbers(7);
   const solid = [{ x: 0, y: 0, r: 2.6, kind: 4 }];
   const oxygen = [{ x: 0, y: 0, r: 1.8, kind: 1 }];
-  const grains = panel(2);
-  // (the boundary between the grains, a slanted line through the middle)
-  const side = (x: number, y: number) =>
-    y - height / 2 - 0.5 * (x - grains.x - grains.width / 2);
   thumbnails.compose = atomsThumbnail(
     [
-      ...scatter([ar, h2o, o2, n2, n2, n2], panel(0), random),
-      ...scatter([solid, oxygen, oxygen], panel(1), random, {
-        gap: 0.15,
-        fill: true,
-      }),
+      ...scatter(
+        [ar, h2o, o2, ...Array<typeof n2>(4).fill(n2)],
+        { x: 0, y: 0, width: half, height },
+        random,
+      ),
+      ...scatter(
+        [solid, oxygen, oxygen],
+        { x: width - half, y: 0, width: half, height },
+        random,
+        { gap: 0.15, fill: true },
+      ),
+    ],
+    width,
+    height,
+  );
+  // Grains of two crystals, for the phases panel:
+  const grains = { x: 0, y: 0, width: height, height };
+  // (the boundary between the grains, a slanted line through the middle)
+  const side = (x: number, y: number) =>
+    y - height / 2 - 0.5 * (x - height / 2);
+  thumbnails.phases = atomsThumbnail(
+    [
       ...lattice(
         grains,
         5.5,
@@ -178,7 +185,7 @@ if (upToDate(out, inputs)) {
         (x, y) => side(x, y) > 2,
       ),
     ],
-    width,
+    height,
     height,
   );
   const result = core.miniMC(al, '1e5 times', ['theta']);

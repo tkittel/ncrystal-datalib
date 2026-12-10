@@ -303,8 +303,9 @@ Short record of what has been decided, and why. Details live in the code.
   same plot descriptions as the views, and drawn as SVG in the colours of
   the page: the landing page then shows them at once, without NCrystal or
   Plotly. They differ from card to card (the elements of the library, a
-  unit cell, a gas, an amorphous solid and two phases side by side,
-  plots), so that they tell the cards apart.
+  unit cell, a gas next to an amorphous solid, plots), so that they tell
+  the cards apart. The phases panel has one too, of grains of two
+  crystals.
 
 ## Simulations
 
