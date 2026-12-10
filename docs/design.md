@@ -373,5 +373,11 @@ Short record of what has been decided, and why. Details live in the code.
 
 - A GitHub Actions workflow builds the site from `main` and publishes it
   on GitHub Pages. Nothing generated is committed.
+- Each publication replaces all files, whose names change with each build,
+  so a page loaded before it can no longer load its worker or code. The
+  build writes `version.json` with its commit, and when loading fails the
+  page compares that with its own and, if they differ, reloads itself
+  (once per build, so that it can never loop). Keeping the files of earlier
+  builds would need the deployment to merge them in, and grow the site.
 - Tests: unit tests next to the TypeScript sources, browser tests of the
   built site in `web/e2e/`, and tests of the Python tooling in `tests/`.

@@ -19,12 +19,21 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { render } from 'preact';
-import { createEngine, createSplitEngine } from './engine/client';
+import {
+  createEngine,
+  createSplitEngine,
+  onStartFailure,
+} from './engine/client';
 import { App } from './view/App';
+import { reloadIfStale } from './view/sitebuild';
 import './view/style.css';
 import { restoreUserFiles } from './view/userfiles';
 
 const root = document.getElementById('app');
+// Files which could not be loaded may be those of an earlier build:
+onStartFailure(reloadIfStale);
+window.addEventListener('vite:preloadError', () => void reloadIfStale());
+
 if (root) {
   const engine = createSplitEngine();
   // (before anything else is asked of the engine, which may need the files)

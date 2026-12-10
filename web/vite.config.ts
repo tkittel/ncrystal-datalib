@@ -37,12 +37,29 @@ function siteCommit(): string {
 }
 const { GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repo } = process.env;
 
+const commit = siteCommit();
+
 export default defineConfig({
   // Relative paths, so the site works at any address:
   base: './',
+  plugins: [
+    {
+      // The build published, for pages loaded before it (see
+      // src/view/sitebuild.ts):
+      name: 'version',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'version.json',
+          source: JSON.stringify({ commit }),
+        });
+      },
+    },
+  ],
   worker: { format: 'es' },
   define: {
-    __SITE_COMMIT__: JSON.stringify(siteCommit()),
+    __SITE_COMMIT__: JSON.stringify(commit),
     __SITE_REPO__: JSON.stringify(server && repo ? `${server}/${repo}` : ''),
   },
   // (data in 3rdparty/ is used by the sources)

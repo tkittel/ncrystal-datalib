@@ -61,6 +61,13 @@ const pluginsUrl = () => new URL('plugins/', document.baseURI).href;
 // Id of the request setting up the plugins, which every worker gets first.
 const pluginsId = -1;
 
+// Called when a worker could not be started, before that is reported: true
+// if the page deals with it (e.g. by loading again).
+let startFailure: () => Promise<boolean> = async () => false;
+export function onStartFailure(fn: () => Promise<boolean>): void {
+  startFailure = fn;
+}
+
 export function createEngine(): StoppableEngine {
   const pending = new Map<number, Pending>();
   const queue = new TaskQueue();
@@ -96,11 +103,16 @@ export function createEngine(): StoppableEngine {
       else console.error(`NCrystal could not be set up: ${error}`);
     };
     broken = undefined;
-    worker.onerror = (ev) => {
+    worker.onerror = async (ev) => {
       // The worker failed as a whole (e.g. the module could not be loaded).
-      broken = new Error(ev.message || 'NCrystal could not be started');
-      ready(broken.message);
-      failAll(broken);
+      const error = new Error(
+        ev.message ||
+          'NCrystal could not be started (its files could not be loaded)',
+      );
+      if (await startFailure()) return;
+      broken = error;
+      ready(error.message);
+      failAll(error);
     };
     // Before anything else, it gets the plugins and data files in use, and
     // then what was asked of the worker before it and not yet answered:
