@@ -36,9 +36,12 @@ export interface Request {
   pluginsUrl?: string;
 }
 
+// A failure which leaves the worker of no further use is fatal: "start" if
+// NCrystal could not be loaded, "state" if its memory can no longer be
+// trusted (after a trap of the module).
 export type Response =
   | { id: number; ok: true; result: unknown }
-  | { id: number; ok: false; error: string };
+  | { id: number; ok: false; error: string; fatal?: 'start' | 'state' };
 
 let pluginsUrl: string | undefined;
 
@@ -48,14 +51,15 @@ let pluginsUrl: string | undefined;
 function pluginData(plugin: string, file: string): string | null {
   if (!pluginsUrl) return null;
   const path = [plugin, file].map(encodeURIComponent).join('/');
-  const request = new XMLHttpRequest();
-  request.open('GET', pluginsUrl + path, false);
+  // (nothing may be thrown into NCrystal's C++, which would not catch it)
   try {
+    const request = new XMLHttpRequest();
+    request.open('GET', pluginsUrl + path, false);
     request.send();
+    return request.status === 200 ? request.responseText : null;
   } catch {
     return null;
   }
-  return request.status === 200 ? request.responseText : null;
 }
 
 const core = createModule({ locateFile: () => wasmUrl, pluginData }).then(
@@ -66,12 +70,26 @@ self.onmessage = async (ev: MessageEvent<Request>) => {
   const { id, method, args } = ev.data;
   pluginsUrl = ev.data.pluginsUrl ?? pluginsUrl;
   let response: Response;
+  let started: Core;
   try {
-    const fn = (await core)[method] as (...a: unknown[]) => unknown;
-    response = { id, ok: true, result: fn.apply(await core, args) };
+    started = await core;
   } catch (e) {
-    const error = e instanceof Error ? e.message : String(e);
-    response = { id, ok: false, error };
+    self.postMessage({ id, ok: false, error: message(e), fatal: 'start' });
+    return;
   }
-  self.postMessage(response);
+  try {
+    const fn = started[method] as (...a: unknown[]) => unknown;
+    response = { id, ok: true, result: fn.apply(started, args) };
+  } catch (e) {
+    response = { id, ok: false, error: message(e) };
+    if (e instanceof WebAssembly.RuntimeError) response.fatal = 'state';
+  }
+  try {
+    self.postMessage(response);
+  } catch (e) {
+    self.postMessage({ id, ok: false, error: message(e) });
+  }
+  if (!response.ok && response.fatal) self.close();
 };
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));

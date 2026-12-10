@@ -227,30 +227,24 @@ export class Core implements EngineCalls {
     return { ...this.#buildInfo, version: str };
   }
 
+  // The data files of the standard library (those of plugins are known from
+  // the build: model/plugins.ts).
   listMaterials(): MaterialEntry[] {
     const entries = this.#query(['util', 'browsedb', 'stdlib', 'cheap']);
     const describe = (comments: string[]) =>
       comments.find((line) => line.trim())?.trim() ?? '';
-    const stdlib = (entries as BrowseEntry[])
+    return (entries as BrowseEntry[])
       .filter((e) => !e.hidden)
       .map((e) => ({
         name: e.name,
         description: describe(e.comments),
         comments: e.comments,
       }));
-    // The data files of plugins are not read for this (some are large):
-    // what the build noted of them is enough.
-    const ofPlugins = this.#buildInfo.plugins
-      .filter((p) => this.#plugins.has(p.name))
-      .flatMap((p) =>
-        p.files.map((f) => ({
-          name: `plugins::${p.name}/${f.name}`,
-          description: describe(f.comments),
-          comments: f.comments,
-          plugin: p.name,
-        })),
-      );
-    return [...stdlib, ...ofPlugins];
+  }
+
+  // The names of the plugins in use.
+  pluginsInUse(): string[] {
+    return [...this.#plugins];
   }
 
   // What NCrystal finds on loading each entry of a source of data files

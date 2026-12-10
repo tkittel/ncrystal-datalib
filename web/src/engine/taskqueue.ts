@@ -26,6 +26,8 @@ interface Task {
   resolve: (result: never) => void;
   reject: (error: Error) => void;
   first: boolean;
+  // Stops listening for its cancellation (once it no longer waits).
+  forget: () => void;
 }
 
 export class TaskQueue {
@@ -45,13 +47,15 @@ export class TaskQueue {
       const cancelled = () =>
         reject(new DOMException('The request was cancelled', 'AbortError'));
       if (signal?.aborted) return cancelled();
-      const task: Task = { run, resolve, reject, first };
-      signal?.addEventListener('abort', () => {
+      const abort = () => {
         const i = this.#waiting.indexOf(task);
         if (i < 0) return;
         this.#waiting.splice(i, 1);
         cancelled();
-      });
+      };
+      const forget = () => signal?.removeEventListener('abort', abort);
+      const task: Task = { run, resolve, reject, first, forget };
+      signal?.addEventListener('abort', abort, { once: true });
       const later = first ? this.#waiting.findIndex((t) => !t.first) : -1;
       this.#waiting.splice(later < 0 ? this.#waiting.length : later, 0, task);
       this.#next();
@@ -60,13 +64,17 @@ export class TaskQueue {
 
   // Drops the tasks waiting, which fail with the error.
   clear(error: Error): void {
-    for (const task of this.#waiting.splice(0)) task.reject(error);
+    for (const task of this.#waiting.splice(0)) {
+      task.forget();
+      task.reject(error);
+    }
   }
 
   #next(): void {
     if (this.#busy) return;
     const task = this.#waiting.shift();
     if (!task) return;
+    task.forget();
     this.#busy = true;
     task
       .run()

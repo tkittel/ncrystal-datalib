@@ -82,38 +82,51 @@ export function createEngine(): StoppableEngine {
     for (const p of pending.values()) p.reject(error);
     pending.clear();
   };
+  // (settles the set-up of plugins in the current worker)
+  let ready: (error?: string) => void = () => {};
   const start = () => {
     const worker = new Worker(new URL('./worker.ts', import.meta.url), {
       type: 'module',
     });
-    let ready: (error?: string) => void = () => {};
+    // (a worker replaced since gives no more answers)
+    const current = () => worker === live;
     pluginsReady = new Promise((resolve, reject) => {
       ready = (error) => (error ? reject(new Error(error)) : resolve());
     });
     // (unhandled until someone asks)
     pluginsReady.catch(() => {});
-    worker.onmessage = (ev: MessageEvent<Response>) => {
-      const { id } = ev.data;
-      const error = ev.data.ok ? undefined : ev.data.error;
-      if (id === pluginsId) return ready(error);
-      const p = pending.get(id);
-      pending.delete(id);
-      if (ev.data.ok) p?.resolve(ev.data.result as never);
-      else if (p) p.reject(new Error(error));
-      else console.error(`NCrystal could not be set up: ${error}`);
-    };
-    broken = undefined;
-    worker.onerror = async (ev) => {
-      // The worker failed as a whole (e.g. the module could not be loaded).
-      const error = new Error(
-        ev.message ||
-          'NCrystal could not be started (its files could not be loaded)',
-      );
-      if (await startFailure()) return;
+    // The worker failed as a whole (e.g. the module could not be loaded):
+    const failed = async (error: Error) => {
+      if (!current() || (await startFailure()) || !current()) return;
       broken = error;
       ready(error.message);
       failAll(error);
     };
+    worker.onmessage = (ev: MessageEvent<Response>) => {
+      if (!current()) return;
+      const { id } = ev.data;
+      const error = ev.data.ok ? undefined : ev.data.error;
+      if (id === pluginsId) ready(error);
+      else {
+        const p = pending.get(id);
+        pending.delete(id);
+        if (ev.data.ok) p?.resolve(ev.data.result as never);
+        else if (p) p.reject(new Error(error));
+        else console.error(`NCrystal could not be set up: ${error}`);
+      }
+      if (ev.data.ok || !ev.data.fatal) return;
+      // (what else was asked is asked again of a new worker, which gets
+      // the same set-up)
+      if (ev.data.fatal === 'state') restart();
+      else failed(new Error(`NCrystal could not be started: ${error}`));
+    };
+    broken = undefined;
+    worker.onerror = () =>
+      failed(
+        new Error(
+          'NCrystal could not be started (its files could not be loaded)',
+        ),
+      );
     // Before anything else, it gets the plugins and data files in use, and
     // then what was asked of the worker before it and not yet answered:
     const setUp = (id: number, method: keyof EngineCalls, args: unknown[]) =>
@@ -130,10 +143,18 @@ export function createEngine(): StoppableEngine {
     }
     return worker;
   };
-  let worker = start();
+  let live: Worker | undefined;
+  live = start();
   const restart = () => {
-    worker.terminate();
-    worker = start();
+    live?.terminate();
+    // (whoever waited for the plugins of the worker replaced gets the
+    // answer of the new one)
+    const before = ready;
+    live = start();
+    pluginsReady.then(
+      () => before(),
+      (e: Error) => before(e.message),
+    );
   };
   restarting.add(restart);
 
@@ -151,7 +172,7 @@ export function createEngine(): StoppableEngine {
           if (broken) return reject(broken);
           const request: Request = { id: nextId++, method, args };
           pending.set(request.id, { resolve, reject, request, signal });
-          worker.postMessage(request);
+          live?.postMessage(request);
         });
       const quick = quickCalls.includes(method);
       return queue.add(send, signal, quick);
@@ -192,11 +213,15 @@ export function createEngine(): StoppableEngine {
     stop: () => {
       registering.delete(register);
       restarting.delete(restart);
-      worker.terminate();
+      live?.terminate();
+      live = undefined;
       const stopped = new DOMException(
         'The calculation was stopped',
         'AbortError',
       );
+      // (later calls fail at once)
+      broken = stopped;
+      ready(stopped.message);
       queue.clear(stopped);
       failAll(stopped);
     },

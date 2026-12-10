@@ -66,21 +66,15 @@ test('the build knows the plugins of the database', () => {
 
 test('without plugins, their data and physics are not there', async () => {
   const core = await makeCore();
-  expect(core.listMaterials().some((e) => e.plugin)).toBe(false);
+  expect(core.pluginsInUse()).toEqual([]);
   expect(() => core.crossSections(dummy, ekin)).toThrow(/dummy\.ncmat/);
   expect(() => core.crossSections(somefile, ekin)).toThrow(/somefile\.ncmat/);
 });
 
 test('a plugin with data only', async () => {
   const core = await makeCore();
-  const before = core.listMaterials();
   core.usePlugins(['DummyDataPlugin']);
-  const entries = core.listMaterials();
-  expect(entries.length).toBe(before.length + 1);
-  const entry = entries.find((e) => e.plugin);
-  expect(entry?.name).toBe(dummy);
-  expect(entry?.plugin).toBe('DummyDataPlugin');
-  expect(entry?.description).toMatch(/example/);
+  expect(core.pluginsInUse()).toEqual(['DummyDataPlugin']);
   // The data is only fetched once it is needed:
   expect(asked).not.toContain('DummyDataPlugin/dummy.ncmat');
   expect(core.crossSections(dummy, ekin).scatter[0]).toBeGreaterThan(0);
@@ -95,7 +89,7 @@ test('a plugin with data only', async () => {
 test('a plugin with code', async () => {
   const core = await makeCore();
   core.usePlugins(['DummyPlugin']);
-  expect(core.listMaterials().filter((e) => e.plugin)).toHaveLength(1);
+  expect(core.pluginsInUse()).toEqual(['DummyPlugin']);
   // The physics of the example: 6 barn of incoherent elastic scattering
   // below 4 Aa, and none above.
   const xs = core.crossSections(`${somefile};comp=incoh_elas`, ekin);
@@ -109,14 +103,14 @@ test('plugins are added, but can not be dropped', async () => {
   core.usePlugins(['DummyPlugin']);
   core.usePlugins(['DummyDataPlugin', 'DummyPlugin']);
   core.usePlugins(['DummyDataPlugin', 'DummyPlugin']);
-  expect(core.listMaterials().filter((e) => e.plugin)).toHaveLength(2);
+  expect(core.pluginsInUse()).toHaveLength(2);
   expect(() => core.usePlugins(['DummyPlugin'])).toThrow(/DummyDataPlugin/);
   expect(() => core.usePlugins([])).toThrow(/can not be dropped/);
   // Those which are not known or can not be used are passed over:
   const unusable = info.plugins.filter((p) => p.problem).map((p) => p.name);
   const all = ['DummyDataPlugin', 'DummyPlugin', 'NoSuchPlugin', ...unusable];
   core.usePlugins(all);
-  expect(core.listMaterials().filter((e) => e.plugin)).toHaveLength(2);
+  expect(core.pluginsInUse()).toHaveLength(2);
 });
 
 test('a plugin which fails does not keep others from being used', async () => {
@@ -131,17 +125,14 @@ test('a plugin which fails does not keep others from being used', async () => {
   expect(() => core.usePlugins(['Bad::Name', 'DummyDataPlugin'])).toThrow(
     /could not be switched on: Bad::Name/,
   );
-  const used = core.listMaterials().flatMap((e) => e.plugin ?? []);
-  expect(used).toEqual(['DummyDataPlugin']);
+  expect(core.pluginsInUse()).toEqual(['DummyDataPlugin']);
 });
 
 test('all plugins which were built can be used together', async () => {
   const core = await makeCore();
   const usable = info.plugins.filter((p) => !p.problem);
   core.usePlugins(usable.map((p) => p.name));
-  const entries = core.listMaterials().filter((e) => e.plugin);
-  const nfiles = usable.reduce((n, p) => n + p.files.length, 0);
-  expect(entries).toHaveLength(nfiles);
+  expect(core.pluginsInUse()).toHaveLength(usable.length);
   // The standard library still works as before:
   const plain = await makeCore();
   const al = (c: Core) => c.crossSections('Al_sg225.ncmat', ekin).scatter;

@@ -44,6 +44,9 @@ test('errors', () => {
     nc.createHandle('matcfg', 'RAWDATA', 'nosuchfile.ncmat'),
   ).toThrow(/nosuchfile/);
   expect(() => nc.query(['a\x07b'])).toThrow(/Invalid character/);
+  expect(() =>
+    nc.query(['matcfg', 'normalise', 'stdlib::Al_sg225.ncmat\0;temp=x']),
+  ).toThrow(/Invalid character/);
   // (and works on afterwards)
   expect(nc.query(['version'])).toHaveProperty('str');
 });

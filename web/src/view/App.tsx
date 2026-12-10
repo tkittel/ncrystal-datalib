@@ -149,14 +149,19 @@ export function App({ engine, createEngine }: Props) {
   // the views inside have asked already is asked again by the engine.)
   useEffect(() => {
     const names = pluginsUsed ? pluginsUsed.split(' ') : [];
+    // (only the answer for the plugins now in use)
+    let current = true;
     engine.usePlugins(names).then(
-      () => setPluginError(undefined),
-      (e: Error) => setPluginError(e.message),
+      () => current && setPluginError(undefined),
+      (e: Error) => current && setPluginError(e.message),
     );
-    engine.listMaterials().then(setMaterials, failed('the list of materials'));
+    return () => {
+      current = false;
+    };
   }, [engine, pluginsUsed]);
 
   useEffect(() => {
+    engine.listMaterials().then(setMaterials, failed('the list of materials'));
     engine.buildInfo().then(setInfo, failed('the version of NCrystal'));
     loadValidationIndex().then(
       (names) => setValidated(new Set(names)),
@@ -166,10 +171,7 @@ export function App({ engine, createEngine }: Props) {
 
   // (the data files of plugins are listed with the plugins instead, and
   // found by searches, whether their plugin is in use or not)
-  const libraryMaterials = useMemo(
-    () => materials.filter((m) => !m.plugin),
-    [materials],
-  );
+  const libraryMaterials = materials;
   const pluginMaterials = useMemo(
     () => pluginEntries(info?.plugins ?? []),
     [info],

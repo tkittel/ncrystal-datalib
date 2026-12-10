@@ -59,8 +59,13 @@ export class NCQuery {
   // Runs a JSON query and gives its decoded result, with large arrays as
   // Float64Array. Errors are thrown as NCrystalError.
   query(items: readonly QueryItem[]): unknown {
+    // (the separator of items, and the end of a C string, which would
+    // cut it short into another query)
     for (const item of items)
-      if (typeof item === 'string' && item.includes('\x07'))
+      if (
+        typeof item === 'string' &&
+        (item.includes('\x07') || item.includes('\0'))
+      )
         throw new Error('Invalid character in query');
     // (large arrays then come as placeholders; this also drops any left
     // over from a failed query)
@@ -87,11 +92,18 @@ export class NCQuery {
   // when fn returns or throws (fn must not be async).
   withHandles<T>(fn: (scope: HandleScope) => T): T {
     const scope = new HandleScope(this);
+    let result: T;
     try {
-      return fn(scope);
-    } finally {
-      scope.release();
+      result = fn(scope);
+    } catch (e) {
+      // (the error of fn is the one to tell)
+      try {
+        scope.release();
+      } catch {}
+      throw e;
     }
+    scope.release();
+    return result;
   }
 
   // The query item as a string: input arrays and texts become placeholders.
@@ -125,6 +137,8 @@ export class NCQuery {
     const rest = placeholder.slice(arrayPrefix.length);
     const sep = rest.lastIndexOf('::');
     const n = Number(rest.slice(sep + 2));
+    if (sep < 0 || !Number.isSafeInteger(n) || n < 0)
+      throw new Error(`Invalid array placeholder: ${placeholder}`);
     const buf = this.#alloc(n * 8);
     try {
       this.#fillArray(rest.slice(0, sep), buf);
@@ -233,15 +247,15 @@ export class HandleScope {
 
   // Releases all handles (the last made first).
   release(): void {
-    let error: unknown;
+    const errors: unknown[] = [];
     for (const h of this.#handles.splice(0).reverse()) {
       try {
         h.release();
       } catch (e) {
-        error ??= e;
+        errors.push(e);
       }
     }
-    if (error) throw error;
+    if (errors.length) throw errors[0];
   }
 
   #add(h: Handle): Handle {
