@@ -259,8 +259,10 @@ def fetch_repo( repo, target, attempts = 3 ):
         target.mkdir( parents = True )
         try:
             run( 'git', 'init', '-q', cwd = target )
-            run( 'git', 'fetch', '-q', '--depth', '1', repo, 'HEAD',
-                 cwd = target )
+            # (giving up on a remote which stalls)
+            run( 'git', '-c', 'http.lowSpeedLimit=1000',
+                 '-c', 'http.lowSpeedTime=60', 'fetch', '-q', '--depth', '1',
+                 repo, 'HEAD', cwd = target )
             run( 'git', 'checkout', '-q', 'FETCH_HEAD', cwd = target )
             return True
         except subprocess.CalledProcessError:
@@ -274,7 +276,8 @@ def fetch_plugins( plugins, ncrystal_src, ncrystal_repo, ncrystal_commit,
     def own( p ):
         return p.repo.endswith('/mctools/ncrystal')
     def repodir( repo ):
-        return target / repo.split('/',3)[3].replace('/','_')
+        # (owner/name, as the names of GitHub accounts have no "/")
+        return target / repo.split('/',3)[3]
     repos = sorted( { p.repo for p in plugins if not p.problem
                       and not own( p ) } )
     with concurrent.futures.ThreadPoolExecutor( 8 ) as pool:
@@ -304,6 +307,12 @@ def fetch_plugins( plugins, ncrystal_src, ncrystal_repo, ncrystal_commit,
             p.problem = 'Its licence is not among those accepted here'
         else:
             inspect_plugin( p )
+            if not p.problem and any( f.stat().st_size > _max_file_size
+                                      for f in p.files ):
+                p.problem = 'A data file of it is too large for the website'
+
+# (GitHub Pages takes no file over 100 MB)
+_max_file_size = 90e6
 
 # The licences accepted for plugins (see docs/design.md), as SHA-256 sums of
 # their texts with whitespace normalised. Only texts in use are listed.
@@ -327,7 +336,7 @@ def inspect_plugin( p ):
     namefile = p.dir / 'ncplugin_name.txt'
     datadir = p.dir / 'src' / f'ncrystal_plugin_{p.name}' / 'data'
     if namefile.is_file():
-        if namefile.read_text().split() != [ p.name ]:
+        if namefile.read_text( errors = 'replace' ).split() != [ p.name ]:
             p.problem = 'Its name differs from that in the plugin database'
             return
         # (one without code is like one with data files only)
@@ -367,7 +376,8 @@ def starts( blddir, plugins, test = False, timeout = 300 ):
     # (a file of its own, as several can run at once)
     with tempfile.NamedTemporaryFile( 'w', suffix = '.json', dir = blddir,
                                       delete = False ) as fh:
-        json.dump( { p.name: { f.name: str(f) for f in p.files }
+        json.dump( { p.name: { 'code' : p.code,
+                               'files' : { f.name: str(f) for f in p.files } }
                      for p in plugins }, fh )
     files = pathlib.Path( fh.name )
     cmd = [ node, str( wasmdir / 'checkplugins.mjs' ),
@@ -447,8 +457,12 @@ def build_module( plugins, bld, jobs, prefix ):
             # several at once)
             with concurrent.futures.ThreadPoolExecutor(
                     os.cpu_count() ) as pool:
+                # (switched on in the order of the database, as on the
+                # website: those needed first)
                 passed = list( pool.map(
-                    lambda p: starts( blddir, with_needs( p, plugins ),
+                    lambda p: starts( blddir,
+                                      [ q for q in plugins
+                                        if q in with_needs( p, plugins ) ],
                                       test = True ), linked ) )
             started = [ p for p, ok in zip( linked, passed, strict = True )
                         if ok ]
@@ -499,6 +513,7 @@ def main():
     # What the library is built from, so that --quick uses it only for the
     # same sources (else the build info would not tell what runs):
     stamp = json.dumps( { 'repo' : repo, 'commit' : commit,
+                          'emscripten' : emversion,
                           'src' : str(src) if args.src else None,
                           'patches' : { p.name : hashlib.sha256(
                               p.read_bytes() ).hexdigest()

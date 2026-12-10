@@ -144,11 +144,13 @@ namespace {
   {
     static bool first = true;
     if ( first ) {
-      first = false;
       NC::DataSources::enablePluginSearchPaths( false );
       NC::FactImpl::registerFactory( NC::ncmake_unique<PluginDataFactory>() );
+      first = false;
     }
-    // The data first, as the code of a plugin might want to use it:
+    // The data first, as the code of a plugin might want to use it (and
+    // taken away again if the code fails):
+    const bool hadData = dataFiles().count( name ) > 0;
     std::string file;
     for ( const char* c = files; ; ++c ) {
       if ( *c && *c != '\n' ) {
@@ -169,7 +171,13 @@ namespace {
         continue;
       // Test functions registered meanwhile are those of this plugin:
       auto nbefore = NC::Plugins::getRegisteredPluginTestFunctions().size();
-      NC::Plugins::loadBuiltinPlugin( name, e->regfct );
+      try {
+        NC::Plugins::loadBuiltinPlugin( name, e->regfct );
+      } catch ( ... ) {
+        if ( !hadData )
+          dataFiles().erase( name );
+        throw;
+      }
       auto all = NC::Plugins::getRegisteredPluginTestFunctions();
       testFcts()[name].assign( all.begin() + nbefore, all.end() );
     }

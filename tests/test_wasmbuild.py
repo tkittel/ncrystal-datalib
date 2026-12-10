@@ -242,7 +242,9 @@ def test_trying_out_plugins( build, tmp_path, monkeypatch ):
     assert not build.starts( tmp_path, [ p ], test = True )
     assert cmds[0][-1] == 'WithCode'
     assert cmds[1][-2:] == [ '--test', 'WithCode' ]
-    assert files[0] == { 'WithCode': { 'a.ncmat': str( p.files[0] ) } }
+    assert files[0] == { 'WithCode': { 'code': False,
+                                       'files': { 'a.ncmat':
+                                                  str( p.files[0] ) } } }
     # (the files telling the data files are gone afterwards)
     assert not list( tmp_path.glob('*.json') )
 
@@ -297,3 +299,18 @@ NeedsClosed:
     assert sorted( p.name for p in ( tmp_path / 'out' ).iterdir() ) == [
         'Open' ]
     assert ( tmp_path / 'out' / 'Open' / 'LICENSE' ).read_text() == apache
+
+def test_plugins_with_too_large_files( build, tmp_path, monkeypatch ):
+    write( tmp_path / 'devel' / 'plugin_database.yml', """
+Large:
+  github_repo_key: "mctools/ncrystal"
+  repo_subdir: "examples/large"
+""" )
+    d = tmp_path / 'examples' / 'large'
+    write( d / 'ncplugin_name.txt', 'Large' )
+    write( d / 'data' / 'a.ncmat', ncmat )
+    write( d / 'LICENSE', apache )
+    p, = build.read_plugin_database( tmp_path )
+    monkeypatch.setattr( build, '_max_file_size', len( ncmat ) - 1 )
+    build.fetch_plugins( [ p ], tmp_path, None, None, tmp_path / 'f' )
+    assert 'too large' in p.problem

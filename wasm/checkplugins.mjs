@@ -23,11 +23,11 @@
 //   node checkplugins.mjs <path to ncrystal.mjs> <path to JSON file>
 //                         [--test] [<name of plugin> ...]
 //
-// The JSON file tells where the data files of the plugins are:
-// { <name of plugin>: { <name of file>: <path> } }.
+// The JSON file tells whether each plugin has code, and where its data files
+// are: { <name of plugin>: { code: <bool>, files: { <name of file>: <path> } } }.
 //
 // The plugins named are switched on, in the order given. Then, with --test,
-// the test functions which each of them came with are run. Without it,
+// the test functions which each of those with code came with are run. Without it,
 // NCrystal must still work for a material of its standard data library:
 // plugins take part in how all materials are set up, so a faulty one can
 // break those too. Ends with success if all of that went well. A plugin
@@ -46,14 +46,14 @@ const files = JSON.parse(readFileSync(filesPath, 'utf8'));
 const { default: createModule } = await import(pathToFileURL(modulePath).href);
 const mod = await createModule({
   pluginData: (plugin, file) => {
-    const path = files[plugin]?.[file];
+    const path = files[plugin]?.files[file];
     return path ? readFileSync(path, 'utf8') : null;
   },
 });
 mod._ncrystal_sethaltonerror(0);
 mod._ncrystal_setquietonerror(1);
 
-function fail(what, msg = mod.UTF8ToString(mod._ncweb_error())) {
+function fail(what, msg = mod.UTF8ToString(mod._ncweb_error()) || '?') {
   console.error(`checkplugins: ${what} failed: ${msg}`);
   process.exit(1);
 }
@@ -83,16 +83,17 @@ function query(items) {
 for (const name of plugins) {
   const nameptr = mod.stringToNewUTF8(name);
   const filesptr = mod.stringToNewUTF8(
-    Object.keys(files[name] ?? {}).join('\n'),
+    Object.keys(files[name]?.files ?? {}).join('\n'),
   );
-  if (!mod._ncweb_has_plugin(nameptr)) fail(`Finding plugin ${name}`);
+  if (files[name]?.code && !mod._ncweb_has_plugin(nameptr))
+    fail(`Finding plugin ${name}`, 'its code is not in the module');
   if (!mod._ncweb_plugin(nameptr, filesptr)) fail(`Plugin ${name}`);
   mod._free(nameptr);
   mod._free(filesptr);
 }
 
 if (test) {
-  for (const name of plugins) {
+  for (const name of plugins.filter((p) => files[p]?.code)) {
     const nameptr = mod.stringToNewUTF8(name);
     const n = mod._ncweb_plugin_test(nameptr);
     mod._free(nameptr);
