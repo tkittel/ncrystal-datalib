@@ -97,7 +97,7 @@ max_size_kb_of = {
 
 # The work-in-progress marker, and files where it is expected:
 _marker = 'fix' + 'me'
-_marker_allowed = {}
+_marker_allowed = { '.github/workflows/' + _marker + '.yml': 1 }
 
 def files():
     """Relative paths of the files of the repository (also those not yet
