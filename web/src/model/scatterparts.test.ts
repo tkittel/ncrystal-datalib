@@ -21,7 +21,7 @@
 import { beforeAll, expect, test } from 'vitest';
 import type { Core } from '../engine/core';
 import { testCore } from '../engine/testcore';
-import { scatterParts } from './scatterparts';
+import { partsAddUp, scatterParts } from './scatterparts';
 import {
   type ScatterComponent,
   scatterComponents,
@@ -55,10 +55,12 @@ test('the parts add up to the scattering, one after the other', async () => {
   );
   expect(asked).toEqual(scatterComponents.map((c) => `${cfg};comp=${c.comp}`));
   const total = core.crossSections(cfg, grid).scatter;
-  total.forEach((t, i) => {
-    const sum = found.reduce((s, p) => s + (p.scatter[i] ?? 0), 0);
-    expect(sum).toBeCloseTo(t, 6);
-  });
+  expect(partsAddUp(total, found)).toBe(true);
+  // (not so with one part twice)
+  expect(partsAddUp(total, [...found, found[0] as ScatterComponent])).toBe(
+    false,
+  );
+  expect(partsAddUp(total, found.slice(1))).toBe(false);
 });
 
 test('a part which fails ends the parts', async () => {

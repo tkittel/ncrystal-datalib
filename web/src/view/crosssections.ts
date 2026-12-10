@@ -20,7 +20,7 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { CrossSections, Engine } from '../engine/api';
-import { scatterParts } from '../model/scatterparts';
+import { partsAddUp, scatterParts } from '../model/scatterparts';
 import {
   type ScatterComponent,
   scatterComponents,
@@ -132,13 +132,17 @@ export function useCrossSections(
   }, [engine, cfg, key, known, needed]);
 
   const mine = parts?.key === key ? parts : undefined;
-  const components = mine?.list ?? [];
+  const found = mine?.list ?? [];
+  const all = found.length === scatterComponents.length;
+  // (parts which are not those of the material are not shown)
+  const wrong = all && known && !partsAddUp(total.xs.scatter, found);
+  const partsError = mine?.error ?? (wrong ? 'they do not add up to it' : '');
   return {
     ...(known && { xs: total.xs }),
-    components,
-    complete: components.length === scatterComponents.length || !!mine?.error,
+    components: wrong ? [] : found,
+    complete: all || !!mine?.error,
     busy,
     ...(error && { error }),
-    ...(mine?.error && { partsError: mine.error }),
+    ...(partsError && { partsError }),
   };
 }

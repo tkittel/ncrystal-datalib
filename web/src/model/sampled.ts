@@ -66,7 +66,8 @@ function reaches(e: number, alpha: number, beta: number): boolean {
   return (r - rf) ** 2 <= alpha && alpha <= (r + rf) ** 2;
 }
 
-// Spreads counts on a grid of na x nb cells over a few cells around each.
+// Spreads counts on a grid of na x nb cells over a few cells around each
+// (on the grid: none is lost).
 function smear(counts: Float64Array, na: number, nb: number): Float64Array {
   // (just enough to be seen)
   const width = 0.7;
@@ -74,18 +75,17 @@ function smear(counts: Float64Array, na: number, nb: number): Float64Array {
   const weights = Array.from({ length: 2 * reach + 1 }, (_, k) =>
     Math.exp(-0.5 * ((k - reach) / width) ** 2),
   );
-  const total = weights.reduce((x, y) => x + y);
   const along = (from: Float64Array, step: number, n: number) => {
     const to = new Float64Array(from.length);
     from.forEach((v, at) => {
       if (!v) return;
       const pos = Math.floor(at / step) % n;
+      const on = (k: number) => pos + k - reach >= 0 && pos + k - reach < n;
+      const total = weights.reduce((sum, w, k) => (on(k) ? sum + w : sum), 0);
       weights.forEach((w, k) => {
-        const q = pos + k - reach;
-        if (q >= 0 && q < n) {
-          const t = at + (k - reach) * step;
-          to[t] = (to[t] ?? 0) + (v * w) / total;
-        }
+        if (!on(k)) return;
+        const t = at + (k - reach) * step;
+        to[t] = (to[t] ?? 0) + (v * w) / total;
       });
     });
     return to;
@@ -207,21 +207,19 @@ export function sampledKernel(
         into[jb * na + ia] = (into[jb * na + ia] ?? 0) + 1;
       }
     }
+    const shown =
+      elastic === 'smeared' ? smear(elasticCounts, na, nb) : elasticCounts;
     // (a cell is reached by its centre, or as it has counts, which are never
     // to be lost)
     for (let j = 0; j < nb; j++)
       for (let i = 0; i < na; i++) {
         const at = j * na + i;
         reached[at] =
-          counts[at] ||
-          elasticCounts[at] ||
-          reaches(e, alpha[i] ?? 0, beta[j] ?? 0)
+          counts[at] || shown[at] || reaches(e, alpha[i] ?? 0, beta[j] ?? 0)
             ? 1
             : 0;
       }
     const perS = (n * da * db) / (4 * e * s.xs);
-    const shown =
-      elastic === 'smeared' ? smear(elasticCounts, na, nb) : elasticCounts;
     return {
       alpha,
       beta,

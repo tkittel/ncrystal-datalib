@@ -37,3 +37,15 @@ export async function* scatterParts(
     yield { label, scatter: xs.scatter };
   }
 }
+
+// Whether the parts add up to the scattering (with some plugins, a part
+// asked for is not one of those the material is made of).
+export function partsAddUp(
+  scatter: Float64Array,
+  parts: ScatterComponent[],
+): boolean {
+  return scatter.every((s, i) => {
+    const sum = parts.reduce((a, p) => a + (p.scatter[i] ?? Number.NaN), 0);
+    return Math.abs(sum - s) <= 1e-6 * Math.abs(s) + 1e-12;
+  });
+}

@@ -59,12 +59,14 @@ function pixels(view: Partial<PlotWindow>, width: number, f = field) {
 }
 
 test('each pixel shows the nearest grid point', () => {
-  // Pixels are at x = 0.5 (outside of the grid), 1.5, 2.5 and 3.5 (outside).
-  // The bottom row is nearest to y = 0, and the top row to y = 10:
+  // Pixels are at x = 0.5, 1.5, 2.5 and 3.5, as the edge points reach half
+  // a step out. The bottom row is nearest to y = 0, and the top row to y = 10:
   expect(pixels({}, 4)).toEqual([
     [none, none, none, none],
-    [none, lowest, highest, none],
+    [lowest, lowest, highest, highest],
   ]);
+  // Further out, at x = -2.5 and 6.5, there is nothing:
+  expect(pixels({ x: [-4, 8] }, 4)[1]).toEqual([none, lowest, highest, none]);
 });
 
 test('logarithmic axes', () => {

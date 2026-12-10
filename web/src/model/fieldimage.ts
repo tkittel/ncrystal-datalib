@@ -34,7 +34,7 @@ export interface PlotWindow {
 
 // For each of n pixels along an axis in view from lo to hi, the index of
 // the grid point which its centre is closest to, or -1 if it is outside of
-// the grid.
+// the grid (whose edge points reach half a step out, as all others).
 function nearest(
   grid: ArrayLike<number>,
   n: number,
@@ -45,8 +45,10 @@ function nearest(
   const res = new Int32Array(n).fill(-1);
   const last = grid.length - 1;
   if (last < 0) return res;
-  const first = grid[0] as number;
-  const end = grid[last] as number;
+  const half = (i: number, j: number) =>
+    last > 0 ? ((grid[j] as number) - (grid[i] as number)) / 2 : 0;
+  const first = (grid[0] as number) - half(0, 1);
+  const end = (grid[last] as number) + half(last - 1, last);
   for (let p = 0; p < n; p++) {
     const u = lo + ((hi - lo) * (p + 0.5)) / n;
     const v = log ? 10 ** u : u;

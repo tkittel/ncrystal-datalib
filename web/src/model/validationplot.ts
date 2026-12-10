@@ -77,19 +77,23 @@ export function logRangeY(
   return [low / margin, high * margin];
 }
 
-// The temperature (K) which a cfg-string gives, if it does (in K, C or F,
-// as NCrystal reads them; a negative value is the material's own).
+// The temperature (K) which a cfg-string gives, if it does (the last one,
+// in K, C or F, as NCrystal reads them; one not above 0 K is not one).
 export function cfgTemperature(cfg: string): number | undefined {
-  const m =
-    /(?:^|;)\s*temp\s*=\s*([-+]?[\d.]+(?:e[-+]?\d+)?)\s*([KCF]?)\s*(?:;|$)/i.exec(
-      cfg,
-    );
+  const all = cfg.matchAll(
+    /(?:^|;)\s*temp\s*=\s*([-+]?[\d.]+(?:e[-+]?\d+)?)\s*([KCF]?)\s*(?=;|$)/g,
+  );
+  const m = [...all].at(-1);
   const value = Number(m?.[1]);
-  if (!m || !Number.isFinite(value) || value < 0) return undefined;
-  const unit = m[2] ?? '';
-  if (unit === 'C') return value + 273.15;
-  if (unit === 'F') return ((value - 32) * 5) / 9 + 273.15;
-  return unit === 'K' || unit === '' ? value : undefined;
+  if (!m || !Number.isFinite(value)) return undefined;
+  const unit = m[2];
+  const kelvin =
+    unit === 'C'
+      ? value + 273.15
+      : unit === 'F'
+        ? ((value - 32) * 5) / 9 + 273.15
+        : value;
+  return kelvin > 0 ? kelvin : undefined;
 }
 
 // The plot of a comparison: a line per cfg-string and points per measured

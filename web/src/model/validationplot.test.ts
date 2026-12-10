@@ -115,6 +115,16 @@ test('temperatures of cfg-strings', () => {
   expect(t('temp = 200K ;dcutoff=0.5')).toBe(200);
   expect(t('temp=20C')).toBeCloseTo(293.15);
   expect(t('temp=70F')).toBeCloseTo(294.261);
-  for (const bad of ['temp=300k', 'temp=-1', 'temp=1.2.3', 'dcutoff=0.5'])
+  expect(t('temp=-20C')).toBeCloseTo(253.15);
+  expect(t('temp=-40F')).toBeCloseTo(233.15);
+  expect(t('temp=100K;temp=200K')).toBe(200);
+  for (const bad of [
+    'temp=300k',
+    'TEMP=300K',
+    'temp=-1',
+    'temp=0',
+    'temp=1.2.3',
+    'dcutoff=0.5',
+  ])
     expect(t(bad)).toBeUndefined();
 });

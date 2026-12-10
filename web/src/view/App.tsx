@@ -365,7 +365,7 @@ export function App({ engine, createEngine }: Props) {
             xs.error?.startsWith('Could not find data') &&
             ' (names are case-sensitive; the list of materials shows those of the data library)'}
           {xs.partsError &&
-            `Not all parts of the scattering could be calculated: ${xs.partsError}`}
+            `Parts of the scattering not shown: ${xs.partsError}`}
         </p>
         <div
           id="view-panel"
