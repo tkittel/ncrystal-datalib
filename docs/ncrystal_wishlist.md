@@ -39,7 +39,7 @@ JavaScript client would need no C code of its own.
 
 ## JSON queries for the properties of a material
 
-Ready for adoption as [info-queries.patch](../wasm/patches/info-queries.patch),
+Ready for adoption as [000100-info-queries.patch](../wasm/patches/000100-info-queries.patch),
 which the website is built with: the Info queries by cfg-string
 (`["info",KEY,MATCFGSTR,ARG...]`), and new keys `basic`, `composition`,
 `phases`, `atominfos`, `dyninfos` and `hkl`.
@@ -50,7 +50,7 @@ sections (all but the first two are functions in `ncweb.c` today).
 
 ## Names of all elements
 
-Ready for adoption as [util-elements.patch](../wasm/patches/util-elements.patch):
+Ready for adoption as [000300-util-elements.patch](../wasm/patches/000300-util-elements.patch):
 `["util","elements"]` gives the names of all 118 elements in order of Z (the
 `atomdb` query only has those with data). NCrystal's Python module
 `atomdata` then uses it instead of its own copy of the list.
@@ -58,7 +58,7 @@ Ready for adoption as [util-elements.patch](../wasm/patches/util-elements.patch)
 ## Plugins depending on other plugins
 
 Ready for adoption as
-[plugin-dependencies.patch](../wasm/patches/plugin-dependencies.patch):
+[000200-plugin-dependencies.patch](../wasm/patches/000200-plugin-dependencies.patch):
 `depends_on_plugins` in the plugin database.
 
 ## Scattering length of helium
