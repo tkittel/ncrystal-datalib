@@ -279,7 +279,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
               >
                 <option value="none">left out</option>
                 <option value="shown">shown</option>
-                <option value="smeared">smeared, to be seen</option>
+                <option value="smeared">smeared (for visibility)</option>
               </select>
             </label>
             <label>
