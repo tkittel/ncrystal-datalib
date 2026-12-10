@@ -105,9 +105,9 @@ test('data files of the user', async ({ page }) => {
     '',
   ].join('\n');
   await input.setInputFiles(file('Al.CIF', cif));
-  await expect(page.getByTestId('cfg-input')).toHaveValue('Al.cif');
+  await expect(page.getByTestId('cfg-input')).toHaveValue('Al.CIF');
   await page.getByRole('tab', { name: 'Cross sections' }).click();
-  await expect(plot).toContainText('Al.cif');
+  await expect(plot).toContainText('Al.CIF');
 });
 
 test('plugins of NCrystal', async ({ page }) => {

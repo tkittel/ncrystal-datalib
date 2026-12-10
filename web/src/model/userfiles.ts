@@ -21,10 +21,10 @@
 // Data files which users bring along.
 
 // The name under which a file of the given name and text is made available
-// to NCrystal, which tells the format by the extension of the name (one of
-// the given ones, without the dot): without characters which have a meaning
-// in cfg-strings, and with an extension. Undefined if it is not a data file
-// in the NCMAT format nor has one of the other extensions.
+// to NCrystal: without characters which have a meaning in cfg-strings, and
+// with an extension. NCrystal tells the format by the extension (in any
+// case), or for NCMAT by the text. Undefined if the text is not in the NCMAT
+// format and the extension is not one of the given ones (without the dot).
 export function dataFileName(
   filename: string,
   text: string,
@@ -32,14 +32,9 @@ export function dataFileName(
 ): string | undefined {
   const base = filename.trim().replace(/[^A-Za-z0-9_.+-]/g, '_');
   const name = base.replace(/^[.+-]+/, '') || 'file';
-  const ext = /\.([^.]+)$/.exec(name)?.[1] ?? '';
-  const stem = ext ? name.slice(0, -ext.length - 1) : name;
-  if (looksLikeNcmat(text))
-    return ext.toLowerCase() === 'ncmat' ? `${stem}.ncmat` : `${name}.ncmat`;
-  const known = ext.toLowerCase();
-  return known !== 'ncmat' && extensions.includes(known)
-    ? `${stem}.${known}`
-    : undefined;
+  const ext = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase() ?? '';
+  if (looksLikeNcmat(text)) return ext === 'ncmat' ? name : `${name}.ncmat`;
+  return ext !== 'ncmat' && extensions.includes(ext) ? name : undefined;
 }
 
 // Whether a text looks like a data file in the NCMAT format.

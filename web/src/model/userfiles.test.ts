@@ -26,13 +26,13 @@ test('names of data files', () => {
   const name = (f: string, text = ncmat) =>
     dataFileName(f, text, ['ncmat', 'cif', 'nxs']);
   expect(name('My_Al-2.ncmat')).toBe('My_Al-2.ncmat');
-  expect(name('my file (1).NCMAT')).toBe('my_file__1_.ncmat');
+  expect(name('my file (1).NCMAT')).toBe('my_file__1_.NCMAT');
   expect(name('data;temp=5K.txt')).toBe('data_temp_5K.txt.ncmat');
   expect(name('stdlib::Al.ncmat')).toBe('stdlib__Al.ncmat');
   expect(name('.hidden')).toBe('hidden.ncmat');
   expect(name(' ')).toBe('file.ncmat');
   // Other formats, by the extension:
-  expect(name('Al.CIF', 'data_global\n')).toBe('Al.cif');
+  expect(name('Al.CIF', 'data_global\n')).toBe('Al.CIF');
   expect(name('x y.nxs', '[x]\n')).toBe('x_y.nxs');
   expect(name('notes.txt', 'Hello')).toBeUndefined();
   expect(name('fake.ncmat', 'Hello')).toBeUndefined();
