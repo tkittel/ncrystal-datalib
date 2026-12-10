@@ -84,6 +84,9 @@ export function createEngine(): StoppableEngine {
   };
   // (settles the set-up of plugins in the current worker)
   let ready: (error?: string) => void = () => {};
+  // Workers replaced in a row without any answer given (a set-up which
+  // makes NCrystal fail each time must not be tried for ever):
+  let restarts = 0;
   const start = () => {
     const worker = new Worker(new URL('./worker.ts', import.meta.url), {
       type: 'module',
@@ -96,8 +99,11 @@ export function createEngine(): StoppableEngine {
     // (unhandled until someone asks)
     pluginsReady.catch(() => {});
     // The worker failed as a whole (e.g. the module could not be loaded):
+    let gaveUp = false;
     const failed = async (error: Error) => {
-      if (!current() || (await startFailure()) || !current()) return;
+      if (gaveUp || !current()) return;
+      gaveUp = true;
+      if ((await startFailure()) || !current()) return;
       broken = error;
       ready(error.message);
       failAll(error);
@@ -114,10 +120,13 @@ export function createEngine(): StoppableEngine {
         else if (p) p.reject(new Error(error));
         else console.error(`NCrystal could not be set up: ${error}`);
       }
+      if (ev.data.ok) restarts = 0;
       if (ev.data.ok || !ev.data.fatal) return;
       // (what else was asked is asked again of a new worker, which gets
       // the same set-up)
-      if (ev.data.fatal === 'state') restart();
+      if (ev.data.fatal === 'state' && restarts++ < 3) restart();
+      else if (ev.data.fatal === 'state')
+        failed(new Error(`NCrystal failed again and again: ${error}`));
       else failed(new Error(`NCrystal could not be started: ${error}`));
     };
     broken = undefined;

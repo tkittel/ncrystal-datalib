@@ -89,7 +89,8 @@ export class NCQuery {
   }
 
   // Calls fn with a scope in which handles are made, and releases them all
-  // when fn returns or throws (fn must not be async).
+  // when fn returns or throws (fn must not be async). A trap while
+  // releasing them is told over the error of fn.
   withHandles<T>(fn: (scope: HandleScope) => T): T {
     const scope = new HandleScope(this);
     let result: T;
@@ -99,7 +100,9 @@ export class NCQuery {
       // (the error of fn is the one to tell)
       try {
         scope.release();
-      } catch {}
+      } catch (r) {
+        if (isTrap(r)) throw r;
+      }
       throw e;
     }
     scope.release();
@@ -255,11 +258,23 @@ export class HandleScope {
         errors.push(e);
       }
     }
-    if (errors.length) throw errors[0];
+    if (errors.length) throw errors.find(isTrap) ?? errors[0];
   }
 
   #add(h: Handle): Handle {
     this.#handles.push(h);
     return h;
   }
+}
+
+// Whether the module stopped in the middle of a call (a trap, a C++
+// exception reaching JavaScript, or a stack overflow), after which its
+// state can not be trusted.
+export function isTrap(e: unknown): boolean {
+  return (
+    e instanceof WebAssembly.RuntimeError ||
+    (typeof WebAssembly.Exception === 'function' &&
+      e instanceof WebAssembly.Exception) ||
+    (e instanceof RangeError && /call stack/i.test(e.message))
+  );
 }

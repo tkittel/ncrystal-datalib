@@ -45,6 +45,7 @@ import {
   type Handle,
   type HandleScope,
   InputText,
+  isTrap,
   NCQuery,
   type QueryItem,
 } from './ncquery';
@@ -278,6 +279,7 @@ export class Core implements EngineCalls {
         );
         this.#plugins.add(p.name);
       } catch (e) {
+        if (isTrap(e)) throw e;
         failed.push(`${p.name} (${e instanceof Error ? e.message : e})`);
       }
     }

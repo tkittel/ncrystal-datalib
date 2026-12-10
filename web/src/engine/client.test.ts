@@ -133,3 +133,15 @@ test('a worker whose module failed is replaced', async () => {
   expect(FakeWorker.started.length).toBe(before + 1);
   engine.stop();
 });
+
+test('a worker failing in its set-up is not replaced for ever', async () => {
+  FakeWorker.trap = 'usePlugins';
+  const before = FakeWorker.started.length;
+  const engine = client.createEngine();
+  await expect(engine.normaliseCfg('Al_sg225.ncmat')).rejects.toThrow(
+    /again and again/,
+  );
+  FakeWorker.trap = '';
+  expect(FakeWorker.started.length - before).toBe(4);
+  engine.stop();
+});

@@ -23,7 +23,7 @@
 
 import { beforeAll, expect, test } from 'vitest';
 import { Core } from './core';
-import { InputText, NCQuery, NCrystalError } from './ncquery';
+import { InputText, isTrap, NCQuery, NCrystalError } from './ncquery';
 import { testBuildInfo, testModule } from './testcore';
 
 let nc: NCQuery;
@@ -141,4 +141,11 @@ test('engine calls release their handles', () => {
   ).toThrow();
   expect(() => core.kernel(cfg, 99)).toThrow();
   expect(count()).toBe(n0);
+});
+
+test('traps of the module', () => {
+  expect(isTrap(new WebAssembly.RuntimeError('unreachable'))).toBe(true);
+  expect(isTrap(new RangeError('Maximum call stack size exceeded'))).toBe(true);
+  expect(isTrap(new RangeError('Invalid array length'))).toBe(false);
+  expect(isTrap(new Error('No such file'))).toBe(false);
 });

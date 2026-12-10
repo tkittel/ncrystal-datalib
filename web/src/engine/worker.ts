@@ -26,6 +26,7 @@ import { Core } from './core';
 import buildInfo from './generated/buildinfo.json';
 import createModule from './generated/ncrystal.mjs';
 import wasmUrl from './generated/ncrystal.wasm?url';
+import { isTrap } from './ncquery';
 
 export interface Request {
   id: number;
@@ -75,6 +76,7 @@ self.onmessage = async (ev: MessageEvent<Request>) => {
     started = await core;
   } catch (e) {
     self.postMessage({ id, ok: false, error: message(e), fatal: 'start' });
+    self.close();
     return;
   }
   try {
@@ -82,7 +84,7 @@ self.onmessage = async (ev: MessageEvent<Request>) => {
     response = { id, ok: true, result: fn.apply(started, args) };
   } catch (e) {
     response = { id, ok: false, error: message(e) };
-    if (e instanceof WebAssembly.RuntimeError) response.fatal = 'state';
+    if (isTrap(e)) response.fatal = 'state';
   }
   try {
     // (arrays are moved, not copied: they can be large)
