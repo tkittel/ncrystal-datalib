@@ -280,6 +280,11 @@ Short record of what has been decided, and why. Details live in the code.
   any of this, which can not be fetched, or whose entry in the database
   makes no sense, is left out with a note of why, shown on the website and
   as a warning of the build.
+- The website publishes the code and data files of plugins, so a plugin
+  is only taken if its licence is on a short list: Apache 2.0, MIT, BSD
+  and MPL 2.0. The list is only extended after discussion. `build.py`
+  knows the exact texts in use (Apache 2.0), and leaves out a plugin with
+  any other.
 - A plugin can need other plugins (`depends_on_plugins` in the database). They are switched on with it, and switching a plugin off also
   switches off those which need it. A plugin needing one which is left
   out is left out too. The search index reads each plugin in a module of its own, with

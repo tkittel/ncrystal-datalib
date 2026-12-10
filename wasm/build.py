@@ -298,10 +298,27 @@ def fetch_plugins( plugins, ncrystal_src, ncrystal_repo, ncrystal_commit,
                 continue
             p.commit = capture( 'git', 'rev-parse', 'HEAD', cwd = root )
         p.dir = root / p.subdir if p.subdir else root
-        if p.dir.is_dir():
-            inspect_plugin( p )
-        else:
+        if not p.dir.is_dir():
             p.problem = 'The layout of its sources is not recognised'
+        elif not accepted_licence( p.dir / 'LICENSE' ):
+            p.problem = 'Its licence is not among those accepted here'
+        else:
+            inspect_plugin( p )
+
+# The licences accepted for plugins (see docs/design.md), as SHA-256 sums of
+# their texts with whitespace normalised. Only texts in use are listed.
+_licences = {
+    # Apache 2.0:
+    '0ffddef9e48f8a09aed5caf2d44f7ba1c1be2d9b8e0a6f693b1635b2d5566645',
+    # ... with the note on top used in NCrystal:
+    '8e148c3b7bc66b75e7ebad8876636ec55722fd98f6ae029401c633e2ac95432f',
+}
+
+def accepted_licence( path ):
+    if not path.is_file():
+        return False
+    text = ' '.join( path.read_text( errors = 'replace' ).split() )
+    return hashlib.sha256( text.encode() ).hexdigest() in _licences
 
 def inspect_plugin( p ):
     # Plugins are laid out like the examples in the NCrystal repository:
@@ -454,10 +471,8 @@ def write_plugin_data( plugins, outdir ):
         d.mkdir( parents = True )
         for f in p.files:
             shutil.copy( f, d / f.name )
-        licence = p.dir / 'LICENSE'
-        if licence.is_file():
-            shutil.copy( licence, d / 'LICENSE' )
-            p.licence = True
+        shutil.copy( p.dir / 'LICENSE', d / 'LICENSE' )
+        p.licence = True
 
 def main():
     args = parse_args()

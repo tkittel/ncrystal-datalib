@@ -245,3 +245,55 @@ def test_trying_out_plugins( build, tmp_path, monkeypatch ):
     assert files[0] == { 'WithCode': { 'a.ncmat': str( p.files[0] ) } }
     # (the files telling the data files are gone afterwards)
     assert not list( tmp_path.glob('*.json') )
+
+# (the Apache 2.0 licence, which is accepted)
+apache = ( pathlib.Path(__file__).parent.parent / 'LICENSE' ).read_text()
+
+def test_accepted_licence( build, tmp_path ):
+    f = tmp_path / 'LICENSE'
+    assert not build.accepted_licence( f )
+    write( f, apache )
+    assert build.accepted_licence( f )
+    # (whitespace does not matter, but anything else does)
+    write( f, '\n' + apache.replace( '   ', ' \n' ) )
+    assert build.accepted_licence( f )
+    for text in ( apache + '\nNot for commercial use.', 'MIT\n' ):
+        write( f, text )
+        assert not build.accepted_licence( f )
+
+def test_plugins_without_accepted_licence( build, tmp_path ):
+    # (plugins in NCrystal itself are not fetched)
+    write( tmp_path / 'devel' / 'plugin_database.yml', """
+Open:
+  github_repo_key: "mctools/ncrystal"
+  repo_subdir: "examples/open"
+Closed:
+  github_repo_key: "mctools/ncrystal"
+  repo_subdir: "examples/closed"
+Unlicensed:
+  github_repo_key: "mctools/ncrystal"
+  repo_subdir: "examples/unlicensed"
+NeedsClosed:
+  github_repo_key: "mctools/ncrystal"
+  repo_subdir: "examples/needsclosed"
+  depends_on_plugins: [ "Closed" ]
+""" )
+    found = { p.name : p for p in build.read_plugin_database( tmp_path ) }
+    for name, text in ( ( 'Open', apache ), ( 'Closed', 'Noncommercial.' ),
+                        ( 'Unlicensed', None ), ( 'NeedsClosed', apache ) ):
+        d = tmp_path / 'examples' / name.lower()
+        write( d / 'ncplugin_name.txt', name )
+        write( d / 'data' / 'a.ncmat', ncmat )
+        if text:
+            write( d / 'LICENSE', text )
+    plugins = list( found.values() )
+    build.fetch_plugins( plugins, tmp_path, None, None, tmp_path / 'f' )
+    build.leave_out_unmet( plugins )
+    assert found['Open'].problem is None
+    for name in ( 'Closed', 'Unlicensed' ):
+        assert 'licence is not among' in found[name].problem
+    assert 'Closed' in found['NeedsClosed'].problem
+    build.write_plugin_data( plugins, tmp_path / 'out' )
+    assert sorted( p.name for p in ( tmp_path / 'out' ).iterdir() ) == [
+        'Open' ]
+    assert ( tmp_path / 'out' / 'Open' / 'LICENSE' ).read_text() == apache
