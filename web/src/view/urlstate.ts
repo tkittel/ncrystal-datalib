@@ -197,11 +197,15 @@ export function useUrlState(): [UrlState, (change: Partial<UrlState>) => void] {
   useEffect(() => {
     const onHashChange = () =>
       setState((now) => {
-        const next = merge(now, readUrl());
+        const read = readUrl();
+        if (same(now, read)) return now;
+        const next = merge(now, read);
         fromUrl.current.add(next);
         return next;
       });
     addEventListener('hashchange', onHashChange);
+    // (the address may have changed before this listened)
+    onHashChange();
     return () => removeEventListener('hashchange', onHashChange);
   }, []);
   useEffect(() => {
