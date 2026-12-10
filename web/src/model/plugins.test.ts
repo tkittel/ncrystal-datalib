@@ -69,13 +69,13 @@ test('sizes for reading', () => {
 });
 
 test('what a plugin offers', () => {
-  expect(pluginOffer(plugin({ code: true }))).toBe('Physics');
+  expect(pluginOffer(plugin({ code: true }))).toBe('physics');
   expect(pluginOffer(plugin({ files: [file('a.ncmat', 2000)] }))).toBe(
-    '1 data file (2.0 kB)',
+    '1 file, 2.0 kB',
   );
   const files = [file('a.ncmat', 2000), file('b.ncmat', 30_000_000)];
   expect(pluginOffer(plugin({ code: true, files }))).toBe(
-    'Physics and 2 data files (30 MB)',
+    'physics, 2 files, 30 MB',
   );
 });
 

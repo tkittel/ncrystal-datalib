@@ -156,7 +156,6 @@ export function crystalRows(s: CrystalStructure): InfoRow[] {
     rows.push({
       label: 'Setting',
       value: `${s.setting} (${settingText(code)})`,
-      note: 'Space groups can be described with other choices of axes or origin.',
     });
   if (s.symmetry)
     rows.push({
@@ -164,9 +163,7 @@ export function crystalRows(s: CrystalStructure): InfoRow[] {
       value:
         `${s.symmetry.operations} operations` +
         (s.symmetry.centrosymmetric ? ', with an inversion centre' : ''),
-      note:
-        'Operations which turn the crystal into itself, counted in one cell.' +
-        ` Hall symbol: ${s.symmetry.hall}`,
+      note: `Hall symbol: ${s.symmetry.hall}`,
     });
   rows.push(
     { label: 'Cell', value: cellParameters(s).join('\n') },
@@ -194,18 +191,16 @@ export function summaryRows(info: MaterialInfo, crystal = true): InfoRow[] {
     atoms.length === 1
       ? (atoms[0]?.label ?? '')
       : atoms.map((c) => `${c.label} ${formatPercent(c.fraction)}`).join(', '),
-    atoms.length === 1 ? undefined : 'Shares of the number of atoms.',
+    atoms.length === 1 ? undefined : 'By atom count.',
   );
   add(
     'Absorption cross section',
     `${formatNumber(info.xsAbsorption)} barn per atom`,
-    'For neutrons at 2200 m/s (25.3 meV). It is proportional to the wavelength.',
+    'At 2200 m/s (25.3 meV).',
   );
   add(
     'Free scattering cross section',
     `${formatNumber(info.xsFree)} barn per atom`,
-    'The scattering cross section of unbound atoms at rest, which is' +
-      ' approached at high neutron energies.',
   );
   add('Scattering length density', `${formatNumber(info.sld)} × 10⁻⁶ Å⁻²`);
   if (structure && crystal) {
@@ -215,11 +210,7 @@ export function summaryRows(info: MaterialInfo, crystal = true): InfoRow[] {
   }
   if (braggThreshold !== null) {
     const mev = formatNumber(1000 * wl2ekin(braggThreshold));
-    add(
-      'Bragg threshold',
-      `${formatNumber(braggThreshold)} Å (${mev} meV)`,
-      'Neutrons of longer wavelength (lower energy) are not Bragg diffracted.',
-    );
+    add('Bragg threshold', `${formatNumber(braggThreshold)} Å (${mev} meV)`);
   }
   return rows;
 }
@@ -372,18 +363,17 @@ export function keyFacts(info: MaterialInfo): InfoRow[] {
     rows.push({
       label: 'Bragg threshold',
       value: `${formatNumber(info.braggThreshold, 4)} Å`,
-      note: 'Neutrons of longer wavelength are not Bragg diffracted.',
     });
   rows.push(
     {
       label: 'Absorption',
       value: `${formatNumber(info.xsAbsorption, 4)} b`,
-      note: 'Cross section per atom, at 2200 m/s (25.3 meV).',
+      note: 'Per atom, at 2200 m/s (25.3 meV).',
     },
     {
       label: 'Free scattering',
       value: `${formatNumber(info.xsFree, 4)} b`,
-      note: 'Cross section per atom of unbound atoms at rest, approached at high energies.',
+      note: 'Per atom.',
     },
   );
   return rows;

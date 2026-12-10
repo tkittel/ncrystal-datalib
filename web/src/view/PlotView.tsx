@@ -19,8 +19,8 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
-import type { PlotSpec } from '../model/plot';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { Axis, PlotSpec } from '../model/plot';
 import {
   drawPlot,
   type PlotRanges,
@@ -38,9 +38,10 @@ import { useTheme } from './theme';
 // The data-drawn attribute counts the drawings done, so that tests can see
 // when the plot is ready (not counting partial ones, which will be followed
 // by more). Without a spec, the plot is being calculated (and an earlier one
-// stays behind the message).
+// stays behind the message). Without controls, a plot which is not small and
+// has no field gets controls of its own: logarithmic axes or not.
 export function PlotView({
-  spec,
+  spec: given,
   testid,
   partial = false,
   onRanges,
@@ -66,6 +67,13 @@ export function PlotView({
   // Whether a plot has been drawn, which stays while a new one is calculated:
   const [drawn, setDrawn] = useState(false);
   const [error, setError] = useState<string>();
+  // Logarithmic axes or not, where chosen (they stay for later plots):
+  const [logs, setLogs] = useState<{ x?: boolean; y?: boolean }>({});
+  const ownControls = !controls && !!given && !given.small && !given.field;
+  const spec = useMemo(
+    () => (given && ownControls ? withScales(given, logs) : given),
+    [given, ownControls, logs],
+  );
 
   useEffect(() => {
     const el = ref.current;
@@ -111,9 +119,23 @@ export function PlotView({
           Calculating...
         </p>
       )}
-      {controls ? (
+      {controls || ownControls ? (
         <div class="plotcontrols" data-testid="plot-controls">
           {controls}
+          {ownControls &&
+            spec &&
+            (['x', 'y'] as const).map((name) => (
+              <label key={name} class="check">
+                <input
+                  type="checkbox"
+                  checked={spec[name].scale === 'log'}
+                  onChange={(e) =>
+                    setLogs({ ...logs, [name]: e.currentTarget.checked })
+                  }
+                />
+                log {name}
+              </label>
+            ))}
           <button
             type="button"
             disabled={!steps}
@@ -124,10 +146,11 @@ export function PlotView({
           </button>
           <button
             type="button"
-            disabled={!steps && !changed}
+            disabled={!steps && !changed && !(ownControls && hasLogs(logs))}
             title="Back to the plot as it is at first"
             onClick={() => {
               if (ref.current) resetView(ref.current);
+              setLogs({});
               onReset?.();
             }}
           >
@@ -149,4 +172,31 @@ export function PlotView({
       )}
     </div>
   );
+}
+
+function hasLogs(logs: { x?: boolean; y?: boolean }): boolean {
+  return logs.x !== undefined || logs.y !== undefined;
+}
+
+// The plot with the scales of its axes as chosen. An axis whose scale changes
+// is shown in full, and the zoom is not kept across such a change.
+function withScales(
+  spec: PlotSpec,
+  logs: { x?: boolean; y?: boolean },
+): PlotSpec {
+  if (!hasLogs(logs)) return spec;
+  const axis = (a: Axis, log: boolean | undefined): Axis =>
+    log === undefined || log === (a.scale === 'log')
+      ? a
+      : { label: a.label, scale: log ? 'log' : 'linear' };
+  const x = axis(spec.x, logs.x);
+  const y = axis(spec.y, logs.y);
+  return {
+    ...spec,
+    x,
+    y,
+    ...(spec.keepZoom && {
+      keepZoom: `${spec.keepZoom} ${x.scale} ${y.scale}`,
+    }),
+  };
 }

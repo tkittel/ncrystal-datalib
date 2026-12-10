@@ -53,32 +53,6 @@ test('kernels, planes of a family, and data files, in subpages', async ({
     /Tabulated at \d+ values of α and \d+ of β, for 293.15 K/,
   );
 
-  // Below it, scatterings sampled with the physics in use, at one energy,
-  // with their distributions of energy and angle:
-  const sampled = page.getByTestId('sampled-kernel');
-  await drawn(sampled);
-  await expect(sampled).toContainText('25.3 meV neutrons in "stdlib::Al');
-  await expect(sampled).toContainText('Kinematic limit');
-  await expect(plotParts(sampled).picture).toHaveCount(1);
-  await expect(page.getByTestId('sampled-grid')).toContainText('200 by 160');
-  await drawn(page.getByTestId('sampled-energy'));
-  await expect(page.getByTestId('sampled-angle')).toContainText('cos θ');
-  // Showing elastic scattering keeps the zoom:
-  const sampledBack = page
-    .getByTestId('sampled')
-    .getByRole('button', { name: 'Zoom out a step' });
-  await zoom(sampled, 0.1, 0.5);
-  await expect(sampledBack).toBeVisible();
-  await redrawn(sampled, () =>
-    page.getByLabel('Elastic scattering').selectOption('smeared'),
-  );
-  await expect(sampledBack).toBeVisible();
-  // Another energy:
-  await redrawn(sampled, () =>
-    page.getByLabel('Neutron energy (meV)').fill('5'),
-  );
-  await expect(sampled).toContainText('5 meV neutrons');
-
   // Zooming in can be undone one step at a time:
   await expect(back).toHaveCount(0);
   // (the labels of the α axis, in any order)

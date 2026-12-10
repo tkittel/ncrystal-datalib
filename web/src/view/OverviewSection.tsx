@@ -244,7 +244,7 @@ function AtomShares(props: { info: MaterialInfo; cell: CellScene | null }) {
           </li>
         ))}
       </ul>
-      <p class="note">Shares of the number of atoms.</p>
+      <p class="note">By atom count.</p>
     </div>
   );
 }

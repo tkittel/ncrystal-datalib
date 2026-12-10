@@ -1071,6 +1071,21 @@ pre {
   height: 30rem;
 }
 
+.sampled h2 {
+  font-size: 1.1rem;
+}
+
+/* (side by side where there is room) */
+.sampled .spectra {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 0 1rem;
+}
+
+.spectra .plot {
+  height: 22rem;
+}
+
 .userfiles {
   padding: 0.75rem;
   overflow-y: auto;
@@ -1124,17 +1139,8 @@ pre {
   font-size: 0.8rem;
 }
 
-.plugins .about summary {
-  color: var(--muted);
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
 .plugins .hint .example {
-  display: block;
-  margin-top: 0.2rem;
-  overflow-x: auto;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .plugins ul {
@@ -1144,14 +1150,21 @@ pre {
 }
 
 .plugins li {
-  padding: 0.5rem 0;
+  padding: 0.3rem 0;
   border-top: 1px solid var(--border);
+}
+
+.plugins .head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+  align-items: baseline;
 }
 
 .plugins .use {
   display: flex;
   gap: 0.4rem;
-  align-items: center;
+  align-items: baseline;
   cursor: pointer;
 }
 
@@ -1160,22 +1173,19 @@ pre {
   font-weight: 600;
 }
 
-.plugins .commit {
-  font-family: ui-monospace, monospace;
+.plugins .offer {
+  color: var(--muted);
   font-size: 0.8rem;
+  white-space: nowrap;
 }
 
-.plugins .offer,
 .plugins .description,
-.plugins .source {
+.plugins .source,
+.plugins .problem {
   margin: 0.2rem 0 0 1.6rem;
   color: var(--muted);
   font-size: 0.8rem;
   overflow-wrap: anywhere;
-}
-
-.plugins .offer {
-  color: inherit;
 }
 
 .plugins .files {

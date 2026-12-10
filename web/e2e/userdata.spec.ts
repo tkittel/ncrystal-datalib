@@ -128,19 +128,13 @@ test('plugins of NCrystal', async ({ page }) => {
   await page.getByRole('tab', { name: 'Plugins' }).click();
   const plugins = page.getByTestId('plugin-list').getByRole('listitem');
   const example = plugins.filter({ hasText: 'DummyDataPlugin' });
-  await expect(example).toContainText(
-    /^DummyDataPlugin1 data file \(\d+ bytes\)/,
-  );
-  // (the commit of the plugin built, as most plugins have no releases)
-  await expect(
-    example.getByRole('link', { name: /^commit [0-9a-f]{7}$/ }),
-  ).toHaveAttribute('href', /\/tree\/[0-9a-f]{40}/);
-  // (what it is, and links, are under "About")
-  await example.getByText('About').click();
-  await expect(example).toContainText('only provides a static set of NCMAT');
-  await expect(
-    example.getByRole('link', { name: /^Sources at commit [0-9a-f]{7}$/ }),
-  ).toHaveAttribute('href', /^https:\/\/github\.com\//);
+  // (in a line or two each)
+  await expect(example).toHaveText(/^DummyDataPlugin1 file, \d+ bytes$/);
+  const heights = await page
+    .locator('[data-testid="plugin-list"] > li:not(.unusable)')
+    .evaluateAll((items) => items.map((li) => li.clientHeight));
+  const line = Math.min(...heights);
+  expect(Math.max(...heights)).toBeLessThan(2.5 * line);
   const useData = page.getByLabel('DummyDataPlugin', { exact: true });
   const useCode = page.getByLabel('DummyPlugin', { exact: true });
   await expect(useData).not.toBeChecked();
@@ -151,6 +145,12 @@ test('plugins of NCrystal', async ({ page }) => {
   await expect(page).toHaveURL(/plugin=DummyDataPlugin$/);
   await expect(cfg).toHaveValue('stdlib::Al_sg225.ncmat');
   await expect(page.getByTestId('plugin-warning')).toHaveCount(0);
+  // (and what it is, and its sources at the commit built, as most plugins
+  // have no releases)
+  await expect(example).toContainText('only provides a static set of NCMAT');
+  await expect(
+    example.getByRole('link', { name: /^Sources at commit [0-9a-f]{7}$/ }),
+  ).toHaveAttribute('href', /^https:\/\/github\.com\/.*\/tree\/[0-9a-f]{40}/);
   const file = example
     .getByTestId('plugin-files')
     .getByRole('button', { name: 'dummy.ncmat' });
@@ -168,9 +168,7 @@ test('plugins of NCrystal', async ({ page }) => {
     'aria-selected',
     'true',
   );
-  await expect(
-    page.locator('li[data-plugin="DummyDataPlugin"] details.about'),
-  ).toHaveAttribute('open', '');
+  await expect(example.getByTestId('plugin-more')).toBeVisible();
 
   await expect(plot).toContainText('plugins::DummyDataPlugin/dummy.ncmat');
   await expect(status).toHaveAttribute('data-state', 'done');

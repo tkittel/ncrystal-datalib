@@ -88,6 +88,9 @@ Short record of what has been decided, and why. Details live in the code.
   choices and the zooming. The choices, and what is plotted against, are
   part of the address; the zooming is not, as it would redraw the plot and
   lose the steps back. Changing what is plotted against resets the axes.
+- Other plots (not small ones, nor those with colours behind the curves)
+  have "log x" and "log y" under them, kept for later plots in the same
+  place and undone by "Reset".
 - The search of the list is a single field. Its words are looked for in
   the names of the data files, their descriptions, the first line of their
   notes, and the rest of the notes, in that order of rank. The notes give
@@ -208,9 +211,10 @@ Short record of what has been decided, and why. Details live in the code.
   the plot pass for what the plugin computes.
 - Plugins can bring physics of their own, which NCrystal's kernel tables
   do not show, and the website must not rely on what is inside plugins.
-  So the Dynamics view also shows scatterings sampled by NCrystal with
-  whatever physics is in use, which works the same for any plugin, in a
-  section of its own below the tables. It samples one neutron energy at a
+  So the Simulation view also shows single scatterings sampled by NCrystal
+  with whatever physics is in use, which works the same for any plugin.
+  They are with the simulations rather than the tables, as they are
+  sampled, not tabulated. It samples one neutron energy at a
   time: several energies together mix regions of very different counts,
   which looked like steps in the kernel at their kinematic limits, and
   left unclear which curve belonged to which sampling. At a neutron energy

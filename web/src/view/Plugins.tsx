@@ -18,7 +18,7 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PluginInfo } from '../engine/api';
 import { libraryName, quoted } from '../model/materials';
 import {
@@ -49,6 +49,8 @@ interface Props {
 export function Plugins(props: Props) {
   const { plugins, used, onUse, cfg, onSelect, shown: asked } = props;
   const list = useRef<HTMLUListElement>(null);
+  // Plugins not in use whose description was asked for:
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   // (each request once, also if it comes before the list)
   const done = useRef(0);
   useEffect(() => {
@@ -56,12 +58,11 @@ export function Plugins(props: Props) {
     const item = [...(list.current?.children ?? [])].find(
       (li) => li.getAttribute('data-plugin') === asked.name,
     );
-    const about = item?.querySelector('details');
-    if (!item || !about) return;
+    if (!item) return;
     done.current = asked.n;
-    about.open = true;
+    setOpened((o) => new Set(o).add(asked.name));
     item.scrollIntoView({ block: 'nearest' });
-    about.querySelector('summary')?.focus();
+    item.querySelector('input')?.focus();
   }, [asked, plugins]);
   const shown = cfg ? libraryName(cfg) : undefined;
   if (!plugins) return <p class="status">Loading...</p>;
@@ -82,18 +83,16 @@ export function Plugins(props: Props) {
   return (
     <div class="plugins">
       <p class="hint">
-        Plugins add physics or data files to NCrystal. They are made and looked
-        after by their authors, not as part of NCrystal: those here are the ones
-        in the list of plugins which NCrystal keeps. The plugins in use are part
-        of the address of the page.
+        Plugins are developed outside NCrystal and provide additional physics or
+        data files.
+        {example && (
+          <>
+            {' '}
+            Their data files are named as in{' '}
+            <code class="example">{quoted(example)}</code>.
+          </>
+        )}
       </p>
-      {example && (
-        <p class="hint">
-          In cfg-strings, the data files of plugins carry the name of the
-          plugin, as in:
-          <code class="example">{quoted(example)}</code>
-        </p>
-      )}
       <ul data-testid="plugin-list" ref={list}>
         {plugins.map((p) => (
           <li
@@ -101,89 +100,92 @@ export function Plugins(props: Props) {
             data-plugin={p.name}
             class={p.problem ? 'unusable' : undefined}
           >
-            <label class="use">
-              <input
-                type="checkbox"
-                checked={usable.includes(p.name)}
-                disabled={!!p.problem}
-                onChange={() => toggle(p.name)}
-              />
-              <span class="name">{p.name}</span>
-            </label>
-            <p class="offer">
-              {p.problem
-                ? `Can not be used here. ${p.problem}.`
-                : pluginOffer(p)}
-              {!p.problem &&
-                p.needs.length > 0 &&
-                `. Needs ${p.needs.length === 1 ? 'the plugin' : 'the plugins'} ${p.needs.join(', ')}, which ${p.needs.length === 1 ? 'is' : 'are'} switched on with it.`}
-              {p.commit && (
-                <>
-                  {' · '}
-                  <a
-                    class="commit"
-                    href={pluginSourceUrl(p)}
-                    target="_blank"
-                    rel="noopener"
-                    title="The git commit of the plugin used here"
-                  >
-                    commit {p.commit.slice(0, 7)}
+            <div class="head">
+              <label class="use">
+                <input
+                  type="checkbox"
+                  checked={usable.includes(p.name)}
+                  disabled={!!p.problem}
+                  onChange={() => toggle(p.name)}
+                />
+                <span class="name">{p.name}</span>
+              </label>
+              <span class="offer">
+                {p.problem ? 'can not be used here' : pluginOffer(p)}
+                {!p.problem &&
+                  p.needs.length > 0 &&
+                  `, needs ${p.needs.join(', ')}`}
+              </span>
+            </div>
+            {(usable.includes(p.name) || p.problem || opened.has(p.name)) && (
+              <div class="more" data-testid="plugin-more">
+                {p.problem && <p class="problem">{p.problem}.</p>}
+                {p.needs.length > 0 && !p.problem && (
+                  <p class="description">
+                    Needs {p.needs.length === 1 ? 'the plugin' : 'the plugins'}{' '}
+                    {p.needs.join(', ')}, which{' '}
+                    {p.needs.length === 1 ? 'is' : 'are'} switched on with it.
+                  </p>
+                )}
+                {usable.includes(p.name) && p.files.length > 0 && (
+                  <div class="files" data-testid="plugin-files">
+                    <span>Show one of its data files:</span>
+                    {p.files.map((f) => {
+                      const fcfg = pluginDataCfg(p.name, f.name);
+                      return (
+                        <button
+                          key={f.name}
+                          type="button"
+                          class={fcfg === shown ? 'entry selected' : 'entry'}
+                          title={
+                            f.comments.find((c) => c.trim()) ?? quoted(fcfg)
+                          }
+                          onClick={() => onSelect(fcfg)}
+                        >
+                          {f.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {textWithLinks(p.description).map((par, i) => (
+                  <p key={i} class="description">
+                    {par.map((part, j) =>
+                      part.url ? (
+                        <a
+                          key={j}
+                          href={part.url}
+                          target="_blank"
+                          rel="noopener"
+                        >
+                          {part.text}
+                        </a>
+                      ) : (
+                        part.text
+                      ),
+                    )}
+                  </p>
+                ))}
+                <p class="source">
+                  <a href={pluginSourceUrl(p)} target="_blank" rel="noopener">
+                    Sources
+                    {p.commit && ` at commit ${p.commit.slice(0, 7)}`}
                   </a>
-                </>
-              )}
-            </p>
-            {usable.includes(p.name) && p.files.length > 0 && (
-              <div class="files" data-testid="plugin-files">
-                <span>Show one of its data files:</span>
-                {p.files.map((f) => {
-                  const fcfg = pluginDataCfg(p.name, f.name);
-                  return (
-                    <button
-                      key={f.name}
-                      type="button"
-                      class={fcfg === shown ? 'entry selected' : 'entry'}
-                      title={f.comments.find((c) => c.trim()) ?? quoted(fcfg)}
-                      onClick={() => onSelect(fcfg)}
-                    >
-                      {f.name}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            <details class="about">
-              <summary>About</summary>
-              {textWithLinks(p.description).map((par, i) => (
-                <p key={i} class="description">
-                  {par.map((part, j) =>
-                    part.url ? (
-                      <a key={j} href={part.url} target="_blank" rel="noopener">
-                        {part.text}
+                  {p.licence && (
+                    <>
+                      {' · '}
+                      <a
+                        href={`plugins/${p.name}/LICENSE`}
+                        target="_blank"
+                        rel="noopener"
+                      >
+                        Licence
                       </a>
-                    ) : (
-                      part.text
-                    ),
+                    </>
                   )}
                 </p>
-              ))}
-              <p class="source">
-                <a href={pluginSourceUrl(p)} target="_blank" rel="noopener">
-                  Sources{p.commit && ` at commit ${p.commit.slice(0, 7)}`}
-                </a>
-                {p.licence && (
-                  <>
-                    {' · '}
-                    <a
-                      href={`plugins/${p.name}/LICENSE`}
-                      target="_blank"
-                      rel="noopener"
-                    >
-                      Licence
-                    </a>
-                  </>
-                )}
-              </p>
-            </details>
+              </div>
+            )}
           </li>
         ))}
       </ul>

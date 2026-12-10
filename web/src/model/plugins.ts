@@ -48,9 +48,9 @@ export function formatSize(bytes: number): string {
 export function pluginOffer(plugin: PluginInfo): string {
   const n = plugin.files.length;
   const size = plugin.files.reduce((sum, f) => sum + f.size, 0);
-  const files = `${n} data file${n === 1 ? '' : 's'} (${formatSize(size)})`;
-  if (!n) return plugin.code ? 'Physics' : 'Nothing';
-  return plugin.code ? `Physics and ${files}` : files;
+  const files = `${n} file${n === 1 ? '' : 's'}, ${formatSize(size)}`;
+  if (!n) return plugin.code ? 'physics' : 'nothing';
+  return plugin.code ? `physics, ${files}` : files;
 }
 
 // A piece of a text: plain, or an address to link to.

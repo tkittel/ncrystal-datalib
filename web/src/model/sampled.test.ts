@@ -127,7 +127,7 @@ test('distributions of energy and angle', () => {
       sum += (c.y[k] ?? 0) * ((c.x[k + 1] ?? 0) - (c.x[k] ?? 0));
     return sum;
   };
-  const all = sampledSpectra(s, true, 'title');
+  const all = sampledSpectra(s, true);
   const [de, mu] = [all.energy.curves[0], all.angle.curves[0]];
   if (!de || !mu) throw new Error('no curves');
   // (summing up to the cross section)
@@ -135,6 +135,6 @@ test('distributions of energy and angle', () => {
   expect(integral(mu)).toBeCloseTo(2);
   expect(all.energy.x.range).toEqual([-4, 0]);
   // Without the elastic ones, half of it:
-  const inelastic = sampledSpectra(s, false, 'title');
+  const inelastic = sampledSpectra(s, false);
   expect(integral(inelastic.angle.curves[0] ?? de)).toBeCloseTo(1);
 });

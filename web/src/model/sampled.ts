@@ -353,7 +353,6 @@ function mainRange(values: number[]): Range {
 export function sampledSpectra(
   s: Sampled,
   withElastic: boolean,
-  title: string,
 ): { energy: PlotSpec; angle: PlotSpec } {
   const n = s.mu.length;
   const keep = (i: number) => withElastic || !isElastic(s, i);
@@ -362,7 +361,7 @@ export function sampledSpectra(
   const deRange = mainRange(kept.map(de));
   return {
     energy: {
-      title,
+      title: 'Energy transfer',
       x: { label: 'E′ − E (meV)', scale: 'linear', range: deRange },
       y: { label: 'dσ/dE′ (barn/meV)', scale: 'log' },
       curves: [
@@ -370,7 +369,7 @@ export function sampledSpectra(
       ],
     },
     angle: {
-      title,
+      title: 'Scattering angle',
       x: { label: 'cos θ', scale: 'linear', range: [-1, 1] },
       y: { label: 'dσ/dcos θ (barn)', scale: 'linear' },
       curves: [

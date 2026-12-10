@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import type { Engine, MaterialInfo } from '../engine/api';
+import type { Engine } from '../engine/api';
 import { defaultEnergies, type KernelColours } from '../model/kernelplot';
 import { quoted } from '../model/materials';
 import { formatNumber } from '../model/matinfo';
@@ -35,15 +35,23 @@ import { PlotView } from './PlotView';
 
 interface Props {
   engine: Engine;
-  // The material (or phase) and its cfg-string.
   cfg: string;
-  info: MaterialInfo;
 }
 
-// Scatterings sampled with the physics in use (also that of plugins), of
-// neutrons of one energy.
-export function SampledSection({ engine, cfg, info }: Props) {
-  const temperature = info.temperature ?? 293.15;
+// Single scatterings sampled with the physics in use (also that of plugins),
+// of neutrons of one energy.
+export function SampledSection({ engine, cfg }: Props) {
+  // (of the material, for the units of alpha and beta)
+  const [materialTemperature, setTemperature] = useState<number | null>();
+  useEffect(() => {
+    const abort = new AbortController();
+    engine.materialInfo(cfg, { maxPlanes: 0 }, abort.signal).then(
+      (info) => setTemperature(info.temperature),
+      () => setTemperature(null),
+    );
+    return () => abort.abort();
+  }, [engine, cfg]);
+  const temperature = materialTemperature ?? 293.15;
   // (a thermal energy, as for the kernels)
   const energyAtFirst = String(defaultEnergies(temperature)[1]);
   const [energyText, setEnergyText] = useState(energyAtFirst);
@@ -72,7 +80,7 @@ export function SampledSection({ engine, cfg, info }: Props) {
   // the same as elsewhere, which plugins can be slow to set up)
   const key = `${cfg} ${energy} ${n}`;
   useEffect(() => {
-    if (!valid) return;
+    if (!valid || materialTemperature === undefined) return;
     const abort = new AbortController();
     const { signal } = abort;
     const ekin = energy / 1000;
@@ -90,7 +98,7 @@ export function SampledSection({ engine, cfg, info }: Props) {
     );
     return () => abort.abort();
     // (the energy and the rest are in the key)
-  }, [engine, key, valid]);
+  }, [engine, key, valid, materialTemperature === undefined]);
 
   const current = sampled?.key === key ? sampled : undefined;
   const s = current?.sampled;
@@ -105,18 +113,16 @@ export function SampledSection({ engine, cfg, info }: Props) {
     [s, temperature, elastic, title, colours, key],
   );
   const spectra = useMemo(
-    () => s && sampledSpectra(s, elastic !== 'none', title),
-    [s, elastic, title],
+    () => s && sampledSpectra(s, elastic !== 'none'),
+    [s, elastic],
   );
   return (
-    <div class="kernel" data-testid="sampled">
-      <h3>Sampled scatterings</h3>
+    <section class="kernel sampled" data-testid="sampled">
+      <h2>Single scatterings</h2>
       <p class="hint">
         {power(nexp)} scatterings of neutrons of one energy, sampled with the
-        physics in use (plugins included). Their density in (α,β) gives σS(α,β),
-        with σ the bound scattering cross section, summed over the kinds of
-        atoms (barn per atom). {alphaBeta} The curve is the kinematic limit.
-        Drag in the plot to zoom.
+        physics in use. Their density in (α,β) gives σS(α,β), per atom.{' '}
+        {alphaBeta}
       </p>
       <div class="options">
         <label>
@@ -168,17 +174,18 @@ export function SampledSection({ engine, cfg, info }: Props) {
           <PlotView spec={kernel} testid="sampled-kernel" />
           {kernel && (
             <p class="hint" data-testid="sampled-grid">
-              On a grid of {sampledGrid[0]} by {sampledGrid[1]} cells over the
-              part shown, so zooming in shows more detail. Cells with few
-              scatterings are averaged with those around them. For{' '}
+              Grid of {sampledGrid[0]} by {sampledGrid[1]} cells over the part
+              shown, with sparse cells averaged with their neighbours. At{' '}
               {formatNumber(temperature, 6)} K.
             </p>
           )}
-          <PlotView spec={spectra?.energy} testid="sampled-energy" />
-          <PlotView spec={spectra?.angle} testid="sampled-angle" />
+          <div class="spectra">
+            <PlotView spec={spectra?.energy} testid="sampled-energy" />
+            <PlotView spec={spectra?.angle} testid="sampled-angle" />
+          </div>
         </>
       )}
-    </div>
+    </section>
   );
 }
 

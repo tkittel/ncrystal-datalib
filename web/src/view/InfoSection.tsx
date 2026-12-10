@@ -44,7 +44,6 @@ import { CopyButton } from './CopyButton';
 import { DataFiles } from './DataFiles';
 import { KernelSection } from './KernelSection';
 import { PlotView } from './PlotView';
-import { SampledSection } from './SampledSection';
 import { UnitCellView } from './UnitCellView';
 
 // Number of families of lattice planes to list.
@@ -165,7 +164,6 @@ function Material({ engine, info, cfg, part }: MaterialProps) {
         <>
           <Vdos info={info} cfg={cfg} />
           <KernelSection engine={engine} cfg={cfg} info={info} />
-          <SampledSection engine={engine} cfg={cfg} info={info} />
         </>
       )}
 

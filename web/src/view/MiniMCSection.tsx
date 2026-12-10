@@ -60,7 +60,6 @@ export function MiniMCSection({ cfg, shown, createEngine }: Props) {
   const [scenario, setScenario] = useState('');
   const [count, setCount] = useState<NeutronCount>('1e5');
   const [quantity, setQuantity] = useState(miniMCQuantities[0]);
-  const [logy, setLogy] = useState(true);
   const [result, setResult] = useState<MiniMCResult>();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string>();
@@ -100,8 +99,8 @@ export function MiniMCSection({ cfg, shown, createEngine }: Props) {
   const tally =
     result?.tallies.find((t) => t.name === quantity) ?? result?.tallies[0];
   const spec = useMemo(
-    () => result && tally && miniMCPlot(result, tally, logy),
-    [result, tally, logy],
+    () => result && tally && miniMCPlot(result, tally),
+    [result, tally],
   );
   const summary = result && miniMCSummary(result);
 
@@ -209,14 +208,6 @@ export function MiniMCSection({ cfg, shown, createEngine }: Props) {
                 </option>
               ))}
             </select>
-            <label>
-              <input
-                type="checkbox"
-                checked={logy}
-                onChange={(ev) => setLogy(ev.currentTarget.checked)}
-              />
-              logarithmic scale
-            </label>
           </div>
           {spec && <PlotView spec={spec} testid="minimc-plot" />}
           {tally && (

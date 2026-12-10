@@ -134,7 +134,7 @@ function logRange(content: number[]): [number, number] | [null, null] {
 export function miniMCPlot(
   result: MiniMCResult,
   tally: MiniMCTally,
-  logy: boolean,
+  logy = true,
 ): PlotSpec {
   const { xmin, xmax } = tally.total;
   const [lo, hi] = tally.filled ?? [xmin, xmax];

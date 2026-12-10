@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from '@playwright/test';
-import { drawn } from './helpers';
+import { drawn, plotParts, redrawn } from './helpers';
 
 test('simulations of neutrons on a sample', async ({ page }) => {
   await page.goto('./#cfg=Al_sg225.ncmat&view=sim');
@@ -98,4 +98,50 @@ test('simulations of neutrons on a sample', async ({ page }) => {
   await expect(section.getByTestId('minimc-command')).not.toContainText(
     '1m slab',
   );
+});
+
+test('single scatterings, sampled with the physics in use', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat&view=sim');
+  const sampled = page.getByTestId('sampled-kernel');
+  await drawn(sampled);
+  await expect(sampled).toContainText('25.3 meV neutrons in "stdlib::Al');
+  await expect(sampled).toContainText('Kinematic limit');
+  await expect(plotParts(sampled).picture).toHaveCount(1);
+  await expect(page.getByTestId('sampled-grid')).toContainText('200 by 160');
+  // The distributions of energy transfer and angle, side by side:
+  const energy = page.getByTestId('sampled-energy');
+  const angle = page.getByTestId('sampled-angle');
+  await drawn(energy);
+  await expect(angle).toContainText('cos θ');
+  const [e, a] = [await energy.boundingBox(), await angle.boundingBox()];
+  expect(a?.y).toBe(e?.y);
+  // ... each with linear or logarithmic axes:
+  await redrawn(angle, () => angle.locator('..').getByLabel('log y').check());
+
+  // Showing elastic scattering keeps the zoom:
+  const back = sampled
+    .locator('..')
+    .getByRole('button', { name: 'Zoom out a step' });
+  await sampled.scrollIntoViewIfNeeded();
+  const box = await plotParts(sampled).area.boundingBox();
+  if (!box) throw new Error('No plot area');
+  await page.mouse.move(box.x + 0.1 * box.width, box.y + 0.1 * box.height);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 0.5 * box.width, box.y + 0.5 * box.height, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  await expect(back).toBeVisible();
+  await redrawn(sampled, () =>
+    page.getByLabel('Elastic scattering').selectOption('smeared'),
+  );
+  await expect(back).toBeVisible();
+  // Another energy:
+  await redrawn(sampled, () =>
+    page.getByLabel('Neutron energy (meV)').fill('5'),
+  );
+  await expect(sampled).toContainText('5 meV neutrons');
 });

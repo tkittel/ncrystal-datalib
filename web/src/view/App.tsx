@@ -45,6 +45,7 @@ import { PhasesPanel } from './PhasesPanel';
 import { MissingPlugins, PluginFailure, PluginWarning } from './PluginNotices';
 import { Plugins } from './Plugins';
 import { Recipes } from './Recipes';
+import { SampledSection } from './SampledSection';
 import { panelProps, Tabs, tabId } from './Tabs';
 import { UserFiles } from './UserFiles';
 import { defaultView, formatHash, useUrlState, type View } from './urlstate';
@@ -401,6 +402,13 @@ export function App({ engine, createEngine }: Props) {
                 createEngine={createEngine}
               />
             </div>
+          )}
+          {usable && current === 'sim' && (
+            <SampledSection
+              key={`${dataVersion} ${usable}`}
+              engine={engine}
+              cfg={usable}
+            />
           )}
           {usable && current === 'validation' && (
             <ValidationSection
