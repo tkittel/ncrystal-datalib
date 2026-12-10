@@ -416,10 +416,8 @@ function Family({ engine, cfg, index, cell, shown, onShow }: FamilyProps) {
   return (
     <>
       <p class="hint">
-        Half of the {2 * members.length} planes of the family: the others are
-        their opposites, (−h −k −l), with opposite normals. The normals are unit
-        vectors along x, y and z, where x is along the cell axis a, and y in the
-        plane of a and b. Select one to see it in the unit cell.
+        The Friedel partners (−h −k −l) are left out. Normals: x along a, z
+        along c*, y = z × x. Select a plane to see it in the unit cell.
       </p>
       <table data-testid="family">
         <thead>
