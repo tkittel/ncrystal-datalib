@@ -138,6 +138,8 @@ test('processes', () => {
   const abs = core.process('stdlib::Al_sg225.ncmat', 'absorption');
   expect(abs.processType).toBe('Absorption');
   expect(abs.components).toEqual([]);
+  expect(scatter).toMatchObject({ oriented: false, null: false });
+  expect(scatter.materialType).toBe('Isotropic');
   expect(abs.details.sigma_abs).toBeCloseTo(0.231);
   expect(() => core.process('nosuchfile.ncmat', 'scatter')).toThrow();
 });
@@ -149,6 +151,11 @@ test('material information', () => {
   expect(al.density).toBeCloseTo(2.6986, 3);
   expect(al.xsAbsorption).toBeCloseTo(0.231, 6);
   expect(al.composition).toMatchObject([{ label: 'Al', fraction: 1 }]);
+  const [aldata] = al.composition;
+  expect(aldata?.mass).toBeCloseTo(26.98, 2);
+  expect(aldata?.cohsl).toBeCloseTo(3.449, 3);
+  expect(aldata?.incxs).toBeCloseTo(0.0082, 4);
+  expect(aldata?.absxs).toBeCloseTo(0.231, 3);
   expect(al.structure).toMatchObject({
     spacegroup: 225,
     setting: '225',
@@ -163,6 +170,7 @@ test('material information', () => {
     symmetry: { operations: 36 },
   });
   expect(al.structure?.a).toBeCloseTo(4.04958, 5);
+  expect(al.structure?.volume).toBeCloseTo(4.04958 ** 3, 3);
   expect(al.atoms).toMatchObject([{ label: 'Al', count: 4 }]);
   expect(al.atoms[0]?.debyeTemp).toBeGreaterThan(300);
   expect(al.atoms[0]?.positions?.map((p) => p.join(' ')).sort()).toEqual([
@@ -223,6 +231,46 @@ test('positions of the atoms in the unit cell', () => {
     }
 });
 
+test('positions in cells without symmetry to apply', () => {
+  // (each site of TlBr has a single position)
+  const { atoms } = core.materialInfo(
+    'TlBr_sg221_ThaliumBromide.ncmat',
+    options,
+  );
+  expect(atoms.map((a) => [a.label, a.positions])).toEqual(
+    expect.arrayContaining([
+      ['Tl', [[0, 0, 0]]],
+      ['Br', [[0.5, 0.5, 0.5]]],
+    ]),
+  );
+});
+
+// Everything read from NCrystal is there: no field went missing.
+test('results are complete', () => {
+  const check = (x: unknown, path: string): void => {
+    expect(x, path).not.toBeUndefined();
+    if (typeof x === 'number' && !Number.isFinite(x))
+      expect(x === Number.POSITIVE_INFINITY, path).toBe(true);
+    else if (Array.isArray(x) || ArrayBuffer.isView(x))
+      for (const [i, y] of Array.from(x as ArrayLike<unknown>).entries())
+        check(y, `${path}[${i}]`);
+    else if (x && typeof x === 'object')
+      for (const [k, y] of Object.entries(x)) check(y, `${path}.${k}`);
+  };
+  for (const cfg of [
+    'Al_sg225.ncmat',
+    'LiquidHeavyWaterD2O_T293.6K.ncmat',
+    'gasmix::He/2bar',
+    'phases<0.8*Al_sg225.ncmat&0.2*Fe_sg229_Iron-alpha.ncmat>',
+  ]) {
+    check(core.materialInfo(cfg, options), cfg);
+    check(core.process(cfg, 'scatter'), cfg);
+    check(core.process(cfg, 'absorption'), cfg);
+  }
+  check(core.listMaterials(), 'list');
+  check(core.browse('stdlib'), 'browse');
+});
+
 test('information on other kinds of materials', () => {
   const d2o = core.materialInfo('LiquidHeavyWaterD2O_T293.6K.ncmat', options);
   expect(d2o.state).toBe('liquid');
@@ -235,6 +283,9 @@ test('information on other kinds of materials', () => {
     'scatknl',
     'scatknl',
   ]);
+  expect(d2o.dynamics.map((d) => d.label)).toEqual(['D', 'O']);
+  expect(d2o.dynamics[0]?.fraction).toBeCloseTo(2 / 3, 10);
+  expect(d2o.dynamics[1]?.fraction).toBeCloseTo(1 / 3, 10);
 
   const gas = core.materialInfo('gasmix::He/2bar', options);
   expect(gas.state).toBe('gas');

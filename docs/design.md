@@ -7,7 +7,7 @@ Short record of what has been decided, and why. Details live in the code.
 - NCrystal is compiled to plain WebAssembly with Emscripten, and called from
   TypeScript through its C API: the JSON queries, and the few functions
   around them (errors, and arrays and texts passed in and out). No C code
-  of our own besides switching plugins on. No Python in the browser: the module is small (about 2.5 MB compressed, standard data
+  of our own besides switching plugins on and serving their data files. No Python in the browser: the module is small (about 2.5 MB compressed, standard data
   library and plugin code included) and starts in milliseconds.
 - A custom build also allows extra code to be compiled in, such as plugins.
 - `engine/ncquery.ts` is a small layer over the JSON queries which knows
@@ -51,8 +51,9 @@ Short record of what has been decided, and why. Details live in the code.
      into calls to the plot library.
 - The GUI framework and the plot library are thus only used in the view
   layer, and can be replaced without touching the rest.
-- Static data files (the validation data) are loaded by a small `data`
-  module, at the same level as the engine.
+- Static data files (the validation data, and the files written at build
+  time) are loaded by a small `data` module, between the engine and the
+  model (`src/layers.test.ts` checks the order).
 - Colours are CSS variables with values for light and dark pages. The page
   follows the system unless the reader chooses, which is only remembered
   while the browser tab is open: a choice kept for good would outlive the
@@ -97,7 +98,7 @@ Short record of what has been decided, and why. Details live in the code.
   other names of the materials ("also known as ..."), so those are found
   without a list of our own. A match in the notes is shown with its line.
   What NCrystal finds on loading the files is asked for by conditions
-  typed as key:value: is:crystal (a material with a space group),
+  typed as key:value: is:crystal (crystalline, as NCrystal tells),
   is:amorphous, is:solid, is:liquid, is:gas, is:multiphase, is:element,
   system:cubic, sg:225 and has:B (an element or isotope, by symbol or
   name), as in "is:crystal has:B". Plain words stay text, as a condition

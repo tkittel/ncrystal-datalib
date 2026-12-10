@@ -47,12 +47,8 @@ if (upToDate(out, inputs)) {
   const plugins = core.buildInfo().plugins;
   for (const p of plugins.filter((p) => !p.problem)) {
     const own = await start();
-    try {
-      own.usePlugins(usablePlugins(plugins, [p.name]));
-    } catch (e) {
-      console.warn(`fileextensions: ${e instanceof Error ? e.message : e}`);
-      continue;
-    }
+    // (the build keeps only plugins which can be switched on)
+    own.usePlugins(usablePlugins(plugins, [p.name]));
     const added = own.fileExtensions().filter((x) => !result.base.includes(x));
     if (added.length) result.plugins[p.name] = added;
   }

@@ -84,6 +84,16 @@ test('a plugin with data only', async () => {
   // Only the files of the plugin can be had this way:
   expect(() => core.dataText('plugins::DummyDataPlugin/LICENSE')).toThrow();
   expect(() => core.crossSections(somefile, ekin)).toThrow(/somefile/);
+  // Its files are listed (as for the search index):
+  const listed = core.browse('plugins').find((e) => e.fullkey === dummy);
+  expect(listed?.error).toBeUndefined();
+  expect(listed?.info).toBeTruthy();
+});
+
+test('data of a plugin which can not be had', async () => {
+  const core = await testCore({ pluginData: () => null });
+  core.usePlugins(['DummyDataPlugin']);
+  expect(() => core.crossSections(dummy, ekin)).toThrow(/dummy\.ncmat/);
 });
 
 test('a plugin with code', async () => {

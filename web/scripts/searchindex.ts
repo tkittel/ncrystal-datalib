@@ -71,14 +71,19 @@ if (upToDate(out, inputs)) {
   const plugins = core.buildInfo().plugins;
   for (const p of plugins.filter((p) => !p.problem)) {
     const own = await start();
-    try {
-      own.usePlugins(usablePlugins(plugins, [p.name]));
-    } catch (e) {
-      console.warn(`searchindex: ${e instanceof Error ? e.message : e}`);
-      continue;
-    }
+    // (the build keeps only plugins which can be switched on)
+    own.usePlugins(usablePlugins(plugins, [p.name]));
     const prefix = `plugins::${p.name}/`;
-    add(own.browse('plugins').filter((e) => e.fullkey.startsWith(prefix)));
+    const found = own
+      .browse('plugins')
+      .filter((e) => e.fullkey.startsWith(prefix));
+    const keys = new Set(found.map((e) => e.fullkey));
+    const missing = p.files.filter((f) => !keys.has(prefix + f.name));
+    if (missing.length)
+      throw new Error(
+        `searchindex: NCrystal does not list ${missing.map((f) => prefix + f.name).join(', ')}`,
+      );
+    add(found);
   }
   writeFileSync(out, `${JSON.stringify(index)}\n`);
   console.log(`searchindex: ${Object.keys(index).length} materials`);
