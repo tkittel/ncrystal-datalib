@@ -288,6 +288,10 @@ Short record of what has been decided, and why. Details live in the code.
   are plain data in the model layer, and each is loaded in NCrystal by the
   tests. It has no landing card, so that the landing page still fits a
   laptop screen.
+- The cards of the landing page have small plots, made at build time with
+  NCrystal in Node (`web/scripts/thumbnails.ts`) from the same plot
+  descriptions as the views, and drawn as SVG in the colours of the page:
+  the landing page then shows them at once, without NCrystal or Plotly.
 
 ## Simulations
 

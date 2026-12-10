@@ -322,6 +322,25 @@ button.link {
   background: color-mix(in srgb, var(--accent) 8%, var(--plotarea));
 }
 
+.welcome .thumbnail {
+  float: right;
+  margin: 0 0 0.2rem 0.5rem;
+}
+
+.thumbnail .frame {
+  stroke: var(--plotframe);
+}
+
+.thumbnail .edge {
+  stroke: var(--plotframe);
+  stroke-width: 0.7;
+}
+
+.thumbnail .axis {
+  stroke: var(--fg);
+  stroke-width: 1.2;
+}
+
 .welcome .feature-text {
   display: block;
   margin-top: 0.25rem;

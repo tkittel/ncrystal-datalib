@@ -18,10 +18,13 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-// Runs searchindex.ts (TypeScript using the sources of the website).
+// Whether a file written at build time is newer than all it is made from.
 
-import { runnerImport } from 'vite';
+import { statSync } from 'node:fs';
 
-await runnerImport(new URL('./searchindex.ts', import.meta.url).pathname, {
-  configFile: false,
-});
+const mtime = (u: URL) => statSync(u, { throwIfNoEntry: false })?.mtimeMs;
+
+export function upToDate(out: URL, inputs: URL[]): boolean {
+  const written = mtime(out);
+  return !!written && inputs.every((u) => (mtime(u) ?? Infinity) < written);
+}

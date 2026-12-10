@@ -72,7 +72,7 @@ export function Header(props: { info?: BuildInfo; onHome: () => void }) {
         value={choice}
         onChange={(ev) => setThemeChoice(ev.currentTarget.value as ThemeChoice)}
       >
-        <option value="system">Colours of the system</option>
+        <option value="system">System theme</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
       </select>

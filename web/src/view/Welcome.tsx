@@ -21,7 +21,9 @@
 // What the page shows on arrival, before a material is chosen: what the
 // site is, and how to use it.
 
+import { thumbnails } from '../data/thumbnails';
 import { quoted } from '../model/materials';
+import { ThumbnailView } from './Thumbnail';
 import type { View } from './urlstate';
 
 // Materials to start from, as cfg-strings.
@@ -38,37 +40,44 @@ const examples = [
   },
 ];
 
-// What can be done, in short, and where each shows itself.
-const features: { title: string; text: string; go: Go }[] = [
+// What can be done, in short, and where each shows itself. Each has a
+// small picture (see scripts/thumbnails.ts) by its name.
+const features: { name: string; title: string; text: string; go: Go }[] = [
   {
+    name: 'library',
     title: 'Find a material',
-    text: 'Search the list of materials by name, formula, elements, or words such as "plexiglass", "liquid" or "cubic".',
+    text: 'Search by name, formula, elements, or words such as "liquid" or "cubic".',
     go: { tab: 'library' },
   },
   {
+    name: 'params',
     title: 'Tune its cfg-string',
-    text: 'Set the temperature and other parameters, with explanations, in "Parameters" above the plots.',
+    text: 'Set the temperature and other parameters, with explanations.',
     go: { cfg: 'stdlib::Al_sg225.ncmat;temp=200K', params: true },
   },
   {
+    name: 'structure',
     title: 'Look closely',
-    text: 'Composition, crystal structure in 3D, lattice planes, phonons, scattering kernels and the data file.',
+    text: 'Composition, 3D crystal structure, lattice planes, phonons, scattering kernels.',
     go: { cfg: 'stdlib::Al2O3_sg167_Corundum.ncmat', view: 'structure' },
   },
   {
+    name: 'validation',
     title: 'Compare and validate',
-    text: 'Total cross sections compared with measurements, and curves of several cfg-strings in one plot.',
+    text: 'Cross sections against measurements, or of several cfg-strings in one plot.',
     go: { cfg: 'stdlib::Al_sg225.ncmat', view: 'validation' },
   },
   {
+    name: 'compose',
     title: 'Make new materials',
-    text: 'Gas mixtures and more from a formula ("Compose"), and mixtures of phases ("Add as a phase").',
+    text: 'Gas mixtures and more from a formula, and mixtures of phases.',
     go: { tab: 'compose' },
   },
   {
-    title: 'Bring your own',
-    text: 'NCMAT files of your own (they stay in your browser), and the plugins of NCrystal.',
-    go: { tab: 'files' },
+    name: 'sim',
+    title: 'Simulate',
+    text: 'Send neutrons through a sample, and see where they go.',
+    go: { cfg: 'stdlib::Al_sg225.ncmat', view: 'sim' },
   },
 ];
 
@@ -76,7 +85,7 @@ const features: { title: string; text: string; go: Go }[] = [
 // parameters open), a tab on the left, or another page.
 export type Go =
   | { cfg: string; view?: View; params?: boolean }
-  | { tab: 'library' | 'compose' | 'files' }
+  | { tab: 'library' | 'compose' }
   | { page: 'recipes' };
 
 interface Props {
@@ -127,17 +136,21 @@ export function Welcome({ version, onSelect, onGo }: Props) {
 
       <h3>How to use it</h3>
       <div class="features">
-        {features.map((f) => (
-          <button
-            key={f.title}
-            type="button"
-            class="feature"
-            onClick={() => onGo(f.go)}
-          >
-            <strong>{f.title}</strong>
-            <span class="feature-text">{f.text}</span>
-          </button>
-        ))}
+        {features.map((f) => {
+          const thumbnail = thumbnails[f.name];
+          return (
+            <button
+              key={f.title}
+              type="button"
+              class="feature"
+              onClick={() => onGo(f.go)}
+            >
+              {thumbnail && <ThumbnailView thumbnail={thumbnail} />}
+              <strong>{f.title}</strong>
+              <span class="feature-text">{f.text}</span>
+            </button>
+          );
+        })}
       </div>
 
       <p class="hint">

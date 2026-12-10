@@ -21,14 +21,15 @@
 // Writes src/engine/generated/searchindex.json: what the search of the
 // material list knows of each material of the standard data library and of
 // the plugins, as NCrystal finds on loading it (see model/search.ts). Run by
-// searchindex.mjs, and only when the module or this code changed since.
+// run.mjs, and only when the module or this code changed since.
 
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { SearchFacts } from '../src/data/searchindex';
 import type { BrowsedEntry } from '../src/engine/api';
 import { testCore } from '../src/engine/testcore';
 import { usablePlugins } from '../src/model/plugins';
 import { searchFacts } from '../src/model/search';
+import { upToDate } from './uptodate';
 
 const web = new URL('../', import.meta.url);
 const generated = new URL('src/engine/generated/', web);
@@ -39,9 +40,7 @@ const inputs = [
   new URL('scripts/searchindex.ts', web),
   new URL('src/model/search.ts', web),
 ];
-const mtime = (u: URL) => statSync(u, { throwIfNoEntry: false })?.mtimeMs;
-const written = mtime(out);
-if (written && inputs.every((u) => (mtime(u) ?? Infinity) < written)) {
+if (upToDate(out, inputs)) {
   console.log('searchindex: up to date');
 } else {
   // Each plugin in a module of its own, and the library in one without

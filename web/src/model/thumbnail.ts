@@ -1,0 +1,268 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+// Small pictures of plots and unit cells, for the cards of the landing
+// page: made at build time, they are kept as SVG paths in a box of the
+// given size, without axes, labels or anything else to read.
+
+import type { PlotSpec } from './plot';
+import { type CellScene, initialRotation, projectScene } from './unitcell';
+
+export type Mark =
+  // (colours as in curves of plots)
+  | { type: 'line'; d: string; colour: string | number; dashed?: boolean }
+  | { type: 'fill'; d: string; colour: string | number }
+  // (drawn as dots at the points of the path)
+  | { type: 'points'; d: string; colour: string | number }
+  | { type: 'atom'; x: number; y: number; r: number; kind: number }
+  | { type: 'edges'; d: string; axis: boolean };
+
+export interface Thumbnail {
+  width: number;
+  height: number;
+  marks: Mark[];
+}
+
+type Point = [number, number];
+
+// Positions are rounded to this (pixels), and lines drop points which
+// stray less than it from them.
+const precision = 0.2;
+
+const fmt = (v: number) => `${+v.toFixed(1)}`;
+
+function path(points: Point[], close = false): string {
+  const d = points
+    .map(([x, y], i) => `${i ? 'L' : 'M'}${fmt(x)} ${fmt(y)}`)
+    .join('');
+  return close ? `${d}Z` : d;
+}
+
+// The line simplified, keeping its shape to within the precision.
+function simplify(points: Point[]): Point[] {
+  if (points.length < 3) return points;
+  const keep = new Uint8Array(points.length);
+  keep[0] = keep[points.length - 1] = 1;
+  const stack: [number, number][] = [[0, points.length - 1]];
+  while (stack.length) {
+    const [i, j] = stack.pop() ?? [0, 0];
+    const [ax, ay] = points[i] ?? [0, 0];
+    const [bx, by] = points[j] ?? [0, 0];
+    const length = Math.hypot(bx - ax, by - ay);
+    let [worst, at] = [0, -1];
+    for (let k = i + 1; k < j; k++) {
+      const [px, py] = points[k] ?? [0, 0];
+      const off = length
+        ? Math.abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / length
+        : Math.hypot(px - ax, py - ay);
+      if (off > worst) [worst, at] = [off, k];
+    }
+    if (worst > precision) {
+      keep[at] = 1;
+      stack.push([i, at], [at, j]);
+    }
+  }
+  return points.filter((_, k) => keep[k]);
+}
+
+// The range of an axis: as given, or else that of the values (positive
+// ones only, on a logarithmic axis).
+function axisRange(
+  given: [number | null, number | null] | undefined,
+  values: ArrayLike<number>[],
+  log: boolean,
+): [number, number] {
+  let [lo, hi] = [Infinity, -Infinity];
+  for (const vs of values)
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i] ?? Number.NaN;
+      if (Number.isFinite(v) && (!log || v > 0)) {
+        lo = Math.min(lo, v);
+        hi = Math.max(hi, v);
+      }
+    }
+  return [given?.[0] ?? lo, given?.[1] ?? hi];
+}
+
+function scale(
+  [lo, hi]: [number, number],
+  log: boolean,
+  from: number,
+  to: number,
+) {
+  const f = log ? Math.log10 : (v: number) => v;
+  const [a, b] = [f(lo), f(hi)];
+  return (v: number) => from + ((to - from) * (f(v) - a)) / (b - a || 1);
+}
+
+export function plotThumbnail(
+  spec: PlotSpec,
+  width: number,
+  height: number,
+): Thumbnail {
+  const logx = spec.x.scale === 'log';
+  const logy = spec.y.scale === 'log';
+  const xr = axisRange(
+    spec.x.range,
+    spec.curves.map((c) => c.x),
+    logx,
+  );
+  const yr = axisRange(
+    spec.y.range,
+    spec.curves.map((c) => c.y),
+    logy,
+  );
+  // (a margin keeps lines at the edges whole)
+  const sx = scale(xr, logx, 1, width - 1);
+  const sy = scale(yr, logy, height - 1, 1);
+  const clamp = (v: number, lo: number, hi: number) =>
+    Math.min(hi, Math.max(lo, v));
+  const at = (x: number, y: number): Point | null => {
+    if (!(logx ? x > 0 : Number.isFinite(x)) || Number.isNaN(y)) return null;
+    // (zero on a logarithmic axis is at its bottom, and beyond)
+    const py = logy && !(y > 0) ? height + 1 : sy(y);
+    if (!Number.isFinite(py)) return null;
+    return [sx(x), clamp(py, -1, height + 1)];
+  };
+  const inside = ([x, y]: Point) =>
+    x >= 0 && x <= width && y >= 0 && y <= height;
+
+  const marks: Mark[] = [];
+  // The top of the last fill, which the next one is drawn down to.
+  let below: Point[] | undefined;
+  spec.curves.forEach((c, i) => {
+    const colour = c.colour ?? i;
+    const n = Math.min(c.x.length, c.y.length);
+    const raw = Array.from({ length: n }, (_, k) =>
+      at(c.x[k] ?? Number.NaN, c.y[k] ?? Number.NaN),
+    );
+    if (c.style === 'points') {
+      const shown = raw.filter((p): p is Point => !!p && inside(p));
+      // (one dot per spot)
+      const seen = new Set<string>();
+      const dots = shown.filter(([x, y]) => {
+        const key = `${Math.round(x / precision)},${Math.round(y / precision)}`;
+        return !seen.has(key) && !!seen.add(key);
+      });
+      if (dots.length)
+        marks.push({
+          type: 'points',
+          d: dots.map(([x, y]) => `M${fmt(x)} ${fmt(y)}h0`).join(''),
+          colour,
+        });
+      return;
+    }
+    if (c.style === 'steps' || c.style === 'fill') {
+      // Each value holds up to the next x value.
+      const top: Point[] = [];
+      for (let k = 0; k + 1 < n; k++) {
+        const [p, q] = [raw[k], raw[k + 1]];
+        if (p && q) top.push(p, [q[0], p[1]]);
+      }
+      if (c.style === 'steps') {
+        marks.push({ type: 'line', d: path(simplify(top)), colour });
+        return;
+      }
+      const base: Point[] = below
+        ? [...below].reverse()
+        : [
+            [top.at(-1)?.[0] ?? 0, height + 1],
+            [top[0]?.[0] ?? 0, height + 1],
+          ];
+      below = top;
+      marks.push({
+        type: 'fill',
+        d: path([...simplify(top), ...simplify(base)], true),
+        colour,
+      });
+      return;
+    }
+    // Lines, interrupted where values are missing.
+    const pieces: Point[][] = [[]];
+    for (const p of raw)
+      if (p) pieces.at(-1)?.push(p);
+      else if (pieces.at(-1)?.length) pieces.push([]);
+    const d = pieces
+      .filter((p) => p.length > 1)
+      .map((p) => path(simplify(p)))
+      .join('');
+    if (d)
+      marks.push({
+        type: 'line',
+        d,
+        colour,
+        ...(c.style === 'dashes' && { dashed: true }),
+      });
+  });
+  return { width, height, marks };
+}
+
+// The unit cell as at first in its own view, as large as it fits, without
+// the names of the axes (too small to read).
+export function cellThumbnail(
+  scene: CellScene,
+  width: number,
+  height: number,
+): Thumbnail {
+  const sprites = projectScene(scene, initialRotation(), width, height);
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  const extend = (x: number, y: number, r = 0) => {
+    [x0, y0] = [Math.min(x0, x - r), Math.min(y0, y - r)];
+    [x1, y1] = [Math.max(x1, x + r), Math.max(y1, y + r)];
+  };
+  for (const s of sprites)
+    if (s.type === 'atom') extend(s.x, s.y, s.r);
+    else if (s.type === 'line') {
+      extend(s.x1, s.y1);
+      extend(s.x2, s.y2);
+    }
+  // (a tall cell in a wide box is turned on its side)
+  const [w, h] = [x1 - x0, y1 - y0];
+  const side = (h - w) * (width - height) > 0;
+  const f = side
+    ? Math.min((width - 2) / h, (height - 2) / w)
+    : Math.min((width - 2) / w, (height - 2) / h);
+  const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const place = (x: number, y: number): Point =>
+    side
+      ? [width / 2 - f * (y - cy), height / 2 + f * (x - cx)]
+      : [width / 2 + f * (x - cx), height / 2 + f * (y - cy)];
+  const round = (v: number) => +v.toFixed(1);
+  const marks: Mark[] = [];
+  for (const s of sprites) {
+    if (s.type === 'atom') {
+      const [x, y] = place(s.x, s.y);
+      marks.push({
+        type: 'atom',
+        x: round(x),
+        y: round(y),
+        r: round(f * s.r),
+        kind: s.kind,
+      });
+    } else if (s.type === 'line') {
+      const d = path([place(s.x1, s.y1), place(s.x2, s.y2)]);
+      // (pieces drawn one after the other go in one path)
+      const last = marks.at(-1);
+      if (last?.type === 'edges' && last.axis === s.axis) last.d += d;
+      else marks.push({ type: 'edges', d, axis: s.axis });
+    }
+  }
+  return { width, height, marks };
+}
