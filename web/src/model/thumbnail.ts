@@ -300,33 +300,52 @@ export function elementsThumbnail(
   return { width, height, marks };
 }
 
-// A ring divided in shares (such as of the atoms of a material), each in
-// the colour of the next curve after the first.
-export function sharesThumbnail(
-  shares: number[],
+// Molecules scattered in the box without overlapping, each turned by a
+// random angle (the same each time; an error if they do not fit). Their atoms have positions relative to
+// the molecule and radii in angstrom, and kinds as in unit cells.
+export interface Molecule {
+  atoms: { x: number; y: number; r: number; kind: number }[];
+}
+export function moleculesThumbnail(
+  molecules: Molecule[],
+  pixelsPerAngstrom: number,
   width: number,
   height: number,
 ): Thumbnail {
-  const total = shares.reduce((a, b) => a + b, 0) || 1;
-  const [cx, cy] = [width / 2, height / 2];
-  const outer = Math.min(width, height) / 2 - 1;
-  const inner = 0.55 * outer;
-  const at = (r: number, turn: number): Point => [
-    cx + r * Math.sin(2 * Math.PI * turn),
-    cy - r * Math.cos(2 * Math.PI * turn),
-  ];
-  let start = 0;
-  const marks: Mark[] = shares.map((share, i) => {
-    const end = start + share / total;
-    // (arcs as many short lines, which is simple and fine at this size)
-    const steps = Math.max(1, Math.ceil(64 * (end - start)));
-    const edge = (r: number) =>
-      Array.from({ length: steps + 1 }, (_, k) =>
-        at(r, start + ((end - start) * k) / steps),
-      );
-    const d = path([...edge(outer), ...edge(inner).reverse()], true);
-    start = end;
-    return { type: 'fill', d, colour: i + 1 };
-  });
+  // (a linear congruential generator: enough for a scattering which looks
+  // random)
+  let seed = 7;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const round = (v: number) => +v.toFixed(1);
+  const placed: { x: number; y: number; r: number }[] = [];
+  const marks: Mark[] = [];
+  for (const { atoms } of molecules) {
+    // (the radius of a circle around the molecule, in pixels)
+    const r =
+      pixelsPerAngstrom *
+      Math.max(...atoms.map((a) => Math.hypot(a.x, a.y) + a.r));
+    for (let attempt = 0; ; ++attempt) {
+      if (attempt === 200) throw new Error('No room for all the molecules');
+      const x = r + random() * (width - 2 * r);
+      const y = r + random() * (height - 2 * r);
+      if (placed.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + r + 1))
+        continue;
+      placed.push({ x, y, r });
+      const turn = 2 * Math.PI * random();
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      for (const a of atoms)
+        marks.push({
+          type: 'atom',
+          x: round(x + pixelsPerAngstrom * (c * a.x - s * a.y)),
+          y: round(y + pixelsPerAngstrom * (s * a.x + c * a.y)),
+          r: round(pixelsPerAngstrom * a.r),
+          kind: a.kind,
+        });
+      break;
+    }
+  }
   return { width, height, marks };
 }

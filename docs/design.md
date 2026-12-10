@@ -303,7 +303,8 @@ Short record of what has been decided, and why. Details live in the code.
   same plot descriptions as the views, and drawn as SVG in the colours of
   the page: the landing page then shows them at once, without NCrystal or
   Plotly. They differ from card to card (the elements of the library, a
-  unit cell, a composition, plots), so that they tell the cards apart.
+  unit cell, molecules of a gas mixture, plots), so that they tell the
+  cards apart.
 
 ## Simulations
 

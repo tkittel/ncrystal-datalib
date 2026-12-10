@@ -23,8 +23,8 @@ import type { PlotSpec } from './plot';
 import {
   cellThumbnail,
   elementsThumbnail,
+  moleculesThumbnail,
   plotThumbnail,
-  sharesThumbnail,
 } from './thumbnail';
 import { cellScene } from './unitcell';
 
@@ -114,10 +114,28 @@ test('the elements in the periodic table, shaded', () => {
   expect(cells[56]).toMatchObject({ x: 2, y: 7.5 });
 });
 
-test('shares as a ring', () => {
-  const t = sharesThumbnail([3, 1], 20, 20);
-  expect(t.marks.map((m) => m.type === 'fill' && m.colour)).toEqual([1, 2]);
-  // (starting at the top, going round clockwise)
-  const d = t.marks[0]?.type === 'fill' ? t.marks[0].d : '';
-  expect(d.startsWith('M10 1L')).toBe(true);
+test('molecules', () => {
+  const two = { atoms: [-0.5, 0.5].map((x) => ({ x, y: 0, r: 0.5, kind: 1 })) };
+  const t = moleculesThumbnail([two, two, two], 2, 40, 20);
+  const atoms = t.marks.flatMap((m) => (m.type === 'atom' ? m : []));
+  expect(atoms).toHaveLength(6);
+  // (inside the box, and the molecules apart)
+  for (const a of atoms) {
+    expect(a.x - a.r).toBeGreaterThanOrEqual(0);
+    expect(a.y + a.r).toBeLessThanOrEqual(20);
+  }
+  const centres = [0, 2, 4].map((i) => {
+    const [a, b] = [atoms[i], atoms[i + 1]];
+    return {
+      x: ((a?.x ?? 0) + (b?.x ?? 0)) / 2,
+      y: ((a?.y ?? 0) + (b?.y ?? 0)) / 2,
+    };
+  });
+  centres.forEach((p, i) => {
+    for (const q of centres.slice(i + 1))
+      expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(4);
+  });
+  expect(() => moleculesThumbnail(Array(20).fill(two), 2, 40, 20)).toThrow();
+  // (the same each time)
+  expect(moleculesThumbnail([two, two, two], 2, 40, 20)).toEqual(t);
 });

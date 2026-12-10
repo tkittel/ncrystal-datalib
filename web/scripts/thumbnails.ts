@@ -23,7 +23,7 @@
 // card. Run by run.mjs, and only when what they are made from changed.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { elementOf } from '../src/data/radii';
+import { covalentRadius, elementOf } from '../src/data/radii';
 import type { SearchFacts } from '../src/data/searchindex';
 import type { MaterialValidation } from '../src/data/validation';
 import { testCore } from '../src/engine/testcore';
@@ -32,8 +32,8 @@ import { miniMCPlot } from '../src/model/minimc';
 import {
   cellThumbnail,
   elementsThumbnail,
+  moleculesThumbnail,
   plotThumbnail,
-  sharesThumbnail,
   type Thumbnail,
 } from '../src/model/thumbnail';
 import { wl2ekin } from '../src/model/units';
@@ -118,12 +118,25 @@ if (upToDate(out, inputs)) {
       height,
     );
   }
-  // The atoms of a gas mixture:
-  const air = core.materialInfo('gasmix::air/0.5relhumidity', {
-    maxPlanes: 0,
+  // Molecules of humid air, in about the numbers of the gas mixture
+  // "gasmix::air/0.5relhumidity" (positions in angstrom, from the bond
+  // lengths and the angle of water):
+  const kinds = ['N', 'O', 'H', 'Ar'];
+  const molecule = (...atoms: [string, number, number][]) => ({
+    atoms: atoms.map(([label, x, y]) => ({
+      x,
+      y,
+      r: covalentRadius(label) ?? 1,
+      kind: kinds.indexOf(label),
+    })),
   });
-  thumbnails.compose = sharesThumbnail(
-    air.composition.map((c) => c.fraction).sort((a, b) => b - a),
+  const n2 = molecule(['N', -0.55, 0], ['N', 0.55, 0]);
+  const o2 = molecule(['O', -0.6, 0], ['O', 0.6, 0]);
+  const h2o = molecule(['O', 0, 0], ['H', -0.76, 0.59], ['H', 0.76, 0.59]);
+  const ar = molecule(['Ar', 0, 0]);
+  thumbnails.compose = moleculesThumbnail(
+    [ar, h2o, o2, o2, o2, ...Array<typeof n2>(9).fill(n2)],
+    5,
     width,
     height,
   );
