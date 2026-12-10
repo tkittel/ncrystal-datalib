@@ -19,6 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from 'vitest';
+import type { SearchFacts } from '../data/searchindex';
 import {
   dataNames,
   libraryCfg,
@@ -112,23 +113,35 @@ test('titles of data files', () => {
   expect(materialTitle([])).toBe('');
 });
 
-test('words for what is known of materials count after the name', () => {
-  const known: Record<string, string[]> = {
-    'Al_sg225.ncmat': ['crystal', 'cubic', 'aluminium'],
-    'Be_sg194.ncmat': ['crystal', 'hexagonal'],
+test('conditions on what is known of materials', () => {
+  const known: Record<string, SearchFacts> = {
+    'Al_sg225.ncmat': {
+      state: 'solid',
+      crystal: true,
+      atoms: ['Al'],
+      spacegroup: 225,
+      phases: 1,
+    },
+    'Be_sg194.ncmat': {
+      state: 'solid',
+      crystal: true,
+      atoms: ['Be'],
+      spacegroup: 194,
+      phases: 1,
+    },
   };
   const found = (search: string) =>
-    searchMaterials(entries, search, (e) => known[e.name] ?? []).map(
+    searchMaterials(entries, search, (e) => known[e.name]).map(
       (e) => e.entry.name,
     );
-  expect(found('cubic')).toEqual(['Al_sg225.ncmat']);
-  expect(found('crystal')).toEqual(['Al_sg225.ncmat', 'Be_sg194.ncmat']);
-  // (the start of a longer word is enough)
-  expect(found('hexa')).toEqual(['Be_sg194.ncmat']);
-  // Before a match in the description (or comments):
-  expect(found('foil hexagonal')).toEqual(['Be_sg194.ncmat']);
-  // Words for kinds of materials are not looked for in the text:
-  expect(found('beryllium')).toEqual([]);
-  expect(found('cubic foil')).toEqual([]);
-  expect(found('crystal')).toEqual(['Al_sg225.ncmat', 'Be_sg194.ncmat']);
+  expect(found('system:cubic')).toEqual(['Al_sg225.ncmat']);
+  expect(found('is:crystal')).toEqual(['Al_sg225.ncmat', 'Be_sg194.ncmat']);
+  expect(found('IS:Crystal sg:194')).toEqual(['Be_sg194.ncmat']);
+  expect(found('has:aluminium')).toEqual(['Al_sg225.ncmat']);
+  // (with words of text, and entries of which nothing is known meet none)
+  expect(found('is:crystal foil')).toEqual(['Be_sg194.ncmat']);
+  expect(found('corundum')).toEqual(['Al2O3_sg167_Corundum.ncmat']);
+  expect(found('is:crystal corundum')).toEqual([]);
+  // Plain words are text, also those which are the values of conditions:
+  expect(found('cubic')).toEqual([]);
 });

@@ -1153,6 +1153,11 @@ pre {
   font-size: 0.8rem;
 }
 
+.materials .unknown {
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+}
+
 .materials .examples {
   margin: 0 0 0.4rem;
   color: var(--muted);

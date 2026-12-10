@@ -107,15 +107,22 @@ test('browse materials, plot cross sections, report errors', async ({
   const gasmix = page.getByTestId('offer-gasmix');
   await search.fill('');
   await expect(gasmix).toHaveCount(0);
-  await page.getByRole('button', { name: 'liquid', exact: true }).click();
-  await expect(search).toHaveValue('liquid');
+  await page.getByRole('button', { name: 'is:liquid', exact: true }).click();
+  await expect(search).toHaveValue('is:liquid');
   await expect(items.first()).toContainText('.ncmat');
   await expect(gasmix).toHaveCount(0);
   // (also in the data files of plugins, in use or not)
   await expect(page.getByTestId('from-plugins')).toBeVisible();
   await expect(items).toContainText(['LiquidHelium_T1.3K.ncmat']);
-  await search.fill('cubic aluminium');
+  // (conditions are added to what is there, and plain words are text)
+  await search.fill('aluminium');
+  await page.getByRole('button', { name: 'system:cubic', exact: true }).click();
+  await expect(search).toHaveValue('aluminium system:cubic');
   await expect(items).toContainText(['Al_sg225.ncmat']);
+  await search.fill('has:Al is:crystl');
+  await expect(page.getByTestId('search-unknown')).toContainText(
+    'Not understood: is:crystl',
+  );
   await search.fill('glass');
   await page.getByTestId('offer-solid').click();
   await expect(page.getByRole('tab', { name: 'Compose' })).toHaveAttribute(

@@ -20,7 +20,7 @@
 
 // What the search of the material list knows about a material beyond its
 // name and comments: facts from loading it (written at build time, see
-// scripts/searchindex.ts), and plain words for them which people may type.
+// scripts/searchindex.ts), and conditions on them which can be typed.
 
 import { elementOf } from '../data/radii';
 import type { SearchFacts } from '../data/searchindex';
@@ -47,17 +47,27 @@ function atomLabel(z: number, a: number): string {
   return a ? `${symbol}${a}` : symbol;
 }
 
-// Words for kinds of materials. A crystal is a material with a space group.
-const stateWords = {
-  solid: ['solid', 'solids'],
-  liquid: ['liquid', 'liquids', 'fluid'],
-  gas: ['gas', 'gases', 'gaseous'],
-};
-const crystalWords = ['crystal', 'crystals', 'crystalline'];
-const amorphousWords = ['amorphous', 'non-crystalline', 'noncrystalline'];
-const multiphaseWords = ['multiphase', 'phases'];
-const elementWords = ['element', 'elements'];
-const systemWords = [
+// Conditions on what is known of a material, typed in the search as
+// key:value: "is:crystal" (a material with a space group), "is:amorphous"
+// (a solid without one), "is:solid", "is:liquid", "is:gas",
+// "is:multiphase", "is:element" (of one element), "system:cubic" (and the
+// other crystal systems), "sg:225", and "has:B" (an element or isotope, by
+// symbol or name: "has:B10", "has:D", "has:boron").
+export interface Condition {
+  key: 'is' | 'system' | 'sg' | 'has';
+  value: string;
+}
+
+const kinds = [
+  'crystal',
+  'amorphous',
+  'solid',
+  'liquid',
+  'gas',
+  'multiphase',
+  'element',
+];
+const systems = [
   'triclinic',
   'monoclinic',
   'orthorhombic',
@@ -67,24 +77,79 @@ const systemWords = [
   'cubic',
 ];
 
-// The words for the facts, in lower case.
-export function factWords(f: SearchFacts): string[] {
-  const words: string[] = f.state === 'unknown' ? [] : [...stateWords[f.state]];
-  if (f.spacegroup) {
-    const system = crystalSystem(f.spacegroup).toLowerCase();
-    words.push(...crystalWords, system, `sg${f.spacegroup}`);
-    words.push(`sg-${f.spacegroup}`);
-  } else if (f.state === 'solid') words.push(...amorphousWords, 'glass');
-  if (f.phases > 1) words.push(...multiphaseWords);
-  const kinds = new Set(f.atoms.map((a) => elementOf(a) ?? a));
-  if (kinds.size === 1) words.push(...elementWords);
-  for (const a of f.atoms) {
-    words.push(a.toLowerCase(), ...(names[a] ?? []));
-    const e = elementOf(a);
-    if (e && e !== a) words.push(e.toLowerCase(), ...(names[e] ?? []));
+// What a search asks for: words to find in the text (lower case), and
+// conditions. Unknown values of the keys are given back as typed, so that
+// they can be pointed out (other words with colons are text, as in
+// "stdlib::Al").
+export function parseSearch(search: string): {
+  words: string[];
+  conditions: Condition[];
+  unknown: string[];
+} {
+  const words: string[] = [];
+  const conditions: Condition[] = [];
+  const unknown: string[] = [];
+  for (const token of search.split(/\s+/).filter(Boolean)) {
+    const m = /^(is|system|sg|has):(.*)$/i.exec(token);
+    const key = m?.[1]?.toLowerCase() as Condition['key'] | undefined;
+    const typed = m?.[2] ?? '';
+    if (!key) {
+      words.push(token.toLowerCase());
+      continue;
+    }
+    const value = conditionValue(key, typed);
+    if (value === undefined) unknown.push(token);
+    else conditions.push({ key, value });
   }
-  return [...new Set(words)];
+  return { words, conditions, unknown };
 }
+
+// The value of a condition as compared (an atom by its symbol), if known.
+function conditionValue(key: Condition['key'], typed: string) {
+  const v = typed.toLowerCase();
+  if (key === 'is') return kinds.includes(v) ? v : undefined;
+  if (key === 'system') return systems.includes(v) ? v : undefined;
+  if (key === 'sg')
+    return /^\d+$/.test(v) && +v >= 1 && +v <= 230 ? v : undefined;
+  return atomSymbol(v);
+}
+
+// The symbol of an element or isotope, typed in any case, or by the name
+// of the element ("al", "b10", "d", "boron").
+function atomSymbol(typed: string): string | undefined {
+  for (const [symbol, ns] of Object.entries(names))
+    if (symbol.toLowerCase() === typed || ns.includes(typed)) return symbol;
+  const m = /^([a-z]{1,2})(\d+)$/.exec(typed);
+  const element = m && atomSymbol(m[1] ?? '');
+  return element && elementOf(element) === element
+    ? `${element}${m?.[2]}`
+    : undefined;
+}
+
+// Whether a material meets a condition.
+export function meets(f: SearchFacts, c: Condition): boolean {
+  if (c.key === 'is') {
+    if (c.value === 'crystal') return !!f.spacegroup;
+    if (c.value === 'amorphous') return f.state === 'solid' && !f.spacegroup;
+    if (c.value === 'multiphase') return f.phases > 1;
+    if (c.value === 'element')
+      return new Set(f.atoms.map((a) => elementOf(a) ?? a)).size === 1;
+    return f.state === c.value;
+  }
+  if (c.key === 'system')
+    return (
+      !!f.spacegroup && crystalSystem(f.spacegroup).toLowerCase() === c.value
+    );
+  if (c.key === 'sg') return String(f.spacegroup ?? '') === c.value;
+  return f.atoms.some((a) => a === c.value || elementOf(a) === c.value);
+}
+
+// What the keys take, for pointing out unknown values.
+const or = (values: string[]) =>
+  `${values.slice(0, -1).join(', ')} or ${values.at(-1)}`;
+export const conditionHelp =
+  `is: ${or(kinds)}; system: ${or(systems)}; sg: a space group number; ` +
+  'has: an element or isotope (B, B10, D or boron).';
 
 // The elements by atomic number: symbol, then names (other spellings in
 // use too).
@@ -117,27 +182,6 @@ const names: Record<string, string[]> = {
   T: ['tritium'],
 };
 
-// Words which, typed as a whole, ask for a kind of material (a state of
-// matter, a crystal system, materials with an element, ...) rather than for
-// text: they are not looked for in descriptions and comments, where they
-// would also be found in other uses ("crystal" in "NCrystal").
-const categoryWords = new Set([
-  ...Object.values(stateWords).flat(),
-  ...crystalWords,
-  ...amorphousWords,
-  ...multiphaseWords,
-  ...elementWords,
-  ...systemWords,
-  ...Object.values(names).flat(),
-]);
-export const isCategoryWord = (word: string) => categoryWords.has(word);
-
-// Whether a word typed in the search matches a word for the facts: the
-// same, or for longer words the start of it ("cryst", "deuter").
-export function matchesFact(typed: string, fact: string): boolean {
-  return fact === typed || (typed.length >= 4 && fact.startsWith(typed));
-}
-
 // Forms composing materials (rather than taking them from a data file),
 // which a search offers before what it finds: a gas mixture where it asks
 // for gases or finds any, and a solid from a formula where it asks for a
@@ -147,16 +191,22 @@ export function composeOffers(
   search: string,
   found: (SearchFacts | undefined)[],
 ): ComposeOffer[] {
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
+  const { words, conditions } = parseSearch(search);
+  if (!words.length && !conditions.length) return [];
   if (!found.length) return ['gasmix', 'solid'];
+  const asked = (value: string) =>
+    conditions.some((c) => c.key === 'is' && c.value === value);
   const offers: ComposeOffer[] = [];
   if (
+    asked('gas') ||
     words.some((w) => /^(gas(es|eous|mix)?|air|vapou?r)$/.test(w)) ||
     found.some((f) => f?.state === 'gas')
   )
     offers.push('gasmix');
-  if (words.some((w) => /^(amorphous|glass(es|y)?|non-?crystalline)$/.test(w)))
+  if (
+    asked('amorphous') ||
+    words.some((w) => /^(amorphous|glass(es|y)?|non-?crystalline)$/.test(w))
+  )
     offers.push('solid');
   return offers;
 }

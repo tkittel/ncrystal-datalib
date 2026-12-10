@@ -23,7 +23,12 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { searchIndex } from '../data/searchindex';
 import type { MaterialEntry } from '../engine/api';
 import { type FoundMaterial, searchMaterials } from '../model/materials';
-import { type ComposeOffer, composeOffers, factWords } from '../model/search';
+import {
+  type ComposeOffer,
+  composeOffers,
+  conditionHelp,
+  parseSearch,
+} from '../model/search';
 
 interface Props {
   materials: MaterialEntry[];
@@ -54,21 +59,24 @@ const offers: Record<ComposeOffer, { title: string; text: string }> = {
   },
 };
 
-// Searches to try, shown while the search field is empty.
+// Conditions to try, added to the search by a click.
 const examples = [
-  'crystal',
-  'amorphous',
-  'liquid',
-  'gas',
-  'cubic',
-  'deuterium',
+  'is:crystal',
+  'is:amorphous',
+  'is:liquid',
+  'is:gas',
+  'system:cubic',
+  'sg:225',
+  'has:D',
 ];
 
-// The words for what is known of each entry (none for unknown ones).
-const knownWords = new Map(
-  Object.entries(searchIndex).map(([name, f]) => [name, factWords(f)]),
-);
-const known = (e: MaterialEntry) => knownWords.get(e.name) ?? [];
+const known = (e: MaterialEntry) => searchIndex[e.name];
+
+// A search with a condition added (unless it is there already).
+const added = (search: string, condition: string) =>
+  search.split(/\s+/).includes(condition)
+    ? search
+    : `${search.trim()} ${condition}`.trim();
 
 // Searchable list of the materials in the standard data library.
 export function MaterialList({
@@ -95,6 +103,7 @@ export function MaterialList({
     () => (search.trim() ? searchMaterials(fromPlugins, search, known) : []),
     [fromPlugins, search],
   );
+  const { unknown } = parseSearch(search);
   // (none while the list is still being loaded)
   const offered = materials.length
     ? composeOffers(
@@ -140,17 +149,29 @@ export function MaterialList({
         {shown.length} of {materials.length} materials
         {ofPlugins.length > 0 && `, and ${ofPlugins.length} of plugins`}
       </p>
-      {!search.trim() && (
-        <p class="examples">
-          Try:{' '}
-          {examples.map((w, i) => (
-            <Fragment key={w}>
-              {i > 0 && ', '}
-              <button type="button" class="link" onClick={() => setSearch(w)}>
-                {w}
-              </button>
-            </Fragment>
-          ))}
+      <p class="examples">
+        Try:{' '}
+        {examples.map((w, i) => (
+          <Fragment key={w}>
+            {i > 0 && ', '}
+            <button
+              type="button"
+              class="link"
+              title="Add this to the search"
+              onClick={() => {
+                setSearch(added(search, w));
+                field.current?.focus();
+              }}
+            >
+              {w}
+            </button>
+          </Fragment>
+        ))}
+      </p>
+      {unknown.length > 0 && (
+        <p class="unknown" data-testid="search-unknown">
+          Not understood: {unknown.join(' ')}. The conditions are{' '}
+          {conditionHelp}
         </p>
       )}
       <ul data-testid="material-list">

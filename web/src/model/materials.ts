@@ -20,10 +20,11 @@
 
 // The entries in the list of materials, and their cfg-strings.
 
+import type { SearchFacts } from '../data/searchindex';
 import type { MaterialEntry } from '../engine/api';
 import { splitCfg } from './cfgparams';
 import { splitPhases } from './phases';
-import { isCategoryWord, matchesFact } from './search';
+import { meets, parseSearch } from './search';
 
 // An entry found by a search. If some of the words searched for are only
 // in the comments of the data file, the first line having one is given.
@@ -33,34 +34,32 @@ export interface FoundMaterial {
 }
 
 // How much a word counts by where it is found: the further up, the better.
-const foundIn = { name: 100, facts: 20, description: 10, comments: 1 };
+const foundIn = { name: 100, description: 10, comments: 1 };
 
-// The entries containing all words of the search text (ignoring case), in
-// their name, the words for what is known of them (see factWords), their
-// description, or the comments of the data file (but words for kinds of
-// materials, see isCategoryWord, only in the first two). Those with the words in
-// their name come first, and so on, each in the order given.
+// The entries which meet the conditions of the search text (see
+// parseSearch), and contain all its other words (ignoring case) in their
+// name, their description, or the comments of the data file. Those with the
+// words in their name come first, and so on, each in the order given.
+// Entries of which nothing is known meet no conditions.
 export function searchMaterials(
   entries: MaterialEntry[],
   search: string,
-  facts: (entry: MaterialEntry) => string[] = () => [],
+  facts: (entry: MaterialEntry) => SearchFacts | undefined = () => undefined,
 ): FoundMaterial[] {
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return entries.map((entry) => ({ entry }));
+  const { words, conditions } = parseSearch(search);
   const found: (FoundMaterial & { score: number })[] = [];
   for (const entry of entries) {
+    if (conditions.length) {
+      const known = facts(entry);
+      if (!known || !conditions.every((c) => meets(known, c))) continue;
+    }
     const name = entry.name.toLowerCase();
     const description = entry.description.toLowerCase();
-    let score = 0;
+    let score = 1;
     let context: string | undefined;
-    const known = facts(entry);
     for (const word of words) {
       if (name.includes(word)) score += foundIn.name;
-      else if (known.some((f) => matchesFact(word, f))) score += foundIn.facts;
-      else if (isCategoryWord(word)) {
-        score = 0;
-        break;
-      } else if (description.includes(word)) score += foundIn.description;
+      else if (description.includes(word)) score += foundIn.description;
       else {
         const line = entry.comments.find((c) => c.toLowerCase().includes(word));
         if (line === undefined) {

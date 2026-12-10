@@ -81,21 +81,22 @@ Short record of what has been decided, and why. Details live in the code.
   choices and the zooming. The choices, and what is plotted against, are
   part of the address; the zooming is not, as it would redraw the plot and
   lose the steps back. Changing what is plotted against resets the axes.
-- The search of the list is a single field without syntax, for casual
-  users. It looks in the names of the data files, in words for what
-  NCrystal finds on loading them, the first line of their notes, and the
-  rest of the notes, in that order of rank. The notes give other names of
-  the materials ("also known as ..."), so those are found without a list of
-  our own. A match in the notes is shown with its line. The words are for
-  the state of matter, crystal or not, the crystal system and space group,
-  and the elements and isotopes (symbols and names), so that "liquid",
-  "cubic aluminium" or "deuterium" work. Such words for kinds of material
-  (not symbols) are not looked for in the notes, where they also appear in
-  other uses ("crystal" in "NCrystal"), so they select by what is known: a
-  crystal is a material with a space group. A few such searches are shown as
-  examples while the field is empty. Searches also find the data files of
-  all plugins (after those of the library), whether the plugins are in use
-  or not: choosing one puts its plugin to use.
+- The search of the list is a single field. Its words are looked for in
+  the names of the data files, their descriptions, the first line of their
+  notes, and the rest of the notes, in that order of rank. The notes give
+  other names of the materials ("also known as ..."), so those are found
+  without a list of our own. A match in the notes is shown with its line.
+  What NCrystal finds on loading the files is asked for by conditions
+  typed as key:value: is:crystal (a material with a space group),
+  is:amorphous, is:solid, is:liquid, is:gas, is:multiphase, is:element,
+  system:cubic, sg:225 and has:B (an element or isotope, by symbol or
+  name), as in "is:crystal has:B". Plain words stay text, as a condition
+  word such as "crystal" is also part of other words ("NCrystal"). Unknown
+  conditions are pointed out with what is known. A few conditions are
+  offered, and a click adds one to the search, so that the syntax need not
+  be learnt first. Searches also find the data files of all plugins (after
+  those of the library), whether the plugins are in use or not: choosing
+  one puts its plugin to use.
 - What NCrystal finds on loading the data files (of the library and of all
   plugins) comes from its browse query (as `ncrystal browse` uses it),
   written at build time to an index (`web/scripts/searchindex.ts`), as
