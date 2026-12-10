@@ -115,7 +115,7 @@ export function pluginDataCfg(plugin: string, file: string): string {
 }
 
 // The plugins whose data files a cfg-string uses, and those which read the
-// data files it uses, by the extensions of the names of the files which they
+// data files it uses, by the file extensions which they
 // add (by plugin, without the dot).
 export function pluginsOfCfg(
   cfg: string,

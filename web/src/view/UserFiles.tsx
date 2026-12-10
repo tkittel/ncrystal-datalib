@@ -32,14 +32,14 @@ interface Props {
   onSelect: (name: string) => void;
 }
 
-// The extensions of the names of data files which NCrystal reads, also with
-// plugins, and the other formats than NCMAT, as told to users.
+// The file extensions which NCrystal reads, also with
+// plugins, and as told to users.
 const allExtensions = [
   ...fileExtensions.base,
   ...Object.values(fileExtensions.plugins).flat(),
 ];
-const otherFormats = [
-  ...fileExtensions.base.filter((x) => x !== 'ncmat').map((x) => `.${x}`),
+const formats = [
+  ...fileExtensions.base.map((x) => `.${x}`),
   ...Object.entries(fileExtensions.plugins).flatMap(([p, xs]) =>
     xs.map((x) => `.${x} (with the plugin ${p})`),
   ),
@@ -54,14 +54,14 @@ export function UserFiles({ engine, selected, onSelect }: Props) {
     const failed: string[] = [];
     let last: string | undefined;
     for (const file of chosen) {
-      const text = await file.text();
-      const name = dataFileName(file.name, text, allExtensions);
+      const name = dataFileName(file.name, allExtensions);
       if (!name) {
         failed.push(
-          `${file.name} is neither in the NCMAT format nor named as a file of another format (${otherFormats}).`,
+          `${file.name}: NCrystal does not read files with this file extension (only ${formats}).`,
         );
         continue;
       }
+      const text = await file.text();
       try {
         await addUserFile(engine, { name, text });
         last = name;
@@ -76,16 +76,16 @@ export function UserFiles({ engine, selected, onSelect }: Props) {
   return (
     <div class="userfiles">
       <p class="hint">
-        Use data files of your own, in the <NcmatFormat /> of NCrystal, or in
-        another format it reads, which it tells by the end of the name:{' '}
-        {otherFormats}. They stay in this browser and are not sent anywhere.
+        Use data files of your own: in the <NcmatFormat />, or another format
+        which NCrystal reads, by file extension: {formats}. They stay in this
+        browser and are not sent anywhere.
       </p>
       <label class="add">
         Add files{' '}
         <input
           type="file"
           multiple
-          accept={[...allExtensions.map((x) => `.${x}`), 'text/plain'].join()}
+          accept={allExtensions.map((x) => `.${x}`).join()}
           data-testid="userfile-input"
           onChange={(ev) => {
             const input = ev.currentTarget;

@@ -59,9 +59,16 @@ Ready for adoption as [000300-util-elements.patch](../wasm/patches/000300-util-e
 
 Ready for adoption as
 [000400-util-fileextensions.patch](../wasm/patches/000400-util-fileextensions.patch):
-`["util","fileextensions"]` gives the extensions of the names of data files
+`["util","fileextensions"]` gives the file extensions of data files
 which the factories and plugins loaded can read, so that the upload of the
 website accepts them without a list of its own.
+
+## Case of file extensions when browsing
+
+Ready for adoption as
+[000500-browse-extension-case.patch](../wasm/patches/000500-browse-extension-case.patch):
+browsing data directories ignores the case of file extensions, as loading
+already does ("Al.CIF" loaded but was not listed).
 
 ## Plugins depending on other plugins
 

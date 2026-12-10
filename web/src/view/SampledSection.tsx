@@ -115,7 +115,7 @@ export function SampledSection({ engine, cfg, info }: Props) {
         one energy, sampled with the physics in use (plugins included). Their
         density in (α,β) gives σS(α,β), with σ the bound scattering cross
         section, summed over the kinds of atoms (barn per atom). {alphaBeta} The
-        curve encloses what the neutrons can reach. Drag in the plot to zoom.
+        curve is the kinematic limit. Drag in the plot to zoom.
       </p>
       <div class="options">
         <label>

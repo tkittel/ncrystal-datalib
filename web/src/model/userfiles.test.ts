@@ -19,28 +19,19 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from 'vitest';
-import { dataFileName, looksLikeNcmat } from './userfiles';
+import { dataFileName } from './userfiles';
 
 test('names of data files', () => {
-  const ncmat = 'NCMAT v7\n';
-  const name = (f: string, text = ncmat) =>
-    dataFileName(f, text, ['ncmat', 'cif', 'nxs']);
+  const name = (f: string) => dataFileName(f, ['ncmat', 'cif', 'nxs']);
   expect(name('My_Al-2.ncmat')).toBe('My_Al-2.ncmat');
   expect(name('my file (1).NCMAT')).toBe('my_file__1_.NCMAT');
-  expect(name('data;temp=5K.txt')).toBe('data_temp_5K.txt.ncmat');
   expect(name('stdlib::Al.ncmat')).toBe('stdlib__Al.ncmat');
-  expect(name('.hidden')).toBe('hidden.ncmat');
-  expect(name(' ')).toBe('file.ncmat');
-  // Other formats, by the extension:
-  expect(name('Al.CIF', 'data_global\n')).toBe('Al.CIF');
-  expect(name('x y.nxs', '[x]\n')).toBe('x_y.nxs');
-  expect(name('notes.txt', 'Hello')).toBeUndefined();
-  expect(name('fake.ncmat', 'Hello')).toBeUndefined();
-});
-
-test('recognising the format', () => {
-  expect(looksLikeNcmat('NCMAT v7\n@CELL\n')).toBe(true);
-  expect(looksLikeNcmat('NCMAT   v2 # old\n')).toBe(true);
-  expect(looksLikeNcmat('data_global\n_cell_length_a 4\n')).toBe(false);
-  expect(looksLikeNcmat('')).toBe(false);
+  expect(name('Al.CIF')).toBe('Al.CIF');
+  expect(name('x y.nxs')).toBe('x_y.nxs');
+  // Only files with a file extension which NCrystal reads:
+  expect(name('data.txt')).toBeUndefined();
+  expect(name('data;temp=5K.txt')).toBeUndefined();
+  expect(name('ncmat')).toBeUndefined();
+  expect(name('.ncmat')).toBeUndefined();
+  expect(name(' ')).toBeUndefined();
 });

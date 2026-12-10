@@ -19,8 +19,8 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 // Scatterings sampled by NCrystal at one neutron energy, shown as a kernel
-// in (alpha, beta) and as distributions of the change of energy and of the
-// angle.
+// in (alpha, beta) and as distributions of the energy transfer and of the
+// scattering angle.
 
 import { colourScale, type KernelColours, kinematicCurve } from './kernelplot';
 import type { Curve, PlotSpec } from './plot';
@@ -57,7 +57,8 @@ export interface KernelGrid {
 
 type Range = [number, number];
 
-// Whether neutrons of energy e can reach (alpha, beta) (all in units of kT).
+// Whether (alpha, beta) is within the kinematic limit for neutrons of energy e
+// (all in units of kT).
 function reaches(e: number, alpha: number, beta: number): boolean {
   if (beta < -e) return false;
   const [r, rf] = [Math.sqrt(e), Math.sqrt(e + beta)];
@@ -96,7 +97,7 @@ function smear(counts: Float64Array, na: number, nb: number): Float64Array {
 const pooledCounts = 25;
 const pooledReach = 6;
 
-// The kernel in each cell reached, from the counts of the square of cells
+// The kernel in each cell within the kinematic limit, from the counts of the square of cells
 // around it, as small as gives enough counts: single cells would show the
 // noise of a few counts where the kernel is small (one count where a tenth is
 // expected gives ten times the true value, none gives zero). Elastic counts
@@ -148,7 +149,7 @@ function pooled(
 }
 
 // The kernel as estimated from sampled scatterings, for a material at the
-// given temperature (K), on a grid of na x nb cells: of the part reached, or
+// given temperature (K), on a grid of na x nb cells: of the part within the kinematic limit, or
 // of any other part (regrid), for more detail where a plot is zoomed into.
 // The scatterings fall in (alpha, beta) with density p = kT sigma_b S / (4 E
 // sigma), so a cell expects N p da db = sigma_b S / w of N scatterings, with
@@ -258,7 +259,7 @@ function mainPart({ alpha, beta, values }: KernelGrid): [Range, Range] {
 }
 
 // The plot of a kernel estimated from sampled scatterings (see above), at
-// first of its main part, with the edge of what the neutrons can reach.
+// first of its main part, with the kinematic limit.
 export function sampledPlot(
   s: Sampled,
   temperature: number,
@@ -282,7 +283,14 @@ export function sampledPlot(
     title,
     x: { label: 'α', scale: 'linear', range: alphaRange },
     y: { label: 'β', scale: 'linear', range: betaRange },
-    curves: [{ label: 'Reach', x: curve.alpha, y: curve.beta, style: 'line' }],
+    curves: [
+      {
+        label: 'Kinematic limit',
+        x: curve.alpha,
+        y: curve.beta,
+        style: 'line',
+      },
+    ],
     field: {
       label: 'σ S(α,β) (barn)',
       x: alpha,
@@ -340,8 +348,8 @@ function mainRange(values: number[]): Range {
   return hi > lo ? [lo, hi] : [lo - 1, hi + 1];
 }
 
-// The distributions of the change of energy (meV) and of the cosine of the
-// angle of sampled scatterings, as cross sections per unit of them.
+// The distributions of the energy transfer (meV) and of the cosine of the
+// scattering angle of sampled scatterings, as cross sections per unit of them.
 export function sampledSpectra(
   s: Sampled,
   withElastic: boolean,

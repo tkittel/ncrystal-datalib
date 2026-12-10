@@ -564,7 +564,7 @@ export class Core implements EngineCalls {
     return this.#query(['util', 'elements']) as string[];
   }
 
-  // The extensions of the names of data files which NCrystal reads (without
+  // The file extensions which NCrystal reads (without
   // the dot), with those of the plugins switched on.
   fileExtensions(): string[] {
     return this.#query(['util', 'fileextensions']) as string[];

@@ -58,7 +58,7 @@ test('kernels, planes of a family, and data files, in subpages', async ({
   const sampled = page.getByTestId('sampled-kernel');
   await drawn(sampled);
   await expect(sampled).toContainText('25.3 meV neutrons in "stdlib::Al');
-  await expect(sampled).toContainText('Reach');
+  await expect(sampled).toContainText('Kinematic limit');
   await expect(plotParts(sampled).picture).toHaveCount(1);
   await expect(page.getByTestId('sampled-grid')).toContainText('200 by 160');
   await drawn(page.getByTestId('sampled-energy'));

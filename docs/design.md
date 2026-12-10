@@ -171,9 +171,8 @@ Short record of what has been decided, and why. Details live in the code.
   are not available from JSON queries, but from other functions of the C
   API of NCrystal. `ncweb.c` has a function for each, so they need no
   change of NCrystal.
-- A kernel is shown as colours behind the plot area, with a curve around
-  the part of it which neutrons of a given energy can reach, for a few
-  energies. The plot library used has no such plots in the edition
+- A kernel is shown as colours behind the plot area, with the kinematic
+  limits for a few neutron energies. The plot library used has no such plots in the edition
   bundled, so the plot description has a "field" which the plot adapter
   draws as a picture, for the part of the plot in view and again when
   that changes. Each pixel shows the nearest point of the table, without
@@ -189,8 +188,9 @@ Short record of what has been decided, and why. Details live in the code.
   from close to the colour of the page to far from it, since steps in hue
   are told apart more easily than steps in lightness alone. Curves on top
   are outlined in the colour of the page, so that they show on any colour.
-- Tables often reach far beyond what neutrons of interest can reach, so
-  the plot first shows the part reached by the highest energy given, and
+- Tables often extend far beyond the kinematic limits for the neutron
+  energies of interest, so the plot first shows the part within the
+  kinematic limit for the highest energy given, and
   the whole table on request. For cold materials the energies offered at
   first are multiples of kT rather than fixed values. Of that part, only
   where the values get a colour is shown at first (with a margin of a point
@@ -206,7 +206,7 @@ Short record of what has been decided, and why. Details live in the code.
   whatever physics is in use, which works the same for any plugin, in a
   section of its own below the tables. It samples one neutron energy at a
   time: several energies together mix regions of very different counts,
-  which looked like steps in the kernel at the edges of their reach, and
+  which looked like steps in the kernel at their kinematic limits, and
   left unclear which curve belonged to which sampling. At a neutron energy
   E, scatterings fall in (α,β) with a density proportional to σS(α,β), by
   the factor kT/(4Eσ(E)), so the counts give σS(α,β) on the same scale as
@@ -222,7 +222,8 @@ Short record of what has been decided, and why. Details live in the code.
   (and are not pooled). The counts are binned anew over the part shown
   whenever the plot is zoomed (a field can have a `regrid` for this). At
   first, the plot leaves out the sparse tails (the last 0.1% of the sum of
-  the values), which for heavy atoms are most of the reach.
+  the values), which for heavy atoms are most of the part within the
+  kinematic limit.
 - A plot drawn anew with other values but the same axes (e.g. other
   colours, or elastic scattering shown) keeps the zoom: plots say when
   with a key (`keepZoom`).
@@ -240,13 +241,14 @@ Short record of what has been decided, and why. Details live in the code.
   never leave the browser: the page has no server to send them to. They are
   kept in the storage of the browser, so that addresses of the page naming
   them still work the next time. All workers running NCrystal get them,
-  also those started later. Besides NCMAT files (recognised by their first
-  line), files of the other formats which NCrystal or a plugin reads are
-  taken, told by the extension of their names, as NCrystal does. Which
-  extensions those are comes from NCrystal itself, also for each plugin
-  (`scripts/fileextensions.ts` at build time), rather than a list here. A
-  file of a format which only a plugin not in use reads is handled like a
-  cfg-string using the data files of a plugin not in use.
+  also those started later. Files are taken if NCrystal or a plugin reads
+  their file extension, and keep their names (apart from characters with a
+  meaning in cfg-strings): NCMAT data in a file named otherwise (e.g.
+  `.txt`) is turned down rather than renamed. The file extensions come from
+  NCrystal itself, also for each plugin (`scripts/fileextensions.ts` at
+  build time), rather than a list here. A file with a file extension which
+  only a plugin not in use reads is handled like a cfg-string using the data
+  files of a plugin not in use.
 - The plugins in the plugin database of NCrystal
   (`devel/plugin_database.yml` in its sources) can be put to use, each
   with a tick box. That list is the curation: nothing here adds to it.

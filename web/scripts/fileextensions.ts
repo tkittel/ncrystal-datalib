@@ -18,7 +18,7 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-// Writes the extensions of the names of data files which NCrystal reads,
+// Writes the file extensions which NCrystal reads,
 // and those which each plugin adds, to fileextensions.json.
 
 import { writeFileSync } from 'node:fs';

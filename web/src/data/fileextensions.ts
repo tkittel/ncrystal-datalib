@@ -18,7 +18,7 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-// The extensions of the names of data files which NCrystal reads (without
+// The file extensions which NCrystal reads (without
 // the dot), and those which plugins add, by plugin. Written at build time by
 // scripts/fileextensions.ts.
 

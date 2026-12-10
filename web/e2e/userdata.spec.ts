@@ -55,10 +55,10 @@ test('data files of the user', async ({ page }) => {
   const input = page.getByTestId('userfile-input');
   const list = page.getByTestId('userfile-list').getByRole('listitem');
 
-  // Other files are turned down:
-  await input.setInputFiles(file('notes.txt', 'Not a data file'));
+  // Files with other file extensions are turned down, also with NCMAT data:
+  await input.setInputFiles(file('notes.txt', ncmat(4)));
   await expect(page.locator('.userfiles')).toContainText(
-    'notes.txt is neither in the NCMAT format',
+    'notes.txt: NCrystal does not read files with this file extension',
   );
   await expect(list).toHaveCount(0);
 

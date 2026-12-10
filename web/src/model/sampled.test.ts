@@ -39,7 +39,7 @@ const atOnePoint = (n: number): Sampled => ({
 
 test('kernel from sampled scatterings', () => {
   const est = sampledKernel(atOnePoint(50), temperature, 'shown', [4, 5]);
-  // The part reached (alpha up to 40, beta from -10 to 0) in cells of 10 by 2:
+  // The part within the kinematic limit (alpha up to 40, beta from -10 to 0) in cells of 10 by 2:
   expect(Array.from(est.alpha, (a) => Number(a.toFixed(9)))).toEqual([
     5, 15, 25, 35,
   ]);
@@ -67,7 +67,7 @@ test('kernel from sampled scatterings', () => {
   );
   const spread = Array.from(smeared.values);
   expect(spread.filter((v) => v > 0).length).toBeGreaterThan(10);
-  // (cells of 1 by 0.2, apart from what falls beyond the reach or the grid)
+  // (cells of 1 by 0.2, apart from what falls beyond the kinematic limit or the grid)
   const sum = spread.reduce((a, b) => a + b) * 1 * 0.2;
   expect(sum).toBeGreaterThan(0.5 * 4 * 10 * 2);
   expect(sum).toBeLessThan(4 * 10 * 2 + 1e-9);
@@ -84,7 +84,7 @@ test('cells with few inelastic scatterings are pooled', () => {
   const many = sampledKernel(one(100), temperature, 'none', [4, 5]);
   const area = 10 * 2;
   expect(many.values[4 * 4]).toBeCloseTo((4 * 10 * 2) / area);
-  // A single one is pooled with all reached cells around it (all of the
+  // A single one is pooled with all cells around it within the kinematic limit (all of the
   // grid here), which all get the same value:
   const single = sampledKernel(one(1), temperature, 'none', [4, 5]);
   const values = Array.from(single.values).filter((v) => v > 0);
@@ -101,7 +101,7 @@ test('sampled kernels are shown where they are large', () => {
     'title',
     'log10',
   );
-  // All at alpha = 25 and beta = 0, in a reach up to alpha = 40 and
+  // All at alpha = 25 and beta = 0, within a kinematic limit up to alpha = 40 and
   // beta from -10 to 0:
   const [a0, a1] = spec.x.range ?? [];
   const [b0, b1] = spec.y.range ?? [];

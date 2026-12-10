@@ -18,8 +18,8 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-// Plots of scattering kernels, S(alpha,beta), with the parts of them which
-// neutrons of given energies can reach.
+// Plots of scattering kernels, S(alpha,beta), with the kinematic limits for
+// given neutron energies.
 
 import type { Kernel, MaterialInfo } from '../engine/api';
 import {
@@ -108,8 +108,8 @@ export function parseEnergies(text: string): number[] {
     .slice(0, 8);
 }
 
-// The edge of what a neutron can reach in a kernel: alpha and beta along
-// it, for a neutron energy of e (in units of kT). It runs from the largest
+// The kinematic limit in a kernel: alpha and beta along it, for a neutron
+// energy of e (in units of kT). It runs from the largest
 // beta at backward scattering, by the lowest beta there is (-e, where the
 // neutron gives up all of its energy), to the largest beta at forward
 // scattering. Points beyond the given limits of the kernel are left out
@@ -136,10 +136,10 @@ export function kinematicCurve(
   return { alpha, beta };
 }
 
-// Neutron energies (meV) of which the reach is shown at first, for a kernel
-// at the given temperature (K): the usual ones, but lower ones for cold
-// materials, as the usual ones reach far beyond where their kernels have
-// their features.
+// Neutron energies (meV) of which the kinematic limits are shown at first,
+// for a kernel at the given temperature (K): the usual ones, but lower ones
+// for cold materials, whose kernels have their features far within the
+// kinematic limits of the usual ones.
 export function defaultEnergies(temperature: number): number[] {
   if (temperature >= 50) return [1, 25.3, 200, 1000];
   // Rounded multiples of kT:
@@ -148,13 +148,13 @@ export function defaultEnergies(temperature: number): number[] {
 }
 
 export interface KernelPlotOptions {
-  // Neutron energies (meV) to show the reach of.
+  // Neutron energies (meV) to show the kinematic limits of.
   energies: number[];
   // Whether alpha is on a logarithmic axis.
   logAlpha: boolean;
   colours: KernelColours;
-  // Whether to show the whole table, or only the part with colour which
-  // neutrons of the highest of the energies can reach (if any are given).
+  // Whether to show the whole table, or only the part with colour within the
+  // kinematic limit for the highest of the energies (if any are given).
   whole: boolean;
 }
 
@@ -164,9 +164,9 @@ interface KernelPart {
   betaMax: number;
 }
 
-// The part of a kernel which neutrons of energy e (in units of kT) can
-// reach, within the limits of the kernel (undefined if none).
-function reachPart(e: number, limits: KernelPart): KernelPart | undefined {
+// The part of a kernel within the kinematic limit for neutrons of energy e
+// (in units of kT), and within the limits of the kernel (undefined if none).
+function limitPart(e: number, limits: KernelPart): KernelPart | undefined {
   const curve = kinematicCurve(e, limits);
   const alpha = curve.alpha.filter((a) => !Number.isNaN(a));
   const beta = curve.beta.filter((b) => !Number.isNaN(b));
@@ -195,7 +195,7 @@ export function kernelPlot(
   const highest = Math.max(0, ...options.energies);
   const shown =
     (!options.whole && highest > 0
-      ? reachPart(highest / (1000 * kT), limits)
+      ? limitPart(highest / (1000 * kT), limits)
       : undefined) ?? limits;
   // (fitted to what is shown, as the rest can be very different)
   const scale = colourScale(valuesWithin(kernel, shown), options.colours);

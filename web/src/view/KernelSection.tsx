@@ -115,7 +115,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
       <h3>Scattering kernels</h3>
       <p class="hint">
         S(α,β) describes inelastic scattering on a kind of atom. {alphaBeta}{' '}
-        Each curve encloses what neutrons of one energy can reach: forward
+        Each curve is the kinematic limit for one neutron energy: forward
         scattering at low α, backward at high α. The dashed line is a free atom
         at rest. Drag in the plot to zoom.
       </p>
