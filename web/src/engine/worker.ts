@@ -85,7 +85,8 @@ self.onmessage = async (ev: MessageEvent<Request>) => {
     if (e instanceof WebAssembly.RuntimeError) response.fatal = 'state';
   }
   try {
-    self.postMessage(response);
+    // (arrays are moved, not copied: they can be large)
+    self.postMessage(response, { transfer: buffers(response) });
   } catch (e) {
     self.postMessage({ id, ok: false, error: message(e) });
   }
@@ -93,3 +94,12 @@ self.onmessage = async (ev: MessageEvent<Request>) => {
 };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+// The buffers of the typed arrays in a result (each once).
+function buffers(value: unknown, found = new Set<ArrayBuffer>()) {
+  if (ArrayBuffer.isView(value)) {
+    if (value.buffer instanceof ArrayBuffer) found.add(value.buffer);
+  } else if (value && typeof value === 'object')
+    for (const v of Object.values(value)) buffers(v, found);
+  return [...found];
+}
