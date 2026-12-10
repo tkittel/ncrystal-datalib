@@ -13,9 +13,10 @@ Emscripten's default stack is 64 KB. With `-sSTACK_SIZE=128KB` the query
 works. Creating materials, cross sections, dumps and the `browsedb` queries
 all work with the default.
 
-Suggested: find what uses that much stack in the MiniMC code and move it to
-the heap, so NCrystal also works in other small-stack settings (e.g. threads
-with small default stacks). Otherwise, document the required stack size.
+Ready for adoption as
+[000600-minimc-stack.patch](../wasm/patches/000600-minimc-stack.patch):
+MiniMC's work arrays (32 KB each) are on the heap instead of the stack, owned
+by objects of each worker thread, and MiniMC runs with a 48 KB stack.
 
 ## Distribute plain WebAssembly builds via npm
 

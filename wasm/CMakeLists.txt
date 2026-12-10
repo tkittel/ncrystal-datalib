@@ -39,7 +39,8 @@ endif()
 
 find_package(NCrystal REQUIRED)
 
-#Stack size: the NCrystal MiniMC needs more than the 64KB default.
+#Stack size: well above the 64KB default, as headroom, since a stack overflow
+#is not detected in WebAssembly.
 set( ncweb_stack_size "1MB" )
 
 set( NCWEB_PLUGINS "" CACHE STRING "Plugins, as a list of <name>=<directory>" )
