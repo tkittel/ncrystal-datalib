@@ -131,13 +131,16 @@ test('plugins of NCrystal', async ({ page }) => {
   await expect(example).toContainText(
     /^DummyDataPlugin1 data file \(\d+ bytes\)/,
   );
+  // (the commit of the plugin built, as most plugins have no releases)
+  await expect(
+    example.getByRole('link', { name: /^commit [0-9a-f]{7}$/ }),
+  ).toHaveAttribute('href', /\/tree\/[0-9a-f]{40}/);
   // (what it is, and links, are under "About")
   await example.getByText('About').click();
   await expect(example).toContainText('only provides a static set of NCMAT');
-  await expect(example.getByRole('link', { name: 'Sources' })).toHaveAttribute(
-    'href',
-    /^https:\/\/github\.com\//,
-  );
+  await expect(
+    example.getByRole('link', { name: /^Sources at commit [0-9a-f]{7}$/ }),
+  ).toHaveAttribute('href', /^https:\/\/github\.com\//);
   const useData = page.getByLabel('DummyDataPlugin', { exact: true });
   const useCode = page.getByLabel('DummyPlugin', { exact: true });
   await expect(useData).not.toBeChecked();

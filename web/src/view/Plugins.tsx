@@ -117,6 +117,20 @@ export function Plugins(props: Props) {
               {!p.problem &&
                 p.needs.length > 0 &&
                 `. Needs ${p.needs.length === 1 ? 'the plugin' : 'the plugins'} ${p.needs.join(', ')}, which ${p.needs.length === 1 ? 'is' : 'are'} switched on with it.`}
+              {p.commit && (
+                <>
+                  {' · '}
+                  <a
+                    class="commit"
+                    href={pluginSourceUrl(p)}
+                    target="_blank"
+                    rel="noopener"
+                    title="The git commit of the plugin used here"
+                  >
+                    commit {p.commit.slice(0, 7)}
+                  </a>
+                </>
+              )}
             </p>
             {usable.includes(p.name) && p.files.length > 0 && (
               <div class="files" data-testid="plugin-files">
@@ -154,7 +168,7 @@ export function Plugins(props: Props) {
               ))}
               <p class="source">
                 <a href={pluginSourceUrl(p)} target="_blank" rel="noopener">
-                  Sources
+                  Sources{p.commit && ` at commit ${p.commit.slice(0, 7)}`}
                 </a>
                 {p.licence && (
                   <>

@@ -1160,6 +1160,11 @@ pre {
   font-weight: 600;
 }
 
+.plugins .commit {
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+}
+
 .plugins .offer,
 .plugins .description,
 .plugins .source {
