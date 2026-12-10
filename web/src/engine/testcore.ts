@@ -32,16 +32,21 @@ export const testBuildInfo: BuildInfo = JSON.parse(
   readFileSync(new URL('buildinfo.json', generated), 'utf8'),
 );
 
-export async function testCore(
-  options: Omit<
-    NonNullable<Parameters<typeof createModule>[0]>,
-    'wasmBinary'
-  > = {},
-  buildInfo = testBuildInfo,
-): Promise<Core> {
-  const mod = await createModule({
+type ModuleOptions = Omit<
+  NonNullable<Parameters<typeof createModule>[0]>,
+  'wasmBinary'
+>;
+
+export function testModule(options: ModuleOptions = {}) {
+  return createModule({
     ...options,
     wasmBinary: readFileSync(new URL('ncrystal.wasm', generated)),
   });
-  return new Core(mod, buildInfo);
+}
+
+export async function testCore(
+  options: ModuleOptions = {},
+  buildInfo = testBuildInfo,
+): Promise<Core> {
+  return new Core(await testModule(options), buildInfo);
 }

@@ -19,8 +19,9 @@
 ##                                                                            ##
 ################################################################################
 
-# Builds the WebAssembly module used by the website: NCrystal plus the small C
-# layer in ncweb.c, and the code of NCrystal plugins. Must be configured with
+# Builds the WebAssembly module used by the website: NCrystal (used through its
+# JSON queries), and the code of NCrystal plugins with ncweb_plugins.cc to
+# switch them on. Must be configured with
 # Emscripten (emcmake), and needs an NCrystal installation built with
 # Emscripten as well. Normally invoked by the build.py script next to this
 # file.
@@ -46,11 +47,7 @@ set( ncweb_stack_size "1MB" )
 set( NCWEB_PLUGINS "" CACHE STRING "Plugins, as a list of <name>=<directory>" )
 set( NCWEB_PLUGINS_LINKED "" CACHE STRING "Names of plugins put in the module" )
 
-add_executable(
-  ncrystal
-  "${PROJECT_SOURCE_DIR}/ncweb.c"
-  "${PROJECT_SOURCE_DIR}/ncweb_plugins.cc"
-)
+add_executable( ncrystal "${PROJECT_SOURCE_DIR}/ncweb_plugins.cc" )
 set_target_properties( ncrystal PROPERTIES LINKER_LANGUAGE CXX SUFFIX ".mjs" )
 target_include_directories( ncrystal PRIVATE "${PROJECT_BINARY_DIR}/generated" )
 
@@ -109,6 +106,8 @@ target_link_options(
   -sENVIRONMENT=web,worker,node
   -sALLOW_MEMORY_GROWTH
   -sSTACK_SIZE=${ncweb_stack_size}
-  -sEXPORTED_FUNCTIONS=_malloc,_free
-  -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToNewUTF8,HEAPF64
+  #The functions of the NCrystal C API for JSON queries, and those of
+  #ncweb_plugins.cc:
+  -sEXPORTED_FUNCTIONS=_malloc,_free,_ncrystal_jsonquery,_ncrystal_dealloc_string,_ncrystal_fill_jsonarray,_ncrystal_jsonquery_inputarray,_ncrystal_jsonquery_inputtext,_ncrystal_sethaltonerror,_ncrystal_setquietonerror,_ncrystal_error,_ncrystal_lasterror,_ncrystal_clearerror,_ncweb_error,_ncweb_has_plugin,_ncweb_plugin,_ncweb_plugin_test
+  -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToNewUTF8,stringToUTF8,lengthBytesUTF8,HEAPF64
 )

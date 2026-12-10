@@ -51,9 +51,17 @@
 
 namespace NC = NCrystal;
 
-extern "C" {
-  // In ncweb.c:
-  void ncweb_seterror( const char* );
+namespace {
+  // Message of the most recent error of the functions below.
+  std::string& errmsg()
+  {
+    static std::string msg;
+    return msg;
+  }
+  void ncweb_seterror( const char* msg )
+  {
+    errmsg() = msg;
+  }
 }
 
 // The text of a data file of a plugin, or NULL if it can not be had. The
@@ -170,6 +178,13 @@ namespace {
 }
 
 extern "C" {
+
+  EMSCRIPTEN_KEEPALIVE const char* ncweb_error( void )
+  {
+    // Message of the most recent error of the functions below (do not
+    // release it).
+    return errmsg().c_str();
+  }
 
   EMSCRIPTEN_KEEPALIVE int ncweb_has_plugin( const char* name )
   {

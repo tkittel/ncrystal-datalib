@@ -41,6 +41,13 @@ import type {
   Scatterings,
 } from './api';
 import type { NCWebModule } from './generated/ncrystal.mjs';
+import {
+  type Handle,
+  type HandleScope,
+  InputText,
+  NCQuery,
+  type QueryItem,
+} from './ncquery';
 
 // Entry of the "browsedb" JSON query (only the fields used here).
 interface BrowseEntry {
@@ -55,8 +62,8 @@ interface RawHist {
   bindata: {
     xmin: number;
     xmax: number;
-    content: number[];
-    errorsq?: number[] | null;
+    content: ArrayLike<number>;
+    errorsq?: ArrayLike<number> | null;
   };
 }
 interface RawMiniMC {
@@ -87,26 +94,38 @@ interface RawTallyDoc {
   hists: Record<string, { short_descr: string; unit: string }>;
 }
 
-// Results of the "info" JSON queries (only the fields used here).
+// Results of the Info queries (only the fields used here).
 interface RawBasic {
-  stateofmatter: string;
-  temperature: number | null;
+  // Volume fractions of the phases (null for a single phase):
+  phases: number[] | null;
   density: number;
   numberdensity: number;
+}
+interface RawBulk {
+  stateofmatter: string;
+  temperature: number | null;
   sld: number;
   xsect_absorption: number;
   xsect_free: number;
 }
 interface RawComponent {
   fraction: number;
-  // The name used in the material (missing if it has several phases), and
-  // the name of the element or isotope.
-  displaylabel: string | null;
-  label: string;
-  mass: number;
-  cohsl: number;
-  incohxs: number;
-  absxs: number;
+  // Entry in "atomdatatable", and index of the atom in the material (null
+  // if it has several phases):
+  atomdataidx: number;
+  atomindex: number | null;
+}
+interface RawAtomDataTable {
+  entries: {
+    mass: number;
+    cohsl_fm: number;
+    incxs: number;
+    absxs: number;
+    // Name of the element or isotope:
+    description: string;
+  }[];
+  // Name used in the material for each atom:
+  atomindices: { label: string; atomdataidx: number }[];
 }
 interface RawStructure {
   spacegroup: number;
@@ -121,8 +140,8 @@ interface RawStructure {
   n_atoms_average: number;
 }
 interface RawAtomInfo {
-  displaylabel: string;
-  n_positions: number;
+  atomindex: number;
+  npositions: number;
   debyetemp: number | null;
   msd: number | null;
 }
@@ -134,27 +153,29 @@ interface RawSitePositions {
   sites: { label: string; positions: [number, number, number][] }[];
 }
 interface RawDynInfo {
-  displaylabel: string;
+  atomindex: number;
   fraction: number;
   type: string;
-  debyetemp?: number;
-  // Phonon spectrum as in the data (empty if not available):
-  vdos_orig_egrid?: number[];
-  vdos_orig_density?: number[];
+  debyetemp: number | null;
+}
+interface RawVDOS {
+  egrid: Float64Array;
+  density: Float64Array;
 }
 interface RawHKL {
-  nhkl: number;
-  // h, k, l, multiplicity, d-spacing and squared structure factor:
-  list: [number, number, number, number, number, number][];
+  ngroups: number;
+  // h, k, l, multiplicity, d-spacing and squared structure factor of each
+  // family of planes:
+  groups: Float64Array;
 }
 
 const statesOfMatter = ['solid', 'liquid', 'gas'] as const;
 
-function dynamics(raw: RawDynInfo): Dynamics {
+function dynamics(raw: RawDynInfo, vdos: RawVDOS | null): Dynamics {
   switch (raw.type) {
     case 'vdos': {
-      const egrid = raw.vdos_orig_egrid ?? [];
-      const density = raw.vdos_orig_density ?? [];
+      const egrid = Array.from(vdos?.egrid ?? []);
+      const density = Array.from(vdos?.density ?? []);
       const n = density.length;
       // The energies are those of all points, or the first and the last:
       const [e0 = 0, e1 = 0] = egrid;
@@ -179,11 +200,17 @@ function dynamics(raw: RawDynInfo): Dynamics {
 
 function histogram({ bindata }: RawHist): Histogram {
   const { xmin, xmax, content, errorsq } = bindata;
-  return { xmin, xmax, content, errors: errorsq?.map(Math.sqrt) ?? null };
+  return {
+    xmin,
+    xmax,
+    content: Array.from(content),
+    errors: errorsq ? Array.from(errorsq, Math.sqrt) : null,
+  };
 }
 
 export class Core implements EngineCalls {
   readonly #mod: NCWebModule;
+  readonly #nc: NCQuery;
   readonly #buildInfo: BuildInfo;
   #tallyDoc?: RawTallyDoc;
   // Names of the plugins switched on.
@@ -191,15 +218,13 @@ export class Core implements EngineCalls {
 
   constructor(mod: NCWebModule, buildInfo: BuildInfo) {
     this.#mod = mod;
+    this.#nc = new NCQuery(mod);
     this.#buildInfo = buildInfo;
-    mod._ncweb_init();
   }
 
   buildInfo(): BuildInfo {
-    return {
-      ...this.#buildInfo,
-      version: this.#mod.UTF8ToString(this.#mod._ncweb_version()),
-    };
+    const { str } = this.#query(['version']) as { str: string };
+    return { ...this.#buildInfo, version: str };
   }
 
   listMaterials(): MaterialEntry[] {
@@ -254,7 +279,7 @@ export class Core implements EngineCalls {
             if (p.code && !this.#mod._ncweb_has_plugin(nameptr))
               throw new Error('its code is not in the module');
             if (!this.#mod._ncweb_plugin(nameptr, filesptr))
-              throw this.#error();
+              throw new Error(this.#mod.UTF8ToString(this.#mod._ncweb_error()));
           }),
         );
         this.#plugins.add(p.name);
@@ -267,111 +292,112 @@ export class Core implements EngineCalls {
   }
 
   crossSections(cfgstr: string, ekin: Float64Array): CrossSections {
-    const mod = this.#mod;
-    const n = ekin.length;
-    return this.#withString(cfgstr, (cfgptr) => {
-      // One buffer for the three arrays (ekin, scatter, absorption):
-      const buf = this.#alloc(3 * n * 8);
-      try {
-        const i0 = buf / 8;
-        mod.HEAPF64.set(ekin, i0);
-        const ok = mod._ncweb_xsect(
-          cfgptr,
-          n,
-          buf,
-          buf + n * 8,
-          buf + 2 * n * 8,
-        );
-        if (!ok) throw this.#error();
-        const heap = mod.HEAPF64;
-        return {
-          ekin,
-          scatter: heap.slice(i0 + n, i0 + 2 * n),
-          absorption: heap.slice(i0 + 2 * n, i0 + 3 * n),
-        };
-      } finally {
-        mod._free(buf);
-      }
+    return this.#nc.withHandles((scope) => {
+      const cfg = this.#cfg(scope, cfgstr);
+      const xsect = (kind: string) =>
+        scope.create(kind, cfg.id).query('xsect', ekin) as Float64Array;
+      return {
+        ekin,
+        scatter: xsect('scatter'),
+        absorption: xsect('absorption'),
+      };
     });
   }
 
   dump(cfgstr: string, verbosity: DumpVerbosity): string {
-    return this.#withString(cfgstr, (cfgptr) =>
-      this.#takeString(this.#mod._ncweb_dump(cfgptr, verbosity)),
+    return this.#nc.withHandles(
+      (scope) =>
+        this.#info(scope, cfgstr).query('dump', String(verbosity)) as string,
     );
   }
 
   process(cfgstr: string, kind: 'scatter' | 'absorption'): ProcessDescription {
-    const text = this.#withString(cfgstr, (cfgptr) =>
-      this.#takeString(
-        this.#mod._ncweb_process(cfgptr, kind === 'absorption' ? 1 : 0),
-      ),
-    );
-    return processDescription(JSON.parse(text) as RawProcess);
+    return this.#nc.withHandles((scope) => {
+      const p = scope.create(kind, this.#cfg(scope, cfgstr).id);
+      const { details } = p.query('describe') as { details: RawProcess };
+      return processDescription(details);
+    });
   }
 
   materialInfo(cfgstr: string, options: MaterialInfoOptions): MaterialInfo {
-    return this.#materialInfo(cfgstr, options, true);
+    return this.#nc.withHandles((scope) =>
+      this.#materialInfo(scope, this.#info(scope, cfgstr), options, true),
+    );
   }
 
   // The phases of a material are only looked into if withPhases is set.
   #materialInfo(
-    cfgstr: string,
+    scope: HandleScope,
+    info: Handle,
     options: MaterialInfoOptions,
     withPhases: boolean,
   ): MaterialInfo {
-    const query = (key: string, ...args: string[]) =>
-      this.#query(['info', key, cfgstr, ...args]);
+    const query = (...items: string[]) => info.query(...items);
     const basic = query('basic') as RawBasic;
-    const fractions = query('phases') as number[];
-    const single = fractions.length === 0;
-    // A phase is selected by adding a parameter to the cfg-string:
-    const phaseCfg = (i: number) => `${cfgstr};phasechoice=${i}`;
+    const bulk = query('bulk') as RawBulk;
+    const fractions = basic.phases ?? [];
+    const phases = fractions.map((_, i) =>
+      scope.adopt('info', info.query('phasehandle', String(i)) as string),
+    );
+    const table = query('atomdatatable') as RawAtomDataTable;
     // Atoms go by the names used for them in the material, where there
     // are such (e.g. "D" rather than "H2"). A material with several
     // phases has none itself, so those of its phases are used:
     const names = new Map<string, string>();
-    for (const i of fractions.keys()) {
-      const raw = this.#query(['info', 'composition', phaseCfg(i)]);
-      for (const c of raw as RawComponent[])
-        if (c.displaylabel) names.set(c.label, c.displaylabel);
+    for (const phase of phases) {
+      const t = phase.query('atomdatatable') as RawAtomDataTable;
+      for (const a of t.atomindices) {
+        const e = t.entries[a.atomdataidx];
+        if (e) names.set(e.description, a.label);
+      }
     }
-    const atomData = (c: RawComponent): AtomData => ({
-      label: c.displaylabel ?? names.get(c.label) ?? c.label,
-      mass: c.mass,
-      cohsl: c.cohsl,
-      incxs: c.incohxs,
-      absxs: c.absxs,
-    });
+    const atomData = (atomdataidx: number, atomindex: number | null) => {
+      const e = table.entries[atomdataidx];
+      if (!e) throw new Error('Invalid atom data index');
+      const label =
+        atomindex === null
+          ? (names.get(e.description) ?? e.description)
+          : (table.atomindices[atomindex]?.label ?? e.description);
+      return {
+        label,
+        mass: e.mass,
+        cohsl: e.cohsl_fm,
+        incxs: e.incxs,
+        absxs: e.absxs,
+      } satisfies AtomData;
+    };
     const composition = (query('composition') as RawComponent[]).map((c) => ({
-      ...atomData(c),
+      ...atomData(c.atomdataidx, c.atomindex),
       fraction: c.fraction,
     }));
-    const atom = (label: string): AtomData => {
-      const { fraction, ...data } = composition.find(
-        (c) => c.label === label,
-      ) ?? { label, mass: 0, cohsl: 0, incxs: 0, absxs: 0, fraction: 0 };
-      return data;
+    const atom = (atomindex: number): AtomData => {
+      const idx = table.atomindices[atomindex]?.atomdataidx;
+      if (idx === undefined) throw new Error('Invalid atom index');
+      return atomData(idx, atomindex);
     };
     const general = {
-      state:
-        statesOfMatter.find((s) => s === basic.stateofmatter.toLowerCase()) ??
-        'unknown',
-      temperature: basic.temperature,
+      state: statesOfMatter.find((s) => s === bulk.stateofmatter) ?? 'unknown',
+      temperature: bulk.temperature,
       density: basic.density,
       numberDensity: basic.numberdensity,
-      sld: basic.sld,
-      xsAbsorption: basic.xsect_absorption,
-      xsFree: basic.xsect_free,
+      sld: bulk.sld,
+      xsAbsorption: bulk.xsect_absorption,
+      xsFree: bulk.xsect_free,
       composition,
       phases: withPhases
         ? fractions.map((fraction, i) => ({
             fraction,
-            info: this.#materialInfo(phaseCfg(i), options, false),
+            // (phases has an entry for each fraction)
+            info: this.#materialInfo(
+              scope,
+              phases[i] as Handle,
+              options,
+              false,
+            ),
           }))
         : [],
     } as const;
-    if (!single)
+    if (basic.phases)
       return {
         ...general,
         structure: null,
@@ -386,10 +412,13 @@ export class Core implements EngineCalls {
     // At least one family of planes, since it gives the Bragg threshold:
     const hkl = query(
       'hkl',
+      '0',
       String(Math.max(1, options.maxPlanes)),
     ) as RawHKL | null;
-    const dmax = hkl?.list[0]?.[4];
-    const positions = structure && this.#positions(cfgstr, structure);
+    const groups = hkl?.groups ?? new Float64Array();
+    const nfirst = Math.min(options.maxPlanes, groups.length / 6);
+    const dmax = groups.length >= 6 ? groups[4] : undefined;
+    const positions = structure && this.#positions(info, structure);
     return {
       ...general,
       structure: structure && {
@@ -406,27 +435,35 @@ export class Core implements EngineCalls {
         atomsPerCell: structure.n_atoms_average,
       },
       atoms: atominfos.map((a, i) => ({
-        ...atom(a.displaylabel),
-        count: a.n_positions,
+        ...atom(a.atomindex),
+        count: a.npositions,
         debyeTemp: a.debyetemp,
         msd: a.msd,
         positions: positions?.[i]?.positions ?? null,
         sites: positions?.[i]?.sites ?? null,
       })),
       planes: hkl && {
-        total: hkl.nhkl,
-        first: hkl.list.slice(0, options.maxPlanes).map((p) => ({
-          hkl: [p[0], p[1], p[2]],
-          multiplicity: p[3],
-          dspacing: p[4],
-          fsquared: p[5],
-        })),
+        total: hkl.ngroups,
+        first: Array.from({ length: nfirst }, (_, i) => {
+          const g = groups.subarray(6 * i, 6 * i + 6);
+          return {
+            hkl: [g[0], g[1], g[2]] as [number, number, number],
+            multiplicity: g[3] as number,
+            dspacing: g[4] as number,
+            fsquared: g[5] as number,
+          };
+        }),
       },
       braggThreshold: dmax === undefined ? null : 2 * dmax,
-      dynamics: dyninfos.map((d) => ({
-        ...atom(d.displaylabel),
+      dynamics: dyninfos.map((d, i) => ({
+        ...atom(d.atomindex),
         fraction: d.fraction,
-        dynamics: dynamics(d),
+        dynamics: dynamics(
+          d,
+          d.type === 'vdos'
+            ? (query('vdos', String(i), 'input') as RawVDOS)
+            : null,
+        ),
       })),
     };
   }
@@ -436,11 +473,10 @@ export class Core implements EngineCalls {
   // NCrystal gives one position for each set of positions related by the
   // symmetry of the space group, from which it can also give all of them.
   #positions(
-    cfgstr: string,
+    info: Handle,
     cell: RawStructure,
   ): { positions: [number, number, number][]; sites: number[] }[] | null {
-    const raw = this.#query(['info', 'sites', cfgstr]);
-    const sites = raw as (RawSite[] | null)[] | null;
+    const sites = info.query('sites') as (RawSite[] | null)[] | null;
     if (!sites) return null;
     const complete = sites.map((s) => s ?? []);
     if (complete.some((s) => s.length === 0)) return null;
@@ -496,68 +532,73 @@ export class Core implements EngineCalls {
   }
 
   registerData(name: string, text: string): void {
-    this.#withString(name, (nameptr) =>
-      this.#withString(text, (textptr) => {
-        if (!this.#mod._ncweb_register(nameptr, textptr)) throw this.#error();
-      }),
-    );
+    this.#query([
+      'textdata',
+      'register',
+      'RAWDATA',
+      name,
+      'RAWDATA',
+      new InputText(text),
+    ]);
   }
 
   dataText(name: string): string {
-    return this.#withString(name, (ptr) =>
-      this.#staticString(this.#mod._ncweb_textdata(ptr)),
-    );
+    const { content } = this.#query(['textdata', 'RAWDATA', name]) as {
+      content: string;
+    };
+    return content;
   }
 
+  // The indices (h, k, l) of the planes of a family (one of each pair of
+  // opposite ones), or none if the material or family does not have them.
   planeIndices(cfgstr: string, family: number): [number, number, number][] {
-    return this.#withString(cfgstr, (ptr) =>
-      JSON.parse(this.#staticString(this.#mod._ncweb_hklindices(ptr, family))),
-    );
+    return this.#nc.withHandles((scope) => {
+      const info = this.#info(scope, cfgstr);
+      const hklinfo = info.query('hklinfo') as { infotype: string } | null;
+      if (!['symeqvgroup', 'explicithkls'].includes(hklinfo?.infotype ?? ''))
+        return [];
+      const { ngroups } = info.query('hkl', '0', '0') as RawHKL;
+      if (!(family < ngroups)) return [];
+      const v = info.query('hklindices', String(family), '1') as Float64Array;
+      return Array.from({ length: v.length / 3 }, (_, i) => [
+        v[3 * i] as number,
+        v[3 * i + 1] as number,
+        v[3 * i + 2] as number,
+      ]);
+    });
   }
 
   sampleScatterings(cfgstr: string, ekin: number, n: number): Scatterings {
-    const mod = this.#mod;
-    return this.#withString(cfgstr, (cfgptr) => {
-      const buf = this.#alloc(2 * n * 8);
-      try {
-        if (!mod._ncweb_sample(cfgptr, ekin, n, 12345, buf, buf + n * 8))
-          throw this.#error();
-        const heap = mod.HEAPF64;
-        const i0 = buf / 8;
-        return {
-          ekinFinal: heap.slice(i0, i0 + n),
-          mu: heap.slice(i0 + n, i0 + 2 * n),
-        };
-      } finally {
-        mod._free(buf);
-      }
+    return this.#nc.withHandles((scope) => {
+      const scatter = scope.create('scatter', this.#cfg(scope, cfgstr).id);
+      const rng = scope.create('rng', '12345');
+      const raw = scatter.query('sample', rng.id, String(ekin), String(n)) as {
+        ekin: Float64Array;
+        mu: Float64Array;
+      };
+      return { ekinFinal: raw.ekin, mu: raw.mu };
     });
   }
 
   kernel(cfgstr: string, index: number): Kernel {
-    // (vdoslux "": that of the cfg-string; no maximum energy, no scaling of
-    // phonon orders)
-    const raw = this.#query([
-      'info',
-      'kernel',
-      cfgstr,
-      String(index),
-      '',
-      '0',
-      '',
-    ]) as {
-      alpha: number[];
-      beta: number[];
-      sab: number[];
-    };
-    // (materials with a kernel always have a temperature)
-    const { temperature } = this.#query(['info', 'basic', cfgstr]) as RawBasic;
-    return {
-      temperature: temperature ?? Number.NaN,
-      alpha: Float64Array.from(raw.alpha),
-      beta: Float64Array.from(raw.beta),
-      sab: Float64Array.from(raw.sab),
-    };
+    return this.#nc.withHandles((scope) => {
+      const info = this.#info(scope, cfgstr);
+      // (vdoslux "": that of the cfg-string; no maximum energy, no scaling of
+      // phonon orders)
+      const raw = info.query('kernel', String(index), '', '0', '') as {
+        alpha: Float64Array;
+        beta: Float64Array;
+        sab: Float64Array;
+      };
+      // (materials with a kernel always have a temperature)
+      const { temperature } = info.query('bulk') as RawBulk;
+      return {
+        temperature: temperature ?? Number.NaN,
+        alpha: raw.alpha,
+        beta: raw.beta,
+        sab: raw.sab,
+      };
+    });
   }
 
   elements(): string[] {
@@ -623,21 +664,18 @@ export class Core implements EngineCalls {
     };
   }
 
-  // NCrystal JSON query, returning the decoded result.
-  #query(items: string[]): unknown {
-    if (items.some((item) => item.includes('\x07')))
-      throw new Error('Invalid character in query');
-    return this.#withString(items.join('\x07'), (ptr) =>
-      JSON.parse(this.#takeString(this.#mod._ncweb_query(ptr))),
-    );
+  #query(items: QueryItem[]): unknown {
+    return this.#nc.query(items);
   }
 
-  // Memory of the module (which gives 0 when it has no more, instead of
-  // failing).
-  #alloc(nbytes: number): number {
-    const ptr = this.#mod._malloc(nbytes);
-    if (!ptr && nbytes > 0) throw new Error('Out of memory');
-    return ptr;
+  // Handle of the MatCfg of a cfg-string.
+  #cfg(scope: HandleScope, cfgstr: string): Handle {
+    return scope.create('matcfg', 'RAWDATA', cfgstr);
+  }
+
+  // Handle of the Info object of a cfg-string.
+  #info(scope: HandleScope, cfgstr: string): Handle {
+    return scope.create('info', this.#cfg(scope, cfgstr).id);
   }
 
   // Calls fn with a pointer to a temporary copy of str.
@@ -650,29 +688,7 @@ export class Core implements EngineCalls {
       this.#mod._free(ptr);
     }
   }
-
-  // Converts and releases a string returned by the module (0 means error).
-  #takeString(ptr: number): string {
-    if (!ptr) throw this.#error();
-    try {
-      return this.#mod.UTF8ToString(ptr);
-    } finally {
-      this.#mod._ncweb_free(ptr);
-    }
-  }
-
-  // Converts a string returned by the module which stays its own (0 means
-  // error).
-  #staticString(ptr: number): string {
-    if (!ptr) throw this.#error();
-    return this.#mod.UTF8ToString(ptr);
-  }
-
-  #error(): Error {
-    return new Error(this.#mod.UTF8ToString(this.#mod._ncweb_error()));
-  }
 }
-
 // A process as ncrystal_dbg_process gives it.
 interface RawProcess {
   name: string;

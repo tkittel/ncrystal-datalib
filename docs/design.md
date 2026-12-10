@@ -5,11 +5,18 @@ Short record of what has been decided, and why. Details live in the code.
 ## NCrystal in the browser
 
 - NCrystal is compiled to plain WebAssembly with Emscripten, and called from
-  TypeScript through its C API, mainly the JSON queries. No Python in the
+  TypeScript through its JSON queries, with no C code of our own besides
+  switching plugins on. No Python in the
   browser: the module is small (about 2.5 MB compressed, standard data
   library and plugin code included) and starts in milliseconds.
-- A custom build also allows extra code to be compiled in, such as curated
-  plugins or helper functions.
+- A custom build also allows extra code to be compiled in, such as plugins.
+- `engine/ncquery.ts` is a small layer over the JSON queries which knows
+  nothing of the queries themselves: arrays in and out (as placeholders,
+  with no limit on size), texts in, errors as exceptions, and query handles
+  (`["createhandle",...]`), which are released together when an engine call
+  is done, also when it fails. NCrystal keeps an object as long as a handle
+  refers to it, so a tested count of handles before and after each engine
+  call shows that nothing is left over.
 - Changes which the website needs in NCrystal itself are kept as patches in
   `wasm/patches/`, which the build applies to the NCrystal sources. Each is
   written for adoption in NCrystal, and is removed here once it is there.
@@ -141,17 +148,17 @@ Short record of what has been decided, and why. Details live in the code.
   objects as trees of processes, from the JSON which NCrystal gives of
   any process (`ncrystal_dbg_process`), so it works the same for plugins. The comments of the data file are shown as
   they are: they name the sources of the data.
-- The properties come from JSON queries which NCrystal does not have yet.
-  They are added by a patch in `wasm/patches/`, rather than by C code of
-  our own in `ncweb.c`, so that NCrystal can adopt them as they are. Only
-  the lattice planes with the largest spacings are asked for, as some
-  materials have tens of thousands of them.
+- The properties come from the Info queries on a query handle
+  (`["infohandle",ID,KEY,...]`), and those of each phase of a material
+  from a handle of its own (`"phasehandle"`). Only the lattice planes with
+  the largest spacings are asked for, as some materials have tens of
+  thousands of them.
 - The unit cell is drawn by code of our own on a plain canvas: spheres and
   lines sorted by depth are all it takes, which is not worth a 3D library.
   What to draw and where is worked out in the model layer, with or without
   perspective, and without the kinds of atoms which the user hides. The
   positions of all atoms come from existing queries of NCrystal: one
-  position per set of symmetry-related ones (`["info","sites",...]`), which
+  position per set of symmetry-related ones (`"sites"`), which
   `["sgsym","positions",...]` expands. Colours only tell the kinds of atoms
   of a material apart, as a table of conventional colours of the elements
   would have to be taken from elsewhere. Sizes are half the covalent radii
@@ -167,10 +174,9 @@ Short record of what has been decided, and why. Details live in the code.
   of sight through the sphere and the planes cutting it, which is exact
   for any cell angles. Whole spheres are drawn from pictures made the same
   way once.
-- Scattering kernels, the planes of a family and the text of data files
-  are not available from JSON queries, but from other functions of the C
-  API of NCrystal. `ncweb.c` has a function for each, so they need no
-  change of NCrystal.
+- Scattering kernels, the planes of a family, cross sections, sampled
+  scatterings and the text of data files also come from JSON queries, with
+  arrays as placeholders (`ncrystal_fill_jsonarray`).
 - A kernel is shown as colours behind the plot area, with the kinematic
   limits for a few neutron energies. The plot library used has no such plots in the edition
   bundled, so the plot description has a "field" which the plot adapter
@@ -270,9 +276,7 @@ Short record of what has been decided, and why. Details live in the code.
   any of this, which can not be fetched, or whose entry in the database
   makes no sense, is left out with a note of why, shown on the website and
   as a warning of the build.
-- A plugin can need other plugins (`depends_on_plugins` in the database,
-  added by `wasm/patches/000200-plugin-dependencies.patch` until NCrystal
-  has it). They are switched on with it, and switching a plugin off also
+- A plugin can need other plugins (`depends_on_plugins` in the database). They are switched on with it, and switching a plugin off also
   switches off those which need it. A plugin needing one which is left
   out is left out too. The search index reads each plugin in a module of its own, with
   only the plugins it needs, so one plugin can not change what is told of

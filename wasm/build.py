@@ -20,7 +20,7 @@
 ##                                                                            ##
 ################################################################################
 
-"""Builds the WebAssembly module of the website (NCrystal plus ncweb.c).
+"""Builds the WebAssembly module of the website (NCrystal and its plugins).
 
 Needs git, cmake, PyYAML and an activated Emscripten SDK (emcmake in PATH).
 The NCrystal sources are those given in ncrystal.toml, unless overridden on
@@ -84,8 +84,8 @@ def parse_args():
                     help = 'Number of parallel build jobs (default: all)' )
     p.add_argument( '--quick', action = 'store_true',
                     help = 'Use the NCrystal library built by an earlier'
-                    ' run from the same sources (for work on ncweb.c or on'
-                    ' plugins)' )
+                    ' run from the same sources (for work on'
+                    ' ncweb_plugins.cc or on plugins)' )
     p.add_argument( '--no-plugins', action = 'store_true',
                     help = 'Leave out all plugins' )
     args = p.parse_args()

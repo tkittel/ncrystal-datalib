@@ -21,41 +21,29 @@
 // Types of the files written by wasm/build.py to the generated/ directory.
 
 declare module '*/generated/ncrystal.mjs' {
-  // The functions of wasm/ncweb.c (pointers are numbers), and helpers from
-  // Emscripten.
+  // The functions of the NCrystal C API for JSON queries and of
+  // wasm/ncweb_plugins.cc (pointers are numbers), and helpers from Emscripten.
   export interface NCWebModule {
     _malloc(nbytes: number): number;
     _free(ptr: number): void;
-    _ncweb_init(): void;
+    _ncrystal_jsonquery(query: number): number;
+    _ncrystal_dealloc_string(str: number): void;
+    _ncrystal_fill_jsonarray(key: number, dst: number): void;
+    _ncrystal_jsonquery_inputarray(data: number, n: number): number;
+    _ncrystal_jsonquery_inputtext(data: number, n: number): number;
+    _ncrystal_sethaltonerror(on: number): void;
+    _ncrystal_setquietonerror(on: number): void;
+    _ncrystal_error(): number;
+    _ncrystal_lasterror(): number;
+    _ncrystal_clearerror(): void;
     _ncweb_error(): number;
-    _ncweb_free(str: number): void;
-    _ncweb_version(): number;
-    _ncweb_query(query: number): number;
-    _ncweb_dump(cfgstr: number, verbosity: number): number;
-    _ncweb_process(cfgstr: number, absorption: number): number;
-    _ncweb_xsect(
-      cfgstr: number,
-      n: number,
-      ekin: number,
-      scat: number,
-      absn: number,
-    ): number;
-    _ncweb_sample(
-      cfgstr: number,
-      ekin: number,
-      n: number,
-      seed: number,
-      ekinFinal: number,
-      mu: number,
-    ): number;
-    _ncweb_textdata(name: number): number;
-    _ncweb_register(name: number, data: number): number;
-    _ncweb_hklindices(cfgstr: number, idx: number): number;
     _ncweb_has_plugin(name: number): number;
     _ncweb_plugin(name: number, files: number): number;
     _ncweb_plugin_test(name: number): number;
     UTF8ToString(ptr: number): string;
     stringToNewUTF8(str: string): number;
+    stringToUTF8(str: string, ptr: number, maxBytes: number): void;
+    lengthBytesUTF8(str: string): number;
     // Must be looked up anew after each call, since it is replaced when the
     // memory grows.
     HEAPF64: Float64Array;

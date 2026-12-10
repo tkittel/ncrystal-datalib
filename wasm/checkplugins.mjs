@@ -50,12 +50,34 @@ const mod = await createModule({
     return path ? readFileSync(path, 'utf8') : null;
   },
 });
-mod._ncweb_init();
+mod._ncrystal_sethaltonerror(0);
+mod._ncrystal_setquietonerror(1);
 
-function fail(what) {
-  const msg = mod.UTF8ToString(mod._ncweb_error());
+function fail(what, msg = mod.UTF8ToString(mod._ncweb_error())) {
   console.error(`checkplugins: ${what} failed: ${msg}`);
   process.exit(1);
+}
+
+// NCrystal JSON query (items of type number[] are passed as input arrays),
+// failing on errors.
+function query(items) {
+  const parts = items.map((item) => {
+    if (typeof item === 'string') return item;
+    const buf = mod._malloc(item.length * 8);
+    mod.HEAPF64.set(item, buf / 8);
+    const ptr = mod._ncrystal_jsonquery_inputarray(buf, item.length);
+    mod._free(buf);
+    const placeholder = mod.UTF8ToString(ptr);
+    mod._ncrystal_dealloc_string(ptr);
+    return placeholder;
+  });
+  const qptr = mod.stringToNewUTF8(['noexcept', ...parts].join('\x07'));
+  const rptr = mod._ncrystal_jsonquery(qptr);
+  mod._free(qptr);
+  const res = JSON.parse(mod.UTF8ToString(rptr));
+  mod._ncrystal_dealloc_string(rptr);
+  if (res.error) fail('A calculation with these plugins', res.error.message);
+  return res.result;
 }
 
 for (const name of plugins) {
@@ -79,13 +101,16 @@ if (test) {
   }
 } else {
   // Cross sections of aluminium at 2 and 5 Aa:
-  const n = 2;
-  const cfgptr = mod.stringToNewUTF8('stdlib::Al_sg225.ncmat');
-  const buf = mod._malloc(3 * n * 8);
-  mod.HEAPF64.set([0.0818 / 2 ** 2, 0.0818 / 5 ** 2], buf / 8);
-  if (!mod._ncweb_xsect(cfgptr, n, buf, buf + n * 8, buf + 2 * n * 8))
-    fail('A calculation with these plugins');
-  const scatter = mod.HEAPF64.slice(buf / 8 + n, buf / 8 + 2 * n);
+  const cfg = query(['createhandle', 'matcfg', 'RAWDATA', 'stdlib::Al_sg225.ncmat']);
+  const sc = query(['createhandle', 'scatter', cfg]);
+  const scatter = query([
+    'processhandle',
+    sc,
+    'xsect',
+    [0.0818 / 2 ** 2, 0.0818 / 5 ** 2],
+  ]);
+  query(['handle', 'release', sc]);
+  query(['handle', 'release', cfg]);
   if (!scatter.every((xs) => Number.isFinite(xs) && xs > 0)) {
     console.error(`checkplugins: unexpected cross sections: ${scatter}`);
     process.exit(1);
