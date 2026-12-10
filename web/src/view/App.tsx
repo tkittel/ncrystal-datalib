@@ -280,7 +280,12 @@ export function App({ engine, createEngine }: Props) {
         {!cfg && view !== 'recipes' && (
           <Welcome
             version={info?.version}
-            onSelect={setCfg}
+            onSelect={(c) => {
+              // (examples show the parameters closed, also after a card
+              // which opened them)
+              setParamsOpen(false);
+              setCfg(c);
+            }}
             onGo={(go) => {
               if ('page' in go) {
                 setUrl({ view: go.page });

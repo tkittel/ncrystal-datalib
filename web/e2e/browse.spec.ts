@@ -262,6 +262,13 @@ test('the cards of the landing page lead on', async ({ page }) => {
   await page.goto('./');
   await card(/^Tune its cfg-string/).click();
   await expect(page.getByTestId('cfg-params')).toHaveAttribute('open', '');
+  // (back on the landing page, an example has them closed)
+  await page.getByRole('link', { name: /NCrystal data library/ }).click();
+  await page
+    .getByTestId('welcome')
+    .getByRole('button', { name: 'Aluminium', exact: true })
+    .click();
+  await expect(page.getByTestId('cfg-params')).not.toHaveAttribute('open');
   await page.goto('./');
   await card(/^Make new materials/).click();
   await expect(page.getByTestId('composer')).toBeVisible();
