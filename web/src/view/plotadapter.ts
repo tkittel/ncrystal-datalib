@@ -386,6 +386,10 @@ async function draw(
   const config: Partial<Config> = spec.small
     ? { displayModeBar: false, doubleClick: false, scrollZoom: false }
     : { displaylogo: false };
+  // On touch screens, a swipe over a plot scrolls the page: zooming is
+  // then chosen in the mode bar.
+  if (!spec.small && matchMedia('(pointer: coarse)').matches)
+    layout.dragmode = false;
   const kept = zoomStates.get(el);
   const keep = !!spec.keepZoom && kept?.keepZoom === spec.keepZoom;
   if (keep && kept?.current) {

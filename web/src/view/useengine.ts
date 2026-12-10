@@ -53,7 +53,11 @@ export function useEngineCall<T>(
     return () => abort.abort();
   }, [!call, ...deps]);
   const mine =
-    call && res?.deps.every((d, i) => Object.is(d, deps[i])) ? res : undefined;
+    call &&
+    res?.deps.length === deps.length &&
+    res.deps.every((d, i) => Object.is(d, deps[i]))
+      ? res
+      : undefined;
   return {
     value: mine ? mine.value : keep ? res?.value : undefined,
     error: mine?.error,

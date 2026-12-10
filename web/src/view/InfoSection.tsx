@@ -64,15 +64,17 @@ interface Props {
 // What is known about a material, one subpage of it.
 export function InfoSection({ engine, cfg, part, entry }: Props) {
   // (the material before stays until the next is known)
-  const { value: info, error } = useEngineCall(
+  // (and only if asked for the same subpage, as the planes differ)
+  const { value, error } = useEngineCall(
     part !== 'data' &&
-      ((signal) => {
+      (async (signal) => {
         const options = { maxPlanes: part === 'structure' ? maxPlanes : 0 };
-        return engine.materialInfo(cfg, options, signal);
+        return { part, info: await engine.materialInfo(cfg, options, signal) };
       }),
     [engine, cfg, part],
     true,
   );
+  const info = value?.part === part ? value.info : undefined;
 
   if (part === 'data')
     return (

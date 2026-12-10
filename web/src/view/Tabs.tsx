@@ -22,7 +22,7 @@
 // arrow keys (and Home and End) move between the tabs. The panel of a tab
 // has the id panelId(prefix, value).
 
-import { useRef } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 
 export const panelId = (prefix: string, value: string) =>
   `${prefix}-panel-${value}`;
@@ -56,6 +56,15 @@ export function Tabs<T extends string>(props: {
       ?.focus();
   };
   const at = tabs.findIndex((t) => t.value === selected);
+  // The selected tab is in sight in a row too long for the page:
+  useEffect(() => {
+    const bar = ref.current;
+    const tab = bar?.querySelector(`#${tabId(prefix, selected)}`);
+    if (!bar || !tab) return;
+    const [b, t] = [bar.getBoundingClientRect(), tab.getBoundingClientRect()];
+    if (t.left < b.left) bar.scrollLeft -= b.left - t.left;
+    else if (t.right > b.right) bar.scrollLeft += t.right - b.right;
+  }, [prefix, selected]);
   const keys: Record<string, () => void> = {
     ArrowRight: () => go(at + 1),
     ArrowLeft: () => go(at - 1),

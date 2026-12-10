@@ -62,3 +62,12 @@ test('parameters changed one right after the other', async ({ page }) => {
   await expect(input).toHaveValue(/coh_elas=0/);
   await expect(coh).not.toBeChecked();
 });
+
+test('lattice planes after the composition', async ({ page }) => {
+  await page.goto('./#cfg=Al_sg225.ncmat&view=composition');
+  await expect(page.getByTestId('properties')).toBeVisible();
+  await page.getByRole('tab', { name: 'Structure' }).click();
+  // (never the planes of the composition, which has none listed)
+  const planes = page.getByText(/families of lattice planes/);
+  await expect(planes).toContainText('The 100 families');
+});

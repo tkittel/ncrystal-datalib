@@ -25,8 +25,19 @@
 
 const storageKey = 'reloadedfor';
 
-// Whether the page is being reloaded, as a newer build is published.
-export async function reloadIfStale(): Promise<boolean> {
+// Whether the page is being reloaded, as a newer build is published (asked
+// by each engine whose worker failed: one check for those asking at once,
+// and true for all once reloading).
+let checking: Promise<boolean> | undefined;
+export function reloadIfStale(): Promise<boolean> {
+  checking ??= check().then((reloading) => {
+    if (!reloading) checking = undefined;
+    return reloading;
+  });
+  return checking;
+}
+
+async function check(): Promise<boolean> {
   try {
     const res = await fetch('version.json', { cache: 'no-store' });
     if (!res.ok) return false;

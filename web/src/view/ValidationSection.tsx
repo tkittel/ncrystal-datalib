@@ -100,30 +100,42 @@ function ComparisonPlot({ engine, material, plot, cfg, own }: PlotProps) {
   const known = plot.cfgs.some((c) =>
     own ? c.trim() === cfg.trim() : withoutStdlib(c) === withoutStdlib(cfg),
   );
-  const { value: result } = useEngineCall(
-    (signal) => {
-      const grid = validationGrid(plot);
-      const cfgs = known ? plot.cfgs : [...plot.cfgs, cfg];
-      // (each on its own: the measured data are shown even if a curve fails)
-      return Promise.allSettled(
-        cfgs.map(async (c) => ({
-          cfg: c,
-          xs: await engine.crossSections(c, grid, signal),
-        })),
-      ).then((res) => ({
-        curves: res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
-        errors: res.flatMap((r, i) =>
-          r.status === 'rejected'
-            ? [
-                `Error in ${quoted(cfgs[i] as string)}: ${(r.reason as Error).message}`,
-              ]
-            : [],
-        ),
-      }));
-    },
-    [engine, plot, cfg, known],
+  const grid = useMemo(() => validationGrid(plot), [plot]);
+  // (each on its own: the measured data are shown even if a curve fails)
+  const curvesOf = async (cfgs: string[], signal: AbortSignal) => {
+    const res = await Promise.allSettled(
+      cfgs.map(async (c) => ({
+        cfg: c,
+        xs: await engine.crossSections(c, grid, signal),
+      })),
+    );
+    return {
+      curves: res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
+      errors: res.flatMap((r, i) =>
+        r.status === 'rejected'
+          ? [
+              `Error in ${quoted(cfgs[i] as string)}: ${(r.reason as Error).message}`,
+            ]
+          : [],
+      ),
+    };
+  };
+  // The curves of the plot are not made again when the cfg-string changes:
+  const { value: mine } = useEngineCall(
+    (signal) => curvesOf(plot.cfgs, signal),
+    [engine, grid],
   );
-  const { curves, errors = [] } = result ?? {};
+  const { value: extra } = useEngineCall(
+    !known && ((signal) => curvesOf([cfg], signal)),
+    [engine, grid, cfg],
+  );
+  // (the curves of the plot and the measured data stay while that of the
+  // page is made)
+  const curves = useMemo(
+    () => mine && [...mine.curves, ...(extra?.curves ?? [])],
+    [mine, extra],
+  );
+  const errors = [...(mine?.errors ?? []), ...(extra?.errors ?? [])];
 
   const spec = useMemo(
     () =>
