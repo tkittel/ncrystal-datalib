@@ -50,7 +50,8 @@ export function SampledSection({ engine, cfg, info }: Props) {
   useEffect(() => setEnergyText(energyAtFirst), [energyAtFirst]);
   const [colours, setColours] = useState<KernelColours>('log3');
   const [elastic, setElastic] = useState<ElasticShown>('none');
-  const [many, setMany] = useState(false);
+  // (the number of scatterings sampled, as a power of ten)
+  const [nexp, setNexp] = useState(5);
   const [sampled, setSampled] = useState<{
     key: string;
     sampled?: Sampled;
@@ -66,7 +67,7 @@ export function SampledSection({ engine, cfg, info }: Props) {
   }, [energyText]);
   const energy = Number(settledText);
   const valid = Number.isFinite(energy) && energy > 0;
-  const n = many ? 1e6 : 1e5;
+  const n = 10 ** nexp;
   // (elastic scatterings are left out afterwards, so that the material is
   // the same as elsewhere, which plugins can be slow to set up)
   const key = `${cfg} ${energy} ${n}`;
@@ -111,11 +112,11 @@ export function SampledSection({ engine, cfg, info }: Props) {
     <div class="kernel" data-testid="sampled">
       <h3>Sampled scatterings</h3>
       <p class="hint">
-        {many ? 'A million' : 'A hundred thousand'} scatterings of neutrons of
-        one energy, sampled with the physics in use (plugins included). Their
-        density in (α,β) gives σS(α,β), with σ the bound scattering cross
-        section, summed over the kinds of atoms (barn per atom). {alphaBeta} The
-        curve is the kinematic limit. Drag in the plot to zoom.
+        {power(nexp)} scatterings of neutrons of one energy, sampled with the
+        physics in use (plugins included). Their density in (α,β) gives σS(α,β),
+        with σ the bound scattering cross section, summed over the kinds of
+        atoms (barn per atom). {alphaBeta} The curve is the kinematic limit.
+        Drag in the plot to zoom.
       </p>
       <div class="options">
         <label>
@@ -140,12 +141,17 @@ export function SampledSection({ engine, cfg, info }: Props) {
           </select>
         </label>
         <label>
-          <input
-            type="checkbox"
-            checked={many}
-            onChange={(ev) => setMany(ev.currentTarget.checked)}
-          />
-          Ten times more scatterings (slower)
+          Scatterings sampled{' '}
+          <select
+            value={nexp}
+            onChange={(ev) => setNexp(Number(ev.currentTarget.value))}
+          >
+            {[5, 6, 7].map((e) => (
+              <option key={e} value={e}>
+                {power(e)}
+              </option>
+            ))}
+          </select>
         </label>
         <ColourChoice value={colours} onChange={setColours} />
       </div>
@@ -174,4 +180,10 @@ export function SampledSection({ engine, cfg, info }: Props) {
       )}
     </div>
   );
+}
+
+// 10 to the power e, as written (e.g. "10⁶").
+function power(e: number): string {
+  const sup = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+  return `10${[...String(e)].map((d) => sup[Number(d)]).join('')}`;
 }
