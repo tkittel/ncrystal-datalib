@@ -2,7 +2,7 @@
 
 Changes in NCrystal which would help this repository. Each is meant to be
 picked up on the NCrystal side, as a small feature branch there. Remove an
-item once it is on NCrystal's development branch.
+item once it is on NCrystal's main branch.
 
 ## Distribute plain WebAssembly builds via npm
 
@@ -10,7 +10,8 @@ The Pyodide wheels cover Python-in-the-browser, but not clients calling the C
 API directly from JavaScript, such as the website here. The standard channel
 for those is an npm package with the `.wasm` file and its JavaScript loader.
 Until NCrystal publishes one, this repository builds NCrystal with Emscripten
-itself, from NCrystal's development branch.
+itself, from the NCrystal sources named in
+[ncrystal.toml](../wasm/ncrystal.toml).
 
 As discussed for such a package: the standard data library embedded, no
 plugins, the C functions of the JSON queries exported, and a small JavaScript

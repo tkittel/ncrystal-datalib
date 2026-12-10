@@ -5,9 +5,9 @@ Short record of what has been decided, and why. Details live in the code.
 ## NCrystal in the browser
 
 - NCrystal is compiled to plain WebAssembly with Emscripten, and called from
-  TypeScript through its JSON queries, with no C code of our own besides
-  switching plugins on. No Python in the
-  browser: the module is small (about 2.5 MB compressed, standard data
+  TypeScript through its C API: the JSON queries, and the few functions
+  around them (errors, and arrays and texts passed in and out). No C code
+  of our own besides switching plugins on. No Python in the browser: the module is small (about 2.5 MB compressed, standard data
   library and plugin code included) and starts in milliseconds.
 - A custom build also allows extra code to be compiled in, such as plugins.
 - `engine/ncquery.ts` is a small layer over the JSON queries which knows
@@ -35,7 +35,7 @@ Short record of what has been decided, and why. Details live in the code.
   plot which is still being calculated says so in its place. The total
   cross section comes before its parts, each of which is a material of its
   own to NCrystal.
-- The website builds against the tip of NCrystal's development branch
+- The website builds against the tip of a branch of NCrystal
   (`wasm/ncrystal.toml`; repository and branch are parameters of the
   build, see [ncrystal_wishlist.md](ncrystal_wishlist.md)). The JSON
   queries can change there, which the tests here catch.
