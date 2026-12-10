@@ -18,29 +18,23 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-// Where the elements are in the periodic table.
+// Where the elements are in the periodic table, by atomic number.
 
-// The symbols of the elements, in the order of their atomic numbers.
-const symbols = `H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V
-Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In
-Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re
-Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md
-No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og`.split(/\s+/);
-
-// Atomic numbers at which the periods start (and where the next would).
+// Atomic numbers at which the periods start (and where an eighth would).
 const periodStarts = [1, 3, 11, 19, 37, 55, 87, 119];
 
-// The row and column (from 0) of each element in a table of 18 columns,
+// The highest atomic number of the table.
+export const lastElement = (periodStarts.at(-1) ?? 1) - 1;
+
+// The row and column (from 0) of an element in a table of 18 columns,
 // with the lanthanides and actinides in rows 7 and 8 below the others.
-export const elementPlaces: { symbol: string; row: number; column: number }[] =
-  symbols.map((symbol, k) => {
-    const z = k + 1;
-    const period = periodStarts.findIndex((s) => s > z) - 1;
-    const i = z - (periodStarts[period] ?? 1);
-    const place = (row: number, column: number) => ({ symbol, row, column });
-    if (period === 0) return place(0, i ? 17 : 0);
-    if (period <= 2) return place(period, i < 2 ? i : i + 10);
-    if (period <= 4 || i < 2) return place(period, i);
-    if (i < 17) return place(period + 2, i);
-    return place(period, i - 14);
-  });
+export function elementPlace(z: number): { row: number; column: number } {
+  const period = periodStarts.findIndex((s) => s > z) - 1;
+  const i = z - (periodStarts[period] ?? 1);
+  const place = (row: number, column: number) => ({ row, column });
+  if (period === 0) return place(0, i ? 17 : 0);
+  if (period <= 2) return place(period, i < 2 ? i : i + 10);
+  if (period <= 4 || i < 2) return place(period, i);
+  if (i < 17) return place(period + 2, i);
+  return place(period, i - 14);
+}

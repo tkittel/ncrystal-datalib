@@ -145,9 +145,9 @@ export function MaterialList({
         onInput={(ev) => setSearch(ev.currentTarget.value)}
       />
       <p class="count">
-        {shown.length} of {materials.length} materials
+        {shown.length}/{materials.length} stdlib
         {fromPlugins.length > 0 &&
-          `, ${ofPlugins.length} of ${fromPlugins.length} from plugins`}
+          `, ${ofPlugins.length}/${fromPlugins.length} plugins`}
       </p>
       <p class="examples">
         Try:{' '}

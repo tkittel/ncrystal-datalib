@@ -86,12 +86,16 @@ if (upToDate(out, inputs)) {
   const corundum = 'stdlib::Al2O3_sg167_Corundum.ncmat';
 
   const thumbnails: Record<string, Thumbnail> = {};
-  // The elements of the library, by the number of its materials with them:
-  const numbers: Record<string, number> = {};
+  // The elements of the library, by the number of its materials with them
+  // (atomic numbers as NCrystal knows them):
+  const z = new Map(core.elements().map((e) => [e.symbol, e.z]));
+  const numbers: Record<number, number> = {};
   for (const [name, facts] of Object.entries(searchIndex))
     if (!name.startsWith('plugins::'))
-      for (const e of new Set(facts.atoms.map(elementOf)))
-        if (e) numbers[e] = (numbers[e] ?? 0) + 1;
+      for (const e of new Set(facts.atoms.map(elementOf))) {
+        const n = z.get(e ?? '');
+        if (n) numbers[n] = (numbers[n] ?? 0) + 1;
+      }
   thumbnails.library = elementsThumbnail(numbers, width, height);
   thumbnails.params = compare(
     ['20K', '293.15K', '600K'].map((t) => `${al};temp=${t}`),

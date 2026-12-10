@@ -600,6 +600,17 @@ export class Core implements EngineCalls {
     return typeof value === 'number' ? value : 3;
   }
 
+  elements(): { z: number; symbol: string }[] {
+    const db = this.#query(['util', 'atomdb']) as {
+      Z: number;
+      element: string | null;
+      natural: boolean;
+    }[];
+    return db.flatMap((e) =>
+      e.natural && e.element ? { z: e.Z, symbol: e.element } : [],
+    );
+  }
+
   cfgParams(): CfgParamGroup[] {
     const doc = this.#query(['matcfg', 'doc', 'json']) as RawCfgDoc[];
     return doc.map((group) => ({

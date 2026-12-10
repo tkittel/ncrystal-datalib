@@ -19,23 +19,23 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from 'vitest';
-import { elementPlaces } from './periodictable';
+import { elementPlace, lastElement } from './periodictable';
 
 test('places of elements in the periodic table', () => {
-  const at = (s: string) => {
-    const p = elementPlaces.find((e) => e.symbol === s);
-    return p && [p.row, p.column];
+  const at = (z: number) => {
+    const p = elementPlace(z);
+    return [p.row, p.column];
   };
-  expect(elementPlaces).toHaveLength(118);
-  expect(at('H')).toEqual([0, 0]);
-  expect(at('He')).toEqual([0, 17]);
-  expect(at('B')).toEqual([1, 12]);
-  expect(at('Ar')).toEqual([2, 17]);
-  expect(at('Fe')).toEqual([3, 7]);
-  expect(at('Ba')).toEqual([5, 1]);
-  expect(at('La')).toEqual([7, 2]);
-  expect(at('Lu')).toEqual([7, 16]);
-  expect(at('Hf')).toEqual([5, 3]);
-  expect(at('U')).toEqual([8, 5]);
-  expect(at('Og')).toEqual([6, 17]);
+  expect(lastElement).toBe(118);
+  expect(at(1)).toEqual([0, 0]); // H
+  expect(at(2)).toEqual([0, 17]); // He
+  expect(at(5)).toEqual([1, 12]); // B
+  expect(at(18)).toEqual([2, 17]); // Ar
+  expect(at(26)).toEqual([3, 7]); // Fe
+  expect(at(56)).toEqual([5, 1]); // Ba
+  expect(at(57)).toEqual([7, 2]); // La
+  expect(at(71)).toEqual([7, 16]); // Lu
+  expect(at(72)).toEqual([5, 3]); // Hf
+  expect(at(92)).toEqual([8, 5]); // U
+  expect(at(118)).toEqual([6, 17]); // Og
 });

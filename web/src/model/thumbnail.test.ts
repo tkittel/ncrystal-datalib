@@ -104,7 +104,7 @@ test('unit cells fill the box, tall ones turned on their side', () => {
 });
 
 test('the elements in the periodic table, shaded', () => {
-  const t = elementsThumbnail({ H: 9, Og: 1 }, 18, 9.5);
+  const t = elementsThumbnail({ 1: 9, 118: 1 }, 18, 9.5);
   const cells = t.marks.flatMap((m) => (m.type === 'cell' ? m : []));
   expect(cells).toHaveLength(118);
   expect(cells[0]).toMatchObject({ x: 0, y: 0, shade: 1 });

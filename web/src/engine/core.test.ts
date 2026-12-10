@@ -277,6 +277,16 @@ test('information on other kinds of materials', () => {
   );
 });
 
+test('elements', () => {
+  const elements = core.elements();
+  const z = (symbol: string) => elements.find((e) => e.symbol === symbol)?.z;
+  expect(z('H')).toBe(1);
+  expect(z('Al')).toBe(13);
+  expect(z('U')).toBe(92);
+  // (one entry for each, not for isotopes)
+  expect(elements.filter((e) => e.symbol === 'H')).toHaveLength(1);
+});
+
 test('parameters of cfg-strings', () => {
   const groups = core.cfgParams();
   expect(groups[0]?.title).toBe('Base parameters');

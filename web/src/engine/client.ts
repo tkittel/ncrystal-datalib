@@ -39,6 +39,7 @@ const quickCalls: (keyof EngineCalls)[] = [
   'registerData',
   'buildInfo',
   'listMaterials',
+  'elements',
   'cfgParams',
   'normaliseCfg',
 ];
@@ -172,6 +173,7 @@ export function createEngine(): StoppableEngine {
     planeIndices: call('planeIndices'),
     kernel: call('kernel'),
     sampleScatterings: call('sampleScatterings'),
+    elements: call('elements'),
     cfgParams: call('cfgParams'),
     normaliseCfg: call('normaliseCfg'),
     miniMC: call('miniMC'),

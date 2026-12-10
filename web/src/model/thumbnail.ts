@@ -22,7 +22,7 @@
 // page: made at build time, they are kept as SVG paths in a box of the
 // given size, without axes, labels or anything else to read.
 
-import { elementPlaces } from './periodictable';
+import { elementPlace, lastElement } from './periodictable';
 import type { PlotSpec } from './plot';
 import { type CellScene, initialRotation, projectScene } from './unitcell';
 
@@ -272,10 +272,11 @@ export function cellThumbnail(
   return { width, height, marks };
 }
 
-// The periodic table, with the elements shaded by a number for each (such
-// as of the materials which have them; on a logarithmic scale).
+// The periodic table, with the elements shaded by a number for each, by
+// atomic number (such as of the materials which have them; on a
+// logarithmic scale).
 export function elementsThumbnail(
-  numbers: Record<string, number>,
+  numbers: Record<number, number>,
   width: number,
   height: number,
 ): Thumbnail {
@@ -284,8 +285,9 @@ export function elementsThumbnail(
   // the two rows below it)
   const [w, h] = [width / 18, height / 9.5];
   const round = (v: number) => +v.toFixed(2);
-  const marks: Mark[] = elementPlaces.map(({ symbol, row, column }) => {
-    const n = numbers[symbol] ?? 0;
+  const marks: Mark[] = Array.from({ length: lastElement }, (_, k) => {
+    const { row, column } = elementPlace(k + 1);
+    const n = numbers[k + 1] ?? 0;
     return {
       type: 'cell',
       x: round(column * w),
