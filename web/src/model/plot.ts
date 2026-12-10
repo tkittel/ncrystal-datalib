@@ -55,6 +55,12 @@ export interface Field {
   values: ArrayLike<number>;
   // How the values are given colours.
   scale: ColourScale;
+  // The values on a grid over a part of the plot (ranges of x and y), for
+  // more detail where it is zoomed into. The scale stays the same.
+  regrid?: (
+    x: [number, number],
+    y: [number, number],
+  ) => Pick<Field, 'x' | 'y' | 'values'>;
 }
 
 export interface PlotSpec {

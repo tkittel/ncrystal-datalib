@@ -117,7 +117,7 @@ export function parseEnergies(text: string): number[] {
 export function kinematicCurve(
   e: number,
   limits: { alphaMax: number; betaMin: number; betaMax: number },
-  npoints = 600,
+  npoints = 4000,
 ): { alpha: number[]; beta: number[] } {
   // With t the square root of the final energy, taken as negative for
   // backward scattering: alpha = (t - sqrt(e))^2 and beta = t^2 - e.
@@ -311,8 +311,9 @@ function reaches(e: number, alpha: number, beta: number): boolean {
 }
 
 // The kernel as estimated from sampled scatterings, for a material at the
-// given temperature (K), on a grid of na x nb bins of the part which the
-// highest energy reaches. At a neutron energy E, the scatterings fall in
+// given temperature (K), on a grid of na x nb bins: of the part which the
+// highest energy reaches, or of the part of it shown, for more detail where
+// a plot is zoomed into. At a neutron energy E, the scatterings fall in
 // (alpha, beta) with density p = kT sigma_b S / (4 E sigma), so each energy
 // gives sigma_b S = 4 (E/kT) sigma p where it reaches (sigma_b S summed over
 // the kinds of atoms, in barn per atom). Where several energies reach, the
@@ -321,12 +322,20 @@ function reaches(e: number, alpha: number, beta: number): boolean {
 // Size of the grid of sampled kernels (alpha by beta).
 export const sampledGrid = [200, 160] as const;
 
+export interface KernelGrid {
+  alpha: Float64Array;
+  beta: Float64Array;
+  values: Float64Array;
+}
+
+type Range = [number, number];
+
 export function sampledKernel(
   samples: SampledEnergy[],
   temperature: number,
   elastic = true,
-  [na, nb]: readonly [number, number] = sampledGrid,
-): { alpha: Float64Array; beta: Float64Array; values: Float64Array } {
+  grid: readonly [number, number] = sampledGrid,
+): KernelGrid & { regrid: (alpha: Range, beta: Range) => KernelGrid } {
   const kT = 1000 * kBoltzmann * temperature;
   const es = samples.map((s) => s.energy / kT);
   const emax = Math.max(0, ...es);
@@ -348,38 +357,48 @@ export function sampledKernel(
     }
     return { a, b };
   });
-  const amax = (Math.sqrt(emax) + Math.sqrt(emax + bmax)) ** 2 || 1;
-  const bmin = -emax;
-  const [da, db] = [amax / na, (bmax - bmin) / nb || 1];
-  const alpha = Float64Array.from({ length: na }, (_, i) => (i + 0.5) * da);
-  const beta = Float64Array.from(
-    { length: nb },
-    (_, j) => bmin + (j + 0.5) * db,
-  );
-  const sum = new Float64Array(na * nb);
-  const count = new Float64Array(na * nb);
-  samples.forEach((s, k) => {
-    const e = es[k] ?? 0;
-    const { a, b } = points[k] ?? { a: [], b: [] };
-    const hist = new Float64Array(na * nb);
-    for (let i = 0; i < a.length; i++) {
-      // (NaN for those left out, which then land in no bin)
-      const ia = Math.floor((a[i] ?? Number.NaN) / da);
-      const jb = Math.min(nb - 1, Math.floor(((b[i] ?? 0) - bmin) / db));
-      const at = jb * na + ia;
-      if (ia >= 0 && ia < na && jb >= 0) hist[at] = (hist[at] ?? 0) + 1;
-    }
-    const w = (4 * e * s.xs) / (Math.max(1, a.length) * da * db);
-    for (let j = 0; j < nb; j++)
-      for (let i = 0; i < na; i++)
-        if (reaches(e, alpha[i] ?? 0, beta[j] ?? 0)) {
-          const at = j * na + i;
-          sum[at] = (sum[at] ?? 0) + w * (hist[at] ?? 0);
-          count[at] = (count[at] ?? 0) + 1;
+  const regrid = ([a0, a1]: Range, [b0, b1]: Range): KernelGrid => {
+    const [na, nb] = grid;
+    const [da, db] = [(a1 - a0) / na || 1, (b1 - b0) / nb || 1];
+    const alpha = Float64Array.from(
+      { length: na },
+      (_, i) => a0 + (i + 0.5) * da,
+    );
+    const beta = Float64Array.from(
+      { length: nb },
+      (_, j) => b0 + (j + 0.5) * db,
+    );
+    const sum = new Float64Array(na * nb);
+    const count = new Float64Array(na * nb);
+    samples.forEach((s, k) => {
+      const e = es[k] ?? 0;
+      const { a, b } = points[k] ?? { a: [], b: [] };
+      const hist = new Float64Array(na * nb);
+      for (let i = 0; i < a.length; i++) {
+        // (NaN for those left out, which then land in no bin)
+        const ia = Math.floor(((a[i] ?? Number.NaN) - a0) / da);
+        const bi = b[i] ?? 0;
+        // (the highest value is on the upper edge)
+        const jb = bi === b1 ? nb - 1 : Math.floor((bi - b0) / db);
+        if (ia >= 0 && ia < na && jb >= 0 && jb < nb) {
+          const at = jb * na + ia;
+          hist[at] = (hist[at] ?? 0) + 1;
         }
-  });
-  const values = sum.map((v, i) => (count[i] ? v / (count[i] ?? 1) : 0));
-  return { alpha, beta, values };
+      }
+      const w = (4 * e * s.xs) / (Math.max(1, a.length) * da * db);
+      for (let j = 0; j < nb; j++)
+        for (let i = 0; i < na; i++)
+          if (reaches(e, alpha[i] ?? 0, beta[j] ?? 0)) {
+            const at = j * na + i;
+            sum[at] = (sum[at] ?? 0) + w * (hist[at] ?? 0);
+            count[at] = (count[at] ?? 0) + 1;
+          }
+    });
+    const values = sum.map((v, i) => (count[i] ? v / (count[i] ?? 1) : 0));
+    return { alpha, beta, values };
+  };
+  const amax = (Math.sqrt(emax) + Math.sqrt(emax + bmax)) ** 2 || 1;
+  return { ...regrid([0, amax], [-emax, bmax]), regrid };
 }
 
 // The plot of a kernel estimated from sampled scatterings (see above).
@@ -390,7 +409,11 @@ export function sampledPlot(
   title: string,
   colours: KernelColours,
 ): PlotSpec {
-  const { alpha, beta, values } = sampledKernel(samples, temperature, elastic);
+  const { alpha, beta, values, regrid } = sampledKernel(
+    samples,
+    temperature,
+    elastic,
+  );
   const kT = 1000 * kBoltzmann * temperature;
   const limits = {
     alphaMax: (alpha.at(-1) ?? 1) + (alpha[0] ?? 0),
@@ -421,6 +444,10 @@ export function sampledPlot(
       y: beta,
       values,
       scale: colourScale(values, colours),
+      regrid: (x, y) => {
+        const { alpha, beta, values } = regrid(x, y);
+        return { x: alpha, y: beta, values };
+      },
     },
     legend: 'below',
   };

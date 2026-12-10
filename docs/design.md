@@ -204,7 +204,10 @@ Short record of what has been decided, and why. Details live in the code.
   Elastic scatterings (E′ = E) are left out of the counts unless asked
   for, rather than set up a second material with `elas=0`, which plugins
   can be slow to do. Materials
-  from plugins show the sampled view at first.
+  from plugins show the sampled view at first. The counts are binned anew
+  over the part shown whenever the plot is zoomed (a field can have a
+  `regrid` for this), since a grid fixed for the reach of the highest
+  energy leaves the thermal region in a few cells.
 - Plots have a frame all round the axes with ticks inside, as usual in
   physics, and a faint tint inside, which sets them apart from the page
   and shows where a field has no value. A plot not yet calculated is an

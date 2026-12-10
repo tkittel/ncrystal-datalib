@@ -57,7 +57,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
   const [whole, setWhole] = useState(false);
   const [trimmed, setTrimmed] = useState(true);
   const [colours, setColours] = useState<KernelColours>('log10');
-  // What is shown: NCrystal's table of a kind of atom, or scatterings
+  // What is shown: the tabulated kernel of a kind of atom, or scatterings
   // sampled with the physics in use (at first for materials of plugins,
   // which can have physics of their own).
   const fromPlugin = pluginsOfCfg(cfg).length > 0;
@@ -198,18 +198,13 @@ export function KernelSection({ engine, cfg, info }: Props) {
     <div class="kernel" data-testid="kernel">
       <h3>Scattering kernels</h3>
       <p class="hint">
-        The kernel S(α,β) describes the inelastic scattering on a kind of atom.
-        A neutron going from energy E to E′ at the scattering angle θ has β =
-        (E′−E)/kT and α = (E + E′ − 2√(EE′) cos θ)/kT. Note that this α is
-        without the mass of the atom, which other definitions divide by. Each
-        curve encloses what neutrons of one energy can reach, with forward
-        scattering on its low-α side and backward scattering on the other.
-        {!sampling &&
-          ' The dashed line shows scattering on a free atom at rest.'}{' '}
-        At first the plot shows what neutrons of the highest energy given can
-        reach, which can be much less than the whole table, and only where
-        S(α,β) is large enough to have a colour. Drag in the plot to look
-        closer.
+        S(α,β) describes inelastic scattering on a kind of atom. A neutron going
+        from energy E to E′ at angle θ has β = (E′−E)/kT and α = (E + E′ −
+        2√(EE′) cos θ)/kT (this α is not divided by the mass of the atom). Each
+        curve encloses what neutrons of one energy can reach: forward scattering
+        at low α, backward at high α.
+        {!sampling && ' The dashed line is a free atom at rest.'} Drag in the
+        plot to zoom.
       </p>
       <div class="options">
         <label>
@@ -219,31 +214,26 @@ export function KernelSection({ engine, cfg, info }: Props) {
             onChange={(ev) => setSampling(ev.currentTarget.value === 'sampled')}
             data-testid="kernel-source"
           >
-            <option value="table">
-              NCrystal's table, for one kind of atom
-            </option>
-            <option value="sampled">
-              Sampled scatterings, with the physics in use
-            </option>
+            <option value="table">Tabulated kernel</option>
+            <option value="sampled">Sampled scatterings</option>
           </select>
         </label>
       </div>
       {sampling && (
         <p class="hint">
-          NCrystal samples {many ? 'a million' : 'a hundred thousand'}{' '}
-          scatterings of neutrons of each energy, with the physics in use,
-          including that of plugins. How densely they fall in (α,β) gives
-          σS(α,β), with σ the bound scattering cross section, summed over the
-          kinds of atoms (barn per atom). Where several energies reach, their
-          results are averaged. It is noisy, and coarser than the table.
+          {many ? 'A million' : 'A hundred thousand'} scatterings per energy,
+          with the physics in use (plugins included). Their density in (α,β)
+          gives σS(α,β), with σ the bound scattering cross section, summed over
+          the kinds of atoms (barn per atom) and averaged where several energies
+          reach.
         </p>
       )}
       {custom.length > 0 && (
         <p class="notice" data-testid="kernel-custom">
           The data of this material also has data for a plugin (
           {custom.join(', ')}). With it, a plugin can calculate scattering in
-          its own way, which NCrystal's table (made from the @DYNINFO sections)
-          does not show. The sampled scatterings show what is used.
+          its own way, which the tabulated kernel does not show. The sampled
+          scatterings show what is used.
         </p>
       )}
       <div class="options">
@@ -350,19 +340,17 @@ export function KernelSection({ engine, cfg, info }: Props) {
       {!error && <PlotView spec={spec} testid="kernel-plot" />}
       {spec && sampling && (
         <p class="hint" data-testid="kernel-grid">
-          On a grid of {sampledGrid[0]} by {sampledGrid[1]} cells, for{' '}
-          {formatNumber(temperature, 6)} K. Cells which no scattering fell in
-          are left blank.
+          On a grid of {sampledGrid[0]} by {sampledGrid[1]} cells over the part
+          shown, so zooming in shows more detail. For{' '}
+          {formatNumber(temperature, 6)} K. Empty cells are blank.
         </p>
       )}
       {spec && !sampling && kernel && (
         <p class="hint" data-testid="kernel-grid">
           Tabulated at {kernel.alpha.length} values of α and{' '}
           {kernel.beta.length} of β, for {formatNumber(kernel.temperature, 6)}{' '}
-          K. Each point of the table is shown as it is, without smoothing: the
-          area nearest to it has its colour. Points with the value zero, or
-          below the lowest colour, are left blank. The colours are fitted to the
-          part shown at first.
+          K, shown without smoothing. Zeros and values below the lowest colour
+          are blank. The colours fit the part shown at first.
         </p>
       )}
     </div>

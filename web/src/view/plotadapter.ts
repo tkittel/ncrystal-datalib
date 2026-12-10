@@ -228,10 +228,26 @@ async function drawField(el: PlotElement): Promise<void> {
   const view = [x0, x1, y0, y1, width, height, state.theme].join(' ');
   if (view === state.drawn) return;
   state.drawn = view;
-  state.numbers ??= fieldColours(state.field, nfieldColours);
+  const lin = (a: typeof xaxis, v: number) => (a?.type === 'log' ? 10 ** v : v);
+  const field = state.field.regrid
+    ? {
+        ...state.field,
+        ...state.field.regrid(
+          [lin(xaxis, x0), lin(xaxis, x1)],
+          [lin(yaxis, y0), lin(yaxis, y1)],
+        ),
+      }
+    : state.field;
+  // (colours of a field drawn anew in detail are found each time)
+  if (field === state.field)
+    state.numbers ??= fieldColours(field, nfieldColours);
+  const numbers =
+    field === state.field && state.numbers
+      ? state.numbers
+      : fieldColours(field, nfieldColours);
   const rgba = fieldImage(
-    state.field,
-    state.numbers,
+    field,
+    numbers,
     {
       x: [x0, x1],
       y: [y0, y1],
