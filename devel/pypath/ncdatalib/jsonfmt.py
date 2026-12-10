@@ -54,3 +54,10 @@ def write_json( path, obj ):
     except BaseException:
         tmp.unlink()
         raise
+
+def _no_constant( name ):
+    raise ValueError( f'{name} is not a number of JSON' )
+
+def strict_loads( text ):
+    """As json.loads, but NaN and Infinity (which Python allows) are errors."""
+    return json.loads( text, parse_constant = _no_constant )

@@ -209,6 +209,22 @@ def with_needs( plugin, plugins ):
                  if n in byname and byname[n] not in out ]
     return out
 
+def needs_first( plugins ):
+    # The plugins in the order of the database, except that each comes after
+    # those it needs (the order in which they are switched on).
+    byname = { p.name : p for p in plugins }
+    out = []
+    def add( p, seen ):
+        if p in out or p in seen:
+            return
+        for n in p.needs:
+            if n in byname:
+                add( byname[n], [ *seen, p ] )
+        out.append( p )
+    for p in plugins:
+        add( p, [] )
+    return out
+
 def leave_out_unmet( plugins ):
     # Plugins which need a plugin which is left out (or unknown) are left
     # out as well.
@@ -427,7 +443,9 @@ def build_module( plugins, bld, jobs, prefix ):
     def leave_out( dropped, problem ):
         for p in dropped:
             p.problem = problem
+        leave_out_unmet( plugins )
 
+    leave_out_unmet( plugins )
     wanted = [ p for p in plugins if p.code and not p.problem ]
     candidates = largest_working( wanted, configures )
     leave_out( [ p for p in wanted if p not in candidates ],
@@ -442,9 +460,12 @@ def build_module( plugins, bld, jobs, prefix ):
                  if builds( blddir, jobs, t ) ]
     leave_out( [ p for p in candidates if p not in compiled ],
                'Its code could not be compiled for the web' )
+    # (also those which need one left out are not linked)
+    compiled = [ p for p in compiled if not p.problem ]
     linked = largest_working( compiled, links )
     leave_out( [ p for p in compiled if p not in linked ],
                'Its code could not be linked for the web' )
+    linked = [ p for p in linked if not p.problem ]
     while True:
         # (the last build above need not have been of these)
         configure( candidates, linked )
@@ -458,7 +479,7 @@ def build_module( plugins, bld, jobs, prefix ):
             with concurrent.futures.ThreadPoolExecutor(
                     os.cpu_count() ) as pool:
                 # (switched on in the order of the database, as on the
-                # website: those needed first)
+                # website, which has those needed first)
                 passed = list( pool.map(
                     lambda p: starts( blddir,
                                       [ q for q in plugins
@@ -470,7 +491,7 @@ def build_module( plugins, bld, jobs, prefix ):
         if started == linked:
             break
         leave_out( [ p for p in linked if p not in started ], problem )
-        linked = started
+        linked = [ p for p in started if not p.problem ]
 
 def write_plugin_data( plugins, outdir ):
     # Data files are fetched by the website one at a time, when needed. The
@@ -539,7 +560,8 @@ def main():
         run( 'cmake', '--install', bld / 'ncrystal_bld' )
         stampfile.write_text( stamp )
 
-    plugins = [] if args.no_plugins else read_plugin_database( src )
+    plugins = [] if args.no_plugins else needs_first(
+        read_plugin_database( src ) )
     fetch_plugins( plugins, src, repo, commit, bld / 'plugins_src' )
     build_module( plugins, bld, args.jobs, prefix )
     leave_out_unmet( plugins )

@@ -23,13 +23,13 @@
 NCrystal repository: licence banners, text format and size, work-in-progress
 markers, parsing of JSON and TOML files, and the linters ruff and biome."""
 
-import json
 import shutil
 import subprocess
 import sys
 import tomllib
 
 from .errors import DataError
+from .jsonfmt import strict_loads
 from .paths import reporoot
 
 # The licence banner of NCrystal, with "//" comments:
@@ -193,7 +193,7 @@ def _check_parse():
     for f, data in _texts():
         try:
             if f.endswith( '.json' ):
-                json.loads( data )
+                strict_loads( data )
             elif f.endswith( '.toml' ):
                 tomllib.loads( data.decode( 'utf-8' ) )
         except ( ValueError, tomllib.TOMLDecodeError ) as e:

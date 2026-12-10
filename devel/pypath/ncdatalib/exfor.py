@@ -29,13 +29,12 @@ the upstream file concerning that subentry, with unchanged contents.
 """
 
 import http.client
-import json
 import re
 import urllib.request
 
 from . import normalise
 from .errors import DataError
-from .jsonfmt import write_json
+from .jsonfmt import strict_loads, write_json
 from .paths import exfor_dir
 
 name = 'EXFOR'
@@ -58,7 +57,7 @@ def download_entry( entry ):
     url = _url.format( prefix = entry[:3], entry = entry )
     try:
         with urllib.request.urlopen( url, timeout = 60 ) as fh:
-            return json.load( fh )
+            return strict_loads( fh.read() )
     except ( OSError, ValueError, http.client.HTTPException ) as e:
         raise DataError( f'Could not download {url}: {e}' ) from e
 
@@ -102,7 +101,7 @@ def load( subent ):
         raise DataError( f'EXFOR subentry {subent} is not in the cache'
                          ' (run "ncdatalibtool fetch")' )
     try:
-        return json.loads( path.read_text() )
+        return strict_loads( path.read_text() )
     except ValueError as e:
         raise DataError( f'{path.name}: {e}' ) from e
 

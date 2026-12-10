@@ -186,6 +186,12 @@ def test_energy_forms():
         'data' : [ [ 0.0 ], [ 2.0 ] ] }, 'WVE-LN must be positive' ),
     ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV' ],
         'data' : [ [ 1.0 ], [ 2.0 ] ] }, 'malformed data' ),
+    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
+        'data' : [ [ 0.0 ], [ 2.0 ] ] }, 'point with energy 0.0 eV' ),
+    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
+        'data' : [ [ 1.0 ], [ float( 'nan' ) ] ] }, 'cross section nan' ),
+    ( { 'heads' : [ 'EN', 'DATA', 'ERR-T' ], 'units' : [ 'EV', 'B', 'B' ],
+        'data' : [ [ 1.0 ], [ 2.0 ], [ -0.1 ] ] }, 'uncertainty -0.1' ),
 ] )
 def test_unsupported( kwargs, msg ):
     with pytest.raises( DataError, match = f'12345002.*{msg}' ):

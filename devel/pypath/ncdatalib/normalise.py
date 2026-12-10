@@ -22,6 +22,7 @@
 """Conversion of cached data to the units and layout used on the website."""
 
 import dataclasses
+import math
 
 from .errors import DataError
 
@@ -210,6 +211,11 @@ def _series( record ):
     for i, ( e, x, t ) in enumerate( zip( ekin, xs, temp, strict = True ) ):
         if e is None or x is None:
             continue
+        if not ( math.isfinite( e ) and e > 0 and math.isfinite( x ) ):
+            raise DataError( f'point with energy {e} eV and cross section'
+                             f' {x} barn' )
+        if err and not ( math.isfinite( err[i] ) and err[i] >= 0 ):
+            raise DataError( f'uncertainty {err[i]} barn at {e} eV' )
         s = series.setdefault( t, Series( t, [], [], err and [] ) )
         s.ekin.append( e )
         s.xs.append( x )

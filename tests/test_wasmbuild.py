@@ -314,3 +314,15 @@ Large:
     monkeypatch.setattr( build, '_max_file_size', len( ncmat ) - 1 )
     build.fetch_plugins( [ p ], tmp_path, None, None, tmp_path / 'f' )
     assert 'too large' in p.problem
+
+def test_needs_first( build ):
+    def entry( *needs ):
+        return { 'depends_on_plugins' : list( needs ) }
+    plugins = [ build.Plugin( 'A', entry( 'C' ) ),
+                build.Plugin( 'B', entry() ),
+                build.Plugin( 'C', entry( 'B', 'Unknown' ) ),
+                build.Plugin( 'D', entry( 'E' ) ),
+                build.Plugin( 'E', entry( 'D' ) ) ]
+    order = [ p.name for p in build.needs_first( plugins ) ]
+    # (also with needs in a circle, each plugin once)
+    assert order == [ 'B', 'C', 'A', 'E', 'D' ]
