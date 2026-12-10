@@ -38,6 +38,9 @@ function siteCommit(): string {
 const { GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repo } = process.env;
 
 const commit = siteCommit();
+// Each build is told apart, as one of the same commit can differ (NCrystal
+// and the plugins are fetched anew):
+const build = crypto.randomUUID();
 
 export default defineConfig({
   // Relative paths, so the site works at any address:
@@ -52,7 +55,7 @@ export default defineConfig({
         this.emitFile({
           type: 'asset',
           fileName: 'version.json',
-          source: JSON.stringify({ commit }),
+          source: JSON.stringify({ commit, build }),
         });
       },
     },
@@ -60,6 +63,7 @@ export default defineConfig({
   worker: { format: 'es' },
   define: {
     __SITE_COMMIT__: JSON.stringify(commit),
+    __SITE_BUILD__: JSON.stringify(build),
     __SITE_REPO__: JSON.stringify(server && repo ? `${server}/${repo}` : ''),
   },
   // (data in 3rdparty/ is used by the sources)

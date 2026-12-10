@@ -21,21 +21,24 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
+const version = JSON.parse(
+  readFileSync(new URL('../dist/version.json', import.meta.url), 'utf8'),
+);
+
 test('the build published is told', () => {
-  const version = JSON.parse(
-    readFileSync(new URL('../dist/version.json', import.meta.url), 'utf8'),
-  );
   expect(version.commit).toMatch(/^[0-9a-f]{40}$/);
+  expect(version.build).toMatch(/^[0-9a-f-]{36}$/);
 });
 
 test('a page of an earlier build loads again, once', async ({ page }) => {
   // As when the site was published again after the page was loaded: its
-  // files are gone, and another build is published.
+  // files are gone, and another build is published (here of the same
+  // commit, as by the scheduled builds).
   await page.route('**/assets/worker-*.js', (route) =>
     route.fulfill({ status: 404 }),
   );
   await page.route('**/version.json', (route) =>
-    route.fulfill({ json: { commit: 'f'.repeat(40) } }),
+    route.fulfill({ json: { commit: version.commit, build: 'other' } }),
   );
   let loads = 0;
   page.on('load', () => loads++);
@@ -51,7 +54,7 @@ test('a page of an earlier build loads again, once', async ({ page }) => {
   ).toBeVisible();
   expect(loads).toBe(2);
   expect(await page.evaluate(() => sessionStorage.getItem('reloadedfor'))).toBe(
-    'f'.repeat(40),
+    'other',
   );
 });
 

@@ -27,15 +27,14 @@ const storageKey = 'reloadedfor';
 
 // Whether the page is being reloaded, as a newer build is published.
 export async function reloadIfStale(): Promise<boolean> {
-  if (!__SITE_COMMIT__) return false;
   try {
     const res = await fetch('version.json', { cache: 'no-store' });
     if (!res.ok) return false;
-    const { commit } = (await res.json()) as { commit?: unknown };
-    if (typeof commit !== 'string' || commit === __SITE_COMMIT__) return false;
+    const { build } = (await res.json()) as { build?: unknown };
+    if (typeof build !== 'string' || build === __SITE_BUILD__) return false;
     // Once per build, so that it can never loop:
-    if (sessionStorage.getItem(storageKey) === commit) return false;
-    sessionStorage.setItem(storageKey, commit);
+    if (sessionStorage.getItem(storageKey) === build) return false;
+    sessionStorage.setItem(storageKey, build);
   } catch {
     // (offline, or storage unavailable)
     return false;

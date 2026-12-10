@@ -20,4 +20,5 @@
 
 // Set when the site is built (see vite.config.ts).
 declare const __SITE_COMMIT__: string;
+declare const __SITE_BUILD__: string;
 declare const __SITE_REPO__: string;
