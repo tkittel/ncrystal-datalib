@@ -310,7 +310,7 @@ def fetch_plugins( plugins, ncrystal_src, ncrystal_repo, ncrystal_commit,
 _licences = {
     # Apache 2.0:
     '0ffddef9e48f8a09aed5caf2d44f7ba1c1be2d9b8e0a6f693b1635b2d5566645',
-    # ... with the note on top used in NCrystal:
+    # ... with a note on top (in mctools/ncrystal-extra):
     '8e148c3b7bc66b75e7ebad8876636ec55722fd98f6ae029401c633e2ac95432f',
 }
 

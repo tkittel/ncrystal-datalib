@@ -48,3 +48,12 @@ Suggested: update the value.
 The build here takes the NCrystal repository and commit as parameters, so
 that NCrystal's CI can build and test the website against a given NCrystal
 branch, and a new NCrystal release is known to work with it.
+
+## The licence of ncrystal-extra
+
+The `LICENSE` files of `mctools/ncrystal-extra` (also those of its plugins
+WaterData and UraniumOxideData) start with "The Apache 2.0 license is
+reproduced in the following. See the NOTICE file for important details of
+how it applies to the distributed NCrystal code.", but the repository has
+no `NOTICE` file. The plain Apache 2.0 text, as in NCrystal itself, would
+leave no doubt.
