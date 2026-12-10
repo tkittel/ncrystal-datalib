@@ -21,6 +21,7 @@
 import { expect, test } from 'vitest';
 import type { CfgParam } from '../engine/api';
 import {
+  arrangeParams,
   editableGroups,
   isEnabled,
   parseCfg,
@@ -95,4 +96,34 @@ test('descriptions', () => {
     'Value of 1.5 here.',
     'More text. And more.',
   ]);
+});
+
+test('parameters arranged in groups', () => {
+  const groups = [
+    {
+      title: 'Base',
+      params: ['temp', 'infofactory', 'cif.block', 'newparam'].map((n) =>
+        param(n, 'string', null),
+      ),
+    },
+    { title: 'Scatter', params: [param('coh_elas', 'boolean', '1')] },
+  ];
+  const shown = (data: string, set = new Map<string, string>()) =>
+    arrangeParams(groups, data, set).map((g) => [
+      g.title,
+      g.open,
+      g.params.map((p) => p.name),
+    ]);
+  expect(shown('Al_sg225.ncmat')).toEqual([
+    ['Common', true, ['temp']],
+    ['Physics components included', true, ['coh_elas']],
+    ['For experts', false, ['infofactory']],
+    ['Other', false, ['newparam']],
+  ]);
+  // (the parameters of CIF files only for those, or when one is set)
+  expect(shown('my.CIF').at(-2)).toEqual(['CIF files', false, ['cif.block']]);
+  expect(shown('codid::9008460').at(-2)?.[0]).toBe('CIF files');
+  expect(shown('A.ncmat', new Map([['cif.block', 'x']])).at(-2)?.[0]).toBe(
+    'CIF files',
+  );
 });

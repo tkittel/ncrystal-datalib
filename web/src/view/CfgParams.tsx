@@ -21,8 +21,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { CfgParam, CfgParamGroup, Engine } from '../engine/api';
 import {
+  arrangeParams,
+  defaultTexts,
   editableGroups,
   isEnabled,
+  paramNotes,
   parseCfg,
   splitDescription,
   typedValue,
@@ -77,7 +80,7 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
     );
   const normalised = norm?.text;
   if (normalised === undefined) return null;
-  const { params } = parseCfg(normalised);
+  const { data, params } = parseCfg(normalised);
 
   // (only for the cfg-string shown, not one before it)
   const change = (name: string, value: string | null) => {
@@ -105,8 +108,8 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
         The parameters which can follow the name of the data in a cfg-string.
         Empty fields have their default values.
       </p>
-      {groups.map((group, i) => (
-        <details key={group.title} class="group" open={i < 2}>
+      {arrangeParams(groups, data, params).map((group) => (
+        <details key={group.title} class="group" open={group.open}>
           <summary>{group.title}</summary>
           {group.params.map((p) => (
             <ParamRow
@@ -142,6 +145,9 @@ function ParamRow({ param, value, problem, onChange }: RowProps) {
     <div class="param" data-set={value !== undefined}>
       <label for={id}>
         <code>{param.name}</code>
+        {paramNotes[param.name] && (
+          <span class="param-note"> ({paramNotes[param.name]})</span>
+        )}
       </label>
       {flag ? (
         <input
@@ -157,7 +163,9 @@ function ParamRow({ param, value, problem, onChange }: RowProps) {
           id={id}
           spellcheck={false}
           autocomplete="off"
-          placeholder={param.defaultValue || 'not set'}
+          placeholder={
+            defaultTexts[param.name] ?? (param.defaultValue || 'not set')
+          }
           value={draft}
           onInput={(ev) => setDraft(ev.currentTarget.value)}
           onBlur={() => onChange(typedValue(param, draft))}

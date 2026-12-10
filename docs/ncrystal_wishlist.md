@@ -61,6 +61,17 @@ Ready for adoption as
 [000200-plugin-dependencies.patch](../wasm/patches/000200-plugin-dependencies.patch):
 `depends_on_plugins` in the plugin database.
 
+## Properties of the cfg-string parameters
+
+The documentation of the parameters (`["matcfg","doc","json"]`) groups them
+by NCrystal's internals (Info, Scatter, Absorption). To show them to users,
+the website groups them itself, with a list of names. Properties on each
+parameter would let all tools do this from NCrystal alone, e.g. whether it
+is for experts, which materials it applies to (single crystals, CIF files),
+a text for a default which is a special value (`temp=-1` is the temperature
+of the material, `dcutoff=0` a choice made by NCrystal), and a short note
+(`coh_elas` includes Bragg diffraction).
+
 ## Scattering length of helium
 
 The internal database has a coherent scattering length of 3.26548 fm for

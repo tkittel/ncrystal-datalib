@@ -282,6 +282,10 @@ test('the cfg-string can be given in the address', async ({ page }) => {
   await expect(page.getByTestId('xs-plot')).toContainText(
     'Be_sg194.ncmat;temp=100K',
   );
+  // (the title can be selected, to be copied)
+  await expect(
+    page.getByTestId('xs-plot').locator('.gtitle').first(),
+  ).toHaveCSS('user-select', 'text');
 });
 
 test('parameters of the cfg-string can be edited', async ({ page }) => {
@@ -294,7 +298,7 @@ test('parameters of the cfg-string can be edited', async ({ page }) => {
   await summary.click();
 
   // Values are checked and brought to standard form by NCrystal:
-  const coh = panel.getByLabel('coh_elas', { exact: true });
+  const coh = panel.getByLabel('coh_elas (incl. Bragg diffraction)');
   await expect(coh).not.toBeChecked();
   await panel.getByLabel('temp', { exact: true }).fill('20C');
   await panel.getByLabel('temp', { exact: true }).press('Enter');

@@ -109,8 +109,13 @@ Short record of what has been decided, and why. Details live in the code.
   which could be listed.
 - The parameter panel takes the list of parameters and their documentation
   from NCrystal, and lets NCrystal check each change and write the resulting
-  cfg-string in its standard form. The website thus knows nothing about
-  single parameters, and follows NCrystal as they change.
+  cfg-string in its standard form. Only how they are shown is the
+  website's: groups by what the parameters are for (expert ones last and
+  closed, those of CIF files only for those), a note after some names and
+  a text for some defaults (`arrangeParams` in `model/cfgparams.ts`). New
+  parameters go in "Other", so the panel still follows NCrystal as they
+  change. Properties of the parameters in NCrystal would make this list
+  unneeded (see [ncrystal_wishlist.md](ncrystal_wishlist.md)).
 - What is shown for a material is split into views (overview, cross
   sections, validation, composition, structure, dynamics, simulation, data
   file, loaded objects), of which one is shown at a time. The view is part of the address

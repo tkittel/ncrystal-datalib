@@ -82,6 +82,80 @@ export function editableGroups(groups: CfgParamGroup[]): CfgParamGroup[] {
     .filter((g) => g.params.length > 0);
 }
 
+// The parameters as shown: in groups by what they are for (names and
+// descriptions are NCrystal's), with a note after some names and a text for
+// some default values. Parameters not named here go in "Other", so that new
+// ones are shown too. The parameters of CIF files only for those (or when
+// one is set).
+export interface ParamGroup {
+  title: string;
+  open: boolean;
+  params: CfgParam[];
+}
+const layout: { title: string; open?: boolean; names: string[] }[] = [
+  { title: 'Common', open: true, names: ['temp', 'dcutoff'] },
+  {
+    title: 'Physics components included',
+    open: true,
+    names: ['coh_elas', 'incoh_elas', 'inelas', 'sans'],
+  },
+  {
+    title: 'Single crystals',
+    names: [
+      'mos',
+      'dir1',
+      'dir2',
+      'dirtol',
+      'rot',
+      'mosprec',
+      'sccutoff',
+      'lcaxis',
+      'lcmode',
+    ],
+  },
+  {
+    title: 'Changing the material',
+    names: ['density', 'strain', 'atomdb', 'dcutoffup'],
+  },
+  { title: 'Inelastic precision/speed', names: ['vdoslux', 'knllux'] },
+  {
+    title: 'For experts',
+    names: ['infofactory', 'scatfactory', 'absnfactory', 'phasechoice'],
+  },
+];
+export const paramNotes: Record<string, string> = {
+  coh_elas: 'incl. Bragg diffraction',
+};
+export const defaultTexts: Record<string, string> = {
+  temp: 'from the material',
+  dcutoff: 'automatic',
+};
+const isCif = (data: string) => /(\.cif$|^(codid|mpid)::)/i.test(data);
+
+export function arrangeParams(
+  groups: CfgParamGroup[],
+  data: string,
+  set: Map<string, string>,
+): ParamGroup[] {
+  const all = groups.flatMap((g) => g.params);
+  const byName = new Map(all.map((p) => [p.name, p]));
+  const placed = new Set(layout.flatMap((g) => g.names));
+  const cif = all.filter((p) => p.name.startsWith('cif.'));
+  const result: ParamGroup[] = layout.map((g) => ({
+    title: g.title,
+    open: g.open ?? false,
+    params: g.names.flatMap((n) => byName.get(n) ?? []),
+  }));
+  if (isCif(data) || cif.some((p) => set.has(p.name)))
+    result.push({ title: 'CIF files', open: false, params: cif });
+  result.push({
+    title: 'Other',
+    open: false,
+    params: all.filter((p) => !placed.has(p.name) && !cif.includes(p)),
+  });
+  return result.filter((g) => g.params.length > 0);
+}
+
 // The value to set for the text typed for a parameter: null (not set) if
 // it is empty or the default value.
 export function typedValue(param: CfgParam, text: string): string | null {
