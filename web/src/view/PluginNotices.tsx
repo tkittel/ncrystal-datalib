@@ -78,16 +78,8 @@ export function PluginWarning(props: {
   return (
     <p class="warning" data-testid="plugin-warning">
       <strong>Warning:</strong> this cfg-string needs the{' '}
-      {plural(plugins, 'plugin', 'plugins')} {plugins.join(', ')}, which{' '}
-      {plural(plugins, 'is', 'are')} not part of NCrystal. To use it elsewhere,{' '}
-      {plugins.length === 1 ? (
-        <>{link(plugins[0] ?? '', 'install the plugin')} there too.</>
-      ) : (
-        <>
-          install the plugins there too:{' '}
-          {plugins.map((name, i) => [i > 0 && ', ', link(name, name)])}.
-        </>
-      )}
+      {plural(plugins, 'plugin', 'plugins')}{' '}
+      {plugins.map((name, i) => [i > 0 && ', ', link(name, name)])} installed.
     </p>
   );
 }

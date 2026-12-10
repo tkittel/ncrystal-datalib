@@ -266,8 +266,7 @@ Short record of what has been decided, and why. Details live in the code.
   the build noted of them, without fetching them. The list of materials
   holds only the standard data library, so that the two are not mixed.
 - Putting a plugin to use does not change the material shown, but it is
-  calculated again, as plugins can change the physics of any material. A
-  note says so, so that it is not taken for a material of the plugin.
+  calculated again, as plugins can change the physics of any material.
 - The plugins in use are part of the address of the page, as a cfg-string
   can depend on them.
 - Materials of several phases are put together from cfg-strings, not in a
@@ -295,7 +294,9 @@ Short record of what has been decided, and why. Details live in the code.
 - MiniMC simulations are run through the `mmc` JSON query, with the
   scenario strings of NCrystal (as for `ncrystal_minimc`) rather than forms of
   our own, so that what is learned here also works elsewhere.
-- A simulation only runs when asked for, since it can take long (seconds
+- A simulation starts with the scenario chosen for the material the first
+  time the Simulation view is shown for it, so that something is shown at
+  once; after that only when asked for, since it can take long (seconds
   for most samples, much more for thick ones rich in hydrogen). It runs in a
   worker of its own, so the rest of the page keeps working, and stopping it
   is done by shutting that worker down.

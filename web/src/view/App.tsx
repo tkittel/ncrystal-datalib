@@ -131,9 +131,6 @@ export function App({ engine, createEngine }: Props) {
   }>();
   // Whether the parameters of the cfg-string are shown at first:
   const [paramsOpen, setParamsOpen] = useState(false);
-  // Whether the plugins in use changed since the cfg-string did, which
-  // calculates the material shown anew:
-  const [pluginsChanged, setPluginsChanged] = useState(false);
   const [pluginError, setPluginError] = useState<string>();
   // What could not be loaded at the start:
   const [startError, setStartError] = useState<string>();
@@ -164,8 +161,6 @@ export function App({ engine, createEngine }: Props) {
       failed('the validation plots'),
     );
   }, [engine]);
-
-  useEffect(() => setPluginsChanged(false), [cfg]);
 
   // (the data files of plugins are listed with the plugins instead, and
   // found by searches, whether their plugin is in use or not)
@@ -255,10 +250,7 @@ export function App({ engine, createEngine }: Props) {
           <Plugins
             plugins={info?.plugins}
             used={plugins}
-            onUse={(names) => {
-              setUrl({ plugins: names });
-              setPluginsChanged(true);
-            }}
+            onUse={(names) => setUrl({ plugins: names })}
             cfg={cfg}
             onSelect={setCfg}
             shown={pluginShown}
@@ -348,12 +340,6 @@ export function App({ engine, createEngine }: Props) {
             }}
           />
         )}
-        {active && pluginsChanged && (
-          <p class="notice" data-testid="plugins-changed">
-            The plugins in use have changed, so this material was calculated
-            again: plugins can change the physics of any material.
-          </p>
-        )}
         {startError && (
           <p class="status" data-state="error">
             {startError}
@@ -405,6 +391,7 @@ export function App({ engine, createEngine }: Props) {
               <MiniMCSection
                 key={dataVersion}
                 cfg={usable}
+                shown={current === 'sim'}
                 createEngine={createEngine}
               />
             </div>

@@ -39,6 +39,8 @@ import { PlotView } from './PlotView';
 interface Props {
   // The cfg-string currently shown on the page.
   cfg: string;
+  // Whether the section is shown (it is kept when not, for its result).
+  shown: boolean;
   // Simulations can take long, so they run in an engine of their own, which
   // is made when first needed.
   createEngine: () => StoppableEngine;
@@ -51,8 +53,10 @@ const countLabels: Record<NeutronCount, string> = {
 };
 
 // Simulation of neutrons sent onto a sample of the material, with NCrystal's
-// MiniMC. It runs when asked for, and its result stays until the next run.
-export function MiniMCSection({ cfg, createEngine }: Props) {
+// MiniMC. It runs when first shown for a material, with the scenario chosen
+// automatically, and then when asked for. Its result stays until the next
+// run.
+export function MiniMCSection({ cfg, shown, createEngine }: Props) {
   const [scenario, setScenario] = useState('');
   const [count, setCount] = useState<NeutronCount>('1e5');
   const [quantity, setQuantity] = useState(miniMCQuantities[0]);
@@ -86,6 +90,12 @@ export function MiniMCSection({ cfg, createEngine }: Props) {
     setError(undefined);
     return stop;
   }, [cfg]);
+  const ranFor = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!shown || ranFor.current === cfg) return;
+    ranFor.current = cfg;
+    run();
+  }, [shown, cfg]);
 
   const tally =
     result?.tallies.find((t) => t.name === quantity) ?? result?.tallies[0];

@@ -82,7 +82,7 @@ test('data files of the user', async ({ page }) => {
   await expect(props).toContainText('= 5 Å');
   await page.getByRole('tab', { name: 'Plugins' }).click();
   await page.getByLabel('DummyPlugin', { exact: true }).check();
-  await expect(page.getByTestId('plugins-changed')).toBeVisible();
+  await expect(page).toHaveURL(/plugin=DummyPlugin/);
   await expect(props).toContainText('= 5 Å');
   await page.getByRole('tab', { name: 'Upload' }).click();
   await expect(list).toHaveCount(1);
@@ -120,12 +120,10 @@ test('plugins of NCrystal', async ({ page }) => {
   const useCode = page.getByLabel('DummyPlugin', { exact: true });
   await expect(useData).not.toBeChecked();
 
-  // Putting a plugin to use leaves the material shown as it is, and says so.
-  // The data files of the plugin are then listed with it:
+  // Putting a plugin to use leaves the material shown as it is. The data
+  // files of the plugin are then listed with it:
   await useData.check();
   await expect(page).toHaveURL(/plugin=DummyDataPlugin$/);
-  const changed = page.getByTestId('plugins-changed');
-  await expect(changed).toContainText('so this material was calculated again');
   await expect(cfg).toHaveValue('stdlib::Al_sg225.ncmat');
   await expect(page.getByTestId('plugin-warning')).toHaveCount(0);
   const file = example
@@ -134,14 +132,12 @@ test('plugins of NCrystal', async ({ page }) => {
   await file.click();
   await expect(cfg).toHaveValue('plugins::DummyDataPlugin/dummy.ncmat');
   await expect(file).toHaveClass(/selected/);
-  await expect(changed).toHaveCount(0);
-  await expect(page.getByTestId('plugin-warning')).toContainText(
-    'this cfg-string needs the plugin DummyDataPlugin, which is not part of' +
-      ' NCrystal. To use it elsewhere, install the plugin there too',
+  await expect(page.getByTestId('plugin-warning')).toHaveText(
+    'Warning: this cfg-string needs the plugin DummyDataPlugin installed.',
   );
   await page
     .getByTestId('plugin-warning')
-    .getByRole('button', { name: 'install the plugin' })
+    .getByRole('button', { name: 'DummyDataPlugin' })
     .click();
   await expect(page.getByRole('tab', { name: 'Plugins' })).toHaveAttribute(
     'aria-selected',

@@ -27,12 +27,19 @@ test('simulations of neutrons on a sample', async ({ page }) => {
   const status = section.getByTestId('minimc-status');
   const run = section.getByRole('button', { name: 'Run simulation' });
   const plot = section.getByTestId('minimc-plot');
+  const command = section.getByTestId('minimc-command');
+
+  // It runs at once, with the scenario chosen automatically:
+  await drawn(plot);
+  await expect(command).toHaveText(
+    "ncrystal_minimc 'Al_sg225.ncmat' '1e5 times' --tally=theta",
+  );
 
   await section
     .getByTestId('scenario-input')
     .fill('1.8Aa pencil on 1cm sphere');
   await run.click();
-  await drawn(plot);
+  await expect(command).toContainText('1.8Aa pencil');
   await expect(section.getByTestId('minimc-summary')).toContainText(
     /^1\.8Å neutrons on a sphere with radius 5mm: [\d.]+% left the sample without being scattered/,
   );
@@ -63,11 +70,13 @@ test('simulations of neutrons on a sample', async ({ page }) => {
   await page.getByRole('tab', { name: 'Simulation' }).click();
   await expect(plot).toContainText('Energy loss (eV)');
 
-  // Results are for the material shown:
+  // Results are for the material shown, which runs anew (with the scenario
+  // given, if any):
+  await section.getByTestId('scenario-input').fill('');
   await page.getByTestId('cfg-input').fill('Al_sg225.ncmat;temp=100K');
   await page.getByTestId('cfg-input').press('Enter');
   await expect(page).toHaveURL(/temp%3D100K&view=sim$/);
-  await expect(plot).toHaveCount(0);
+  await expect(command).toContainText("'Al_sg225.ncmat;temp=100K' '1e5 times'");
 
   // A long simulation can be stopped, and nothing runs afterwards:
   const stop = section.getByRole('button', { name: 'Stop' });
@@ -79,7 +88,7 @@ test('simulations of neutrons on a sample', async ({ page }) => {
   await expect(status).toHaveAttribute('data-state', 'done');
   await expect(run).toBeVisible();
   await expect(stop).toHaveCount(0);
-  await expect(plot).toHaveCount(0);
+  await expect(command).not.toContainText('1m slab');
   // (a later result is not replaced by the stopped one)
   await section.getByLabel('Neutrons').selectOption('1e5');
   await section.getByTestId('scenario-input').fill('2Aa pencil on 1cm sphere');
