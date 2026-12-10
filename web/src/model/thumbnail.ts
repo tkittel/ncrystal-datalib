@@ -300,52 +300,111 @@ export function elementsThumbnail(
   return { width, height, marks };
 }
 
-// Molecules scattered in the box without overlapping, each turned by a
-// random angle (the same each time; an error if they do not fit). Their atoms have positions relative to
-// the molecule and radii in angstrom, and kinds as in unit cells.
-export interface Molecule {
-  atoms: { x: number; y: number; r: number; kind: number }[];
+// Atoms drawn as in unit cells (positions and radii in pixels).
+export interface Disc {
+  x: number;
+  y: number;
+  r: number;
+  kind: number;
 }
-export function moleculesThumbnail(
-  molecules: Molecule[],
-  pixelsPerAngstrom: number,
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+// Pseudo-random numbers in [0,1), the same each time for the same seed (a
+// linear congruential generator: enough for pictures which look random).
+export function randomNumbers(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2 ** 32;
+  };
+}
+
+// Molecules (atoms relative to their centre) scattered in a box without
+// overlapping, each turned by a random angle. With fill, the molecules are
+// used again and again until no more fit; otherwise it is an error if one
+// does not fit.
+export function scatter(
+  molecules: Disc[][],
+  box: Box,
+  random: () => number,
+  { gap = 1, fill = false } = {},
+): Disc[] {
+  const placed: { x: number; y: number; r: number }[] = [];
+  const discs: Disc[] = [];
+  for (let i = 0, failures = 0; fill || i < molecules.length; ) {
+    const atoms = molecules[i % molecules.length] ?? [];
+    // (the radius of a circle around the molecule)
+    const r = Math.max(...atoms.map((a) => Math.hypot(a.x, a.y) + a.r));
+    const x = box.x + r + random() * (box.width - 2 * r);
+    const y = box.y + r + random() * (box.height - 2 * r);
+    if (placed.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + r + gap)) {
+      if (++failures < (fill ? 5000 : 200)) continue;
+      if (fill) break;
+      throw new Error('No room for all the molecules');
+    }
+    failures = 0;
+    ++i;
+    placed.push({ x, y, r });
+    const turn = 2 * Math.PI * random();
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    for (const a of atoms)
+      discs.push({
+        ...a,
+        x: x + c * a.x - s * a.y,
+        y: y + s * a.x + c * a.y,
+      });
+  }
+  return discs;
+}
+
+// Atoms on a square lattice turned by an angle (radians), with the kind of
+// atom chosen by (i + j) for lattice site (i, j): those which lie wholly in
+// the box and where inside(x, y) holds.
+export function lattice(
+  box: Box,
+  spacing: number,
+  angle: number,
+  r: number,
+  kindOf: (n: number) => number,
+  inside: (x: number, y: number) => boolean = () => true,
+): Disc[] {
+  const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const n = Math.ceil(Math.hypot(box.width, box.height) / spacing / 2);
+  const discs: Disc[] = [];
+  for (let i = -n; i <= n; ++i)
+    for (let j = -n; j <= n; ++j) {
+      const x = cx + spacing * (c * i - s * j);
+      const y = cy + spacing * (s * i + c * j);
+      if (
+        x - r >= box.x &&
+        x + r <= box.x + box.width &&
+        y - r >= box.y &&
+        y + r <= box.y + box.height &&
+        inside(x, y)
+      )
+        discs.push({ x, y, r, kind: kindOf(i + j) });
+    }
+  return discs;
+}
+
+export function atomsThumbnail(
+  discs: Disc[],
   width: number,
   height: number,
 ): Thumbnail {
-  // (a linear congruential generator: enough for a scattering which looks
-  // random)
-  let seed = 7;
-  const random = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 2 ** 32;
-  };
   const round = (v: number) => +v.toFixed(1);
-  const placed: { x: number; y: number; r: number }[] = [];
-  const marks: Mark[] = [];
-  for (const { atoms } of molecules) {
-    // (the radius of a circle around the molecule, in pixels)
-    const r =
-      pixelsPerAngstrom *
-      Math.max(...atoms.map((a) => Math.hypot(a.x, a.y) + a.r));
-    for (let attempt = 0; ; ++attempt) {
-      if (attempt === 200) throw new Error('No room for all the molecules');
-      const x = r + random() * (width - 2 * r);
-      const y = r + random() * (height - 2 * r);
-      if (placed.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + r + 1))
-        continue;
-      placed.push({ x, y, r });
-      const turn = 2 * Math.PI * random();
-      const [c, s] = [Math.cos(turn), Math.sin(turn)];
-      for (const a of atoms)
-        marks.push({
-          type: 'atom',
-          x: round(x + pixelsPerAngstrom * (c * a.x - s * a.y)),
-          y: round(y + pixelsPerAngstrom * (s * a.x + c * a.y)),
-          r: round(pixelsPerAngstrom * a.r),
-          kind: a.kind,
-        });
-      break;
-    }
-  }
+  const marks: Mark[] = discs.map((d) => ({
+    type: 'atom',
+    x: round(d.x),
+    y: round(d.y),
+    r: round(d.r),
+    kind: d.kind,
+  }));
   return { width, height, marks };
 }

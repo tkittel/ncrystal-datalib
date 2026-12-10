@@ -21,10 +21,13 @@
 import { expect, test } from 'vitest';
 import type { PlotSpec } from './plot';
 import {
+  atomsThumbnail,
   cellThumbnail,
   elementsThumbnail,
-  moleculesThumbnail,
+  lattice,
   plotThumbnail,
+  randomNumbers,
+  scatter,
 } from './thumbnail';
 import { cellScene } from './unitcell';
 
@@ -114,15 +117,15 @@ test('the elements in the periodic table, shaded', () => {
   expect(cells[56]).toMatchObject({ x: 2, y: 7.5 });
 });
 
-test('molecules', () => {
-  const two = { atoms: [-0.5, 0.5].map((x) => ({ x, y: 0, r: 0.5, kind: 1 })) };
-  const t = moleculesThumbnail([two, two, two], 2, 40, 20);
-  const atoms = t.marks.flatMap((m) => (m.type === 'atom' ? m : []));
+test('molecules and lattices of atoms', () => {
+  const two = [-2, 2].map((x) => ({ x, y: 0, r: 2, kind: 1 }));
+  const box = { x: 10, y: 0, width: 40, height: 20 };
+  const atoms = scatter([two, two, two], box, randomNumbers(1));
   expect(atoms).toHaveLength(6);
   // (inside the box, and the molecules apart)
   for (const a of atoms) {
-    expect(a.x - a.r).toBeGreaterThanOrEqual(0);
-    expect(a.y + a.r).toBeLessThanOrEqual(20);
+    expect(a.x - a.r).toBeGreaterThanOrEqual(10 - 1e-9);
+    expect(a.y + a.r).toBeLessThanOrEqual(20 + 1e-9);
   }
   const centres = [0, 2, 4].map((i) => {
     const [a, b] = [atoms[i], atoms[i + 1]];
@@ -133,9 +136,19 @@ test('molecules', () => {
   });
   centres.forEach((p, i) => {
     for (const q of centres.slice(i + 1))
-      expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(4);
+      expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(8);
   });
-  expect(() => moleculesThumbnail(Array(20).fill(two), 2, 40, 20)).toThrow();
-  // (the same each time)
-  expect(moleculesThumbnail([two, two, two], 2, 40, 20)).toEqual(t);
+  // (the same each time, an error if they do not fit, or as many as fit)
+  expect(scatter([two, two, two], box, randomNumbers(1))).toEqual(atoms);
+  expect(() => scatter(Array(20).fill(two), box, randomNumbers(1))).toThrow();
+  const full = scatter([two], box, randomNumbers(1), { fill: true });
+  expect(full.length).toBeGreaterThan(6);
+  // A lattice, of alternating kinds:
+  const grid = lattice({ x: 0, y: 0, width: 10, height: 10 }, 4, 0, 1, (n) =>
+    n % 2 ? 1 : 0,
+  );
+  expect(grid.map((d) => [d.x, d.y, d.kind])).toContainEqual([5, 5, 0]);
+  expect(grid.map((d) => [d.x, d.y, d.kind])).toContainEqual([1, 5, 1]);
+  expect(grid).toHaveLength(9);
+  expect(atomsThumbnail(grid, 10, 10).marks[0]).toMatchObject({ type: 'atom' });
 });
