@@ -23,7 +23,4 @@ exfor = "11915002"
 exfor = "30795002"
 
 [[plot.data]]
-exfor = "30795005"
-
-[[plot.data]]
 exfor = "31603002"

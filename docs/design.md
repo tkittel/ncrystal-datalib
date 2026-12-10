@@ -362,8 +362,14 @@ Short record of what has been decided, and why. Details live in the code.
 - The cache holds the upstream data unchanged (only the parts needed).
   Conversion of units and layout happens when the data files of the website
   are written at build time, so it can be improved without downloading
-  anything again. That conversion is strict: data with columns or units it
-  does not know is an error, rather than being shown wrongly.
+  anything again. That conversion is strict: data with columns, units or
+  reaction codes it does not know is an error, rather than being shown
+  wrongly. Only measurements are accepted, not calculated or evaluated
+  values.
+- Files in `3rdparty/` are written atomically, and only after the data has
+  been downloaded and checked, so a failure leaves them as they were. The
+  data files of the website are only written where their contents change,
+  so that the build sees from their times of modification what changed.
 - The tooling is plain Python using only the standard library, so it runs
   anywhere without installation.
 - Each source of data is a Python module with the same few functions

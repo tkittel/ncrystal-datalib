@@ -18,7 +18,10 @@
 ##                                                                            ##
 ################################################################################
 
+import http.client
+import io
 import json
+import urllib.request
 
 import pytest
 from ncdatalib import exfor
@@ -97,3 +100,68 @@ def test_upstream( tmp_path, monkeypatch ):
     upstream['last_updated'] = '2021-01-01'
     problem, = exfor.check_upstream( [ '12345002' ] )
     assert 'entry updated 2021-01-01, cache is from 2020-01-02' in problem
+
+def test_download_errors( monkeypatch ):
+    def reply( body ):
+        def urlopen( *_args, **_kwargs ):
+            if isinstance( body, Exception ):
+                raise body
+            return io.BytesIO( body )
+        monkeypatch.setattr( urllib.request, 'urlopen', urlopen )
+    reply( json.dumps( entry ).encode() )
+    assert exfor.download_entry( '12345' ) == entry
+    for bad in ( b'<html>rate limited</html>', b'{"a":',
+                 http.client.IncompleteRead( b'' ), OSError( 'no network' ) ):
+        reply( bad )
+        with pytest.raises( DataError, match = r'Could not download.*12345' ):
+            exfor.download_entry( '12345' )
+
+def test_malformed( tmp_path, monkeypatch ):
+    bad = { k : v for k, v in entry.items() if k != 'bib_record' }
+    with pytest.raises( DataError, match = '12345002: malformed' ):
+        exfor.extract( bad, '12345002' )
+    monkeypatch.setattr( exfor, 'exfor_dir', tmp_path )
+    ( tmp_path / '12345002.json' ).write_text( '{"subentry":' )
+    with pytest.raises( DataError, match = r'12345002\.json' ):
+        exfor.load( '12345002' )
+
+def test_fetch( tmp_path, monkeypatch, capsys ):
+    monkeypatch.setattr( exfor, 'exfor_dir', tmp_path )
+    downloads = []
+    def download( e ):
+        downloads.append( e )
+        if e != '12345':
+            raise DataError( f'Could not download {e}' )
+        return entry
+    monkeypatch.setattr( exfor, 'download_entry', download )
+    # Nothing is written unless all can be downloaded:
+    with pytest.raises( DataError, match = 'Could not download 54321' ):
+        exfor.fetch( [ '12345002', '54321002' ] )
+    assert list( tmp_path.iterdir() ) == []
+    # Each entry is downloaded once:
+    downloads.clear()
+    with pytest.raises( DataError, match = 'No data table' ):
+        exfor.fetch( [ '12345002', '12345003' ] )
+    assert downloads == [ '12345' ]
+    exfor.fetch( [ '12345002' ] )
+    assert [ f.name for f in tmp_path.iterdir() ] == [ '12345002.json' ]
+    assert exfor.load( '12345002' ) == exfor.extract( entry, '12345002' )
+    assert 'Wrote 12345002.json' in capsys.readouterr().out
+
+def test_upstream_failures( tmp_path, monkeypatch ):
+    # Failures are reported with the other problems:
+    monkeypatch.setattr( exfor, 'exfor_dir', tmp_path )
+    monkeypatch.setattr( exfor, 'download_entry', lambda _entry : entry )
+    exfor.fetch( [ '12345002' ] )
+    upstream = json.loads( json.dumps( entry ) )
+    del upstream['data_tables']['002']
+    def download( e ):
+        if e == '54321':
+            raise DataError( 'Could not download 54321' )
+        return upstream
+    monkeypatch.setattr( exfor, 'download_entry', download )
+    ( tmp_path / '54321002.json' ).write_text( '{}' )
+    ( tmp_path / '54321003.json' ).write_text( '{}' )
+    assert exfor.check_upstream( exfor.cached_ids() ) == [
+        'No data table in EXFOR subentry 12345002',
+        'Could not download 54321' ]

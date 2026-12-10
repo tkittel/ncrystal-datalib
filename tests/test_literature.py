@@ -88,6 +88,16 @@ def series( **kwargs ):
     ( series( xs_err_barn = [ 0.1 ] ), '"xs_err_barn"' ),
     ( series( energy_eV = [ 0.001, 'x' ] ), '"energy_eV"' ),
     ( series( temperature_K = '77' ), '"temperature_K"' ),
+    ( series( temperature_K = True ), '"temperature_K"' ),
+    ( series( temperature_K = -5 ), '"temperature_K"' ),
+    ( series( temperature_K = float( 'nan' ) ), '"temperature_K"' ),
+    ( series( energy_eV = [ 0.001, True ] ), '"energy_eV"' ),
+    ( series( energy_eV = [ 0.001, -0.002 ] ), '"energy_eV"' ),
+    ( series( energy_eV = [ 0.001, 0.0 ] ), '"energy_eV"' ),
+    ( series( xs_barn = [ 3.0, float( 'nan' ) ] ), '"xs_barn"' ),
+    ( series( xs_barn = [ 3.0, float( 'inf' ) ] ), '"xs_barn"' ),
+    ( series( xs_err_barn = [ 0.1, False ] ), '"xs_err_barn"' ),
+    ( reference( year = True ), '"year"' ),
     ( series( unit = 'b' ), 'unknown keys in series' ),
 ] )
 def test_invalid( datadir, data, msg ):

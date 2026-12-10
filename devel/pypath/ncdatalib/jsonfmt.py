@@ -22,6 +22,9 @@
 """Layout of the JSON files in 3rdparty/."""
 
 import json
+import os
+import pathlib
+import tempfile
 
 def format_json( obj, indent = '' ):
     """JSON text with one line per dictionary key, and lists of numbers or
@@ -37,3 +40,17 @@ def format_json( obj, indent = '' ):
         items = ( sub + format_json( e, sub ) for e in obj )
         return '[\n' + ',\n'.join( items ) + '\n' + indent + ']'
     return json.dumps( obj, ensure_ascii = False )
+
+def write_json( path, obj ):
+    """Writes obj in that layout, atomically: an interrupted write leaves the
+    file as it was."""
+    fd, tmp = tempfile.mkstemp( dir = path.parent, suffix = '.tmp' )
+    tmp = pathlib.Path( tmp )
+    try:
+        with os.fdopen( fd, 'w', encoding = 'utf-8' ) as fh:
+            fh.write( format_json( obj ) + '\n' )
+        tmp.chmod( 0o644 )
+        tmp.replace( path )
+    except BaseException:
+        tmp.unlink()
+        raise

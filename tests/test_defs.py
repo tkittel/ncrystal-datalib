@@ -59,6 +59,19 @@ def test_load( tmp_path ):
     assert defs.data_ids( [ m ], 'exfor' ) == [ '11782004' ]
     assert defs.data_ids( [ m ], 'literature' ) == [ 'author2000_al' ]
 
+@pytest.mark.parametrize( 'cfg,full', [
+    ( '', 'stdlib::Al_sg225.ncmat' ),
+    ( 'temp=77K;bragg=0', 'stdlib::Al_sg225.ncmat;temp=77K;bragg=0' ),
+    # (complete cfg-strings start with a data name, which has no "=")
+    ( 'Al_sg225.ncmat', 'Al_sg225.ncmat' ),
+    ( 'stdlib::Al_sg225.ncmat;temp=77K', 'stdlib::Al_sg225.ncmat;temp=77K' ),
+    ( 'gasmix::He/1bar', 'gasmix::He/1bar' ),
+    ( 'freegas::He/0.17kgm3;temp=20K', 'freegas::He/0.17kgm3;temp=20K' ),
+    ( 'plugins::MyPlugin/foo.laz', 'plugins::MyPlugin/foo.laz' ),
+] )
+def test_cfgstr( cfg, full ):
+    assert defs.MaterialDef( 'Al_sg225.ncmat', [] ).cfgstr( cfg ) == full
+
 @pytest.mark.parametrize( 'old,new,msg', [
     ( 'kind = "total_xs"', 'kind = "nosuchkind"', 'unknown kind' ),
     ( 'kind = "total_xs"', '', 'missing "kind"' ),
@@ -73,6 +86,10 @@ def test_load( tmp_path ):
     ( '"author2000_al"', '"Author 2000"', 'Invalid ID' ),
     ( '"11782004"', '"1178200"', 'Invalid EXFOR subentry' ),
     ( 'divide_by = 3', 'divide_by = 0', 'positive' ),
+    ( 'divide_by = 3', 'divide_by = true', 'invalid value of "divide_by"' ),
+    ( 'divide_by = 3', 'divide_by = nan', 'invalid value of "divide_by"' ),
+    ( 'xmin = 1e-4', 'xmin = true', 'invalid value of "xmin"' ),
+    ( 'ymax = 50', 'ymax = inf', 'invalid value of "ymax"' ),
     ( '"temp=77K"', '""', 'repeated' ),
     ( 'cfg = [', 'cfg = [[', 'line 5' ),
 ] )

@@ -28,13 +28,14 @@ entry. For each subentry used, the cache holds a JSON file with the parts of
 the upstream file concerning that subentry, with unchanged contents.
 """
 
+import http.client
 import json
 import re
 import urllib.request
 
 from . import normalise
 from .errors import DataError
-from .jsonfmt import format_json
+from .jsonfmt import write_json
 from .paths import exfor_dir
 
 name = 'EXFOR'
@@ -58,7 +59,7 @@ def download_entry( entry ):
     try:
         with urllib.request.urlopen( url, timeout = 60 ) as fh:
             return json.load( fh )
-    except OSError as e:
+    except ( OSError, ValueError, http.client.HTTPException ) as e:
         raise DataError( f'Could not download {url}: {e}' ) from e
 
 def extract( entrydata, subent ):
@@ -66,22 +67,26 @@ def extract( entrydata, subent ):
     # Subentry 001 holds what is common to all subentries of the entry.
     check_id( subent )
     nbr = subent[5:]
-    tables = entrydata['data_tables']
-    table = tables.get( nbr ) or {}
-    if not table.get('data'):
-        raise DataError( f'No data table in EXFOR subentry {subent}' )
-    bib = entrydata['bib_record']
-    return {
-        'subentry' : subent,
-        'entry_last_updated' : entrydata['last_updated'],
-        'entry_number_of_revisions' : entrydata['number_of_revisions'],
-        'bib_record' : { k : bib[k]
-                         for k in ( 'title', 'authors', 'references' ) },
-        'reactions' : entrydata['reactions'][nbr],
-        'entry_common' : tables['001'].get('common'),
-        'common' : table.get('common'),
-        'data' : table['data'],
-    }
+    try:
+        tables = entrydata['data_tables']
+        table = tables.get( nbr ) or {}
+        if not table.get('data'):
+            raise DataError( f'No data table in EXFOR subentry {subent}' )
+        bib = entrydata['bib_record']
+        return {
+            'subentry' : subent,
+            'entry_last_updated' : entrydata['last_updated'],
+            'entry_number_of_revisions' : entrydata['number_of_revisions'],
+            'bib_record' : { k : bib[k]
+                             for k in ( 'title', 'authors', 'references' ) },
+            'reactions' : entrydata['reactions'][nbr],
+            'entry_common' : tables['001'].get('common'),
+            'common' : table.get('common'),
+            'data' : table['data'],
+        }
+    except ( KeyError, TypeError, AttributeError ) as e:
+        raise DataError( f'EXFOR subentry {subent}: malformed upstream data'
+                         f' ({type(e).__name__}: {e})' ) from e
 
 def cache_path( subent ):
     check_id( subent )
@@ -96,32 +101,58 @@ def load( subent ):
     if not path.is_file():
         raise DataError( f'EXFOR subentry {subent} is not in the cache'
                          ' (run "ncdatalibtool fetch")' )
-    return json.loads( path.read_text() )
+    try:
+        return json.loads( path.read_text() )
+    except ValueError as e:
+        raise DataError( f'{path.name}: {e}' ) from e
 
 def _extract_many( subents ):
-    # Downloads and extracts subentries, yielding (subent,record) pairs. Each
-    # entry is only downloaded once.
-    entries = {}
+    # Downloads and extracts subentries, giving a dictionary subent -> record,
+    # with a DataError in place of the record where that failed. Each entry
+    # is only downloaded once.
+    entries, out = {}, {}
     for subent in sorted( subents ):
         check_id( subent )
         entry = subent[:5]
         if entry not in entries:
-            entries[entry] = download_entry( entry )
-        yield subent, extract( entries[entry], subent )
+            try:
+                entries[entry] = download_entry( entry )
+            except DataError as e:
+                entries[entry] = e
+        out[subent] = entries[entry]
+        if not isinstance( out[subent], DataError ):
+            try:
+                out[subent] = extract( entries[entry], subent )
+            except DataError as e:
+                out[subent] = e
+    return out
 
 def fetch( subents ):
-    # Downloads the given subentries and writes them to the cache.
+    # Downloads the given subentries and writes them to the cache, only if
+    # all of them could be downloaded.
+    records = _extract_many( subents )
+    failed = { str( r ) : None for r in records.values()
+               if isinstance( r, DataError ) }
+    if failed:
+        raise DataError( '\n'.join( failed ) )
     exfor_dir.mkdir( parents = True, exist_ok = True )
-    for subent, record in _extract_many( subents ):
-        cache_path( subent ).write_text( format_json( record ) + '\n' )
+    for subent, record in records.items():
+        write_json( cache_path( subent ), record )
         print( f'Wrote {cache_path(subent).name}' )
 
 def check_upstream( subents ):
     # Compares cached subentries with upstream. Returns a list of messages
-    # describing the differences (empty if all is in sync).
+    # describing the differences and failures (empty if all is in sync).
     problems = []
-    for subent, record in _extract_many( subents ):
-        cached = load( subent )
+    for subent, record in _extract_many( subents ).items():
+        try:
+            if isinstance( record, DataError ):
+                raise record
+            cached = load( subent )
+        except DataError as e:
+            if str( e ) not in problems:
+                problems.append( str( e ) )
+            continue
         if cached == record:
             continue
         msg = f'EXFOR subentry {subent} differs from upstream'

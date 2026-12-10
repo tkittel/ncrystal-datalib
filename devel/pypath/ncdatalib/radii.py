@@ -27,12 +27,13 @@ any physics.
 """
 
 import datetime
+import http.client
 import json
 import urllib.parse
 import urllib.request
 
 from .errors import DataError
-from .jsonfmt import format_json
+from .jsonfmt import write_json
 from .paths import radii_file
 
 _endpoint = 'https://query.wikidata.org/sparql'
@@ -59,7 +60,7 @@ def download():
     try:
         with urllib.request.urlopen( req, timeout = 120 ) as fh:
             return json.load( fh )
-    except OSError as e:
+    except ( OSError, ValueError, http.client.HTTPException ) as e:
         raise DataError( f'Could not query Wikidata: {e}' ) from e
 
 def extract( reply ):
@@ -67,17 +68,32 @@ def extract( reply ):
     symbol and ordered by atomic number. Where Wikidata holds several values
     for an element (e.g. for different bonds), their mean is used."""
     values = {}
-    for row in reply['results']['bindings']:
-        if row['unit']['value'] != _picometre:
-            raise DataError( 'Radius from Wikidata with unexpected unit:'
-                             f' {row}' )
-        key = ( int( float( row['z']['value'] ) ), row['symbol']['value'] )
-        values.setdefault( key, set() ).add( float( row['value']['value'] ) )
+    try:
+        for row in reply['results']['bindings']:
+            if row['unit']['value'] != _picometre:
+                raise DataError( 'Radius from Wikidata with unexpected unit:'
+                                 f' {row}' )
+            key = ( int( float( row['z']['value'] ) ), row['symbol']['value'] )
+            values.setdefault( key, set() ).add(
+                float( row['value']['value'] ) )
+    except ( KeyError, TypeError, ValueError ) as e:
+        raise DataError( 'Malformed reply from Wikidata'
+                         f' ({type(e).__name__}: {e})' ) from e
     symbols = [ symbol for _, symbol in values ]
     if len( set( symbols ) ) != len( symbols ):
         raise DataError( 'Element symbols from Wikidata are not unique' )
     return { symbol : round( sum( v ) / len( v ), 3 )
              for ( _, symbol ), v in sorted( values.items() ) }
+
+def _check( data ):
+    # Fails unless data has the form of the contents of the file.
+    radii = data.get( 'radii' ) if isinstance( data, dict ) else None
+    if not isinstance( radii, dict ) or len( radii ) < 90:
+        raise DataError( 'too few radii' )
+    for symbol, r in radii.items():
+        if not ( symbol.isalpha() and symbol.istitle() and len( symbol ) < 3
+                 and isinstance( r, ( int, float ) ) and 10 < r < 400 ):
+            raise DataError( f'bad entry for "{symbol}"' )
 
 def load():
     """The contents of the file, after checking its form."""
@@ -85,13 +101,10 @@ def load():
         data = json.loads( radii_file.read_text() )
     except ( OSError, ValueError ) as e:
         raise DataError( f'Could not read {radii_file}: {e}' ) from e
-    radii = data.get( 'radii' ) if isinstance( data, dict ) else None
-    if not isinstance( radii, dict ) or len( radii ) < 90:
-        raise DataError( f'{radii_file}: too few radii' )
-    for symbol, r in radii.items():
-        if not ( symbol.isalpha() and symbol.istitle() and len( symbol ) < 3
-                 and isinstance( r, ( int, float ) ) and 10 < r < 400 ):
-            raise DataError( f'{radii_file}: bad entry for "{symbol}"' )
+    try:
+        _check( data )
+    except DataError as e:
+        raise DataError( f'{radii_file}: {e}' ) from e
     return data
 
 def fetch():
@@ -104,6 +117,9 @@ def fetch():
         'unit' : 'pm',
         'radii' : extract( download() ),
     }
+    try:
+        _check( data )
+    except DataError as e:
+        raise DataError( f'Data from Wikidata: {e}' ) from e
     radii_file.parent.mkdir( exist_ok = True )
-    radii_file.write_text( format_json( data ) + '\n' )
-    load()
+    write_json( radii_file, data )

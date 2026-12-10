@@ -69,14 +69,16 @@ def _restyled( first, last, fill ):
 banner_hash = _restyled( '##', '##', '#' )
 banner_c = _restyled( '/*', '*/', '*' )
 
-# Banners which may start files, by file extension (files without an
-# extension are Python scripts):
+# Banners which may start files, by file extension (files without one are
+# only checked if they are Python scripts):
+_python = '#!/usr/bin/env python'
 _banners = {
-    '.py': [ banner_hash, '#!/usr/bin/env python3\n\n' + banner_hash ],
-    '': [ '#!/usr/bin/env python3\n\n' + banner_hash ],
-    '.txt': [ banner_hash ],
-    '.ts': [ banner ], '.tsx': [ banner ], '.mjs': [ banner ],
-    '.js': [ banner ], '.cc': [ banner ], '.hh': [ banner ],
+    '.py': [ banner_hash, _python + '3\n\n' + banner_hash ],
+    '': [ _python + '3\n\n' + banner_hash ],
+    '.txt': [ banner_hash ], '.cmake': [ banner_hash ],
+    '.ts': [ banner ], '.tsx': [ banner ], '.mts': [ banner ],
+    '.js': [ banner ], '.jsx': [ banner ], '.mjs': [ banner ],
+    '.cjs': [ banner ], '.cc': [ banner ], '.hh': [ banner ],
     '.c': [ banner_c ], '.h': [ banner_c ], '.css': [ banner_c ],
     '.html': [ '<!doctype html>\n<!--\n' + banner ],
 }
@@ -87,7 +89,6 @@ _binary = { '.ico', '.png', '.jpg', '.gif', '.webp', '.woff', '.woff2' }
 # Largest size of a file (kB), and larger ones allowed by a deliberate choice:
 max_size_kb = 100
 max_size_kb_of = {
-    '3rdparty/exfor/13733006.json': 100,
     '3rdparty/exfor/13761010.json': 220,
     '3rdparty/exfor/14141002.json': 160,
     '3rdparty/exfor/23605002.json': 280,
@@ -120,15 +121,15 @@ def banner_problem( relpath, text ):
     if path.suffix == '.txt' and path.name != 'CMakeLists.txt':
         return None
     allowed = _banners.get( path.suffix )
-    if allowed is None or ( path.suffix == '' and '/bin/' not in
-                            f'/{relpath}' ):
+    if allowed is None or ( path.suffix == ''
+                            and not text.startswith( _python ) ):
         return None
     # (an empty line before it is fine, as in NCrystal)
     if any( text.removeprefix( '\n' ).startswith( b ) for b in allowed ):
         return None
     return 'no licence banner, or one which differs from that of NCrystal'
 
-def text_problem( text ):
+def text_problem( relpath, text ):
     """What is wrong with the format of a text file, if anything."""
     if not text:
         return None
@@ -139,7 +140,9 @@ def text_problem( text ):
         return 'carriage returns (Windows line endings)'
     if any( '\t' in line for line in lines ):
         return 'tabs'
-    if any( line.endswith( ' ' ) for line in lines ):
+    # (in a patch, empty lines of context are a single space)
+    if ( not relpath.endswith( '.patch' )
+         and any( line.endswith( ' ' ) for line in lines ) ):
         return 'spaces at the end of a line'
     if text.endswith( '\n\n\n' ):
         return 'more than one empty line at the end'
@@ -155,7 +158,14 @@ def _check_licence():
 
 def _check_misc():
     problems = []
-    for f in files():
+    all_files = files()
+    for f, limit in max_size_kb_of.items():
+        if f not in all_files:
+            problems.append( f'{f}: in max_size_kb_of, but not a file' )
+        if limit <= max_size_kb:
+            problems.append( f'{f}: limit in max_size_kb_of is not above'
+                             f' the default ({max_size_kb} kB)' )
+    for f in all_files:
         size_kb = ( reporoot / f ).stat().st_size / 1024
         if size_kb > max_size_kb_of.get( f, max_size_kb ):
             problems.append( f'{f}: too large ({size_kb:.0f} kB)' )
@@ -165,7 +175,7 @@ def _check_misc():
         except UnicodeDecodeError:
             problems.append( f'{f}: not UTF-8' )
             continue
-        p = text_problem( text )
+        p = text_problem( f, text )
         if p:
             problems.append( f'{f}: {p}' )
     return problems

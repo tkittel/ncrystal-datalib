@@ -26,9 +26,11 @@ A `[[plot]]` table defines one plot:
 - `kind`: `"total_xs"` is the only kind for now. It compares total cross
   sections per atom with measurements, as a function of neutron energy.
 - `cfg`: the NCrystal curves to show. Each entry is either cfg-string
-  parameters for the material of the file (`""` for none), which is taken
-  from the standard data library (`stdlib::`), or a complete cfg-string
-  including a file name.
+  parameters (`name=value`, separated by `;`) for the material of the file
+  (`""` for none), which is taken from the standard data library
+  (`stdlib::`), or a complete cfg-string, which starts with a data name
+  (e.g. `"Al_sg225.ncmat;bragg=0"` or `"gasmix::He/1bar"`). Entries whose
+  text before the first `;` has no `=` are complete cfg-strings.
 - `comment` (optional): text shown below the plot.
 - `xmin`, `xmax` (eV), `ymin`, `ymax` (barn), all optional: limits of the
   axes. Without them, energies from 1e-5 to 10 eV are shown, and the cross
@@ -36,8 +38,10 @@ A `[[plot]]` table defines one plot:
 
 Each `[[plot.data]]` table adds one measured data set, which is either of:
 
-- `exfor`: the ID of an EXFOR subentry with total neutron cross sections
-  (8 characters). The sample temperature is taken from EXFOR.
+- `exfor`: the ID of an EXFOR subentry with measured total neutron cross
+  sections (8 characters). The sample temperature is taken from EXFOR.
+  Calculated, evaluated or derived values (EXFOR reaction codes with
+  `CALC`, `EVAL`, `DERIV` or `RECOM`) are rejected.
 - `literature`: the ID of a data set from a publication, kept in
   [`3rdparty/literature/`](../3rdparty/literature/README.md). Only for data
   which is not in EXFOR.

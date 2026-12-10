@@ -65,3 +65,21 @@ def test_bad_files( tmp_path, monkeypatch ):
         path.write_text( json.dumps( { 'radii' : bad } ) )
         with pytest.raises( DataError ):
             radii.load()
+
+def test_fetch( tmp_path, monkeypatch ):
+    path = tmp_path / 'radii.json'
+    monkeypatch.setattr( radii, 'radii_file', path )
+    path.write_text( 'old' )
+    # Bad data is not written:
+    for bad in ( reply( row( 1, 'H', 31 ) ), { 'results' : {} },
+                 reply( { 'z' : { 'value' : 'x' } } ) ):
+        monkeypatch.setattr( radii, 'download', lambda bad = bad : bad )
+        with pytest.raises( DataError ):
+            radii.fetch()
+        assert path.read_text() == 'old'
+    rows = [ row( z, f'{chr(65+z//26)}{chr(97+z%26)}', 100 )
+             for z in range( 1, 96 ) ]
+    monkeypatch.setattr( radii, 'download', lambda : reply( *rows ) )
+    radii.fetch()
+    assert len( radii.load()['radii'] ) == 95
+    assert [ f.name for f in tmp_path.iterdir() ] == [ 'radii.json' ]

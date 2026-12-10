@@ -77,14 +77,23 @@ def _plot( matdef, plot ):
     }
 
 def write( matdefs, outdir = sitedata_dir ):
-    """Writes the files for the given materials to the output directory,
-    replacing its contents."""
-    if outdir.exists():
-        shutil.rmtree( outdir )
-    outdir.mkdir( parents = True )
-    for m in matdefs:
-        data = { 'material' : m.material,
-                 'plots' : [ _plot( m, p ) for p in m.plots ] }
-        outdir.joinpath( f'{m.material}.json' ).write_text( json.dumps(data) )
-    index = { 'materials' : [ m.material for m in matdefs ] }
-    outdir.joinpath('index.json').write_text( json.dumps(index) )
+    """Writes the files for the given materials to the output directory, and
+    removes other files there. Files are only written if their contents
+    change, so that their times of modification tell the build what
+    changed."""
+    files = { f'{m.material}.json' : {
+        'material' : m.material,
+        'plots' : [ _plot( m, p ) for p in m.plots ] } for m in matdefs }
+    files['index.json'] = { 'materials' : [ m.material for m in matdefs ] }
+    outdir.mkdir( parents = True, exist_ok = True )
+    for path in outdir.iterdir():
+        if path.name not in files:
+            if path.is_dir():
+                shutil.rmtree( path )
+            else:
+                path.unlink()
+    for name, data in files.items():
+        path = outdir / name
+        text = json.dumps( data, allow_nan = False )
+        if not path.is_file() or path.read_text() != text:
+            path.write_text( text )

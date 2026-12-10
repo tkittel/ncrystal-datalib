@@ -21,6 +21,7 @@
 """Tests using the definitions and the cached data of the repository."""
 
 import json
+import os
 
 import pytest
 from ncdatalib import defs, exfor, literature, sitedata
@@ -94,3 +95,17 @@ def test_labels( monkeypatch, authors, label ):
     monkeypatch.setitem( sitedata.sources, 'test', Source( authors ) )
     dataset = sitedata._dataset( defs.DataRef( source = 'test', id = 'x' ) )
     assert dataset['label'] == label
+
+def test_rewrite( tmp_path ):
+    # Only files whose contents change are written, and others removed:
+    matdefs = [ m for m in defs.load_all()
+                if m.material in ( 'Al_sg225.ncmat', 'Be_sg194.ncmat' ) ]
+    sitedata.write( matdefs, tmp_path )
+    ( tmp_path / 'old.json' ).write_text( '{}' )
+    ( tmp_path / 'olddir' ).mkdir()
+    for f in tmp_path.iterdir():
+        os.utime( f, ( 1, 1 ) )
+    sitedata.write( matdefs[:1], tmp_path )
+    times = { f.name : f.stat().st_mtime for f in tmp_path.iterdir() }
+    assert times.pop( 'index.json' ) > 1
+    assert times == { 'Al_sg225.ncmat.json' : 1 }

@@ -22,12 +22,23 @@ import pytest
 from ncdatalib.errors import DataError
 from ncdatalib.normalise import exfor_series
 
+def parsed( code ):
+    # A reaction as in the cache, of a code of the form "(T(P),SF5,...)".
+    target, _, rest = code[1:-1].partition( '(' )
+    process, _, fields = rest.partition( ')' )
+    sfs = ( fields.split( ',' )[1:] + [ '' ] * 5 )[:5]
+    child = { 'target' : target, 'process' : process, 'sf4' : None,
+              'operator' : None, 'x4_code' : code }
+    child.update( ( f'sf{i}', v or None ) for i, v in enumerate( sfs, 5 ) )
+    return { 'x4_code' : code, 'math_expression' : None,
+             'children' : [ child ] }
+
 def record( heads, units, data, *, common = None, entry_common = None,
             reaction = '(13-AL-27(N,TOT),,SIG)', reactions = None ):
     def table( t ):
         return t and { 'heads' : t[0], 'units' : t[1], 'data' : t[2] }
     return { 'subentry' : '12345002',
-             'reactions' : { pointer : { 'x4_code' : code } for pointer, code
+             'reactions' : { pointer : parsed( code ) for pointer, code
                              in ( reactions or { '0' : reaction } ).items() },
              'entry_common' : table( entry_common ),
              'common' : table( common ),
@@ -58,8 +69,18 @@ def test_errors():
     heads, units = [ 'EN', 'DATA', 'ERR-S', 'ERR-T' ], [ 'EV', 'B', 'B', 'B' ]
     data = [ [ 1.0, 2.0 ], [ 10.0, 20.0 ], [ 0.1, 0.2 ], [ 0.5, None ] ]
     s, = exfor_series( record( heads, units, data ) )
-    # The total uncertainty is preferred, and 0 where it is missing:
+    # The total uncertainty is preferred, and the statistical one used where
+    # it is missing:
+    assert s.xs_err == [ 0.5, 0.2 ]
+    # (and 0 where none is given)
+    data[2][1] = None
+    s, = exfor_series( record( heads, units, data ) )
     assert s.xs_err == [ 0.5, 0.0 ]
+    # A common total uncertainty is preferred to a statistical one per point:
+    s, = exfor_series( record( heads[:3], units[:3], data[:3],
+                               common = ( [ 'DATA-ERR' ], [ 'PER-CENT' ],
+                                          [ [ 10.0 ] ] ) ) )
+    assert s.xs_err == pytest.approx( [ 1.0, 2.0 ] )
     # A common uncertainty in percent:
     s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'EV', 'B' ],
                                [ [ 1.0, 2.0 ], [ 10.0, 20.0 ] ],
@@ -137,6 +158,34 @@ def test_energy_forms():
     ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
         'data' : [ [ 1.0 ], [ 2.0 ] ],
         'reaction' : '(13-AL-27(N,EL),,SIG)' }, 'not a single total' ),
+    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
+        'data' : [ [ 1.0 ], [ 2.0 ] ],
+        'reaction' : '(13-AL-27(N,TOT),,SIG,,,CALC)' },
+      r'not measured \(CALC\)' ),
+    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
+        'data' : [ [ 1.0 ], [ 2.0 ] ],
+        'reaction' : '(13-AL-27(N,TOT),,SIG,,,EVAL)' }, 'not measured' ),
+    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
+        'data' : [ [ 1.0 ], [ 2.0 ] ],
+        'reaction' : '(13-AL-27(N,TOT),PAR,SIG)' }, 'unsupported reaction' ),
+    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
+        'data' : [ [ 1.0 ], [ 2.0 ] ],
+        'common' : ( [ 'POL-BM' ], [ 'NO-DIM' ], [ [ 1.0 ] ] ) },
+      'unsupported columns' ),
+    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
+        'data' : [ [ 1.0, 2.0 ], [ 2.0, 3.0 ] ],
+        'common' : ( [ 'ERR-S' ], [ 'B' ], [ [ 0.1, 0.2, 0.3 ] ] ) },
+      '3 values of ERR-S for 2 points' ),
+    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
+        'data' : [ [ 1.0, 2.0, 3.0 ], [ 2.0, 3.0, 4.0 ] ],
+        'common' : ( [ 'TEMP' ], [ 'K' ], [ [ 10.0, 20.0 ] ] ) },
+      '2 values of TEMP for 3 points' ),
+    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
+        'data' : [ [ 1.0 ], [ 2.0, 3.0 ] ] }, '1 values of EN for 2 points' ),
+    ( { 'heads' : [ 'WVE-LN', 'DATA' ], 'units' : [ 'ANGSTROM', 'B' ],
+        'data' : [ [ 0.0 ], [ 2.0 ] ] }, 'WVE-LN must be positive' ),
+    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV' ],
+        'data' : [ [ 1.0 ], [ 2.0 ] ] }, 'malformed data' ),
 ] )
 def test_unsupported( kwargs, msg ):
     with pytest.raises( DataError, match = f'12345002.*{msg}' ):
@@ -153,3 +202,21 @@ def test_units_in_the_cache():
     s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'KEV', 'B' ],
                                [ [ 2.0 ], [ 3.0 ] ] ) )
     assert s.ekin == pytest.approx( [ 2e3 ] )
+
+def test_reaction_codes():
+    # The kinds of total cross sections in the cache:
+    for code in ( '(13-AL-27(N,TOT),,SIG/TMP)', '(32-GE-0(N,TOT),BA,SIG)',
+                  '(1-H-PLE(N,TOT),,SIG,,AV)', '(14-SI-0(N,TOT),,SIG,,TMP)' ):
+        s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'EV', 'B' ],
+                                   [ [ 1.0 ], [ 5.0 ] ], reaction = code ) )
+        assert s.xs == [ 5.0 ]
+    # Matched on the parsed fields, not on the text of the code:
+    rec = record( [ 'EN', 'DATA' ], [ 'EV', 'B' ], [ [ 1.0 ], [ 5.0 ] ] )
+    rec['reactions']['0']['children'][0]['sf6'] = 'TRN'
+    with pytest.raises( DataError, match = 'not a single total' ):
+        exfor_series( rec )
+    # Ratios and other expressions are not total cross sections:
+    rec = record( [ 'EN', 'DATA' ], [ 'EV', 'B' ], [ [ 1.0 ], [ 5.0 ] ] )
+    rec['reactions']['0']['math_expression'] = 'A/B'
+    with pytest.raises( DataError, match = 'not a single total' ):
+        exfor_series( rec )

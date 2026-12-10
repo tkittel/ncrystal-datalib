@@ -26,6 +26,7 @@ ending in .toml rather than .ncmat. See validation/README.md for the format.
 """
 
 import dataclasses
+import math
 import tomllib
 
 from . import exfor, literature
@@ -67,8 +68,10 @@ class MaterialDef:
     def cfgstr( self, cfg ):
         # The full cfg-string of an entry in the cfg list of a plot: either
         # parameters for the material (which is taken from the standard data
-        # library), or a complete cfg-string.
-        if '.ncmat' in cfg:
+        # library), or a complete cfg-string. Parameters are "name=value"
+        # pairs, while a complete cfg-string starts with a data name, which
+        # has no "=".
+        if cfg and '=' not in cfg.partition(';')[0]:
             return cfg
         base = f'stdlib::{self.material}'
         return f'{base};{cfg}' if cfg else base
@@ -80,9 +83,12 @@ def _take( table, key, kind, default = None, *, required = False ):
             raise DataError( f'missing "{key}"' )
         return default
     value = table.pop( key )
+    if isinstance( value, bool ):
+        raise DataError( f'invalid value of "{key}"' )
     if kind is float and isinstance( value, int ):
         value = float( value )
-    if not isinstance( value, kind ) or isinstance( value, bool ):
+    if not isinstance( value, kind ) or ( kind is float
+                                          and not math.isfinite( value ) ):
         raise DataError( f'invalid value of "{key}"' )
     return value
 
@@ -143,9 +149,13 @@ def load_file( path ):
     except ( DataError, tomllib.TOMLDecodeError ) as e:
         raise DataError( f'{path.name}: {e}' ) from e
 
+def files():
+    """The files with definitions, sorted by name."""
+    return sorted( validation_dir.glob('*.toml') )
+
 def load_all():
     """The definitions of all materials, sorted by name."""
-    return [ load_file( f ) for f in sorted( validation_dir.glob('*.toml') ) ]
+    return [ load_file( f ) for f in files() ]
 
 def data_ids( matdefs, source ):
     """IDs of all data sets of a source which are referred to."""

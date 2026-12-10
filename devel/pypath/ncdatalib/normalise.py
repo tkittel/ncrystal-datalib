@@ -34,13 +34,29 @@ _energy_units = { 'EV' : 1.0, 'KEV' : 1e3, 'MEV' : 1e6, 'MILLI-EV' : 1e-3,
 _xs_units = { 'B' : 1.0, 'MB' : 1e-3 }
 _temp_offsets = { 'K' : 0.0, 'DEG-K' : 0.0, 'DEG-C' : 273.15 }
 
+# Fields of a parsed EXFOR reaction code which make it a total cross section
+# (SIG/TMP: as a function of the temperature):
+_process = 'N,TOT'
+_quantities = { 'SIG', 'SIG/TMP' }
+
+# The values of its other fields which are accepted (BA: bound atoms, AV:
+# averaged over energy intervals, TMP: at temperatures given in the data).
+# Others are errors, and SF9 (CALC, EVAL, DERIV, RECOM...) is never accepted,
+# so that only measured values are shown as measurements:
+_accepted = { 'sf4' : { None }, 'sf5' : { None, 'BA' }, 'sf7' : { None },
+              'sf8' : { None, 'AV', 'TMP' }, 'sf9' : { None } }
+
 # Columns which are not used (errors and resolutions of the energy, the
-# thickness of the sample, systematic uncertainties given apart from the
-# others, flags referring to remarks, and other information). Other unknown
-# columns are errors, so that nothing is ignored by accident:
+# thickness of the sample, partial and systematic uncertainties given apart
+# from the others, flags referring to remarks, and other information). Other
+# unknown columns are errors, so that nothing is ignored by accident:
 _unused_columns = { 'EN-ERR', 'EN-RSL', 'EN-ERR-DIG', 'ERR-DIG', 'EN-NRM',
-                    'MONIT', 'TEMP-ERR', 'THICKNESS', 'ERR-SYS', 'FLAG',
-                    'MISC', 'MISC1', 'MISC2' }
+                    'MONIT', 'TEMP-ERR', 'THICKNESS', 'ERR-SYS', 'ERR-1',
+                    'ERR-2', 'ERR-3', 'ERR-4', 'FLAG', 'MISC', 'MISC1',
+                    'MISC2' }
+
+# Columns with the neutron energy or wavelength:
+_energy_columns = ( 'EN', 'EN-MEAN', 'EN-MIN', 'EN-MAX', 'WVE-LN' )
 
 # Columns with the uncertainty of the cross section, in order of preference
 # (the total uncertainty where given, otherwise the statistical one):
@@ -55,6 +71,21 @@ class Series:
     ekin : list
     xs : list
     xs_err : list | None
+
+def _is_total_xs( reaction ):
+    # Whether a reaction of the cache is a total cross section, which must
+    # then be measured and of a known kind.
+    parts = reaction['children']
+    if reaction['math_expression'] or len( parts ) != 1:
+        return False
+    r, = parts
+    if r['process'] != _process or r['sf6'] not in _quantities:
+        return False
+    if r['sf9'] in { 'CALC', 'EVAL', 'DERIV', 'RECOM' }:
+        raise DataError( f'not measured ({r["sf9"]}): {reaction["x4_code"]}' )
+    if any( r[k] not in v for k, v in _accepted.items() ):
+        raise DataError( f'unsupported reaction: {reaction["x4_code"]}' )
+    return True
 
 def _columns( table, pointer = None ):
     # Dictionary of name -> (unit,values) of a table from EXFOR. In a table
@@ -73,6 +104,14 @@ def _columns( table, pointer = None ):
         cols[name] = ( unit, values )
     return cols
 
+def _expanded( name, values, n ):
+    # The values of a column for n points (a common column can have one).
+    if len( values ) == 1:
+        return values * n
+    if len( values ) != n:
+        raise DataError( f'{len(values)} values of {name} for {n} points' )
+    return values
+
 def _convert( name, unit, values, factors ):
     if unit not in factors:
         raise DataError( f'unsupported unit "{unit}" of {name}' )
@@ -81,6 +120,8 @@ def _convert( name, unit, values, factors ):
 def _wavelengths( name, unit, values ):
     if unit != 'ANGSTROM':
         raise DataError( f'unsupported unit "{unit}" of {name}' )
+    if any( v is not None and not v > 0 for v in values ):
+        raise DataError( f'{name} must be positive' )
     return [ ( None if v is None else _ekin_wlsq / v**2 ) for v in values ]
 
 def _energies( cols ):
@@ -103,19 +144,25 @@ def _energies( cols ):
 def _errors( cols, common, xs ):
     # Uncertainties of the cross sections, which can be given per point or
     # as a common value, and absolute or in percent of the cross section.
-    for source in ( cols, common ):
-        for name in _err_columns:
+    # Each point gets the first one given for it in the order of preference
+    # (0 if none), and a column of the data table comes before a common one.
+    found = []
+    for name in _err_columns:
+        for source in ( cols, common ):
             if name not in source:
                 continue
             unit, values = source[name]
-            if len( values ) == 1:
-                values = values * len( xs )
+            values = _expanded( name, values, len( xs ) )
             if unit == 'PER-CENT':
-                return [ ( 0.0 if None in ( v, x ) else abs( x ) * v / 100 )
-                         for v, x in zip( values, xs, strict = True ) ]
-            return [ v or 0.0 for v in _convert( name, unit, values,
-                                                 _xs_units ) ]
-    return None
+                found.append( [ ( None if None in ( v, x )
+                                  else abs( x ) * v / 100 )
+                                for v, x in zip( values, xs, strict = True ) ] )
+            else:
+                found.append( _convert( name, unit, values, _xs_units ) )
+    if not found:
+        return None
+    return [ next( ( v for v in point if v is not None ), 0.0 )
+             for point in zip( *found, strict = True ) ]
 
 def _temperatures( cols, common, n ):
     # Temperature (K) of each of the n points, or None if not given.
@@ -124,46 +171,40 @@ def _temperatures( cols, common, n ):
             unit, values = source['TEMP']
             if unit not in _temp_offsets:
                 raise DataError( f'unsupported unit "{unit}" of TEMP' )
-            if len( values ) == 1:
-                values = values * n
             return [ ( None if v is None else v + _temp_offsets[unit] )
-                     for v in values ]
+                     for v in _expanded( 'TEMP', values, n ) ]
     return [ None ] * n
 
-def exfor_series( record ):
-    """Converts a cached EXFOR subentry with total cross sections to a list
-    of Series objects, one for each sample temperature in the data."""
-    subent = record['subentry']
-    try:
-        # Tables can hold other quantities as well (e.g. the transmission):
-        reactions = { pointer : r['x4_code']
-                      for pointer, r in record['reactions'].items() }
-        pointers = [ pointer for pointer, code in reactions.items()
-                     if '(N,TOT)' in code and 'SIG' in code ]
-        if len( pointers ) != 1:
-            raise DataError( 'not a single total neutron cross section'
-                             f' (reactions: {list(reactions.values())})' )
-        cols = _columns( record['data'], pointers[0] )
-        common = _columns( record['entry_common'], pointers[0] )
-        common.update( _columns( record['common'], pointers[0] ) )
-        used = { 'EN', 'EN-MEAN', 'EN-MIN', 'EN-MAX', 'WVE-LN', 'DATA',
-                 'TEMP', *_err_columns }
-        unknown = set( cols ) - used - _unused_columns
-        if unknown:
-            raise DataError( f'unsupported columns: {sorted(unknown)}' )
-        if 'DATA' not in cols:
-            raise DataError( 'no DATA column' )
-        xs = _convert( 'DATA', *cols['DATA'], _xs_units )
-        # The energy can be common to all points (e.g. for measurements
-        # with samples of different thickness):
-        energy_cols = { k : ( ( u, v * len( xs ) ) if len( v ) == 1
-                              else ( u, v ) )
-                        for k, ( u, v ) in common.items() } | cols
-        ekin = _energies( energy_cols )
-        err = _errors( cols, common, xs )
-        temp = _temperatures( cols, common, len( xs ) )
-    except DataError as e:
-        raise DataError( f'EXFOR subentry {subent}: {e}' ) from e
+def _series( record ):
+    # Tables can hold other quantities as well (e.g. the transmission):
+    reactions = record['reactions']
+    pointers = [ p for p, r in reactions.items() if _is_total_xs( r ) ]
+    if len( pointers ) != 1:
+        codes = [ r['x4_code'] for r in reactions.values() ]
+        raise DataError( f'not a single total neutron cross section'
+                         f' (reactions: {codes})' )
+    cols = _columns( record['data'], pointers[0] )
+    common = _columns( record['entry_common'], pointers[0] )
+    common.update( _columns( record['common'], pointers[0] ) )
+    used = { 'DATA', 'TEMP', *_energy_columns, *_err_columns }
+    unknown = ( set( cols ) | set( common ) ) - used - _unused_columns
+    if unknown:
+        raise DataError( f'unsupported columns: {sorted(unknown)}' )
+    if 'DATA' not in cols:
+        raise DataError( 'no DATA column' )
+    xs = _convert( 'DATA', *cols['DATA'], _xs_units )
+    n = len( xs )
+    for name, ( _, values ) in cols.items():
+        if len( values ) != n:
+            raise DataError( f'{len(values)} values of {name} for {n} points' )
+    # The energy can be common to all points (e.g. for measurements with
+    # samples of different thickness):
+    energy_cols = { k : ( u, _expanded( k, v, n ) )
+                    for k, ( u, v ) in common.items()
+                    if k in _energy_columns } | cols
+    ekin = _energies( energy_cols )
+    err = _errors( cols, common, xs )
+    temp = _temperatures( cols, common, n )
 
     series = {}
     for i, ( e, x, t ) in enumerate( zip( ekin, xs, temp, strict = True ) ):
@@ -175,5 +216,16 @@ def exfor_series( record ):
         if err:
             s.xs_err.append( err[i] )
     if not series:
-        raise DataError( f'EXFOR subentry {subent}: no data points' )
+        raise DataError( 'no data points' )
     return list( series.values() )
+
+def exfor_series( record ):
+    """Converts a cached EXFOR subentry with total cross sections to a list
+    of Series objects, one for each sample temperature in the data."""
+    try:
+        return _series( record )
+    except DataError as e:
+        raise DataError( f'EXFOR subentry {record["subentry"]}: {e}' ) from e
+    except ( KeyError, TypeError, ValueError, ZeroDivisionError ) as e:
+        raise DataError( f'EXFOR subentry {record["subentry"]}: malformed'
+                         f' data ({type(e).__name__}: {e})' ) from e

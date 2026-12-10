@@ -26,31 +26,46 @@ import argparse
 from . import defs, exfor, radii, repochecks, sitedata
 from .errors import DataError
 
-def _check():
+def _series( source, dataid ):
+    return source.series( source.load( dataid ) )
+
+def _check_data():
     # Checks which need no network: definitions are valid, and the cache
     # holds exactly the data they refer to, in a form which can be used.
-    matdefs = defs.load_all()
+    # Returns a list of problems.
+    problems = []
+    def attempt( func, *args ):
+        try:
+            return func( *args )
+        except DataError as e:
+            problems.append( str( e ) )
+    matdefs = [ attempt( defs.load_file, f ) for f in defs.files() ]
+    # (data only used by definitions which failed would seem unused)
+    all_loaded = None not in matdefs
+    matdefs = [ m for m in matdefs if m ]
     counts = []
     for key, source in defs.sources.items():
         needed = set( defs.data_ids( matdefs, key ) )
         cached = set( source.cached_ids() )
         if needed - cached:
-            raise DataError( f'{source.name} data referred to but missing in'
+            problems.append( f'{source.name} data referred to but missing in'
                              f' 3rdparty/{key}/: {sorted(needed-cached)}' )
-        if cached - needed:
-            raise DataError( f'{source.name} data in 3rdparty/{key}/ which is'
-                             f' not used: {sorted(cached-needed)}' )
-        for dataid in sorted( needed ):
-            source.series( source.load( dataid ) )
+        if all_loaded and cached - needed:
+            problems.append( f'{source.name} data in 3rdparty/{key}/ which'
+                             f' is not used: {sorted(cached-needed)}' )
+        for dataid in sorted( needed & cached ):
+            attempt( _series, source, dataid )
         counts.append( f'{len(needed)} data sets from {source.name}' )
+    radii_data = attempt( radii.load )
     print( f'Checked {len(matdefs)} materials using '
            + ' and '.join( counts ) )
-    print( f'Checked the radii of {len(radii.load()["radii"])} elements' )
-    return matdefs
+    if radii_data:
+        print( f'Checked the radii of {len(radii_data["radii"])} elements' )
+    return problems
 
 def _checks():
     # All checks, by name: the data first, then the files of the repository.
-    return { 'data': _check, **repochecks.checks }
+    return { 'data': _check_data, **repochecks.checks }
 
 def _check_all( names, negate ):
     available = _checks()
@@ -63,7 +78,10 @@ def _check_all( names, negate ):
     failed = []
     for name in chosen:
         print( f'>>> {name}' )
-        problems = available[name]() if name != 'data' else _check() and []
+        try:
+            problems = available[name]()
+        except DataError as e:
+            problems = [ str( e ) ]
         for p in problems:
             print( f'  {p}' )
         if problems:
@@ -127,7 +145,10 @@ def main():
             radii.fetch()
             print( f'Wrote {radii.radii_file}' )
         elif args.mode == 'sitedata':
-            sitedata.write( _check() )
+            problems = _check_data()
+            if problems:
+                raise DataError( '\n'.join( problems ) )
+            sitedata.write( defs.load_all() )
             print( f'Wrote {sitedata.sitedata_dir}' )
     except DataError as e:
         raise SystemExit( f'ERROR: {e}' ) from e
