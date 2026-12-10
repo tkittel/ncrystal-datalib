@@ -37,6 +37,7 @@ import {
   type Vibration,
 } from '../model/compose';
 import { quoted } from '../model/materials';
+import { useEngineCall } from './useengine';
 
 const kinds = {
   gasmix: 'Gas mixture',
@@ -173,27 +174,18 @@ function Result({
   } catch (e) {
     problem = (e as Error).message;
   }
-  // What NCrystal said of which cfg-string: undefined if it is fine.
-  const [checked, setChecked] = useState<{ cfg: string; problem?: string }>();
-  useEffect(() => {
-    if (!cfg) return;
-    const abort = new AbortController();
-    const options = { maxPlanes: 0 };
-    engine.materialInfo(cfg, options, abort.signal).then(
-      () => abort.signal.aborted || setChecked({ cfg }),
-      (e: Error) =>
-        abort.signal.aborted || setChecked({ cfg, problem: e.message }),
-    );
-    return () => abort.abort();
-  }, [engine, cfg]);
-  const verdict = cfg && checked?.cfg === cfg ? checked : undefined;
-  if (verdict?.problem) problem = `NCrystal can not use it: ${verdict.problem}`;
-  const ready = verdict && !verdict.problem;
+  // (what NCrystal says of it)
+  const check = useEngineCall(
+    !!cfg && ((signal) => engine.materialInfo(cfg, { maxPlanes: 0 }, signal)),
+    [engine, cfg],
+  );
+  if (check.error) problem = `NCrystal can not use it: ${check.error}`;
+  const ready = check.value !== undefined;
   return (
     <div class="result">
       {cfg && <code data-testid="composed-cfg">{quoted(cfg)}</code>}
       {problem && <p class="problem">{problem}</p>}
-      {cfg && !verdict && <p class="hint">Checking...</p>}
+      {check.busy && <p class="hint">Checking...</p>}
       <button
         type="button"
         disabled={!ready}

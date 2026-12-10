@@ -18,11 +18,10 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useMemo } from 'preact/hooks';
 import {
   type Dataset,
   loadValidation,
-  type MaterialValidation,
   type ValidationPlot,
 } from '../data/validation';
 import type { Engine } from '../engine/api';
@@ -32,8 +31,8 @@ import {
   validationGrid,
   validationPlotSpec,
 } from '../model/validationplot';
-import type { CfgXs } from '../model/xsplot';
 import { PlotView } from './PlotView';
+import { useEngineCall } from './useengine';
 
 interface Props {
   engine: Engine;
@@ -47,21 +46,10 @@ interface Props {
 
 // The validation plots of a material.
 export function ValidationSection({ engine, material, cfg, own }: Props) {
-  const [data, setData] = useState<MaterialValidation>();
-  const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    let stale = false;
-    setData(undefined);
-    setError(undefined);
-    loadValidation(material).then(
-      (d) => stale || setData(d),
-      (e: Error) => stale || setError(e.message),
-    );
-    return () => {
-      stale = true;
-    };
-  }, [material]);
+  const { value: data, error } = useEngineCall(
+    () => loadValidation(material),
+    [material],
+  );
 
   return (
     <section class="validation" data-testid="validation">
@@ -107,32 +95,22 @@ interface PlotProps {
 // the cfg-strings of the plot, the one currently shown on the page is
 // included, so that the effect of changing it can be seen.
 function ComparisonPlot({ engine, material, plot, cfg, own }: PlotProps) {
-  // (with the cfg-string they are for)
-  const [result, setResult] = useState<{
-    cfg: string;
-    curves: CfgXs[];
-    errors: string[];
-  }>();
-
   // (the same cfg-string with and without the prefix of the library is
   // one curve, unless the file is the user's)
   const known = plot.cfgs.some((c) =>
     own ? c.trim() === cfg.trim() : withoutStdlib(c) === withoutStdlib(cfg),
   );
-  useEffect(() => {
-    const abort = new AbortController();
-    const grid = validationGrid(plot);
-    const cfgs = known ? plot.cfgs : [...plot.cfgs, cfg];
-    // (each on its own: the measured data are shown even if a curve fails)
-    Promise.allSettled(
-      cfgs.map(async (c) => ({
-        cfg: c,
-        xs: await engine.crossSections(c, grid, abort.signal),
-      })),
-    ).then((res) => {
-      if (abort.signal.aborted) return;
-      setResult({
-        cfg,
+  const { value: result } = useEngineCall(
+    (signal) => {
+      const grid = validationGrid(plot);
+      const cfgs = known ? plot.cfgs : [...plot.cfgs, cfg];
+      // (each on its own: the measured data are shown even if a curve fails)
+      return Promise.allSettled(
+        cfgs.map(async (c) => ({
+          cfg: c,
+          xs: await engine.crossSections(c, grid, signal),
+        })),
+      ).then((res) => ({
         curves: res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
         errors: res.flatMap((r, i) =>
           r.status === 'rejected'
@@ -141,11 +119,11 @@ function ComparisonPlot({ engine, material, plot, cfg, own }: PlotProps) {
               ]
             : [],
         ),
-      });
-    });
-    return () => abort.abort();
-  }, [engine, plot, cfg, known]);
-  const { curves, errors = [] } = result?.cfg === cfg ? result : {};
+      }));
+    },
+    [engine, plot, cfg, known],
+  );
+  const { curves, errors = [] } = result ?? {};
 
   const spec = useMemo(
     () =>

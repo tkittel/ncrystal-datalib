@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { Fragment } from 'preact';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import type {
   CrystalStructure,
   Engine,
@@ -45,6 +45,7 @@ import { DataFiles } from './DataFiles';
 import { KernelSection } from './KernelSection';
 import { PlotView } from './PlotView';
 import { UnitCellView } from './UnitCellView';
+import { useEngineCall } from './useengine';
 
 // Number of families of lattice planes to list.
 const maxPlanes = 100;
@@ -62,23 +63,16 @@ interface Props {
 
 // What is known about a material, one subpage of it.
 export function InfoSection({ engine, cfg, part, entry }: Props) {
-  const [info, setInfo] = useState<MaterialInfo>();
-  const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    if (part === 'data') return;
-    const abort = new AbortController();
-    const options = { maxPlanes: part === 'structure' ? maxPlanes : 0 };
-    engine.materialInfo(cfg, options, abort.signal).then(
-      (res) => {
-        if (abort.signal.aborted) return;
-        setInfo(res);
-        setError(undefined);
-      },
-      (e: Error) => abort.signal.aborted || setError(e.message),
-    );
-    return () => abort.abort();
-  }, [engine, cfg, part]);
+  // (the material before stays until the next is known)
+  const { value: info, error } = useEngineCall(
+    part !== 'data' &&
+      ((signal) => {
+        const options = { maxPlanes: part === 'structure' ? maxPlanes : 0 };
+        return engine.materialInfo(cfg, options, signal);
+      }),
+    [engine, cfg, part],
+    true,
+  );
 
   if (part === 'data')
     return (
@@ -399,16 +393,11 @@ interface FamilyProps {
 
 // The planes of a family, with their normals.
 function Family({ engine, cfg, index, cell, shown, onShow }: FamilyProps) {
-  const [members, setMembers] = useState<[number, number, number][]>();
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    const abort = new AbortController();
-    engine.planeIndices(cfg, index, abort.signal).then(
-      (res) => abort.signal.aborted || setMembers(res),
-      (e: Error) => abort.signal.aborted || setError(e.message),
-    );
-    return () => abort.abort();
-  }, [engine, cfg, index]);
+  const { value: members, error } = useEngineCall(
+    (signal) => engine.planeIndices(cfg, index, signal),
+    [engine, cfg, index],
+    true,
+  );
   if (error)
     return <p class="status" data-state="error">{`Error: ${error}`}</p>;
   if (!members) return <p class="status">Fetching...</p>;

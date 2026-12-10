@@ -41,6 +41,7 @@ import { CopyButton } from './CopyButton';
 import { ekinGrid } from './crosssections';
 import { PlotView } from './PlotView';
 import type { PlotRanges } from './plotadapter';
+import { useEngineCall } from './useengine';
 
 // How the cross sections are plotted.
 export interface XsOptions {
@@ -69,44 +70,41 @@ interface Props {
   onOptions: (options: XsOptions) => void;
 }
 
+const noneFound = { others: [] as CfgXs[], errors: [] };
+
 // Cross sections of a cfg-string: its total, scattering and absorption
 // cross sections with the parts of the scattering, or, when curves are
 // kept, one cross section compared between cfg-strings.
 export function XsSection(props: Props) {
   const { engine, cfg, xs, components, kept, options } = props;
-  const [others, setOthers] = useState<CfgXs[]>([]);
-  const [errors, setErrors] = useState<{ cfg: string; message: string }[]>([]);
   // Results so far, so that changes to the list cost no new calculations:
   const cache = useRef(new Map<string, CrossSections>());
   if (xs) cache.current.set(cfg, xs);
-
-  useEffect(() => {
-    const abort = new AbortController();
-    const known = cache.current;
-    // (each on its own, so that one which fails hides no other)
-    Promise.allSettled(
-      kept.map(async (k) => {
-        const res =
-          known.get(k) ??
-          (await engine.crossSections(k, ekinGrid, abort.signal));
-        known.set(k, res);
-        return { cfg: k, xs: res };
-      }),
-    ).then((res) => {
-      if (abort.signal.aborted) return;
-      setOthers(
-        res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
-      );
-      setErrors(
-        res.flatMap((r, i) =>
+  // (those before stay meanwhile)
+  const { value: found } = useEngineCall(
+    (signal) => {
+      const known = cache.current;
+      // (each on its own, so that one which fails hides no other)
+      return Promise.allSettled(
+        kept.map(async (k) => {
+          const res =
+            known.get(k) ?? (await engine.crossSections(k, ekinGrid, signal));
+          known.set(k, res);
+          return { cfg: k, xs: res };
+        }),
+      ).then((res) => ({
+        others: res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
+        errors: res.flatMap((r, i) =>
           r.status === 'rejected'
             ? [{ cfg: kept[i] as string, message: (r.reason as Error).message }]
             : [],
         ),
-      );
-    });
-    return () => abort.abort();
-  }, [engine, kept]);
+      }));
+    },
+    [engine, kept],
+    true,
+  );
+  const { others, errors } = found ?? noneFound;
 
   // The curves to compare: those kept, and the one of the page.
   const curves = useMemo(() => {

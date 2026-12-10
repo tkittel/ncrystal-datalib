@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useMemo } from 'preact/hooks';
 import type {
   CrossSections,
   Engine,
@@ -40,6 +40,7 @@ import { type ScatterComponent, type XVar, xsPlot } from '../model/xsplot';
 import { PlotView } from './PlotView';
 import { kindRgb, UnitCellView } from './UnitCellView';
 import type { View } from './urlstate';
+import { useEngineCall } from './useengine';
 import { XVarChoice } from './XsSection';
 
 interface Props {
@@ -65,25 +66,12 @@ interface Props {
 // and its unit cell, with links to the views which show more.
 export function OverviewSection(props: Props) {
   const { engine, cfg, xs, components, xvar, entry, href } = props;
-  // (with the cfg-string it is of, so that nothing of the material before
-  // is shown, while the plot stays to be drawn again)
-  const [result, setResult] = useState<{
-    cfg: string;
-    info?: MaterialInfo;
-    error?: string;
-  }>();
-
-  useEffect(() => {
-    const abort = new AbortController();
-    const done = (r: { info?: MaterialInfo; error?: string }) =>
-      abort.signal.aborted || setResult({ cfg, ...r });
-    engine.materialInfo(cfg, { maxPlanes: 0 }, abort.signal).then(
-      (info) => done({ info }),
-      (e: Error) => done({ error: e.message }),
-    );
-    return () => abort.abort();
-  }, [engine, cfg]);
-  const { info, error } = result?.cfg === cfg ? result : {};
+  // (nothing of the material before is shown meanwhile, while the plot
+  // stays to be drawn again)
+  const { value: info, error } = useEngineCall(
+    (signal) => engine.materialInfo(cfg, { maxPlanes: 0 }, signal),
+    [engine, cfg],
+  );
   const plot = useMemo(
     // (the cfg-string is shown above, so a long one is cut short here)
     () =>

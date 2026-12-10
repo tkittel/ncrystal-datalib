@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import type { Engine, Kernel, MaterialInfo } from '../engine/api';
+import type { Engine, MaterialInfo } from '../engine/api';
 import {
   defaultEnergies,
   type KernelColours,
@@ -32,6 +32,7 @@ import { dataNames, quoted } from '../model/materials';
 import { formatNumber } from '../model/matinfo';
 import { customSections } from '../model/ncmat';
 import { PlotView } from './PlotView';
+import { useEngineCall } from './useengine';
 
 interface Props {
   engine: Engine;
@@ -52,64 +53,41 @@ export function KernelSection({ engine, cfg, info }: Props) {
   const [logAlpha, setLogAlpha] = useState(false);
   const [whole, setWhole] = useState(false);
   const [colours, setColours] = useState<KernelColours>('log10');
-  // The result, or why there is none, with what it is of:
-  const [result, setResult] = useState<{
-    key: string;
-    kernel?: Kernel;
-    error?: string;
-  }>();
-  // Sections of the data with data for plugins, which can scatter in ways
-  // which the kernel does not show:
-  const [custom, setCustom] = useState<string[]>([]);
-  const [customError, setCustomError] = useState<string>();
   const entry = entries[Math.min(chosen, entries.length - 1)];
   const index = entry?.index;
-  const key = `${index} ${cfg}`;
-
-  useEffect(() => {
-    if (index === undefined) return;
-    const abort = new AbortController();
-    const done = (r: { kernel?: Kernel; error?: string }) =>
-      abort.signal.aborted || setResult({ key, ...r });
-    engine.kernel(cfg, index, abort.signal).then(
-      (kernel) => done({ kernel }),
-      (e: Error) => done({ error: e.message }),
-    );
-    return () => abort.abort();
-    // (cfg and index are in the key)
-  }, [engine, key]);
-
-  useEffect(() => {
-    const abort = new AbortController();
-    setCustom([]);
-    setCustomError(undefined);
-    // (the standard library has no such sections)
-    const names = dataNames(cfg).filter((n) => !n.startsWith('stdlib::'));
-    Promise.all(names.map((n) => engine.dataText(n, abort.signal))).then(
-      (texts) =>
-        abort.signal.aborted || setCustom(texts.flatMap(customSections)),
-      (e: Error) => abort.signal.aborted || setCustomError(e.message),
-    );
-    return () => abort.abort();
-  }, [engine, cfg]);
+  const { value: kernel, error } = useEngineCall(
+    index !== undefined && ((signal) => engine.kernel(cfg, index, signal)),
+    [engine, cfg, index],
+  );
+  // Sections of the data with data for plugins, which can scatter in ways
+  // which the kernel does not show:
+  const custom = useEngineCall(
+    (signal) => {
+      // (the standard library has no such sections)
+      const names = dataNames(cfg).filter((n) => !n.startsWith('stdlib::'));
+      return Promise.all(names.map((n) => engine.dataText(n, signal))).then(
+        (texts) => texts.flatMap(customSections),
+      );
+    },
+    [engine, cfg],
+  );
+  const customParts = custom.value ?? [];
 
   const spec = useMemo(() => {
     const atom = index === undefined ? undefined : info.dynamics[index];
-    if (!result?.kernel || !atom || result.key !== key) return undefined;
+    if (!kernel || !atom) return undefined;
     return {
-      ...kernelPlot(result.kernel, atom, `${atom.label} in ${quoted(cfg)}`, {
+      ...kernelPlot(kernel, atom, `${atom.label} in ${quoted(cfg)}`, {
         energies: parseEnergies(energyText),
         logAlpha,
         colours,
         whole,
       }),
-      keepZoom: `${key} ${energyText} ${logAlpha} ${whole}`,
+      keepZoom: `${index} ${cfg} ${energyText} ${logAlpha} ${whole}`,
     };
-  }, [result, key, info, index, cfg, energyText, logAlpha, colours, whole]);
+  }, [kernel, info, index, cfg, energyText, logAlpha, colours, whole]);
 
   if (!entry) return null;
-  const error = result?.key === key ? result.error : undefined;
-  const kernel = result?.key === key ? result.kernel : undefined;
   return (
     <div class="kernel" data-testid="kernel">
       <h3>Scattering kernels</h3>
@@ -119,11 +97,11 @@ export function KernelSection({ engine, cfg, info }: Props) {
         scattering at low α, backward at high α. The dashed line is a free atom
         at rest. Drag in the plot to zoom.
       </p>
-      {custom.length > 0 && (
+      {customParts.length > 0 && (
         <p class="notice" data-testid="kernel-custom">
           The data of this material also has data for a plugin (
-          {custom.join(', ')}). With it, a plugin can calculate scattering in
-          its own way, which the tabulated kernel does not show. The sampled
+          {customParts.join(', ')}). With it, a plugin can calculate scattering
+          in its own way, which the tabulated kernel does not show. The sampled
           scatterings below show what is used.
         </p>
       )}
@@ -177,9 +155,9 @@ export function KernelSection({ engine, cfg, info }: Props) {
       </div>
       <p class="hint">{kernelColours.find((c) => c.id === colours)?.note}</p>
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
-      {customError && (
+      {custom.error && (
         <p class="status" data-state="error">
-          {`Error reading the data file: ${customError}`}
+          {`Error reading the data file: ${custom.error}`}
         </p>
       )}
       {!error && <PlotView spec={spec} testid="kernel-plot" />}

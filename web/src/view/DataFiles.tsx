@@ -18,12 +18,13 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import type { Engine } from '../engine/api';
 import { dataNames } from '../model/materials';
 import { firstLines, ncmatSpans } from '../model/ncmat';
 import { CopyButton } from './CopyButton';
 import { NcmatFormat } from './NcmatFormat';
+import { useEngineCall } from './useengine';
 
 // Long files are cut off after this many lines, until all are asked for.
 const maxLines = 1000;
@@ -42,20 +43,12 @@ export function DataFiles({ engine, cfg }: { engine: Engine; cfg: string }) {
 
 // One data file, which is only fetched when it is opened.
 function DataFile({ engine, name }: { engine: Engine; name: string }) {
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState<string>();
-  const [error, setError] = useState<string>();
+  const [opened, setOpened] = useState(false);
+  const { value: text, error } = useEngineCall(
+    opened && ((signal) => engine.dataText(name, signal)),
+    [engine, name],
+  );
   const [all, setAll] = useState(false);
-
-  useEffect(() => {
-    if (!open || text !== undefined) return;
-    const abort = new AbortController();
-    engine.dataText(name, abort.signal).then(
-      (res) => abort.signal.aborted || setText(res),
-      (e: Error) => abort.signal.aborted || setError(e.message),
-    );
-    return () => abort.abort();
-  }, [engine, name, open, text]);
 
   const shown = useMemo(() => {
     if (text === undefined) return undefined;
@@ -66,7 +59,7 @@ function DataFile({ engine, name }: { engine: Engine; name: string }) {
   return (
     <details
       data-testid="datafile"
-      onToggle={(ev) => setOpen(ev.currentTarget.open)}
+      onToggle={(ev) => ev.currentTarget.open && setOpened(true)}
     >
       <summary>Data of {name}</summary>
       <p class="hint">

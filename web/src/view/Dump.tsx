@@ -18,10 +18,11 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { DumpVerbosity, Engine } from '../engine/api';
 import { firstLines } from '../model/ncmat';
 import { CopyButton } from './CopyButton';
+import { useEngineCall } from './useengine';
 
 // Long descriptions are cut off after this many lines, until all are asked
 // for.
@@ -36,28 +37,15 @@ const levels: { verbosity: DumpVerbosity; label: string }[] = [
 // The description of the Info object of a material as printed by NCrystal.
 export function Dump({ engine, cfg }: { engine: Engine; cfg: string }) {
   const [verbosity, setVerbosity] = useState<DumpVerbosity>(0);
-  const [dump, setDump] = useState<{
-    text: string;
-    verbosity: DumpVerbosity;
-  }>();
-  const [error, setError] = useState<string>();
-  const [all, setAll] = useState(false);
-
-  useEffect(() => {
-    const abort = new AbortController();
-    engine.dump(cfg, verbosity, abort.signal).then(
-      (text) => {
-        if (abort.signal.aborted) return;
-        setDump({ text, verbosity });
-        setError(undefined);
-        setAll(false);
-      },
-      (e: Error) => abort.signal.aborted || setError(e.message),
-    );
-    return () => abort.abort();
-  }, [engine, cfg, verbosity]);
-
-  const shown = dump && firstLines(dump.text, all ? Infinity : maxLines);
+  const { value: dump, error } = useEngineCall(
+    (signal) => engine.dump(cfg, verbosity, signal),
+    [engine, cfg, verbosity],
+  );
+  // (the description of which all lines are shown)
+  const [allOf, setAllOf] = useState<string>();
+  const shown =
+    dump !== undefined &&
+    firstLines(dump, allOf === dump ? Infinity : maxLines);
 
   return (
     <>
@@ -87,14 +75,14 @@ export function Dump({ engine, cfg }: { engine: Engine; cfg: string }) {
       {!dump && !error && <p class="status">Calculating...</p>}
       {dump && shown && (
         <>
-          <CopyButton text={dump.text} what="description" />
-          <pre data-testid="dump" data-verbosity={dump.verbosity}>
+          <CopyButton text={dump} what="description" />
+          <pre data-testid="dump" data-verbosity={verbosity}>
             {shown.text}
           </pre>
-          {shown.text !== dump.text && (
+          {shown.text !== dump && (
             <p>
               Only the first {maxLines} of {shown.total} lines are shown.{' '}
-              <button type="button" onClick={() => setAll(true)}>
+              <button type="button" onClick={() => setAllOf(dump)}>
                 Show all
               </button>
             </p>

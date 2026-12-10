@@ -20,8 +20,8 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { CrossSections, Engine } from '../engine/api';
+import { scatterParts } from '../model/scatterparts';
 import {
-  componentCfg,
   type ScatterComponent,
   scatterComponents,
   xsEnergyGrid,
@@ -121,10 +121,9 @@ export function useCrossSections(
       setParts(lastParts.current);
     };
     (async () => {
-      for (const { comp, label } of scatterComponents) {
-        const c = componentCfg(cfg, comp);
-        const xs = await engine.crossSections(c, ekinGrid, abort.signal);
-        list.push({ label, scatter: xs.scatter });
+      const xs = (c: string) => engine.crossSections(c, ekinGrid, abort.signal);
+      for await (const part of scatterParts(cfg, xs)) {
+        list.push(part);
         if (!abort.signal.aborted) setParts({ key, list: [...list] });
       }
       done();

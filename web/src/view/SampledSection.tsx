@@ -32,6 +32,7 @@ import {
 } from '../model/sampled';
 import { alphaBeta, ColourChoice } from './KernelSection';
 import { PlotView } from './PlotView';
+import { useEngineCall } from './useengine';
 
 interface Props {
   engine: Engine;
@@ -41,16 +42,17 @@ interface Props {
 // Single scatterings sampled with the physics in use (also that of plugins),
 // of neutrons of one energy.
 export function SampledSection({ engine, cfg }: Props) {
-  // (of the material, for the units of alpha and beta)
-  const [materialTemperature, setTemperature] = useState<number | null>();
-  useEffect(() => {
-    const abort = new AbortController();
-    engine.materialInfo(cfg, { maxPlanes: 0 }, abort.signal).then(
-      (info) => setTemperature(info.temperature),
-      () => setTemperature(null),
-    );
-    return () => abort.abort();
-  }, [engine, cfg]);
+  // (of the material, for the units of alpha and beta: undefined until
+  // known, null if not known)
+  const material = useEngineCall(
+    (signal) =>
+      engine
+        .materialInfo(cfg, { maxPlanes: 0 }, signal)
+        .then((info) => info.temperature),
+    [engine, cfg],
+    true,
+  );
+  const materialTemperature = material.error ? null : material.value;
   const temperature = materialTemperature ?? 293.15;
   // (a thermal energy, as for the kernels)
   const energyAtFirst = String(defaultEnergies(temperature)[1]);
@@ -60,12 +62,6 @@ export function SampledSection({ engine, cfg }: Props) {
   const [elastic, setElastic] = useState<ElasticShown>('none');
   // (the number of scatterings sampled, as a power of ten)
   const [nexp, setNexp] = useState(5);
-  const [sampled, setSampled] = useState<{
-    key: string;
-    sampled?: Sampled;
-    error?: string;
-  }>();
-
   // (sampling starts once the typing pauses, as it can not be stopped once
   // started)
   const [settledText, setSettledText] = useState(energyText);
@@ -79,29 +75,25 @@ export function SampledSection({ engine, cfg }: Props) {
   // (elastic scatterings are left out afterwards, so that the material is
   // the same as elsewhere, which plugins can be slow to set up)
   const key = `${cfg} ${energy} ${n}`;
-  useEffect(() => {
-    if (!valid || materialTemperature === undefined) return;
-    const abort = new AbortController();
-    const { signal } = abort;
-    const ekin = energy / 1000;
-    Promise.all([
-      engine.crossSections(cfg, Float64Array.of(ekin), signal),
-      engine.sampleScatterings(cfg, ekin, n, signal),
-    ]).then(
-      ([xs, s]) =>
-        signal.aborted ||
-        setSampled({
-          key,
-          sampled: { energy, ekin, xs: xs.scatter[0] ?? 0, ...s },
-        }),
-      (e: Error) => signal.aborted || setSampled({ key, error: e.message }),
-    );
-    return () => abort.abort();
-    // (the energy and the rest are in the key)
-  }, [engine, key, valid, materialTemperature === undefined]);
-
-  const current = sampled?.key === key ? sampled : undefined;
-  const s = current?.sampled;
+  const { value: s, error } = useEngineCall(
+    valid &&
+      materialTemperature !== undefined &&
+      ((signal) => {
+        const ekin = energy / 1000;
+        return Promise.all([
+          engine.crossSections(cfg, Float64Array.of(ekin), signal),
+          engine.sampleScatterings(cfg, ekin, n, signal),
+        ]).then(
+          ([xs, found]): Sampled => ({
+            energy,
+            ekin,
+            xs: xs.scatter[0] ?? 0,
+            ...found,
+          }),
+        );
+      }),
+    [engine, key],
+  );
   const title = `${s?.energy} meV neutrons in ${quoted(cfg)}`;
   const kernel = useMemo(
     () =>
@@ -166,10 +158,8 @@ export function SampledSection({ engine, cfg }: Props) {
           The energy must be a number above zero.
         </p>
       )}
-      {current?.error && (
-        <p class="status" data-state="error">{`Error: ${current.error}`}</p>
-      )}
-      {valid && !current?.error && (
+      {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
+      {valid && !error && (
         <>
           <PlotView spec={kernel} testid="sampled-kernel" />
           {kernel && (

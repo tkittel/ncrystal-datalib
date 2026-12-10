@@ -21,11 +21,11 @@
 // The objects which NCrystal loads for a material: its Info object, and the
 // physics processes set up from it.
 
-import { useEffect, useState } from 'preact/hooks';
 import type { Engine, ProcessDescription } from '../engine/api';
 import { formatNumber } from '../model/matinfo';
 import { domainText, processDetails } from '../model/processes';
 import { Dump } from './Dump';
+import { useEngineCall } from './useengine';
 
 const kinds = [
   { kind: 'scatter', title: 'Scatter' },
@@ -61,19 +61,14 @@ function Process(props: {
   title: string;
 }) {
   const { engine, cfg, kind } = props;
-  const [result, setResult] = useState<{
-    process?: ProcessDescription;
-    error?: string;
-  }>();
-  useEffect(() => {
-    const abort = new AbortController();
-    setResult(undefined);
-    engine.process(cfg, kind, abort.signal).then(
-      (process) => abort.signal.aborted || setResult({ process }),
-      (e: Error) => abort.signal.aborted || setResult({ error: e.message }),
-    );
-    return () => abort.abort();
-  }, [engine, cfg, kind]);
+  const {
+    value: process,
+    error,
+    busy,
+  } = useEngineCall(
+    (signal) => engine.process(cfg, kind, signal),
+    [engine, cfg, kind],
+  );
   return (
     <>
       <h3>{props.title}</h3>
@@ -84,13 +79,11 @@ function Process(props: {
         Factors show how much a part is scaled by, and "details" what a process
         tells of itself.
       </p>
-      {result?.error && (
-        <p class="status" data-state="error">{`Error: ${result.error}`}</p>
-      )}
-      {!result && <p class="status">Calculating...</p>}
-      {result?.process && (
+      {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
+      {busy && <p class="status">Calculating...</p>}
+      {process && (
         <ul class="processes" data-testid={`process-${kind}`}>
-          <Node process={result.process} scale={1} />
+          <Node process={process} scale={1} />
         </ul>
       )}
     </>
