@@ -28,10 +28,10 @@ Short record of what has been decided, and why. Details live in the code.
   plot which is still being calculated says so in its place. The total
   cross section comes before its parts, each of which is a material of its
   own to NCrystal.
-- The JSON queries can change between NCrystal versions. The website
-  therefore builds against one pinned NCrystal commit, and the NCrystal
-  repository and commit are parameters of the build (see
-  [ncrystal_wishlist.md](ncrystal_wishlist.md)).
+- The website builds against the tip of NCrystal's development branch
+  (`wasm/ncrystal.toml`; repository and branch are parameters of the
+  build, see [ncrystal_wishlist.md](ncrystal_wishlist.md)). The JSON
+  queries can change there, which the tests here catch.
 
 ## Website code
 
@@ -241,10 +241,9 @@ Short record of what has been decided, and why. Details live in the code.
   of this kind can not do. Instead the code of all plugins is compiled
   into the one module as static plugins, and a plugin is registered
   through `loadBuiltinPlugin` when it is put to use (`ncweb_plugins.cc`).
-  The static kind is a small addition to NCrystal
-  (`wasm/patches/static-plugins.patch`): the usual kind has three C
-  functions of the same names in all plugins, so two do not fit in one
-  module.
+  NCrystal has the static kind (`NCPLUGIN_STATIC`) for this: the usual
+  kind has three C functions of the same names in all plugins, so two do
+  not fit in one module.
 - Plugins are made by others and change without notice, so nothing about
   them may break the build or the website. Each is compiled as a target of
   its own, the module is linked with as many as will link together, and

@@ -24,13 +24,10 @@ As for the existing keys, single-phase information is null if not available,
 and gives a LogicError for multiphase objects. dynInfoTypeName moves from
 NCBrowseQuery.cc to NCQueryImpl, as it is now used in both places.
 
-Made against the tk_volatile branch at commit 64bed52d, where the tests and
-"ncdevtool check" pass with it. Apply with "git apply".
-
-Assisted-by: Claude Fable 5.2 <noreply@anthropic.com>
+Assisted-by: claude-code:claude-opus-5.5
 
 diff --git a/ncrystal_core/src/query/NCBrowseQuery.cc b/ncrystal_core/src/query/NCBrowseQuery.cc
-index 7f9c0a4..67356d3 100644
+index 487eabe9..f1661cfc 100644
 --- a/ncrystal_core/src/query/NCBrowseQuery.cc
 +++ b/ncrystal_core/src/query/NCBrowseQuery.cc
 @@ -20,6 +20,7 @@
@@ -73,22 +70,23 @@ index 7f9c0a4..67356d3 100644
          Optional<unsigned> sg, npositions;
          if ( !info.isMultiPhase() && info.hasStructureInfo() ) {
 diff --git a/ncrystal_core/src/query/NCObjQuery.cc b/ncrystal_core/src/query/NCObjQuery.cc
-index 7e2e6b0..4ee64e1 100644
+index 5ac79cef..5baae720 100644
 --- a/ncrystal_core/src/query/NCObjQuery.cc
 +++ b/ncrystal_core/src/query/NCObjQuery.cc
-@@ -21,8 +21,11 @@
- #include "NCrystal/internal/query/NCQuery.hh"
+@@ -23,9 +23,12 @@
+ #include "NCrystal/internal/dyninfoutils/NCDynInfoUtils.hh"
  #include "NCQueryImpl.hh"
  #include "NCrystal/interfaces/NCInfo.hh"
 +#include "NCrystal/factories/NCFactImpl.hh"
 +#include "NCrystal/factories/NCMatCfg.hh"
  #include "NCrystal/internal/sgsym/NCSpaceGroup.hh"
  #include "NCrystal/internal/utils/NCString.hh"
+ #include "NCrystal/internal/cfgutils/NCCfgManip.hh"
 +#include "NCrystal/internal/utils/NCMath.hh"
  
  namespace NC = NCrystal;
  
-@@ -115,6 +118,181 @@ namespace NCRYSTAL_NAMESPACE {
+@@ -118,6 +121,181 @@ namespace NCRYSTAL_NAMESPACE {
        }
        os << ']';
      }
@@ -266,11 +264,11 @@ index 7e2e6b0..4ee64e1 100644
 +    constexpr auto infoquery_keys
 +      = "[\"structure\",\"sites\",\"occupancies\",\"basic\","
 +        "\"composition\",\"phases\",\"atominfos\",\"dyninfos\","
-+        "\"hkl\"]";
++        "\"hkl\",\"debyeaxes\",\"kernel\",\"cfgdata\"]";
    }
  }
  
-@@ -123,22 +301,81 @@ void NC::JSONQueryInfo( std::ostream& os, const Info& info,
+@@ -223,6 +401,7 @@ void NC::JSONQueryInfo( std::ostream& os, const Info& info,
  {
    QueryImpl::validateQuery( query );
    const auto& key = query.front();
@@ -278,14 +276,21 @@ index 7e2e6b0..4ee64e1 100644
    constexpr auto sv_list = StrView::make("list");
    constexpr auto sv_structure = StrView::make("structure");
    constexpr auto sv_sites = StrView::make("sites");
-   constexpr auto sv_occupancies = StrView::make("occupancies");
--  if ( query.size() != 1 )
+@@ -230,16 +409,42 @@ void NC::JSONQueryInfo( std::ostream& os, const Info& info,
+   constexpr auto sv_debyeaxes = StrView::make("debyeaxes");
+   constexpr auto sv_kernel = StrView::make("kernel");
+   constexpr auto sv_cfgdata = StrView::make("cfgdata");
 +  constexpr auto sv_basic = StrView::make("basic");
 +  constexpr auto sv_composition = StrView::make("composition");
 +  constexpr auto sv_phases = StrView::make("phases");
 +  constexpr auto sv_atominfos = StrView::make("atominfos");
 +  constexpr auto sv_dyninfos = StrView::make("dyninfos");
 +  constexpr auto sv_hkl = StrView::make("hkl");
+   if ( key == sv_kernel ) {
+     queryimpl_kernel( os, info, query );
+     return;
+   }
+-  if ( query.size() != 1 )
 +  if ( key == sv_dyninfos ) {
 +    constexpr auto sv_vdosdata = StrView::make("vdosdata");
 +    if ( nargs > 1 || ( nargs == 1 && query.at(1).trimmed() != sv_vdosdata ) )
@@ -311,14 +316,16 @@ index 7e2e6b0..4ee64e1 100644
      NCRYSTAL_THROW2(BadInput, "Invalid Info JSON query (no arguments"
                      " should follow key \""<<key<<"\")");
    if ( key == sv_list ) {
--    os << "[\"structure\",\"sites\",\"occupancies\"]";
+-    os << "[\"structure\",\"sites\",\"occupancies\",\"debyeaxes\","
+-       << "\"kernel\",\"cfgdata\"]";
 +    os << infoquery_keys;
    } else if ( key == sv_structure ) {
      queryimpl_structure( os, info );
    } else if ( key == sv_sites ) {
-     queryimpl_sites( os, info );
-   } else if ( key == sv_occupancies ) {
-     queryimpl_occupancies( os, info );
+@@ -251,7 +456,38 @@ void NC::JSONQueryInfo( std::ostream& os, const Info& info,
+   } else if ( key == sv_cfgdata ) {
+     //The cfg variables of Info::getCfgData, as [[name,value],...]:
+     Cfg::CfgManip::streamJSON( info.getCfgData(), os );
 +  } else if ( key == sv_basic ) {
 +    queryimpl_basic( os, info );
 +  } else if ( key == sv_composition ) {
@@ -355,40 +362,40 @@ index 7e2e6b0..4ee64e1 100644
 +  JSONQueryInfo( os, *info, infoquery );
 +}
 diff --git a/ncrystal_core/src/query/NCQuery.cc b/ncrystal_core/src/query/NCQuery.cc
-index f7dbd8a..1115ffe 100644
+index 9d29cf5c..03dc9e7b 100644
 --- a/ncrystal_core/src/query/NCQuery.cc
 +++ b/ncrystal_core/src/query/NCQuery.cc
-@@ -47,6 +47,7 @@ void NC::JSONQuery( std::ostream& os, const Query& query )
-   constexpr auto sv_matcfg = StrView::make("matcfg");
+@@ -57,6 +57,7 @@ void NC::JSONQuery( std::ostream& os, const Query& query )
    constexpr auto sv_sgsym = StrView::make("sgsym");
    constexpr auto sv_cif = StrView::make("cif");
+   constexpr auto sv_ncmat = StrView::make("ncmat");
 +  constexpr auto sv_info = StrView::make("info");
    constexpr auto sv_test = StrView::make("test");
+   constexpr auto sv_handle = StrView::make("handle");
  
-   if ( key == sv_mmc ) {
-@@ -57,7 +58,7 @@ void NC::JSONQuery( std::ostream& os, const Query& query )
+@@ -68,7 +69,7 @@ void NC::JSONQuery( std::ostream& os, const Query& query )
                        " should follow key \"list\")");
      os << "[\"version\", \"util\", \"mmc\", \"sab\", \"vdos\","
            " \"isomacroxstable\", \"matcfg\", \"sgsym\", \"cif\","
--          " \"test\"]";
-+          " \"info\", \"test\"]";
+-          " \"ncmat\", \"handle\", \"test\"]";
++          " \"ncmat\", \"handle\", \"info\", \"test\"]";
    } else if ( key == sv_version ) {
      queryimpl_version( os, query );
    } else if ( key == sv_util ) {
-@@ -70,6 +71,8 @@ void NC::JSONQuery( std::ostream& os, const Query& query )
-     SGSymQuery::JSONQuery( os, query );
-   } else if ( key == sv_cif ) {
-     CIFQuery::JSONQuery( os, query );
+@@ -98,6 +99,8 @@ void NC::JSONQuery( std::ostream& os, const Query& query )
+     } else {
+       streamJSON( os, QueryImpl::handleCount() );
+     }
 +  } else if ( key == sv_info ) {
 +    QueryImpl::infoQuery( os, query );
    } else if ( key == sv_test ) {
      TestQuery::JSONQuery( os, query );
    } else if ( key == sv_isomacroxstable ) {
 diff --git a/ncrystal_core/src/query/NCQueryImpl.cc b/ncrystal_core/src/query/NCQueryImpl.cc
-index d830587..9abb42a 100644
+index 0ca69780..d737325b 100644
 --- a/ncrystal_core/src/query/NCQueryImpl.cc
 +++ b/ncrystal_core/src/query/NCQueryImpl.cc
-@@ -54,6 +54,21 @@ void NC::QueryImpl::validateQuery( const Query& query )
+@@ -58,6 +58,21 @@ void NC::QueryImpl::validateQuery( const Query& query )
    }
  }
  
@@ -411,22 +418,21 @@ index d830587..9abb42a 100644
  {
    static_assert( std::numeric_limits<double>::is_iec559
 diff --git a/ncrystal_core/src/query/NCQueryImpl.hh b/ncrystal_core/src/query/NCQueryImpl.hh
-index 9906656..7f41c4e 100644
+index 6e5255e1..64e47311 100644
 --- a/ncrystal_core/src/query/NCQueryImpl.hh
 +++ b/ncrystal_core/src/query/NCQueryImpl.hh
-@@ -22,6 +22,7 @@
- ////////////////////////////////////////////////////////////////////////////////
+@@ -23,6 +23,7 @@
  
  #include "NCrystal/internal/query/NCQuery.hh"
+ #include "NCrystal/interfaces/NCSABData.hh"
 +#include "NCrystal/interfaces/NCInfoTypes.hh"
  
  namespace NCRYSTAL_NAMESPACE {
    namespace QueryImpl {
-@@ -34,6 +35,15 @@ namespace NCRYSTAL_NAMESPACE {
-     //passing many numbers to queries exactly and without slow text
-     //conversions. Throws BadInput for invalid texts:
-     VectD decodeHexDoubles( StrView );
-+
+@@ -43,6 +44,15 @@ namespace NCRYSTAL_NAMESPACE {
+                            bool withSuggestedEmax, Optional<Temperature> teff,
+                            const VectD* egrid = nullptr );
+ 
 +    //Name of the type of a DynamicInfo object ("sterile", "freegas",
 +    //"scatknl", "vdos", "vdosdebye" or "other"):
 +    const char * dynInfoTypeName( const DynamicInfo& );
@@ -435,35 +441,36 @@ index 9906656..7f41c4e 100644
 +    //JSONQueryInfo) on the Info object of a cfg-string. ["info","list"]
 +    //gives the keys:
 +    void infoQuery( std::ostream&, const Query& );
-   }
- }
- 
++
+     //Handles of objects kept between queries (e.g. a crystal loaded by one
+     //query and used by later ones), with ids like "17" (never reused). The
+     //objects derive from HandleBase, and are kept until releaseHandle(id)
 diff --git a/tests/scripts/query.log b/tests/scripts/query.log
-index f79fbed..2150e38 100644
+index c949fd14..522990e4 100644
 --- a/tests/scripts/query.log
 +++ b/tests/scripts/query.log
-@@ -88,7 +88,7 @@ Caught expected RuntimeError('File already exists (use --force to overwrite): tm
+@@ -97,7 +97,7 @@ Caught expected RuntimeError('File already exists (use --force to overwrite): tm
  NCrystal: Wrote: tmp_test_file.json
  ===========================================
  Contents of tmp_test_file.json: ========================================
--["version", "util", "mmc", "sab", "vdos", "isomacroxstable", "matcfg", "sgsym", "cif", "test"]
-+["version", "util", "mmc", "sab", "vdos", "isomacroxstable", "matcfg", "sgsym", "cif", "info", "test"]
+-["version", "util", "mmc", "sab", "vdos", "isomacroxstable", "matcfg", "sgsym", "cif", "ncmat", "handle", "test"]
++["version", "util", "mmc", "sab", "vdos", "isomacroxstable", "matcfg", "sgsym", "cif", "ncmat", "handle", "info", "test"]
  ============= CLI >>foo<< ====================
  Caught expected NCBadInput('Invalid JSON query key: "foo"')
  ============= CLI >>list<< ====================
-@@ -101,6 +101,7 @@ Caught expected NCBadInput('Invalid JSON query key: "foo"')
-  'matcfg',
-  'sgsym',
+@@ -112,6 +112,7 @@ Caught expected NCBadInput('Invalid JSON query key: "foo"')
   'cif',
+  'ncmat',
+  'handle',
 + 'info',
   'test']
  ===========================================
  ============= CLI >>mmc list<< ====================
-@@ -1025,7 +1026,15 @@ Caught expected NCBadInput('Invalid key for JSON Huge Vector: "2"')
+@@ -1093,7 +1094,18 @@ Caught expected NCBadInput('Invalid key for JSON Huge Vector: "2"')
  Caught expected NCBadInput('Invalid key for JSON Huge Vector: "5"')
  Normal query with huge arrays worked afterwards
  >>> Info query ['list']:
--('structure', 'sites', 'occupancies')
+-('structure', 'sites', 'occupancies', 'debyeaxes', 'kernel', 'cfgdata')
 +('structure',
 + 'sites',
 + 'occupancies',
@@ -472,14 +479,17 @@ index f79fbed..2150e38 100644
 + 'phases',
 + 'atominfos',
 + 'dyninfos',
-+ 'hkl')
++ 'hkl',
++ 'debyeaxes',
++ 'kernel',
++ 'cfgdata')
  >>> Info query ['structure']:
  {'a': 4.04958,
   'alpha': 90.0,
-@@ -1042,3 +1051,151 @@ Normal query with huge arrays worked afterwards
- >>> rhombo: spacegroup 166 setting 166:r
- Caught expected NCBadInput('Invalid Info JSON query key: "foo"')
- Caught expected NCBadInput('Invalid Info JSON query (no arguments should follow key "structure")')
+@@ -1118,3 +1130,154 @@ Caught expected TypeError('read-only dict (use .copy() for an editable copy)')
+ Caught expected TypeError('read-only dict (use .copy() for an editable copy)')
+ >>> cfgData of 'phases<0.5*Al_sg225.ncmat;vdoslux=2&0.5*Cu_sg225.ncmat;vdoslux=4>': {}
+ Caught expected TypeError('read-only dict (use .copy() for an editable copy)')
 +>>> Info query ['basic']:
 +{'density': 2.698645565,
 + 'numberdensity': 0.06023238256,
@@ -518,7 +528,10 @@ index f79fbed..2150e38 100644
 + 'phases',
 + 'atominfos',
 + 'dyninfos',
-+ 'hkl']
++ 'hkl',
++ 'debyeaxes',
++ 'kernel',
++ 'cfgdata']
 +>>> Info query ['basic']:
 +{'density': 7.68756126,
 + 'numberdensity': 0.07978558708,
@@ -629,13 +642,13 @@ index f79fbed..2150e38 100644
 +>>> Sending query: ['info', 'basic']
 +Caught expected NCBadInput('Invalid info JSON query: ["info","basic"] (correct usage: ["info",KEY,MATCFGSTR,ARG...] or ["info","list"])')
 diff --git a/tests/scripts/query.py b/tests/scripts/query.py
-index e8fce81..a13b05b 100755
+index 23728705..08986037 100755
 --- a/tests/scripts/query.py
 +++ b/tests/scripts/query.py
-@@ -352,6 +352,120 @@ def test_info_queries():
-                       'Invalid Info JSON query (no arguments should'
-                       ' follow key "structure")'):
-         info._query('structure','bar')
+@@ -381,6 +381,120 @@ def test_info_queries():
+         print( f'>>> cfgData of {c!r}:', dict( cfgdata ) )
+         with ensure_error( TypeError ):
+             cfgdata['vdoslux'] = 1
 +    test_info_queries_material( info )
 +
 +def test_info_queries_material( info ):

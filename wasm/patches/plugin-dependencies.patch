@@ -15,14 +15,10 @@ ncrystal-plugin-* dependencies of a pyproject.toml are exactly those plugins,
 and the plugindb workflow (and "ncdevtool plugindbtest") runs it for each
 plugin.
 
-Made against the tk_volatile branch at commit 64bed52d, where
-"ncdevtool check" passes with it, and the new check passes for the
-pyproject.toml files of all plugins in the database. Apply with "git apply".
-
-Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
+Assisted-by: claude-code:claude-opus-5.5
 
 diff --git a/.github/workflows/plugindb.yml b/.github/workflows/plugindb.yml
-index c4b0f73..3eaec5b 100644
+index 15b281b8..99295f5b 100644
 --- a/.github/workflows/plugindb.yml
 +++ b/.github/workflows/plugindb.yml
 @@ -229,6 +229,9 @@ jobs:
@@ -33,10 +29,10 @@ index c4b0f73..3eaec5b 100644
 +      run: python ./src/devel/bin/ncdevtool plugindb --check-pyproject "${{ matrix.plugin }}" ./src_plugin/pyproject.toml
 +
      - name: download ncrystal wheels
-       uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
        with:
 diff --git a/devel/plugin_database.yml b/devel/plugin_database.yml
-index bd06168..0433e8e 100644
+index bd061685..0433e8ea 100644
 --- a/devel/plugin_database.yml
 +++ b/devel/plugin_database.yml
 @@ -82,6 +82,7 @@ GraphiticData:
@@ -48,7 +44,7 @@ index bd06168..0433e8e 100644
      NCMAT data files of various clathrate hydrates, including paramagnetic
      effects of scattering on enclathrated O2 via the MagScat plugin.
 diff --git a/devel/pypath/ncrystal_repo_tools/_climode_plugindb.py b/devel/pypath/ncrystal_repo_tools/_climode_plugindb.py
-index e893509..f7f8468 100644
+index e8935090..f7f84683 100644
 --- a/devel/pypath/ncrystal_repo_tools/_climode_plugindb.py
 +++ b/devel/pypath/ncrystal_repo_tools/_climode_plugindb.py
 @@ -77,10 +77,12 @@ def _prepare_data_and_check_errors( data ):
@@ -190,7 +186,7 @@ index e893509..f7f8468 100644
                f" {info['quoted_pip_target']}`")
          if info['is_on_pypi']:
 diff --git a/devel/pypath/ncrystal_repo_tools/_climode_plugindbtest.py b/devel/pypath/ncrystal_repo_tools/_climode_plugindbtest.py
-index c477fc7..f5131db 100644
+index c477fc7e..f5131dbf 100644
 --- a/devel/pypath/ncrystal_repo_tools/_climode_plugindbtest.py
 +++ b/devel/pypath/ncrystal_repo_tools/_climode_plugindbtest.py
 @@ -208,6 +208,12 @@ def _test_plugin( name, info, workdir, wheeldir, python, skip_pypi ):

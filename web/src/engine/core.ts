@@ -87,17 +87,6 @@ interface RawTallyDoc {
   hists: Record<string, { short_descr: string; unit: string }>;
 }
 
-// Result of the "matcfg decode" JSON query (only the fields used here).
-interface RawDecodedCfg {
-  ismultiphase: boolean;
-  // Fractions and cfg-strings of the phases (if there are several):
-  phases?: [number, RawDecodedCfg][];
-  // The phases selected with "phasechoice" parameters, outermost first:
-  phasechoices: number[];
-  // Name, value, and whether it was set, of each parameter:
-  allpars?: [string, unknown, boolean][];
-}
-
 // Results of the "info" JSON queries (only the fields used here).
 interface RawBasic {
   stateofmatter: string;
@@ -546,69 +535,33 @@ export class Core implements EngineCalls {
   }
 
   kernel(cfgstr: string, index: number): Kernel {
-    const mod = this.#mod;
-    const vdoslux = this.#vdoslux(cfgstr);
-    return this.#withString(cfgstr, (cfgptr) => {
-      // The sizes are asked for first, and then the arrays:
-      const meta = this.#alloc(3 * 8);
-      let buf = 0;
-      try {
-        if (!mod._ncweb_kernel(cfgptr, index, vdoslux, meta, 0, 0, 0))
-          throw this.#error();
-        const [na = 0, nb = 0, temperature = 0] = mod.HEAPF64.subarray(
-          meta / 8,
-          meta / 8 + 3,
-        );
-        buf = this.#alloc((na + nb + na * nb) * 8);
-        const ok = mod._ncweb_kernel(
-          cfgptr,
-          index,
-          vdoslux,
-          meta,
-          buf,
-          buf + na * 8,
-          buf + (na + nb) * 8,
-        );
-        if (!ok) throw this.#error();
-        const heap = mod.HEAPF64;
-        const i0 = buf / 8;
-        return {
-          temperature,
-          alpha: heap.slice(i0, i0 + na),
-          beta: heap.slice(i0 + na, i0 + na + nb),
-          sab: heap.slice(i0 + na + nb, i0 + na + nb + na * nb),
-        };
-      } finally {
-        mod._free(buf);
-        mod._free(meta);
-      }
-    });
+    // (vdoslux "": that of the cfg-string; no maximum energy, no scaling of
+    // phonon orders)
+    const raw = this.#query([
+      'info',
+      'kernel',
+      cfgstr,
+      String(index),
+      '',
+      '0',
+      '',
+    ]) as {
+      alpha: number[];
+      beta: number[];
+      sab: number[];
+    };
+    // (materials with a kernel always have a temperature)
+    const { temperature } = this.#query(['info', 'basic', cfgstr]) as RawBasic;
+    return {
+      temperature: temperature ?? Number.NaN,
+      alpha: Float64Array.from(raw.alpha),
+      beta: Float64Array.from(raw.beta),
+      sab: Float64Array.from(raw.sab),
+    };
   }
 
-  // The value of the vdoslux parameter for a cfg-string, or for the phase
-  // which it selects.
-  #vdoslux(cfgstr: string): number {
-    let cfg = this.#query(['matcfg', 'decode', cfgstr]) as RawDecodedCfg;
-    const choices = [...cfg.phasechoices];
-    while (cfg.ismultiphase) {
-      const phase = cfg.phases?.[choices.shift() ?? -1]?.[1];
-      if (!phase) break;
-      cfg = phase;
-    }
-    const value = cfg.allpars?.find(([name]) => name === 'vdoslux')?.[1];
-    // (the default value, where there is none: NCrystal then gives an error)
-    return typeof value === 'number' ? value : 3;
-  }
-
-  elements(): { z: number; symbol: string }[] {
-    const db = this.#query(['util', 'atomdb']) as {
-      Z: number;
-      element: string | null;
-      natural: boolean;
-    }[];
-    return db.flatMap((e) =>
-      e.natural && e.element ? { z: e.Z, symbol: e.element } : [],
-    );
+  elements(): string[] {
+    return this.#query(['util', 'elements']) as string[];
   }
 
   cfgParams(): CfgParamGroup[] {

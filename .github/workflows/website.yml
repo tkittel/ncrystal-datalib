@@ -6,8 +6,8 @@ name: website
 #
 # When run manually, another NCrystal repository or branch can be given, to
 # test the website against it (the result is then not published). The weekly
-# run tests in the same way against the tip of the development branch given
-# in wasm/ncrystal.toml, to see early what an update of its commit needs.
+# run builds again, as the NCrystal branch in wasm/ncrystal.toml changes
+# without commits here.
 
 on:
   push:
@@ -92,9 +92,6 @@ jobs:
         set -eu
         source "${RUNNER_TEMP}/emsdk/emsdk_env.sh"
         set -x
-        if [ "${{ github.event_name }}" = schedule ]; then
-          NCRYSTAL_REF=$(python3 -c "import tomllib, pathlib; print(tomllib.loads(pathlib.Path('wasm/ncrystal.toml').read_text())['branch'])")
-        fi
         ccache --zero-stats
         ./wasm/build.py ${NCRYSTAL_REPO:+--repo "${NCRYSTAL_REPO}"} ${NCRYSTAL_REF:+--ref "${NCRYSTAL_REF}"}
         ccache --show-stats
@@ -127,7 +124,6 @@ jobs:
     - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
       if: >-
         github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        && github.event_name != 'schedule'
         && !inputs.ncrystal_repo && !inputs.ncrystal_ref
       with:
         path: web/dist
@@ -137,7 +133,6 @@ jobs:
     #Not for pull requests, and not for tests against another NCrystal:
     if: >-
       github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-      && github.event_name != 'schedule'
       && !inputs.ncrystal_repo && !inputs.ncrystal_ref
     runs-on: ubuntu-latest
     timeout-minutes: 30

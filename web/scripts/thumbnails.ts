@@ -88,7 +88,7 @@ if (upToDate(out, inputs)) {
   const thumbnails: Record<string, Thumbnail> = {};
   // The elements of the library, by the number of its materials with them
   // (atomic numbers as NCrystal knows them):
-  const z = new Map(core.elements().map((e) => [e.symbol, e.z]));
+  const z = new Map(core.elements().map((symbol, i) => [symbol, i + 1]));
   const numbers: Record<number, number> = {};
   for (const [name, facts] of Object.entries(searchIndex))
     if (!name.startsWith('plugins::'))

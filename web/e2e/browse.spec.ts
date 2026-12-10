@@ -289,15 +289,15 @@ test('parameters of the cfg-string can be edited', async ({ page }) => {
   // Values are checked and brought to standard form by NCrystal:
   const coh = panel.getByLabel('coh_elas', { exact: true });
   await expect(coh).not.toBeChecked();
-  await panel.getByLabel('temp').fill('20C');
-  await panel.getByLabel('temp').press('Enter');
+  await panel.getByLabel('temp', { exact: true }).fill('20C');
+  await panel.getByLabel('temp', { exact: true }).press('Enter');
   await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=293.15');
   await expect(plot).toContainText('temp=293.15');
-  await expect(panel.getByLabel('temp')).toHaveValue('293.15');
+  await expect(panel.getByLabel('temp', { exact: true })).toHaveValue('293.15');
   await expect(panel).toContainText('Units: K [default], C, F.');
 
-  await panel.getByLabel('temp').fill('warm');
-  await panel.getByLabel('temp').press('Enter');
+  await panel.getByLabel('temp', { exact: true }).fill('warm');
+  await panel.getByLabel('temp', { exact: true }).press('Enter');
   await expect(panel.locator('.problem')).toContainText('invalid value "warm"');
   await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=293.15');
 

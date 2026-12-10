@@ -23,7 +23,7 @@ The Pyodide wheels cover Python-in-the-browser, but not clients calling the C
 API directly from JavaScript, such as the website here. The standard channel
 for those is an npm package with the `.wasm` file and its JavaScript loader.
 Until NCrystal publishes one, this repository builds NCrystal with Emscripten
-itself, from a pinned NCrystal commit.
+itself, from NCrystal's development branch.
 
 Open questions for such a package: which C functions to export, whether the
 standard data library is embedded, and how optional plugins are handled.
@@ -32,8 +32,8 @@ standard data library is embedded, and how optional plugins are handled.
 
 Handles like `ncrystal_scatter_t` are structs passed by value, which is
 awkward to call from JavaScript, so a client needs a small C shim today.
-JSON queries are plain string-in, string-out. If stateful JSON queries (with
-handle IDs) covered creating a process and evaluating its cross sections at
+JSON queries are plain string-in, string-out. If the query handles of
+NCrystal (`["handle",...]`) covered creating a process and evaluating its cross sections at
 many energies (with results as arrays, like `ncrystal_fill_jsonarray`), a
 JavaScript client would need no C code of its own.
 
@@ -45,8 +45,21 @@ which the website is built with: the Info queries by cfg-string
 `phases`, `atominfos`, `dyninfos` and `hkl`.
 
 Not covered yet, and likely wanted later: custom sections, plane normals and
-the full lists of hkl indices, scattering kernels, the text dump, and cross
+the full lists of hkl indices, the text dump, and cross
 sections (all but the first two are functions in `ncweb.c` today).
+
+## Names of all elements
+
+Ready for adoption as [util-elements.patch](../wasm/patches/util-elements.patch):
+`["util","elements"]` gives the names of all 118 elements in order of Z (the
+`atomdb` query only has those with data). NCrystal's Python module
+`atomdata` then uses it instead of its own copy of the list.
+
+## Plugins depending on other plugins
+
+Ready for adoption as
+[plugin-dependencies.patch](../wasm/patches/plugin-dependencies.patch):
+`depends_on_plugins` in the plugin database.
 
 ## Scattering length of helium
 

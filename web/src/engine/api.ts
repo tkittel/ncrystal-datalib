@@ -357,8 +357,8 @@ export interface EngineCalls {
   // material, sampled with the physics in use (also that of plugins). The
   // same each time for the same arguments.
   sampleScatterings(cfgstr: string, ekin: number, n: number): Scatterings;
-  // The natural elements which NCrystal knows: atomic number and symbol.
-  elements(): { z: number; symbol: string }[];
+  // The symbols of all elements, in order of atomic number (from 1).
+  elements(): string[];
   // Documentation of the parameters of cfg-strings.
   cfgParams(): CfgParamGroup[];
   // The cfg-string in the standard form of NCrystal: one value for each

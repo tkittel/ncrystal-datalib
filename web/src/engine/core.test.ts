@@ -100,8 +100,8 @@ test('browse', () => {
     spacegroup: 225,
     nphases: 1,
   });
-  // Natural hydrogen next to deuterium (which NCrystal could not browse
-  // before wasm/patches/browse-composition.patch):
+  // Natural hydrogen next to deuterium (which the browse query once failed
+  // on):
   core.registerData(
     'hd.ncmat',
     'NCMAT v7\n@STATEOFMATTER\n gas\n@DENSITY\n 0.5 kg_per_m3\n' +
@@ -279,12 +279,11 @@ test('information on other kinds of materials', () => {
 
 test('elements', () => {
   const elements = core.elements();
-  const z = (symbol: string) => elements.find((e) => e.symbol === symbol)?.z;
-  expect(z('H')).toBe(1);
-  expect(z('Al')).toBe(13);
-  expect(z('U')).toBe(92);
-  // (one entry for each, not for isotopes)
-  expect(elements.filter((e) => e.symbol === 'H')).toHaveLength(1);
+  expect(elements).toHaveLength(118);
+  expect(elements[0]).toBe('H');
+  expect(elements.indexOf('Al') + 1).toBe(13);
+  expect(elements.indexOf('Po') + 1).toBe(84); // (no data in NCrystal)
+  expect(elements.at(-1)).toBe('Og');
 });
 
 test('parameters of cfg-strings', () => {
@@ -441,8 +440,8 @@ test('scattering kernel', () => {
   // Oxygen in water is modelled as a free gas, without a kernel:
   const water = 'stdlib::LiquidWaterH2O_T293.6K.ncmat';
   expect(core.kernel(water, 0).temperature).toBeCloseTo(293.6);
-  expect(() => core.kernel(water, 1)).toThrow(/No scattering kernel/);
-  expect(() => core.kernel(water, 7)).toThrow(/No scattering kernel/);
+  expect(() => core.kernel(water, 1)).toThrow(/has no kernel/);
+  expect(() => core.kernel(water, 7)).toThrow(/Invalid dynamic info index/);
 });
 
 test('data files can be registered', () => {

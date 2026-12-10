@@ -51,15 +51,6 @@ declare module '*/generated/ncrystal.mjs' {
     _ncweb_textdata(name: number): number;
     _ncweb_register(name: number, data: number): number;
     _ncweb_hklindices(cfgstr: number, idx: number): number;
-    _ncweb_kernel(
-      cfgstr: number,
-      idyninfo: number,
-      vdoslux: number,
-      meta: number,
-      alpha: number,
-      beta: number,
-      sab: number,
-    ): number;
     _ncweb_has_plugin(name: number): number;
     _ncweb_plugin(name: number, files: number): number;
     _ncweb_plugin_test(name: number): number;
