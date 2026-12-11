@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from '@playwright/test';
-import { drawn, redrawn } from './helpers';
+import { drawn, hasPlugin, redrawn } from './helpers';
 
 test('browse materials, plot cross sections, report errors', async ({
   page,
@@ -112,8 +112,10 @@ test('browse materials, plot cross sections, report errors', async ({
   await expect(items.first()).toContainText('.ncmat');
   await expect(gasmix).toHaveCount(0);
   // (also in the data files of plugins, in use or not)
-  await expect(page.getByTestId('from-plugins')).toBeVisible();
-  await expect(items).toContainText(['LiquidHelium_T1.3K.ncmat']);
+  if (hasPlugin('LiquidHeliumData')) {
+    await expect(page.getByTestId('from-plugins')).toBeVisible();
+    await expect(items).toContainText(['LiquidHelium_T1.3K.ncmat']);
+  }
   // (conditions are added to what is there, and plain words are text)
   await search.fill('aluminium');
   await page.getByRole('button', { name: 'system:cubic', exact: true }).click();

@@ -18,7 +18,22 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
+import { readFileSync } from 'node:fs';
 import { expect, type Locator } from '@playwright/test';
+
+// What the module was built from (NCrystal's CI has only its example
+// plugins, and builds from local sources):
+export const buildInfo: {
+  repo: string | null;
+  plugins: { name: string; problem: string | null }[];
+} = JSON.parse(
+  readFileSync(
+    new URL('../src/engine/generated/buildinfo.json', import.meta.url),
+    'utf8',
+  ),
+);
+export const hasPlugin = (name: string) =>
+  buildInfo.plugins.some((p) => p.name === name && !p.problem);
 
 // Plots and the unit cell count their drawings in data-drawn. Tests wait for
 // a drawing, or for one more after an action, never for exact counts (which

@@ -231,17 +231,23 @@ def test_trying_out_plugins( build, tmp_path, monkeypatch ):
                                     'description': 'Text.' } )
     p.files = [ tmp_path / 'data' / 'a.ncmat' ]
     cmds, files = [], []
-    def fakerun( cmd, **_ ):
+    def fakerun( cmd, timeout, **_ ):
         cmds.append( cmd )
         files.append( build.json.loads( pathlib.Path( cmd[3] ).read_text() ) )
-        return build.subprocess.CompletedProcess( cmd, 1 if '--test' in cmd
-                                                  else 0 )
+        if '--components' in cmd:
+            raise build.subprocess.TimeoutExpired( cmd, timeout )
+        return build.subprocess.CompletedProcess(
+            cmd, 1 if '--test' in cmd else 0,
+            stderr = 'Something.\ncheckplugins: A test failed: why\n' )
     monkeypatch.setenv( 'EMSDK_NODE', 'node' )
     monkeypatch.setattr( build.subprocess, 'run', fakerun )
-    assert build.starts( tmp_path, [ p ] )
-    assert not build.starts( tmp_path, [ p ], test = True )
+    assert build.starts( tmp_path, [ p ] ) is None
+    assert build.starts( tmp_path, [ p ], 'test' ) == 'A test failed: why'
+    assert build.starts( tmp_path, [ p ], 'components',
+                         timeout = 30 ) == 'it takes over 30 s'
     assert cmds[0][-1] == 'WithCode'
     assert cmds[1][-2:] == [ '--test', 'WithCode' ]
+    assert cmds[2][-2:] == [ '--components', 'WithCode' ]
     assert files[0] == { 'WithCode': { 'code': False,
                                        'files': { 'a.ncmat':
                                                   str( p.files[0] ) } } }
@@ -251,21 +257,21 @@ def test_trying_out_plugins( build, tmp_path, monkeypatch ):
 # (the Apache 2.0 licence, which is accepted)
 apache = ( pathlib.Path(__file__).parent.parent / 'LICENSE' ).read_text()
 
-def test_accepted_licence( build, tmp_path ):
+def test_licence_of( build, tmp_path ):
     f = tmp_path / 'LICENSE'
-    assert not build.accepted_licence( f )
+    assert build.licence_of( f ) is None
     write( f, apache )
-    assert build.accepted_licence( f )
+    assert build.licence_of( f ) == 'Apache-2.0'
     # (whitespace does not matter, but anything else does)
     write( f, '\n' + apache.replace( '   ', ' \n' ) )
-    assert build.accepted_licence( f )
+    assert build.licence_of( f ) == 'Apache-2.0'
     # (nor do copyright statements)
     write( f, 'Copyright (c) 2026 Someone\n' + apache.replace(
         'Copyright [yyyy]', 'Copyright 2025' ) )
-    assert build.accepted_licence( f )
+    assert build.licence_of( f ) == 'Apache-2.0'
     for text in ( apache + '\nNot for commercial use.', 'MIT\n' ):
         write( f, text )
-        assert not build.accepted_licence( f )
+        assert build.licence_of( f ) is None
 
 def test_plugins_without_accepted_licence( build, tmp_path ):
     # (plugins in NCrystal itself are not fetched)
@@ -279,6 +285,14 @@ Closed:
 Unlicensed:
   github_repo_key: "mctools/ncrystal"
   repo_subdir: "examples/unlicensed"
+Wrong:
+  github_repo_key: "mctools/ncrystal"
+  spdx_license: "MIT"
+  repo_subdir: "examples/wrong"
+Right:
+  github_repo_key: "mctools/ncrystal"
+  spdx_license: "Apache-2.0"
+  repo_subdir: "examples/right"
 NeedsClosed:
   github_repo_key: "mctools/ncrystal"
   repo_subdir: "examples/needsclosed"
@@ -286,7 +300,8 @@ NeedsClosed:
 """ )
     found = { p.name : p for p in build.read_plugin_database( tmp_path ) }
     for name, text in ( ( 'Open', apache ), ( 'Closed', 'Noncommercial.' ),
-                        ( 'Unlicensed', None ), ( 'NeedsClosed', apache ) ):
+                        ( 'Unlicensed', None ), ( 'NeedsClosed', apache ),
+                        ( 'Wrong', apache ), ( 'Right', apache ) ):
         d = tmp_path / 'examples' / name.lower()
         write( d / 'ncplugin_name.txt', name )
         write( d / 'data' / 'a.ncmat', ncmat )
@@ -296,12 +311,14 @@ NeedsClosed:
     build.fetch_plugins( plugins, tmp_path, None, None, tmp_path / 'f' )
     build.leave_out_unmet( plugins )
     assert found['Open'].problem is None
+    assert found['Right'].problem is None
+    assert 'not MIT, as the plugin database' in found['Wrong'].problem
     for name in ( 'Closed', 'Unlicensed' ):
         assert 'licence is not among' in found[name].problem
     assert 'Closed' in found['NeedsClosed'].problem
     build.write_plugin_data( plugins, tmp_path / 'out' )
     assert sorted( p.name for p in ( tmp_path / 'out' ).iterdir() ) == [
-        'Open' ]
+        'Open', 'Right' ]
     assert ( tmp_path / 'out' / 'Open' / 'LICENSE' ).read_text() == apache
 
 def test_plugins_with_too_large_files( build, tmp_path, monkeypatch ):
@@ -330,3 +347,41 @@ def test_needs_first( build ):
     order = [ p.name for p in build.needs_first( plugins ) ]
     # (also with needs in a circle, each plugin once)
     assert order == [ 'B', 'C', 'A', 'E', 'D' ]
+
+def test_imports_from_js( build, tmp_path ):
+    # (a module with a type section, then an import section of 2 entries)
+    f = tmp_path / 'm.wasm'
+    f.write_bytes( b'\0asm\1\0\0\0' + bytes( [ 1, 4, 1, 0x60, 0, 0 ] )
+                   + bytes( [ 2, 1, 2 ] ) )
+    assert build.imports_from_js( f ) == 2
+    f.write_bytes( b'\0asm\1\0\0\0' )
+    assert build.imports_from_js( f ) == 0
+
+def test_semgrep( build, tmp_path ):
+    if not build.shutil.which('semgrep'):
+        pytest.skip('semgrep not found')
+    found = []
+    for name, code in (
+            ( 'Clean', 'int f() { return asmfoo(1) + mysystem(2); }' ),
+            ( 'Js', 'EM_JS(void, f, (), { alert(1); });' ),
+            ( 'Runs', 'void f() { std::system("ls"); }' ),
+            ( 'Hidden', 'void f() { popen("ls","r"); }' ) ):
+        p = build.Plugin( name, { 'github_repo_key': 'someone/x' } )
+        p.dir, p.code = tmp_path / 'src' / name, True
+        write( p.dir / 'src' / 'NCThing.cc', code )
+        found.append( p )
+    # (a .semgrepignore of the plugin does not count)
+    write( tmp_path / 'src' / 'Hidden' / '.semgrepignore', '*\n' )
+    build.check_with_semgrep( found, tmp_path / 'work' )
+    assert [ p.problem for p in found ] == [
+        None, 'Embeds or runs JavaScript (src/NCThing.cc line 1)',
+        'Runs other programs (src/NCThing.cc line 1)',
+        'Runs other programs (src/NCThing.cc line 1)' ]
+
+def test_strict_entries( build ):
+    p = build.Plugin( 'X', { 'github_repo_key': 'someone/x',
+                             'spdx_license': 'Apache 2.0' } )
+    assert 'SPDX' in p.problem
+    p = build.Plugin( 'X', { 'github_repo_key': 'someone/x',
+                             'gitref': 'v1.0', 'spdx_license': 'Apache-2.0' } )
+    assert ( p.problem, p.gitref, p.spdx ) == ( None, 'v1.0', 'Apache-2.0' )

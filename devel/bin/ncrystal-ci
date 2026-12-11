@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+
+################################################################################
+##                                                                            ##
+##  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   ##
+##                                                                            ##
+##  Copyright 2015-2026 NCrystal developers                                   ##
+##                                                                            ##
+##  Licensed under the Apache License, Version 2.0 (the "License");           ##
+##  you may not use this file except in compliance with the License.          ##
+##  You may obtain a copy of the License at                                   ##
+##                                                                            ##
+##      http://www.apache.org/licenses/LICENSE-2.0                            ##
+##                                                                            ##
+##  Unless required by applicable law or agreed to in writing, software       ##
+##  distributed under the License is distributed on an "AS IS" BASIS,         ##
+##  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  ##
+##  See the License for the specific language governing permissions and       ##
+##  limitations under the License.                                            ##
+##                                                                            ##
+################################################################################
+
+"""Tests the website with given NCrystal sources, for the CI of NCrystal.
+
+  ncrystal-ci SRC            build with the example plugins, run the tests
+  ncrystal-ci --plugins SRC  check all plugins of the plugin database closely
+  ncrystal-ci --emscripten-version   print the version of Emscripten needed
+
+The patches in wasm/patches/ which the sources do not have yet are applied
+to a copy of them. The dependencies are only checked, so install them first
+(paths relative to this repository):
+
+  pip install -r devel/reqs/requirements_ci.txt
+  npm ci --prefix web
+  npx --prefix web playwright install --with-deps --only-shell chromium
+  (and Emscripten, of the version printed by --emscripten-version, activated)
+
+The Node.js version is in web/.nvmrc. Chromium is not needed for --plugins.
+"""
+
+import argparse
+import importlib.metadata
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tomllib
+
+try:
+    from packaging.requirements import Requirement
+except ImportError:
+    Requirement = None
+
+reporoot = pathlib.Path(__file__).resolve().parent.parent.parent
+webdir = reporoot / 'web'
+
+def emscripten_version():
+    toml = tomllib.loads( ( reporoot / 'wasm' / 'ncrystal.toml' ).read_text() )
+    return toml['emscripten']
+
+def output( *cmd, cwd = None ):
+    # (None if it can not be run)
+    try:
+        res = subprocess.run( cmd, cwd = cwd, capture_output = True,
+                              text = True, check = False )
+    except OSError:
+        return None
+    return res.stdout.strip() if not res.returncode else None
+
+def missing( plugins ):
+    # What is missing of the dependencies.
+    if Requirement is None:
+        return [ 'Python package packaging' ]
+    out = []
+    reqs = reporoot / 'devel' / 'reqs' / 'requirements_ci.txt'
+    for line in reqs.read_text().splitlines():
+        if not line.strip():
+            continue
+        req = Requirement( line )
+        try:
+            version = importlib.metadata.version( req.name )
+        except importlib.metadata.PackageNotFoundError:
+            version = None
+        if version is None or version not in req.specifier:
+            out.append( f'Python package {req}' )
+    node = ( webdir / '.nvmrc' ).read_text().strip()
+    found = output( 'node', '--version' )
+    if not found or found.lstrip('v').split('.')[0] != node:
+        out.append( f'Node.js {node}' )
+    elif output( 'npm', 'ls', cwd = webdir ) is None:
+        out.append( 'the packages of the website (npm ci --prefix web)' )
+    elif not plugins and not os.environ.get('NCDATALIB_CHROMIUM'):
+        path = output( 'node', '-e', 'console.log(require("playwright")'
+                       '.chromium.executablePath())', cwd = webdir )
+        if not path or not pathlib.Path( path ).exists():
+            out.append( 'Chromium for Playwright' )
+    if output( 'emcc', '-dumpversion' ) != emscripten_version():
+        out.append( f'Emscripten {emscripten_version()}, activated' )
+    return out
+
+def git_apply( src, *args, check = True ):
+    # (git apply ignores files outside of a repository which it is run in,
+    # so this one must not be found above the copy, which is in one)
+    env = dict( os.environ, GIT_CEILING_DIRECTORIES = str( src.parent ) )
+    return not subprocess.run( [ 'git', 'apply', *args ], cwd = src, env = env,
+                               capture_output = not check,
+                               check = check ).returncode
+
+def copy_with_patches( src, target ):
+    if target.exists():
+        shutil.rmtree( target )
+    shutil.copytree( src, target, symlinks = True,
+                     ignore = shutil.ignore_patterns('.git') )
+    for patch in sorted( ( reporoot / 'wasm' / 'patches' ).glob('*.patch') ):
+        if git_apply( target, '--check', '--reverse', patch, check = False ):
+            print( f'Already in the sources: {patch.name}', flush = True )
+        elif git_apply( target, '--check', patch, check = False ):
+            print( f'Applying {patch.name}', flush = True )
+            git_apply( target, patch )
+        else:
+            raise SystemExit( f'ERROR: wasm/patches/{patch.name} of'
+                              ' ncrystal-datalib neither applies to the'
+                              ' sources nor is in them' )
+
+def run( *cmd, cwd = None ):
+    print( '==>', ' '.join( str(e) for e in cmd ), flush = True )
+    if subprocess.run( [ str(e) for e in cmd ], cwd = cwd,
+                       check = False ).returncode:
+        raise SystemExit( f'ERROR: failed: {" ".join( str(e) for e in cmd )}' )
+
+def main():
+    p = argparse.ArgumentParser( description = __doc__.split('\n\n')[0] )
+    p.add_argument( 'src', nargs = '?', type = pathlib.Path,
+                    help = 'NCrystal sources' )
+    p.add_argument( '--plugins', action = 'store_true',
+                    help = 'Check all plugins of the plugin database closely'
+                    ' (build.py --strict)' )
+    p.add_argument( '--emscripten-version', action = 'store_true',
+                    help = 'Print the version of Emscripten needed' )
+    args = p.parse_args()
+    if args.emscripten_version:
+        print( emscripten_version() )
+        return
+    if not args.src or not args.src.joinpath('VERSION').is_file():
+        p.error( 'NCrystal sources needed' )
+    problems = missing( args.plugins )
+    if problems:
+        raise SystemExit( 'ERROR: Not installed: ' + '; '.join( problems )
+                          + '. See ncrystal-ci --help.' )
+    bld = reporoot / 'build' / 'ncrystal-ci'
+    copy_with_patches( args.src.resolve(), bld / 'src' )
+    run( sys.executable, reporoot / 'wasm' / 'build.py', '--src', bld / 'src',
+         '--builddir', bld / 'wasm',
+         '--strict' if args.plugins else '--example-plugins' )
+    if not args.plugins:
+        for cmd in ( 'test', 'build', 'e2e' ):
+            run( 'npm', 'run', cmd, cwd = webdir )
+
+if __name__ == '__main__':
+    main()

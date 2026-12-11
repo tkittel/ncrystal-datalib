@@ -21,7 +21,8 @@
 // Tests of plugins, directly on the WebAssembly module (which must have been
 // built with wasm/build.py first). Each test has a module of its own, as
 // plugins can not be switched off. Only the example plugins of NCrystal
-// itself are used, as others may be missing from a build.
+// itself are used, as others may be missing from a build (except where
+// noted, and then only if built).
 
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';

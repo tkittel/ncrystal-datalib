@@ -31,6 +31,10 @@ The plugins in the plugin database of NCrystal (devel/plugin_database.yml in
 its sources) are fetched as well. Their code is compiled into the module, and
 their data files are written to web/public/plugins/. A plugin which can not
 be fetched or built is left out, and the reason is noted in buildinfo.json.
+
+With --strict, the build fails if any plugin is left out, with one line for
+each, and plugins are checked more closely (for the plugin database of
+NCrystal, see docs/design.md).
 """
 
 import argparse
@@ -88,6 +92,12 @@ def parse_args():
                     ' ncweb_plugins.cc or on plugins)' )
     p.add_argument( '--no-plugins', action = 'store_true',
                     help = 'Leave out all plugins' )
+    p.add_argument( '--example-plugins', action = 'store_true',
+                    help = 'Only the example plugins in the NCrystal sources'
+                    ' (no others are fetched)' )
+    p.add_argument( '--strict', action = 'store_true',
+                    help = 'Fail if any plugin is left out, and check plugins'
+                    ' more closely (needs semgrep)' )
     args = p.parse_args()
     args.emscripten = cfg['emscripten']
     return args
@@ -119,11 +129,14 @@ def apply_patches( src ):
         run( 'git', 'apply', patch, cwd = src )
 
 def check_patches_applied( src ):
-    # A patch is applied if it can be taken out again.
+    # A patch is applied if it can be taken out again. (git apply ignores
+    # files outside of a repository which it is run in, so none above the
+    # sources counts)
+    env = dict( os.environ, GIT_CEILING_DIRECTORIES = str( src.parent ) )
     for patch in find_patches():
         cmd = [ 'git', 'apply', '--reverse', '--check', str(patch) ]
         res = subprocess.run( cmd, cwd = src, capture_output = True,
-                              check = False )
+                              env = env, check = False )
         if res.returncode:
             raise SystemExit( f'ERROR: The sources in {src} do not include'
                               f' {patch.name}. If it is not part of NCrystal'
@@ -164,6 +177,10 @@ class Plugin:
         key = str( entry.get('github_repo_key') or '' )
         self.repo = 'https://github.com/' + key
         self.subdir = str( entry.get('repo_subdir') or '' ).strip('/') or None
+        # (a branch, tag or commit, else the default branch)
+        self.gitref = str( entry.get('gitref') or '' ) or None
+        # The SPDX id of its licence:
+        self.spdx = entry.get('spdx_license')
         # Names of the other plugins it needs (switched on along with it):
         needs = entry.get('depends_on_plugins') or []
         self.needs = ( [ str(n) for n in needs ]
@@ -188,6 +205,13 @@ class Plugin:
         elif not isinstance( needs, list ):
             self.problem = ( 'The plugin database does not tell which'
                              ' plugins it needs' )
+        elif not re.fullmatch( r'[A-Za-z0-9_./-]*', self.gitref or '' ):
+            self.problem = ( 'The plugin database does not tell which'
+                             ' version of it to take' )
+        elif not ( self.spdx is None or ( isinstance( self.spdx, str ) and
+                   re.fullmatch( r'[A-Za-z0-9.+-]+', self.spdx ) ) ):
+            self.problem = ( 'The plugin database does not tell the SPDX id'
+                             ' of its licence' )
 
     def info( self ):
         ok = not self.problem
@@ -267,8 +291,13 @@ def read_plugin_database( src ):
         return []
     return [ Plugin(k,v) for k,v in db.items() ]
 
-def fetch_repo( repo, target, attempts = 3 ):
-    # The latest state of the default branch (without history).
+def is_example( p ):
+    # Whether it is an example in the NCrystal sources.
+    return p.repo.endswith('/mctools/ncrystal')
+
+def fetch_repo( repo, ref, target, attempts = 3 ):
+    # A branch, tag or commit, or the latest state of the default branch
+    # (without history).
     for attempt in range( attempts ):
         if target.exists():
             shutil.rmtree( target )
@@ -278,7 +307,7 @@ def fetch_repo( repo, target, attempts = 3 ):
             # (giving up on a remote which stalls)
             run( 'git', '-c', 'http.lowSpeedLimit=1000',
                  '-c', 'http.lowSpeedTime=60', 'fetch', '-q', '--depth', '1',
-                 repo, 'HEAD', cwd = target )
+                 repo, ref or 'HEAD', cwd = target )
             run( 'git', 'checkout', '-q', 'FETCH_HEAD', cwd = target )
             return True
         except subprocess.CalledProcessError:
@@ -289,17 +318,17 @@ def fetch_repo( repo, target, attempts = 3 ):
 def fetch_plugins( plugins, ncrystal_src, ncrystal_repo, ncrystal_commit,
                    target ):
     # (the examples in NCrystal itself are in the sources at hand)
-    def own( p ):
-        return p.repo.endswith('/mctools/ncrystal')
-    def repodir( repo ):
+    own = is_example
+    def repodir( repo, ref ):
         # (owner/name, as the names of GitHub accounts have no "/")
-        return target / repo.split('/',3)[3]
-    repos = sorted( { p.repo for p in plugins if not p.problem
-                      and not own( p ) } )
+        d = target / repo.split('/',3)[3]
+        return d.with_name( f'{d.name}@{ref.replace("/","@")}' ) if ref else d
+    repos = sorted( { ( p.repo, p.gitref or '' ) for p in plugins
+                      if not p.problem and not own( p ) } )
     with concurrent.futures.ThreadPoolExecutor( 8 ) as pool:
-        ok = list( pool.map( lambda r: fetch_repo( r, repodir( r ) ),
+        ok = list( pool.map( lambda r: fetch_repo( *r, repodir( *r ) ),
                              repos ) )
-    fetched = { r: repodir( r ) if good else None
+    fetched = { r: repodir( *r ) if good else None
                 for r, good in zip( repos, ok, strict = True ) }
     for p in plugins:
         if p.problem:
@@ -311,7 +340,7 @@ def fetch_plugins( plugins, ncrystal_src, ncrystal_repo, ncrystal_commit,
             p.commit = ncrystal_commit if ncrystal_repo else None
             p.repo = ncrystal_repo or p.repo
         else:
-            root = fetched[p.repo]
+            root = fetched[ ( p.repo, p.gitref or '' ) ]
             if not root:
                 p.problem = 'Its sources could not be fetched'
                 continue
@@ -319,8 +348,11 @@ def fetch_plugins( plugins, ncrystal_src, ncrystal_repo, ncrystal_commit,
         p.dir = root / p.subdir if p.subdir else root
         if not p.dir.is_dir():
             p.problem = 'The layout of its sources is not recognised'
-        elif not accepted_licence( p.dir / 'LICENSE' ):
+        elif not ( licence := licence_of( p.dir / 'LICENSE' ) ):
             p.problem = 'Its licence is not among those accepted here'
+        elif p.spdx and p.spdx != licence:
+            p.problem = ( f'Its licence is not {p.spdx}, as the plugin'
+                          ' database tells' )
         else:
             inspect_plugin( p )
             if not p.problem and any( f.stat().st_size > _max_file_size
@@ -330,27 +362,30 @@ def fetch_plugins( plugins, ncrystal_src, ncrystal_repo, ncrystal_commit,
 # (GitHub Pages takes no file over 100 MB)
 _max_file_size = 90e6
 
-# The licences accepted for plugins (see docs/design.md), as SHA-256 sums of
-# their texts without copyright statements and with whitespace normalised.
-# Only texts in use are listed.
+# The licences accepted for plugins (see docs/design.md), by SPDX id, as
+# SHA-256 sums of their texts without copyright statements and with
+# whitespace normalised. Only texts in use are listed.
 _licences = {
-    # Apache 2.0:
-    '0649bc87ac07c40d996369e9e058b11734e3eedb25ae8be9e6293f1efb340353',
-    # ... with a note on top (in mctools/ncrystal-extra):
-    'd10f6df371c882e94a5854e1500be397abb4143d09ec6b0bcef8b44693bf4e08',
+    'Apache-2.0' : {
+        '0649bc87ac07c40d996369e9e058b11734e3eedb25ae8be9e6293f1efb340353',
+        # (with a note on top, in mctools/ncrystal-extra)
+        'd10f6df371c882e94a5854e1500be397abb4143d09ec6b0bcef8b44693bf4e08',
+    },
 }
 
 # Lines of copyright statements, which differ between plugins:
 _copyright = re.compile( r'^\s*copyright\s*(\(c\)|©|\d|\[)', re.IGNORECASE )
 
-def accepted_licence( path ):
-    # The text is compared without copyright statements and whitespace.
+def licence_of( path ):
+    # The SPDX id of an accepted licence, else None. The text is compared
+    # without copyright statements and whitespace.
     if not path.is_file():
-        return False
+        return None
     lines = [ line for line in path.read_text( errors = 'replace' ).splitlines()
               if not _copyright.match( line ) ]
     text = ' '.join( ' '.join( lines ).split() )
-    return hashlib.sha256( text.encode() ).hexdigest() in _licences
+    digest = hashlib.sha256( text.encode() ).hexdigest()
+    return next( ( k for k, v in _licences.items() if digest in v ), None )
 
 def inspect_plugin( p ):
     # Plugins are laid out like the examples in the NCrystal repository:
@@ -387,15 +422,17 @@ def inspect_plugin( p ):
     if not p.code and not p.files:
         p.problem = 'It has neither code nor data files'
 
-def starts( blddir, plugins, test = False, timeout = 300 ):
+def starts( blddir, plugins, mode = None, timeout = 300 ):
     # Whether the module just built works with these plugins switched on,
-    # or with test whether their own test functions then pass (see
-    # checkplugins.mjs). Without node this can not be told, and is taken to
-    # be so.
+    # or with a mode, whether their own test functions then pass ('test'),
+    # or whether the scattering components of the data files of the last
+    # one add up ('components'), see checkplugins.mjs. Gives None if so, and
+    # else why not. Without node this can not be told, and is taken to be
+    # so.
     node = os.environ.get('EMSDK_NODE') or shutil.which('node')
     if not node:
         warn( 'The plugins were not tried out, as node was not found' )
-        return True
+        return None
     # (a file of its own, as several can run at once)
     with tempfile.NamedTemporaryFile( 'w', suffix = '.json', dir = blddir,
                                       delete = False ) as fh:
@@ -405,15 +442,81 @@ def starts( blddir, plugins, test = False, timeout = 300 ):
     files = pathlib.Path( fh.name )
     cmd = [ node, str( wasmdir / 'checkplugins.mjs' ),
             str( blddir / 'ncrystal.mjs' ), str( files ),
-            *( [ '--test' ] if test else [] ), *( p.name for p in plugins ) ]
+            *( [ f'--{mode}' ] if mode else [] ), *( p.name for p in plugins ) ]
     print( '==>', ' '.join( cmd ), flush = True )
     try:
-        return not subprocess.run( cmd, check = False,
-                                   timeout = timeout ).returncode
+        res = subprocess.run( cmd, check = False, timeout = timeout,
+                              stderr = subprocess.PIPE, text = True )
     except subprocess.TimeoutExpired:
-        return False
+        return f'it takes over {timeout} s'
     finally:
         files.unlink()
+    if not res.returncode:
+        return None
+    # (the last line tells what failed)
+    print( res.stderr, end = '', flush = True )
+    lines = ( res.stderr or '' ).strip().splitlines()
+    return lines[-1].removeprefix('checkplugins: ') if lines else 'it fails'
+
+def imports_from_js( wasmfile ):
+    # The number of imports of a WebAssembly module: functions, memories,
+    # tables and globals, which all come from its JavaScript.
+    data = wasmfile.read_bytes()
+    def leb128( i ):
+        value = shift = 0
+        while True:
+            byte = data[i]
+            i += 1
+            value |= ( byte & 0x7f ) << shift
+            shift += 7
+            if byte < 0x80:
+                return value, i
+    i = 8  # (after the magic number and version)
+    while i < len( data ):
+        section, ( size, i ) = data[i], leb128( i + 1 )
+        if section == 2:
+            return leb128( i )[0]
+        i += size
+    return 0
+
+def check_with_semgrep( plugins, workdir ):
+    # Leaves out the plugins with code in which semgrep finds what the rules
+    # in plugins_semgrep.yml forbid. Their sources are copied without hidden
+    # files (so that no .semgrepignore of theirs counts), and an empty
+    # .semgrepignore stands for the default one, which leaves out more.
+    checked = [ p for p in plugins if p.code and not p.problem ]
+    if workdir.exists():
+        shutil.rmtree( workdir )
+    workdir.mkdir( parents = True )
+    workdir.joinpath('.semgrepignore').touch()
+    for p in checked:
+        shutil.copytree( p.dir, workdir / p.name, symlinks = True,
+                         ignore = lambda _, names: [ n for n in names
+                                                     if n.startswith('.') ] )
+    if not shutil.which('semgrep'):
+        raise SystemExit( 'ERROR: semgrep not found' )
+    cmd = [ 'semgrep', 'scan', '--config',
+            str( wasmdir / 'plugins_semgrep.yml' ),
+            '--metrics=off', '--disable-version-check', '--no-git-ignore',
+            '--max-target-bytes=0', '--quiet', '--json', '.' ]
+    print( '==>', ' '.join( cmd ), flush = True )
+    res = subprocess.run( cmd, cwd = workdir, capture_output = True,
+                          text = True, check = False )
+    try:
+        out = json.loads( res.stdout )
+    except json.JSONDecodeError:
+        out = None
+    if res.returncode or not out or out.get('errors'):
+        raise SystemExit( f'ERROR: semgrep failed: {res.stderr}'
+                          f' {out and out.get("errors")}' )
+    byname = { p.name : p for p in checked }
+    for r in sorted( out['results'], key = lambda r: ( r['path'],
+                                                       r['start']['line'] ) ):
+        name, _, path = r['path'].partition('/')
+        p = byname[name]
+        if not p.problem:
+            p.problem = ( f'{r["extra"]["message"]} ({path} line'
+                          f' {r["start"]["line"]})' )
 
 def largest_working( plugins, works ):
     # The plugins which work together: all of them if they do, and else
@@ -426,10 +529,11 @@ def largest_working( plugins, works ):
             kept.append( p )
     return kept
 
-def build_module( plugins, bld, jobs, prefix ):
+def build_module( plugins, bld, jobs, prefix, test_timeout = 300 ):
     # Builds the module with the code of as many plugins as possible: a
-    # plugin whose code does not compile, link or start, or which does not
-    # pass its own test functions, is left out.
+    # plugin whose code does not compile, link or start, which adds
+    # JavaScript, or which does not pass its own test functions (in time),
+    # is left out.
     blddir = bld / 'ncweb_bld'
     def configure( candidates, linked ):
         cmake_configure( wasmdir, blddir,
@@ -473,32 +577,64 @@ def build_module( plugins, bld, jobs, prefix ):
     leave_out( [ p for p in compiled if p not in linked ],
                'Its code could not be linked for the web' )
     linked = [ p for p in linked if not p.problem ]
+    # All JavaScript which the module can call is imported by it, so plugins
+    # must not add imports. (EM_JS, EM_ASM, emscripten_run_script and the
+    # like all do, and plugins can not add options to the linking.)
+    if not links( [] ):
+        raise SystemExit( 'ERROR: The module could not be linked' )
+    allowed = imports_from_js( blddir / 'ncrystal.wasm' )
+    clean = largest_working( linked, lambda used: links( used ) and
+                             imports_from_js( blddir / 'ncrystal.wasm' )
+                             <= allowed )
+    leave_out( [ p for p in linked if p not in clean ],
+               'Its code adds JavaScript to the web module' )
+    linked = [ p for p in clean if not p.problem ]
     while True:
         # (the last build above need not have been of these)
         configure( candidates, linked )
         cmake_build( blddir, jobs )
-        started = largest_working( linked,
-                                   lambda used: starts( blddir, used ) )
+        started = largest_working( linked, lambda used:
+                                   starts( blddir, used ) is None )
         problem = 'Its code does not start in the web module'
         if started == linked:
             # (each on its own, as when it is the only plugin in use, and
             # several at once)
             with concurrent.futures.ThreadPoolExecutor(
                     os.cpu_count() ) as pool:
-                # (switched on in the order of the database, as on the
-                # website, which has those needed first)
-                passed = list( pool.map(
-                    lambda p: starts( blddir,
-                                      [ q for q in plugins
-                                        if q in with_needs( p, plugins ) ],
-                                      test = True ), linked ) )
-            started = [ p for p, ok in zip( linked, passed, strict = True )
-                        if ok ]
-            problem = 'Its own test does not pass in the web module'
+                why = dict( zip( linked, pool.map(
+                    lambda p: starts( blddir, switched_on( p, plugins ),
+                                      'test', test_timeout ), linked ),
+                                 strict = True ) )
+            started = [ p for p in linked if why[p] is None ]
+            problem = None
         if started == linked:
             break
-        leave_out( [ p for p in linked if p not in started ], problem )
+        for p in linked:
+            if p not in started:
+                leave_out( [ p ], problem or ( 'Its own test does not pass in'
+                                               f' the web module: {why[p]}' ) )
         linked = [ p for p in started if not p.problem ]
+
+def switched_on( plugin, plugins ):
+    # The plugins switched on to use one: those it needs and then itself, in
+    # the order of the database (as on the website, which has those needed
+    # first).
+    return [ q for q in plugins if q in with_needs( plugin, plugins ) ]
+
+def check_components( plugins, blddir ):
+    # Leaves out plugins whose data files have scattering components which
+    # do not add up to the total. Only plugins with code, as the physics of
+    # others is that of NCrystal (or of plugins with code), and some of
+    # their files take long to load.
+    checked = [ p for p in plugins if p.code and p.files and not p.problem ]
+    with concurrent.futures.ThreadPoolExecutor( os.cpu_count() ) as pool:
+        why = list( pool.map( lambda p: starts( blddir,
+                                                switched_on( p, plugins ),
+                                                'components' ), checked ) )
+    for p, w in zip( checked, why, strict = True ):
+        if w:
+            p.problem = f'Its scattering components do not add up: {w}'
+
 
 def write_plugin_data( plugins, outdir ):
     # Data files are fetched by the website one at a time, when needed. The
@@ -569,9 +705,22 @@ def main():
 
     plugins = [] if args.no_plugins else needs_first(
         read_plugin_database( src ) )
+    if args.example_plugins:
+        plugins = [ p for p in plugins if is_example( p ) ]
+    if args.strict:
+        for p in plugins:
+            if not p.problem and not p.spdx:
+                p.problem = ( 'The plugin database does not tell the SPDX id'
+                              ' of its licence (spdx_license)' )
     fetch_plugins( plugins, src, repo, commit, bld / 'plugins_src' )
-    build_module( plugins, bld, args.jobs, prefix )
+    if args.strict:
+        check_with_semgrep( plugins, bld / 'semgrep' )
+    build_module( plugins, bld, args.jobs, prefix,
+                  test_timeout = 30 if args.strict else 300 )
     leave_out_unmet( plugins )
+    if args.strict:
+        check_components( plugins, bld / 'ncweb_bld' )
+        leave_out_unmet( plugins )
     write_plugin_data( plugins, reporoot / 'web' / 'public' / 'plugins' )
 
     outdir = reporoot / 'web' / 'src' / 'engine' / 'generated'
@@ -592,6 +741,9 @@ def main():
             print( f'Plugin {p.name}:', ( 'code and ' if p.code else '' )
                    + f'{len(p.files)} data files' )
     print( f'Wrote NCrystal {version} WebAssembly module to {outdir}' )
+    if args.strict and any( p.problem for p in plugins ):
+        raise SystemExit( '\n'.join( f'ERROR: Plugin {p.name}: {p.problem}.'
+                                      for p in plugins if p.problem ) )
 
 if __name__ == '__main__':
     main()

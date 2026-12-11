@@ -263,8 +263,9 @@ Short record of what has been decided, and why. Details live in the code.
 - The plugins in the plugin database of NCrystal
   (`devel/plugin_database.yml` in its sources) can be put to use, each
   with a tick box. That list is the curation: nothing here adds to it.
-  The build fetches the latest sources of each plugin and notes the commit
-  in `buildinfo.json`, so the page can tell and link what it runs.
+  The build fetches the latest sources of each plugin (or the `gitref` of
+  its entry) and notes the commit in `buildinfo.json`, so the page can tell
+  and link what it runs.
 - NCrystal loads plugins as shared libraries, which a WebAssembly module
   of this kind can not do. Instead the code of all plugins is compiled
   into the one module as static plugins, and a plugin is registered
@@ -277,7 +278,10 @@ Short record of what has been decided, and why. Details live in the code.
   its own, the module is linked with as many as will link together, and
   the module is then run (with node) to see that they can all be switched
   on with NCrystal still working for an ordinary material, and that each
-  passes the test functions which it comes with. A plugin which fails at
+  passes the test functions which it comes with. All JavaScript the module
+  can call is imported by it, so a plugin which makes it import more (by
+  `EM_JS`, `EM_ASM`, `emscripten_run_script`, ...) is left out: its code
+  would run in the browsers of all users. A plugin which fails at
   any of this, which can not be fetched, or whose entry in the database
   makes no sense, is left out with a note of why, shown on the website and
   as a warning of the build.
@@ -285,7 +289,26 @@ Short record of what has been decided, and why. Details live in the code.
   is only taken if its licence is on a short list: Apache 2.0. The list is
   only extended after discussion. `build.py` compares the texts (without copyright
   statements, which differ between plugins), and leaves out a plugin with
-  any other.
+  any other, or with another than the SPDX id in its entry
+  (`spdx_license`).
+- Bad plugins are to be caught in the plugin database of NCrystal, not on
+  the website, which only leaves them out. `build.py --strict` fails with
+  one line for each plugin left out, and checks more closely: each entry
+  must give an SPDX id, own tests must pass within 30 s, semgrep must find
+  nothing of what `wasm/plugins_semgrep.yml` forbids (running JavaScript or
+  other programs, the network, loading libraries, inline assembly,
+  downloads in CMake), and the scattering components of each data file
+  of a plugin with code must add up to the total (others have the physics
+  of NCrystal, or of plugins with code). NCrystal's `plugindb.yml` runs it through
+  `devel/bin/ncrystal-ci --plugins`.
+- NCrystal's own CI tests the website with its sources by checking out
+  this repository and running `devel/bin/ncrystal-ci` (only the example
+  plugins of NCrystal, so that it does not depend on others). Everything
+  else is decided here, so that NCrystal's CI never needs to change. The
+  patches in `wasm/patches/` which the sources do not have yet are applied
+  first. It installs nothing: the dependencies are in
+  `devel/reqs/requirements_ci.txt`, `web/package-lock.json`,
+  `web/.nvmrc` and `wasm/ncrystal.toml` (Emscripten).
 - A plugin can need other plugins (`depends_on_plugins` in the database). They are switched on with it, and switching a plugin off also
   switches off those which need it. A plugin needing one which is left
   out is left out too. The search index reads each plugin in a module of its own, with

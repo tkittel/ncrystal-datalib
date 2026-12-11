@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from '@playwright/test';
-import { drawn } from './helpers';
+import { buildInfo, drawn } from './helpers';
 
 test('data files of the user', async ({ page }) => {
   const ncmat = (a: number) =>
@@ -146,11 +146,17 @@ test('plugins of NCrystal', async ({ page }) => {
   await expect(cfg).toHaveValue('stdlib::Al_sg225.ncmat');
   await expect(page.getByTestId('plugin-warning')).toHaveCount(0);
   // (and what it is, and its sources at the commit built, as most plugins
-  // have no releases)
+  // have no releases; not known for a build from local sources)
   await expect(example).toContainText('only provides a static set of NCMAT');
-  await expect(
-    example.getByRole('link', { name: /^Sources at commit [0-9a-f]{7}$/ }),
-  ).toHaveAttribute('href', /^https:\/\/github\.com\/.*\/tree\/[0-9a-f]{40}/);
+  const sources = example.getByRole('link', {
+    name: /^Sources at commit [0-9a-f]{7}$/,
+  });
+  if (buildInfo.repo)
+    await expect(sources).toHaveAttribute(
+      'href',
+      /^https:\/\/github\.com\/.*\/tree\/[0-9a-f]{40}/,
+    );
+  else await expect(sources).toHaveCount(0);
   const file = example
     .getByTestId('plugin-files')
     .getByRole('button', { name: 'dummy.ncmat' });
