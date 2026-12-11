@@ -40,13 +40,18 @@ const atOnePoint = (n: number): Sampled => ({
 });
 
 test('kernel from sampled scatterings', () => {
-  const est = sampledKernel(atOnePoint(50), temperature, 'shown', [4, 5]);
+  const est = sampledKernel(
+    atOnePoint(50),
+    { kind: 'alphabeta', temperature: temperature },
+    'shown',
+    [4, 5],
+  );
   // The part within the kinematic limit (alpha up to 40, beta from -10 to 0) in cells of 10 by 2:
-  expect(Array.from(est.alpha, (a) => Number(a.toFixed(9)))).toEqual([
+  expect(Array.from(est.x, (a) => Number(a.toFixed(9)))).toEqual([
     5, 15, 25, 35,
   ]);
-  expect(est.beta[0]).toBeCloseTo(-9);
-  expect(est.beta[4]).toBeCloseTo(-1);
+  expect(est.y[0]).toBeCloseTo(-9);
+  expect(est.y[4]).toBeCloseTo(-1);
   // All in one cell, where sigma S = 4 (E/kT) sigma / (cell area):
   const values = Array.from(est.values);
   expect(values[4 * 4 + 2]).toBeCloseTo((4 * 10 * 2) / (10 * 2));
@@ -54,16 +59,21 @@ test('kernel from sampled scatterings', () => {
   expect(values.filter((v) => v > 0)).toHaveLength(1);
   // Again on a grid of the part around it, in cells of 2.5 by 0.5:
   const zoomed = est.regrid([20, 30], [-1, 1.5]);
-  expect(zoomed.alpha[2]).toBeCloseTo(26.25);
-  expect(zoomed.beta[2]).toBeCloseTo(0.25);
+  expect(zoomed.x[2]).toBeCloseTo(26.25);
+  expect(zoomed.y[2]).toBeCloseTo(0.25);
   expect(zoomed.values[2 * 4 + 2]).toBeCloseTo((4 * 10 * 2) / (2.5 * 0.5));
   // These keep their energy, so they are elastic:
-  const none = sampledKernel(atOnePoint(1), temperature, 'none', [4, 5]);
+  const none = sampledKernel(
+    atOnePoint(1),
+    { kind: 'alphabeta', temperature: temperature },
+    'none',
+    [4, 5],
+  );
   expect(Array.from(none.values).every((v) => v === 0)).toBe(true);
   // Smeared, they spread around that cell, keeping their sum:
   const smeared = sampledKernel(
     atOnePoint(10),
-    temperature,
+    { kind: 'alphabeta', temperature: temperature },
     'smeared',
     [40, 50],
   );
@@ -83,12 +93,22 @@ test('cells with few inelastic scatterings are pooled', () => {
     mu: new Float64Array(n).fill(0.5),
   });
   // Enough of them, in one cell (of 10 by 2, the first of the top row):
-  const many = sampledKernel(one(100), temperature, 'none', [4, 5]);
+  const many = sampledKernel(
+    one(100),
+    { kind: 'alphabeta', temperature: temperature },
+    'none',
+    [4, 5],
+  );
   const area = 10 * 2;
   expect(many.values[4 * 4]).toBeCloseTo((4 * 10 * 2) / area);
   // A single one is pooled with all cells around it within the kinematic limit (all of the
   // grid here), which all get the same value:
-  const single = sampledKernel(one(1), temperature, 'none', [4, 5]);
+  const single = sampledKernel(
+    one(1),
+    { kind: 'alphabeta', temperature: temperature },
+    'none',
+    [4, 5],
+  );
   const values = Array.from(single.values).filter((v) => v > 0);
   expect(values.length).toBeGreaterThan(5);
   expect(Math.min(...values)).toBeCloseTo(Math.max(...values));
@@ -98,7 +118,7 @@ test('cells with few inelastic scatterings are pooled', () => {
 test('sampled kernels are shown where they are large', () => {
   const spec = sampledPlot(
     atOnePoint(10),
-    temperature,
+    { kind: 'alphabeta', temperature },
     'shown',
     'title',
     'log10',
@@ -157,9 +177,13 @@ test('sampled kernels keep the cross section', async () => {
       const xs = core.crossSections(cfg, Float64Array.of(energy / 1000))
         .scatter[0] as number;
       const s = core.sampleScatterings(cfg, energy / 1000, 1e5);
-      const { alpha, beta, values } = sampledKernel(
+      const {
+        x: alpha,
+        y: beta,
+        values,
+      } = sampledKernel(
         { energy, ekin: energy / 1000, xs, ...s },
-        temp,
+        { kind: 'alphabeta', temperature: temp },
         elastic,
       );
       const da = (alpha[1] ?? 0) - (alpha[0] ?? 0);
@@ -182,12 +206,16 @@ test('the smeared elastic scattering does not change when zoomed into', async ()
   const s = core.sampleScatterings(cfg, energy / 1000, 1e5);
   const k = sampledKernel(
     { energy, ekin: energy / 1000, xs, ...s },
-    293.15,
+    { kind: 'alphabeta', temperature: 293.15 },
     'smeared',
   );
   // The value at beta = 0 summed over alpha, of the whole kernel and of a
   // part with cells a quarter of the height:
-  const atZero = ({ alpha, beta, values }: ReturnType<typeof k.regrid>) => {
+  const atZero = ({
+    x: alpha,
+    y: beta,
+    values,
+  }: ReturnType<typeof k.regrid>) => {
     const j = beta.findIndex((b) => b > 0) - 1;
     const da = (alpha[1] ?? 0) - (alpha[0] ?? 0);
     let sum = 0;
@@ -195,8 +223,35 @@ test('the smeared elastic scattering does not change when zoomed into', async ()
       sum += (values[j * alpha.length + i] ?? 0) * da;
     return sum;
   };
-  const amax = k.alpha.at(-1) as number;
-  const db = (k.beta[1] ?? 0) - (k.beta[0] ?? 0);
+  const amax = k.x.at(-1) as number;
+  const db = (k.y[1] ?? 0) - (k.y[0] ?? 0);
   const part = k.regrid([0, amax * 1.01], [-3 * db, 3 * db]);
   expect(atZero(part) / atZero(k)).toBeCloseTo(1, 1);
+});
+
+test('sampled kernels in q and omega keep the cross section', async () => {
+  // The kernel integrates to sigma as C q dq domega / 2E, with E = C k^2:
+  const C = 2.072124;
+  const core = await testCore();
+  const cfgs = [
+    'stdlib::LiquidWaterH2O_T293.6K.ncmat',
+    'stdlib::Al_sg225.ncmat',
+  ];
+  for (const cfg of cfgs)
+    for (const energy of [2, 25.3]) {
+      const xs = core.crossSections(cfg, Float64Array.of(energy / 1000))
+        .scatter[0] as number;
+      const s = core.sampleScatterings(cfg, energy / 1000, 1e5);
+      const { x, y, values } = sampledKernel(
+        { energy, ekin: energy / 1000, xs, ...s },
+        { kind: 'qomega' },
+        'smeared',
+      );
+      const dq = (x[1] ?? 0) - (x[0] ?? 0);
+      const dw = (y[1] ?? 0) - (y[0] ?? 0);
+      let sum = 0;
+      for (const [at, v] of values.entries())
+        sum += v * (x[at % x.length] ?? 0) * dq * dw;
+      expect((sum * C) / (2 * energy) / xs, cfg).toBeCloseTo(1, 4);
+    }
 });

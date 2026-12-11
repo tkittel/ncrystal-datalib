@@ -145,3 +145,22 @@ test('single scatterings, sampled with the physics in use', async ({
   );
   await expect(sampled).toContainText('5 meV neutrons');
 });
+
+test('single scatterings as S(q,omega) or S(alpha,beta)', async ({ page }) => {
+  await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat&view=sim');
+  const sampled = page.getByTestId('sampled-kernel');
+  const axes = page.getByTestId('sampled').getByLabel(/^Axes/);
+  await drawn(sampled);
+  await expect(sampled).toContainText('σ S(q,ω)');
+  await redrawn(sampled, () => axes.selectOption('alphabeta'));
+  await expect(sampled).toContainText('σ S(α,β)');
+  await expect(page.getByTestId('sampled-grid')).toContainText('293.15 K');
+  // Phases at different temperatures: no S(alpha,beta).
+  const cfg =
+    'phases<0.5*Al_sg225.ncmat;temp=100K&0.5*Fe_sg229_Iron-alpha.ncmat;temp=300K>';
+  await page.goto(`./#cfg=${encodeURIComponent(cfg)}&view=sim`);
+  await expect(page.getByTestId('no-alphabeta')).toBeVisible();
+  await expect(axes.locator('option[value="alphabeta"]')).toBeDisabled();
+  await drawn(sampled);
+  await expect(sampled).toContainText('σ S(q,ω)');
+});

@@ -24,7 +24,7 @@
 
 import { colourScale, type KernelColours, kinematicCurve } from './kernelplot';
 import type { Curve, PlotSpec } from './plot';
-import { kBoltzmann } from './units';
+import { kBoltzmann, wl2ekin } from './units';
 
 // Scatterings of neutrons of one energy (meV), with the scattering cross
 // section (barn per atom) at that energy. NCrystal sampled them for ekin, the
@@ -51,8 +51,8 @@ function isElastic(s: Sampled, i: number): boolean {
 export const sampledGrid = [200, 160] as const;
 
 export interface KernelGrid {
-  alpha: Float64Array;
-  beta: Float64Array;
+  x: Float64Array;
+  y: Float64Array;
   values: Float64Array;
 }
 
@@ -175,109 +175,175 @@ function pooled(
   return values;
 }
 
-// The kernel as estimated from sampled scatterings, for a material at the
-// given temperature (K), on a grid of na x nb cells: of the part within the kinematic limit, or
-// of any other part (regrid), for more detail where a plot is zoomed into.
-// The scatterings fall in (alpha, beta) with density p = kT sigma_b S / (4 E
-// sigma), so a cell expects N p da db = sigma_b S / w of N scatterings, with
-// w = 4 (E/kT) sigma / (N da db) (sigma_b S summed over the kinds of atoms,
-// in barn per atom).
+// The axes of a kernel: alpha and beta (which need the temperature of the
+// material), or momentum transfer q (1/Aa) and energy transfer hbar omega
+// (meV, lost by the neutron).
+export type KernelAxes =
+  | { kind: 'alphabeta'; temperature: number }
+  | { kind: 'qomega' };
+
+// hbar^2 / 2 m of the neutron (meV Aa^2): E = C k^2.
+const hbarSqOver2m = (1000 * wl2ekin(1)) / (4 * Math.PI ** 2);
+
+// The coordinates of the scatterings in a kernel, and what goes with them:
+// the range of the whole kernel, the kinematic limit, the edges of what is
+// possible (for smearing), and the factor turning the density of the
+// scatterings (per unit of both coordinates) into the value shown.
+interface Coords {
+  x: Float64Array;
+  y: Float64Array;
+  whole: [Range, Range];
+  reaches: (x: number, y: number) => boolean;
+  possibleX: (x: number) => boolean;
+  possibleY: (y: number) => boolean;
+  value: (x: number) => number;
+}
+
+function coords(s: Sampled, axes: KernelAxes): Coords {
+  const n = s.mu.length;
+  const x = new Float64Array(n);
+  const y = new Float64Array(n);
+  if (axes.kind === 'alphabeta') {
+    // The scatterings fall in (alpha, beta) with density
+    // kT sigma_b S / (4 E sigma) (sigma_b S summed over the kinds of atoms,
+    // in barn per atom).
+    const kT = 1000 * kBoltzmann * axes.temperature;
+    const e = s.energy / kT;
+    let bmax = 0;
+    for (let i = 0; i < n; i++) {
+      const ef = (s.ekinFinal[i] ?? 0) / (kT / 1000);
+      x[i] = e + ef - 2 * Math.sqrt(e * ef) * (s.mu[i] ?? 0);
+      y[i] = ef - e;
+      bmax = Math.max(bmax, y[i] ?? 0);
+    }
+    const amax = (Math.sqrt(e) + Math.sqrt(e + bmax)) ** 2 || 1;
+    return {
+      x,
+      y,
+      whole: [
+        [0, amax],
+        [-e, bmax],
+      ],
+      reaches: (a, b) => reaches(e, a, b),
+      possibleX: (a) => a > 0,
+      possibleY: (b) => b > -e,
+      value: () => 4 * e * s.xs,
+    };
+  }
+  // In (q, hbar omega), the density is hbar^2 q sigma_b S(q,omega) /
+  // (4 m E sigma), whatever the temperature.
+  const E = s.energy;
+  const ki = Math.sqrt(E / hbarSqOver2m);
+  let efmax = E;
+  for (let i = 0; i < n; i++) {
+    const ef = 1000 * (s.ekinFinal[i] ?? 0);
+    x[i] = Math.sqrt(
+      Math.max(
+        0,
+        (E + ef - 2 * Math.sqrt(E * ef) * (s.mu[i] ?? 0)) / hbarSqOver2m,
+      ),
+    );
+    y[i] = E - ef;
+    efmax = Math.max(efmax, ef);
+  }
+  const qmax = ki + Math.sqrt(efmax / hbarSqOver2m);
+  return {
+    x,
+    y,
+    whole: [
+      [0, qmax],
+      [E - efmax, E],
+    ],
+    reaches: (q, w) => {
+      if (w > E) return false;
+      const kf = Math.sqrt((E - w) / hbarSqOver2m);
+      return Math.abs(ki - kf) <= q && q <= ki + kf;
+    },
+    possibleX: (q) => q > 0,
+    possibleY: (w) => w < E,
+    value: (q) => (2 * E * s.xs) / (hbarSqOver2m * q),
+  };
+}
+
+// The kernel as estimated from sampled scatterings, on a grid of nx x ny
+// cells: of the whole of it, or of any other part (regrid), for more detail
+// where a plot is zoomed into. A cell's value is the density of the
+// scatterings in it times the factor of the axes (see coords).
 export function sampledKernel(
   s: Sampled,
-  temperature: number,
+  axes: KernelAxes,
   elastic: ElasticShown = 'shown',
   grid: readonly [number, number] = sampledGrid,
-): KernelGrid & { regrid: (alpha: Range, beta: Range) => KernelGrid } {
-  const kT = 1000 * kBoltzmann * temperature;
-  const e = s.energy / kT;
+): KernelGrid & { regrid: (x: Range, y: Range) => KernelGrid } {
   const n = s.mu.length;
-  const a = new Float64Array(n);
-  const b = new Float64Array(n);
-  let bmax = 0;
-  for (let i = 0; i < n; i++) {
-    const ef = (s.ekinFinal[i] ?? 0) / (kT / 1000);
-    a[i] = e + ef - 2 * Math.sqrt(e * ef) * (s.mu[i] ?? 0);
-    b[i] = ef - e;
-    bmax = Math.max(bmax, b[i] ?? 0);
-  }
-  // (the whole kernel: all within the kinematic limit)
-  const amax = (Math.sqrt(e) + Math.sqrt(e + bmax)) ** 2 || 1;
-  const regrid = ([a0, a1]: Range, [b0, b1]: Range): KernelGrid => {
-    const [na, nb] = grid;
-    const [da, db] = [(a1 - a0) / na || 1, (b1 - b0) / nb || 1];
-    const alpha = Float64Array.from(
-      { length: na },
-      (_, i) => a0 + (i + 0.5) * da,
-    );
-    const beta = Float64Array.from(
-      { length: nb },
-      (_, j) => b0 + (j + 0.5) * db,
-    );
-    const counts = new Float64Array(na * nb);
+  const c = coords(s, axes);
+  const [[wx0, wx1], [wy0, wy1]] = c.whole;
+  const regrid = ([x0, x1]: Range, [y0, y1]: Range): KernelGrid => {
+    const [nx, ny] = grid;
+    const [dx, dy] = [(x1 - x0) / nx || 1, (y1 - y0) / ny || 1];
+    const x = Float64Array.from({ length: nx }, (_, i) => x0 + (i + 0.5) * dx);
+    const y = Float64Array.from({ length: ny }, (_, j) => y0 + (j + 0.5) * dy);
+    const counts = new Float64Array(nx * ny);
+    if (!(s.energy > 0 && s.xs > 0 && n)) return { x, y, values: counts };
     // (when smeared, on a grid with margins, from which scatterings just
     // outside are smeared in)
     const smeared = elastic === 'smeared';
-    const [wa, wb] = [
-      (smearWidth * amax) / na / da,
-      (smearWidth * (bmax + e)) / nb / db,
+    const [wx, wy] = [
+      (smearWidth * (wx1 - wx0)) / nx / dx,
+      (smearWidth * (wy1 - wy0)) / ny / dy,
     ];
-    const [ma, mb] = smeared ? [Math.ceil(3 * wa), Math.ceil(3 * wb)] : [0, 0];
-    const [pa, pb] = [na + 2 * ma, nb + 2 * mb];
-    const elasticCounts = new Float64Array(pa * pb);
-    const reached = new Uint8Array(na * nb);
-    if (!(e > 0 && s.xs > 0 && n)) return { alpha, beta, values: counts };
+    const [mx, my] = smeared ? [Math.ceil(3 * wx), Math.ceil(3 * wy)] : [0, 0];
+    const [px, py] = [nx + 2 * mx, ny + 2 * my];
+    const elasticCounts = new Float64Array(px * py);
     for (let i = 0; i < n; i++) {
       const el = isElastic(s, i);
       if (el && elastic === 'none') continue;
-      const ia = Math.floor(((a[i] ?? 0) - a0) / da);
-      const bi = b[i] ?? 0;
+      const ix = Math.floor(((c.x[i] ?? 0) - x0) / dx);
+      const yi = c.y[i] ?? 0;
       // (the highest value is on the upper edge)
-      const jb = bi === b1 ? nb - 1 : Math.floor((bi - b0) / db);
+      const jy = yi === y1 ? ny - 1 : Math.floor((yi - y0) / dy);
       if (el) {
-        const [ie, je] = [ia + ma, jb + mb];
-        if (ie >= 0 && ie < pa && je >= 0 && je < pb)
-          elasticCounts[je * pa + ie] = (elasticCounts[je * pa + ie] ?? 0) + 1;
-      } else if (ia >= 0 && ia < na && jb >= 0 && jb < nb)
-        counts[jb * na + ia] = (counts[jb * na + ia] ?? 0) + 1;
+        const [ie, je] = [ix + mx, jy + my];
+        if (ie >= 0 && ie < px && je >= 0 && je < py)
+          elasticCounts[je * px + ie] = (elasticCounts[je * px + ie] ?? 0) + 1;
+      } else if (ix >= 0 && ix < nx && jy >= 0 && jy < ny)
+        counts[jy * nx + ix] = (counts[jy * nx + ix] ?? 0) + 1;
     }
     const spread = smeared
       ? smear(
           elasticCounts,
-          pa,
-          pb,
-          [wa, wb],
-          (i) => a0 + (i - ma + 0.5) * da > 0,
-          (j) => b0 + (j - mb + 0.5) * db > -e,
+          px,
+          py,
+          [wx, wy],
+          (i) => c.possibleX(x0 + (i - mx + 0.5) * dx),
+          (j) => c.possibleY(y0 + (j - my + 0.5) * dy),
         )
       : elasticCounts;
-    const shown = new Float64Array(na * nb);
-    for (let j = 0; j < nb; j++)
-      for (let i = 0; i < na; i++)
-        shown[j * na + i] = spread[(j + mb) * pa + i + ma] ?? 0;
+    const shown = new Float64Array(nx * ny);
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++)
+        shown[j * nx + i] = spread[(j + my) * px + i + mx] ?? 0;
     // (a cell is reached by its centre, or as it has counts, which are never
     // to be lost)
-    for (let j = 0; j < nb; j++)
-      for (let i = 0; i < na; i++) {
-        const at = j * na + i;
+    const reached = new Uint8Array(nx * ny);
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        const at = j * nx + i;
         reached[at] =
-          counts[at] || shown[at] || reaches(e, alpha[i] ?? 0, beta[j] ?? 0)
-            ? 1
-            : 0;
+          counts[at] || shown[at] || c.reaches(x[i] ?? 0, y[j] ?? 0) ? 1 : 0;
       }
-    const perS = (n * da * db) / (4 * e * s.xs);
-    return {
-      alpha,
-      beta,
-      values: pooled(counts, shown, reached, perS, na),
-    };
+    const values = pooled(counts, shown, reached, n * dx * dy, nx);
+    for (let at = 0; at < values.length; at++)
+      values[at] = (values[at] ?? 0) * c.value(x[at % nx] ?? 0);
+    return { x, y, values };
   };
-  return { ...regrid([0, amax], [-e, bmax]), regrid };
+  return { ...regrid([wx0, wx1], [wy0, wy1]), regrid };
 }
 
 // The part of a grid which holds all but a small share of the sum of its
 // values (the rest being sparse tails of the sampling), from alpha = 0,
 // with a bin to spare on each side.
-function mainPart({ alpha, beta, values }: KernelGrid): [Range, Range] {
+function mainPart({ x: alpha, y: beta, values }: KernelGrid): [Range, Range] {
   const [na, nb] = [alpha.length, beta.length];
   const byAlpha = new Float64Array(na);
   const byBeta = new Float64Array(nb);
@@ -320,44 +386,58 @@ function mainPart({ alpha, beta, values }: KernelGrid): [Range, Range] {
 // first of its main part, with the kinematic limit.
 export function sampledPlot(
   s: Sampled,
-  temperature: number,
+  axes: KernelAxes,
   elastic: ElasticShown,
   title: string,
   colours: KernelColours,
 ): PlotSpec {
-  const all = sampledKernel(s, temperature, elastic);
-  const [alphaRange, betaRange] = mainPart(all);
-  const { alpha, beta, values } = all.regrid(alphaRange, betaRange);
-  const kT = 1000 * kBoltzmann * temperature;
+  const all = sampledKernel(s, axes, elastic);
+  const [xRange, yRange] = mainPart(all);
+  const { x, y, values } = all.regrid(xRange, yRange);
   // (the curve goes on beyond the part shown at first)
-  const da = (all.alpha[1] ?? 1) - (all.alpha[0] ?? 0);
-  const db = (all.beta[1] ?? 1) - (all.beta[0] ?? 0);
-  const curve = kinematicCurve(s.energy / kT, {
-    alphaMax: (all.alpha.at(-1) ?? 1) + da / 2,
-    betaMin: (all.beta[0] ?? -1) - db / 2,
-    betaMax: (all.beta.at(-1) ?? 1) + db / 2,
-  });
+  const dx = (all.x[1] ?? 1) - (all.x[0] ?? 0);
+  const dy = (all.y[1] ?? 1) - (all.y[0] ?? 0);
+  const [xmax, ymin, ymax] = [
+    (all.x.at(-1) ?? 1) + dx / 2,
+    (all.y[0] ?? -1) - dy / 2,
+    (all.y.at(-1) ?? 1) + dy / 2,
+  ];
+  const ab = axes.kind === 'alphabeta';
+  // (in units of kT, or of the neutron energy for q and omega)
+  const kT = ab ? 1000 * kBoltzmann * axes.temperature : s.energy;
+  const curve = ab
+    ? kinematicCurve(s.energy / kT, {
+        alphaMax: xmax,
+        betaMin: ymin,
+        betaMax: ymax,
+      })
+    : kinematicCurve(1, {
+        alphaMax: (xmax * xmax * hbarSqOver2m) / kT,
+        betaMin: -ymax / kT,
+        betaMax: -ymin / kT,
+      });
+  const curveX = ab
+    ? curve.alpha
+    : curve.alpha.map((a) => Math.sqrt((a * kT) / hbarSqOver2m));
+  const curveY = ab ? curve.beta : curve.beta.map((b) => -b * kT);
   return {
     title,
-    x: { label: 'α', scale: 'linear', range: alphaRange },
-    y: { label: 'β', scale: 'linear', range: betaRange },
-    curves: [
-      {
-        label: 'Kinematic limit',
-        x: curve.alpha,
-        y: curve.beta,
-        style: 'line',
-      },
-    ],
+    x: {
+      label: ab ? 'α' : 'q (Å⁻¹)',
+      scale: 'linear',
+      range: xRange,
+    },
+    y: { label: ab ? 'β' : 'ħω (meV)', scale: 'linear', range: yRange },
+    curves: [{ label: 'Kinematic limit', x: curveX, y: curveY, style: 'line' }],
     field: {
-      label: 'σ S(α,β) (barn)',
-      x: alpha,
-      y: beta,
+      label: ab ? 'σ S(α,β) (barn)' : 'σ S(q,ω) (barn/meV)',
+      x,
+      y,
       values,
       scale: colourScale(values, colours),
-      regrid: (x, y) => {
-        const { alpha, beta, values } = all.regrid(x, y);
-        return { x: alpha, y: beta, values };
+      regrid: (rx, ry) => {
+        const { x, y, values } = all.regrid(rx, ry);
+        return { x, y, values };
       },
     },
     legend: 'below',

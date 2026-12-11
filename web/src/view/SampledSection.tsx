@@ -25,6 +25,7 @@ import { quoted } from '../model/materials';
 import { formatNumber } from '../model/matinfo';
 import {
   type ElasticShown,
+  type KernelAxes,
   type Sampled,
   sampledGrid,
   sampledPlot,
@@ -54,6 +55,17 @@ export function SampledSection({ engine, cfg }: Props) {
   );
   const materialTemperature = material.error ? null : material.value;
   const temperature = materialTemperature ?? 293.15;
+  // (alpha and beta need a single temperature, which a material whose
+  // phases are at different temperatures does not have)
+  const [axesKind, setAxesKind] = useState<KernelAxes['kind']>('qomega');
+  const axes = useMemo<KernelAxes>(
+    () =>
+      axesKind === 'alphabeta' && materialTemperature != null
+        ? { kind: 'alphabeta', temperature: materialTemperature }
+        : { kind: 'qomega' },
+    [axesKind, materialTemperature],
+  );
+  const ab = axes.kind === 'alphabeta';
   // (a thermal energy, as for the kernels)
   const energyAtFirst = String(defaultEnergies(temperature)[1]);
   const [energyText, setEnergyText] = useState(energyAtFirst);
@@ -98,11 +110,11 @@ export function SampledSection({ engine, cfg }: Props) {
   const kernel = useMemo(
     () =>
       s && {
-        ...sampledPlot(s, temperature, elastic, title, colours),
+        ...sampledPlot(s, axes, elastic, title, colours),
         // (other elastic scatterings or colours keep the zoom)
-        keepZoom: key,
+        keepZoom: `${key} ${axes.kind}`,
       },
-    [s, temperature, elastic, title, colours, key],
+    [s, axes, elastic, title, colours, key],
   );
   const spectra = useMemo(
     () => s && sampledSpectra(s, elastic !== 'none'),
@@ -113,8 +125,7 @@ export function SampledSection({ engine, cfg }: Props) {
       <h2>Single scatterings</h2>
       <p class="hint">
         {power(nexp)} scatterings of neutrons of one energy, sampled with the
-        physics in use. Their density in (α,β) gives σS(α,β), per atom.{' '}
-        {alphaBeta}
+        physics in use. Their density gives σS, per atom.{ab && ` ${alphaBeta}`}
       </p>
       <div class="options">
         <label>
@@ -124,6 +135,20 @@ export function SampledSection({ engine, cfg }: Props) {
             value={energyText}
             onInput={(ev) => setEnergyText(ev.currentTarget.value)}
           />
+        </label>
+        <label>
+          Axes{' '}
+          <select
+            value={axes.kind}
+            onChange={(ev) =>
+              setAxesKind(ev.currentTarget.value as KernelAxes['kind'])
+            }
+          >
+            <option value="qomega">S(q,ω)</option>
+            <option value="alphabeta" disabled={materialTemperature === null}>
+              S(α,β)
+            </option>
+          </select>
         </label>
         <label>
           Elastic scattering{' '}
@@ -153,6 +178,11 @@ export function SampledSection({ engine, cfg }: Props) {
         </label>
         <ColourChoice value={colours} onChange={setColours} />
       </div>
+      {materialTemperature === null && (
+        <p class="hint" data-testid="no-alphabeta">
+          No S(α,β): the material has no single temperature.
+        </p>
+      )}
       {!valid && (
         <p class="status" data-state="error">
           The energy must be a number above zero.
@@ -165,8 +195,8 @@ export function SampledSection({ engine, cfg }: Props) {
           {kernel && (
             <p class="hint" data-testid="sampled-grid">
               Grid of {sampledGrid[0]} by {sampledGrid[1]} cells over the part
-              shown, with sparse cells averaged with their neighbours. At{' '}
-              {formatNumber(temperature, 6)} K.
+              shown, with sparse cells averaged with their neighbours.
+              {ab && ` At ${formatNumber(axes.temperature, 6)} K.`}
             </p>
           )}
           <div class="spectra">
