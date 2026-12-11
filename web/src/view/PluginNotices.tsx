@@ -92,3 +92,17 @@ export function PluginFailure({ error }: { error: string }) {
     </p>
   );
 }
+
+// The warnings of NCrystal on making the material.
+export function MaterialWarnings({ warnings }: { warnings: string[] }) {
+  return (
+    <div class="warning" data-testid="material-warnings">
+      <strong>NCrystal {plural(warnings, 'warning', 'warnings')}:</strong>
+      <ul>
+        {warnings.map((w) => (
+          <li key={w}>{w}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}

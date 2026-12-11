@@ -223,6 +223,7 @@ export function createEngine(): StoppableEngine {
     decodeCfg: call('decodeCfg'),
     tokeniseCfg: call('tokeniseCfg'),
     materialId: call('materialId'),
+    warnings: call('warnings'),
     miniMC: call('miniMC'),
     stop: () => {
       registering.delete(register);
@@ -252,5 +253,7 @@ export function createSplitEngine(): Engine {
     ...quick,
     crossSections: physics.crossSections,
     sampleScatterings: physics.sampleScatterings,
+    // (making the processes, as for cross sections)
+    warnings: physics.warnings,
   };
 }

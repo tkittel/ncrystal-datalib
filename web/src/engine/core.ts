@@ -660,6 +660,16 @@ export class Core implements EngineCalls {
     });
   }
 
+  warnings(cfgstr: string): string[] {
+    return this.#nc.withHandles((scope) => {
+      const cfg = this.#cfg(scope, cfgstr);
+      const all = [scope.create('info', cfg.id)];
+      for (const kind of ['scatter', 'absorption'])
+        all.push(scope.create(kind, cfg.id));
+      return [...new Set(all.flatMap((h) => h.query('warnings') as string[]))];
+    });
+  }
+
   miniMC(cfgstr: string, scenario: string, tallies: string[]): MiniMCResult {
     this.#tallyDoc ??= this.#query(['mmc', 'cfgdoc', 'tally']) as RawTallyDoc;
     const doc = this.#tallyDoc.hists;

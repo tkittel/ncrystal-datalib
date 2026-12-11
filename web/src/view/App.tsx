@@ -43,7 +43,12 @@ import { MiniMCSection } from './MiniMCSection';
 import { ObjectsSection } from './ObjectsSection';
 import { OverviewSection } from './OverviewSection';
 import { PhasesPanel } from './PhasesPanel';
-import { MissingPlugins, PluginFailure, PluginWarning } from './PluginNotices';
+import {
+  MaterialWarnings,
+  MissingPlugins,
+  PluginFailure,
+  PluginWarning,
+} from './PluginNotices';
 import { Plugins } from './Plugins';
 import { Recipes } from './Recipes';
 import { SampledSection } from './SampledSection';
@@ -228,6 +233,10 @@ export function App({ engine, createEngine }: Props) {
     current === 'overview' || current === 'xs',
   );
   const state = xs.busy ? 'busy' : xs.error ? 'error' : 'done';
+  const { value: warnings } = useEngineCall(
+    !!active && ((signal) => engine.warnings(active, signal)),
+    [engine, active, dataVersion],
+  );
   // The cfg-string for the views, unless it is known to be bad:
   const usable = active && !xs.error ? active : undefined;
   const xsProps = {
@@ -381,6 +390,9 @@ export function App({ engine, createEngine }: Props) {
               setPluginShown((n) => ({ name, n: (n?.n ?? 0) + 1 }));
             }}
           />
+        )}
+        {active && warnings && warnings.length > 0 && (
+          <MaterialWarnings warnings={warnings} />
         )}
         {startError && (
           <p class="status" data-state="error">

@@ -233,3 +233,45 @@ test('plugins of NCrystal', async ({ page }) => {
 
   expect(problems).toEqual([]);
 });
+
+test('warnings of NCrystal on making the material', async ({ page }) => {
+  await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat');
+  await drawn(page.getByTestId('xs-plot'));
+  const warnings = page.getByTestId('material-warnings');
+  await expect(warnings).toHaveCount(0);
+  // (an atom slightly off its symmetric position)
+  const text = [
+    'NCMAT v7',
+    '@CELL',
+    '  cubic 4.05',
+    '@SPACEGROUP',
+    '  225',
+    '@ATOMPOSITIONS',
+    '  Al 0 0 0',
+    '  Al 0 0.5 0.5',
+    '  Al 0.5 0 0.5',
+    '  Al 0.5 0.5 0.001',
+    '@DEBYETEMPERATURE',
+    '  Al 410',
+    '',
+  ].join('\n');
+  await page.getByRole('tab', { name: 'Upload' }).click();
+  await page.getByTestId('userfile-input').setInputFiles({
+    name: 'offsym.ncmat',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(text),
+  });
+  await expect(warnings).toContainText('NCrystal warning:');
+  await expect(warnings).toContainText('deviate slightly from the symmetry');
+  // (on the views without cross sections too, and for the material made
+  // before)
+  const show = async (hash: string) => {
+    await page.goto(`./#${hash}&view=structure`);
+    await page.reload();
+    await expect(page.getByTestId('cell-parameters')).toBeVisible();
+  };
+  await show('cfg=stdlib%3A%3AAl_sg225.ncmat');
+  await expect(warnings).toHaveCount(0);
+  await show('cfg=offsym.ncmat');
+  await expect(warnings).toContainText('deviate slightly from the symmetry');
+});

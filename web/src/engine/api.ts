@@ -408,6 +408,9 @@ export interface EngineCalls {
   // An id of the material of a cfg-string, the same for cfg-strings which
   // give the same material (that of NCrystal's Info object).
   materialId(cfgstr: string): string;
+  // The warnings of NCrystal on making the material and its scattering and
+  // absorption processes (also when they were made earlier).
+  warnings(cfgstr: string): string[];
   // MiniMC simulation of a scenario (e.g. "1.8Aa pencil on 1cm sphere", see
   // the NCrystal documentation), counting the given quantities.
   miniMC(cfgstr: string, scenario: string, tallies: string[]): MiniMCResult;

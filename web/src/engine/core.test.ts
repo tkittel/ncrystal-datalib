@@ -549,6 +549,27 @@ test('identity of materials', () => {
   expect(same(al, 'own.ncmat')).toBe(false);
 });
 
+test('warnings of materials', () => {
+  // (an atom slightly off its symmetric position)
+  const ncmat = (dev: string) =>
+    'NCMAT v7\n@CELL\n  cubic 4.05\n@SPACEGROUP\n  225\n@ATOMPOSITIONS\n' +
+    `  Al 0 0 0\n  Al 0 0.5 0.5\n  Al 0.5 0 0.5\n  Al 0.5 0.5 ${dev}\n` +
+    '@DEBYETEMPERATURE\n  Al 410\n';
+  core.registerData('warnA.ncmat', ncmat('0.001'));
+  core.registerData('warnB.ncmat', ncmat('0.002'));
+  const deviations = (cfgstr: string) =>
+    core.warnings(cfgstr).map((w) => w.match(/same type: (\S+)/)?.[1] ?? w);
+  expect(core.warnings('stdlib::Al_sg225.ncmat')).toEqual([]);
+  expect(deviations('warnA.ncmat')).toEqual(['0.002']);
+  // (also when the material was made before)
+  expect(deviations('warnA.ncmat')).toEqual(['0.002']);
+  expect(deviations('warnA.ncmat;temp=200')).toEqual(['0.002']);
+  expect(deviations('phases<0.5*warnA.ncmat&0.5*warnB.ncmat>')).toEqual([
+    '0.002',
+    '0.004',
+  ]);
+});
+
 test('MiniMC simulation', () => {
   const run = () =>
     core.miniMC('Al_sg225.ncmat', '1.8Aa pencil on 1cm sphere 1e4 times', [
