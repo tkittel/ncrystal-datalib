@@ -331,18 +331,25 @@ def fetch_plugins( plugins, ncrystal_src, ncrystal_repo, ncrystal_commit,
 _max_file_size = 90e6
 
 # The licences accepted for plugins (see docs/design.md), as SHA-256 sums of
-# their texts with whitespace normalised. Only texts in use are listed.
+# their texts without copyright statements and with whitespace normalised.
+# Only texts in use are listed.
 _licences = {
     # Apache 2.0:
-    '0ffddef9e48f8a09aed5caf2d44f7ba1c1be2d9b8e0a6f693b1635b2d5566645',
+    '0649bc87ac07c40d996369e9e058b11734e3eedb25ae8be9e6293f1efb340353',
     # ... with a note on top (in mctools/ncrystal-extra):
-    '8e148c3b7bc66b75e7ebad8876636ec55722fd98f6ae029401c633e2ac95432f',
+    'd10f6df371c882e94a5854e1500be397abb4143d09ec6b0bcef8b44693bf4e08',
 }
 
+# Lines of copyright statements, which differ between plugins:
+_copyright = re.compile( r'^\s*copyright\s*(\(c\)|©|\d|\[)', re.IGNORECASE )
+
 def accepted_licence( path ):
+    # The text is compared without copyright statements and whitespace.
     if not path.is_file():
         return False
-    text = ' '.join( path.read_text( errors = 'replace' ).split() )
+    lines = [ line for line in path.read_text( errors = 'replace' ).splitlines()
+              if not _copyright.match( line ) ]
+    text = ' '.join( ' '.join( lines ).split() )
     return hashlib.sha256( text.encode() ).hexdigest() in _licences
 
 def inspect_plugin( p ):

@@ -259,6 +259,10 @@ def test_accepted_licence( build, tmp_path ):
     # (whitespace does not matter, but anything else does)
     write( f, '\n' + apache.replace( '   ', ' \n' ) )
     assert build.accepted_licence( f )
+    # (nor do copyright statements)
+    write( f, 'Copyright (c) 2026 Someone\n' + apache.replace(
+        'Copyright [yyyy]', 'Copyright 2025' ) )
+    assert build.accepted_licence( f )
     for text in ( apache + '\nNot for commercial use.', 'MIT\n' ):
         write( f, text )
         assert not build.accepted_licence( f )
