@@ -15,17 +15,16 @@ Assisted-by: claude-code:claude-opus-5.5
 ---
  .github/workflows/plugindb.yml                | 49 +++++++++++++++
  .github/workflows/website.yml                 | 59 +++++++++++++++++++
- devel/plugin_database.yml                     | 15 +++++
+ devel/plugin_database.yml                     | 16 +++++
  .../ncrystal_repo_tools/_climode_plugindb.py  |  9 ++-
- 4 files changed, 130 insertions(+), 2 deletions(-)
+ 4 files changed, 131 insertions(+), 2 deletions(-)
  create mode 100644 .github/workflows/website.yml
 
 diff --git a/.github/workflows/plugindb.yml b/.github/workflows/plugindb.yml
 index 99295f5..d6cc094 100644
 --- a/.github/workflows/plugindb.yml
 +++ b/.github/workflows/plugindb.yml
-@@ -325,6 +325,55 @@ jobs:
-       if: steps.pluginfo.outputs.is_on_pypi != '' && steps.pluginfo.outputs.disable_tests == ''
+@@ -326,4 +326,53 @@ jobs:
        run: ncrystal-pluginmanager --test "${{ matrix.plugin }}"
  
 +  website:
@@ -79,7 +78,6 @@ index 99295f5..d6cc094 100644
 +
    build_virtapi_app:
      needs: [ preparations ]
-     strategy:
 diff --git a/.github/workflows/website.yml b/.github/workflows/website.yml
 new file mode 100644
 index 0000000..04a333e
@@ -146,131 +144,110 @@ index 0000000..04a333e
 +        source "${RUNNER_TEMP}/emsdk/emsdk_env.sh"
 +        ./src_datalib/devel/bin/ncrystal-ci ./src
 diff --git a/devel/plugin_database.yml b/devel/plugin_database.yml
-index 0433e8e..3b93693 100644
+index 01f3b62..74ee462 100644
 --- a/devel/plugin_database.yml
 +++ b/devel/plugin_database.yml
-@@ -3,6 +3,7 @@
- 
+@@ -4,4 +4,5 @@
  DummyPlugin:
    github_repo_key: "mctools/ncrystal"
 +  spdx_license: "Apache-2.0"
    repo_subdir: "examples/plugin"
    description: |
-     A (silly) example from the NCrystal source repository, serving as a template
-@@ -11,6 +12,7 @@ DummyPlugin:
- 
+@@ -12,4 +13,5 @@ DummyPlugin:
  DummyDataPlugin:
    github_repo_key: "mctools/ncrystal"
 +  spdx_license: "Apache-2.0"
    repo_subdir: "examples/plugin_dataonly"
    description: |
-     A (silly) example from the NCrystal source repository, serving as a template
-@@ -19,12 +21,14 @@ DummyDataPlugin:
- 
+@@ -20,4 +22,5 @@ DummyDataPlugin:
  CrysText:
    github_repo_key: "highness-eu/ncplugin-CrysText"
 +  spdx_license: "Apache-2.0"
    description: |
      A plugin providing texture models. Note that this plugin is slow for shorter
-     wavelengths.
- 
+@@ -26,4 +29,5 @@ CrysText:
  SANSND:
    github_repo_key: "highness-eu/ncplugin-SANSND"
 +  spdx_license: "Apache-2.0"
    description: |
      A plugin to provide small angle neutron scattering for nanodiamonds.
- 
-@@ -33,6 +37,7 @@ SANSND:
- 
+@@ -34,4 +38,5 @@ SANSND:
  CrysExtn:
    github_repo_key: "XuShuqi7/ncplugin-CrysExtn"
 +  spdx_license: "Apache-2.0"
    description: |
      A plugin providing extinction models for polycrystalline matherials. Both
-     Sabine's and Becker and Coppens' (BC) extinction models are implemented.
-@@ -46,6 +51,7 @@
- WaterData:
+@@ -47,4 +52,5 @@ WaterData:
    is_on_pypi: true
    github_repo_key: "mctools/ncrystal-extra"
 +  spdx_license: "Apache-2.0"
    repo_subdir: "pypkgs/ncrystal-plugin-WaterData"
    description: |
-     Extra NCMAT data files for light and heavy water, covering a wider range of
-@@ -57,6 +63,7 @@ WaterData:
- UraniumOxideData:
+@@ -58,4 +64,5 @@ UraniumOxideData:
    is_on_pypi: true
    github_repo_key: "mctools/ncrystal-extra"
 +  spdx_license: "Apache-2.0"
    repo_subdir: "pypkgs/ncrystal-plugin-UraniumOxideData"
    description: |
-     Extra NCMAT data files for Uranium Oxide (UO2), with phonon densities
-@@ -67,6 +74,7 @@ UraniumOxideData:
- 
+@@ -69,4 +76,5 @@ NXSData:
+   is_on_pypi: true
+   github_repo_key: "mctools/ncrystal-extra"
++  spdx_license: "Apache-2.0"
+   repo_subdir: "pypkgs/ncrystal-plugin-NXSData"
+   description: |
+@@ -76,4 +84,5 @@ NXSData:
  BzScope:
    github_repo_key: "mctools/ncrystal-plugin-BzScope"
 +  spdx_license: "Apache-2.0"
    description: |
      A plugin allowing coherent inelastic kernels for isotropic materials, thus
-     foregoing the incoherent approximation. The actual upstream location of this
-@@ -77,11 +85,13 @@ BzScope:
- GraphiticData:
+@@ -86,4 +95,5 @@ GraphiticData:
    is_on_pypi: true
    github_repo_key: "highness-eu/ncmat-graphitic"
 +  spdx_license: "Apache-2.0"
    description: |
      NCMAT data files for graphite oxides and fullerite (C60).
- 
+@@ -91,4 +101,5 @@ GraphiticData:
  ClathrateHydrateData:
    github_repo_key: "highness-eu/ncmat-clathrates"
 +  spdx_license: "Apache-2.0"
    depends_on_plugins: [ "MagScat" ]
    description: |
-     NCMAT data files of various clathrate hydrates, including paramagnetic
-@@ -89,12 +99,14 @@ ClathrateHydrateData:
- 
+@@ -98,4 +109,5 @@ ClathrateHydrateData:
  MagScat:
    github_repo_key: "highness-eu/ncplugin-MagScat"
 +  spdx_license: "Apache-2.0"
    description: |
      A plugin providing paramagnetic scattering in O2-clathrates, based on
-     formulas by O. Zimmer (https://doi.org/10.1103/PhysRevC.93.035503).
- 
+@@ -104,4 +116,5 @@ MagScat:
  LiquidHeliumData:
    github_repo_key: "dddijulio/ncrystal-plugin-LiquidHelium"
 +  spdx_license: "Apache-2.0"
    description: |
      A plugin providing super critical helium near 1K, based on
-     https://doi.org/10.1016/j.nima.2023.168284 (for details refer to comments on
-@@ -103,6 +115,7 @@ LiquidHeliumData:
- 
+@@ -112,4 +125,5 @@ LiquidHeliumData:
  Liquids:
    github_repo_key: "dddijulio/ncrystal-plugin-Liquids"
 +  spdx_license: "Apache-2.0"
    description: |
      A preliminary plugin providing on-the-fly modelling of liquids. This was
-     presented at ICANS XXV (13-17 April 2026)
-@@ -111,6 +124,7 @@ Liquids:
- 
+@@ -120,4 +134,5 @@ Liquids:
  SuperfluidHe:
    github_repo_key: "dddijulio/ncrystal-plugin-SuperfluidHe"
 +  spdx_license: "Apache-2.0"
    description: |
      A plugin providing scattering in superfluid helium-4 at 0.1-1.3K, based on
-     https://doi.org/10.1016/j.nima.2023.168284 (a single-phonon line on the
-@@ -118,6 +132,7 @@ SuperfluidHe:
- 
+@@ -127,4 +142,5 @@ SuperfluidHe:
  DirectGA:
    github_repo_key: "dddijulio/ncrystal-plugin-DirectGA"
 +  spdx_license: "Apache-2.0"
    description: |
      A plugin constructing the self-scattering kernel directly from a frequency
-     spectrum, using the Gaussian approximation in the time domain (for liquids
 diff --git a/devel/pypath/ncrystal_repo_tools/_climode_plugindb.py b/devel/pypath/ncrystal_repo_tools/_climode_plugindb.py
 index f7f8468..c7cbd06 100644
 --- a/devel/pypath/ncrystal_repo_tools/_climode_plugindb.py
 +++ b/devel/pypath/ncrystal_repo_tools/_climode_plugindb.py
-@@ -77,13 +77,15 @@ def _prepare_data_and_check_errors( data ):
-     if not isinstance(data,dict):
+@@ -78,6 +78,7 @@ def _prepare_data_and_check_errors( data ):
          return "top-level info must be a dictionary"
      known_keys = {'github_repo_key','gitref','repo_subdir','description',
 -                   'disable_tests', 'is_on_pypi', 'depends_on_plugins' }
@@ -280,15 +257,13 @@ index f7f8468..c7cbd06 100644
 +    required_keys = {'github_repo_key','description','spdx_license'}
      boolean_keys = {'disable_tests', 'is_on_pypi'}
      list_keys = {'depends_on_plugins'}
-     assert not ( boolean_keys - known_keys )
+@@ -85,4 +86,5 @@ def _prepare_data_and_check_errors( data ):
      assert not ( list_keys - known_keys )
      assert not (required_keys-known_keys)
 +    import re
      import textwrap
      for k0, v0 in data.items():
-         if not isinstance(k0,str):
-@@ -116,6 +118,9 @@ def _prepare_data_and_check_errors( data ):
-         v0['description'] = textwrap.fill(v0['description'],9999999)
+@@ -117,4 +119,7 @@ def _prepare_data_and_check_errors( data ):
          if v0['github_repo_key'].count('/')!=1:
              return f'invalid value for {k0}.github_repo_key'
 +        if not re.fullmatch(r'[A-Za-z0-9.+-]+',v0['spdx_license']):
@@ -296,7 +271,6 @@ index f7f8468..c7cbd06 100644
 +                     ' id of the licence of the plugin)' )
          assert 'repourl' not in v0
          v0['repourl'] = 'https://github.com/{}'.format(v0['github_repo_key'])
-         #Add some defaults:
 -- 
 2.43.0
 
