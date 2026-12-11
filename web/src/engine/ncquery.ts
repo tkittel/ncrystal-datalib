@@ -24,14 +24,8 @@
 
 import type { NCWebModule } from './generated/ncrystal.mjs';
 
-// A text passed to a query as an input text (any characters, no copy into the
-// query string), where the query accepts one.
-export class InputText {
-  constructor(readonly text: string) {}
-}
-
-// Query item: a string, an input array of numbers, or an input text.
-export type QueryItem = string | Float64Array | readonly number[] | InputText;
+// Array of numbers passed to a query (for the few queries taking arrays).
+export type QueryArray = Float64Array | readonly number[];
 
 // Error reported by NCrystal, with its type (e.g. "BadInput").
 export class NCrystalError extends Error {
@@ -56,22 +50,11 @@ export class NCQuery {
     mod._ncrystal_setquietonerror(1);
   }
 
-  // Runs a JSON query and gives its decoded result, with large arrays as
+  // Runs a query (items of any characters, plus arrays for the queries
+  // taking them) and gives its decoded result, with large arrays as
   // Float64Array. Errors are thrown as NCrystalError.
-  query(items: readonly QueryItem[]): unknown {
-    // (the separator of items, and the end of a C string, which would
-    // cut it short into another query)
-    for (const item of items)
-      if (
-        typeof item === 'string' &&
-        (item.includes('\x07') || item.includes('\0'))
-      )
-        throw new Error('Invalid character in query');
-    // (large arrays then come as placeholders; this also drops any left
-    // over from a failed query)
-    this.#fillArray('on', 0);
-    const parts = items.map((item) => this.#item(item));
-    const text = this.#call(['noexcept', ...parts].join('\x07'));
+  query(items: readonly string[], arrays: readonly QueryArray[] = []): unknown {
+    const text = this.#call(['noexcept', ...items], arrays);
     const res = JSON.parse(text, (_key, value) =>
       typeof value === 'string' && value.startsWith(arrayPrefix)
         ? this.#takeArray(value)
@@ -83,7 +66,7 @@ export class NCQuery {
 
   // Creates a query handle with ["createhandle",TYPE,...ARGS], to be released
   // by the caller (see Handle.release, and withHandles).
-  createHandle(type: string, ...args: QueryItem[]): Handle {
+  createHandle(type: string, ...args: string[]): Handle {
     const id = this.query(['createhandle', type, ...args]) as string;
     return new Handle(this, handleKind(type), id);
   }
@@ -107,31 +90,6 @@ export class NCQuery {
     }
     scope.release();
     return result;
-  }
-
-  // The query item as a string: input arrays and texts become placeholders.
-  #item(item: QueryItem): string {
-    if (typeof item === 'string') return item;
-    const mod = this.#mod;
-    if (item instanceof InputText) {
-      const n = mod.lengthBytesUTF8(item.text);
-      const buf = this.#alloc(n + 1);
-      try {
-        mod.stringToUTF8(item.text, buf, n + 1);
-        return this.#takeString(mod._ncrystal_jsonquery_inputtext(buf, n));
-      } finally {
-        mod._free(buf);
-      }
-    }
-    const buf = this.#alloc(item.length * 8);
-    try {
-      mod.HEAPF64.set(item, buf / 8);
-      return this.#takeString(
-        mod._ncrystal_jsonquery_inputarray(buf, item.length),
-      );
-    } finally {
-      mod._free(buf);
-    }
   }
 
   // The array of a placeholder "__ncrystal__dblarray::<key>::<size>" (which
@@ -162,12 +120,54 @@ export class NCQuery {
     this.#check();
   }
 
-  #call(query: string): string {
-    const ptr = this.#string(query);
+  // Calls ncrystal_query with copies of the items (as UTF-8) and arrays in
+  // the memory of the module, and gives its result (with large arrays as
+  // placeholders).
+  #call(items: readonly string[], arrays: readonly QueryArray[]): string {
+    const mod = this.#mod;
+    const ptrs: number[] = [];
+    const alloc = (nbytes: number) => {
+      const ptr = this.#alloc(Math.max(nbytes, 1));
+      ptrs.push(ptr);
+      return ptr;
+    };
     try {
-      return this.#takeString(this.#mod._ncrystal_jsonquery(ptr));
+      const strs = items.map((item) => {
+        const n = mod.lengthBytesUTF8(item);
+        const ptr = alloc(n + 1);
+        mod.stringToUTF8(item, ptr, n + 1);
+        return [ptr, n] as const;
+      });
+      const arrs = arrays.map((a) => {
+        const ptr = alloc(a.length * 8);
+        mod.HEAPF64.set(a, ptr / 8);
+        return [ptr, a.length] as const;
+      });
+      // Pointers and sizes (32 bit in the module) of items, then of arrays:
+      const table = alloc(8 * (strs.length + arrs.length));
+      const words = [
+        ...strs.map(([ptr]) => ptr),
+        ...strs.map(([, n]) => n),
+        ...arrs.map(([ptr]) => ptr),
+        ...arrs.map(([, n]) => n),
+      ];
+      mod.HEAPU32.set(words, table / 4);
+      const at = (i: number) => table + 4 * i;
+      const ns = strs.length;
+      const na = arrs.length;
+      return this.#takeString(
+        mod._ncrystal_query(
+          at(0),
+          at(ns),
+          ns,
+          at(2 * ns),
+          at(2 * ns + na),
+          na,
+          1,
+        ),
+      );
     } finally {
-      this.#mod._free(ptr);
+      for (const ptr of ptrs) mod._free(ptr);
     }
   }
 
@@ -222,8 +222,13 @@ export class Handle {
   ) {}
 
   // The query ["<kind>handle",ID,...ITEMS].
-  query(...items: QueryItem[]): unknown {
+  query(...items: string[]): unknown {
     return this.nc.query([`${this.kind}handle`, this.id, ...items]);
+  }
+
+  // The same, with arrays for the queries taking them.
+  queryWith(arrays: readonly QueryArray[], ...items: string[]): unknown {
+    return this.nc.query([`${this.kind}handle`, this.id, ...items], arrays);
   }
 
   release(): void {
@@ -239,7 +244,7 @@ export class HandleScope {
 
   constructor(readonly nc: NCQuery) {}
 
-  create(type: string, ...args: QueryItem[]): Handle {
+  create(type: string, ...args: string[]): Handle {
     return this.#add(this.nc.createHandle(type, ...args));
   }
 

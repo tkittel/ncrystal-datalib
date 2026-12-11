@@ -26,11 +26,17 @@ declare module '*/generated/ncrystal.mjs' {
   export interface NCWebModule {
     _malloc(nbytes: number): number;
     _free(ptr: number): void;
-    _ncrystal_jsonquery(query: number): number;
+    _ncrystal_query(
+      items: number,
+      itemsizes: number,
+      nitems: number,
+      arrays: number,
+      arraysizes: number,
+      narrays: number,
+      flags: number,
+    ): number;
     _ncrystal_dealloc_string(str: number): void;
     _ncrystal_fill_jsonarray(key: number, dst: number): void;
-    _ncrystal_jsonquery_inputarray(data: number, n: number): number;
-    _ncrystal_jsonquery_inputtext(data: number, n: number): number;
     _ncrystal_sethaltonerror(on: number): void;
     _ncrystal_setquietonerror(on: number): void;
     _ncrystal_error(): number;
@@ -44,9 +50,10 @@ declare module '*/generated/ncrystal.mjs' {
     stringToNewUTF8(str: string): number;
     stringToUTF8(str: string, ptr: number, maxBytes: number): void;
     lengthBytesUTF8(str: string): number;
-    // Must be looked up anew after each call, since it is replaced when the
-    // memory grows.
+    // Must be looked up anew after each call, since they are replaced when
+    // the memory grows.
     HEAPF64: Float64Array;
+    HEAPU32: Uint32Array;
   }
   export default function createModule(options?: {
     locateFile?: (path: string) => string;

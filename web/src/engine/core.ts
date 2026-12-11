@@ -41,14 +41,7 @@ import type {
   Scatterings,
 } from './api';
 import type { NCWebModule } from './generated/ncrystal.mjs';
-import {
-  type Handle,
-  type HandleScope,
-  InputText,
-  isTrap,
-  NCQuery,
-  type QueryItem,
-} from './ncquery';
+import { type Handle, type HandleScope, isTrap, NCQuery } from './ncquery';
 
 // Entry of the "browsedb" JSON query (only the fields used here).
 interface BrowseEntry {
@@ -291,7 +284,7 @@ export class Core implements EngineCalls {
     return this.#nc.withHandles((scope) => {
       const cfg = this.#cfg(scope, cfgstr);
       const xsect = (kind: string) =>
-        scope.create(kind, cfg.id).query('xsect', ekin) as Float64Array;
+        scope.create(kind, cfg.id).queryWith([ekin], 'xsect') as Float64Array;
       return {
         ekin,
         scatter: xsect('scatter'),
@@ -492,9 +485,7 @@ export class Core implements EngineCalls {
       'strict',
       cell.spacegroup_setting,
       'strict',
-      'RAWDATA',
       [cell.a, cell.b, cell.c, cell.alpha, cell.beta, cell.gamma].join(','),
-      'RAWDATA',
       entries.join('@'),
     ]) as RawSitePositions;
     return complete.map((_, i) => {
@@ -528,18 +519,11 @@ export class Core implements EngineCalls {
   }
 
   registerData(name: string, text: string): void {
-    this.#query([
-      'textdata',
-      'register',
-      'RAWDATA',
-      name,
-      'RAWDATA',
-      new InputText(text),
-    ]);
+    this.#query(['textdata', 'register', name, text]);
   }
 
   dataText(name: string): string {
-    const { content } = this.#query(['textdata', 'RAWDATA', name]) as {
+    const { content } = this.#query(['textdata', name]) as {
       content: string;
     };
     return content;
@@ -660,13 +644,13 @@ export class Core implements EngineCalls {
     };
   }
 
-  #query(items: QueryItem[]): unknown {
+  #query(items: string[]): unknown {
     return this.#nc.query(items);
   }
 
   // Handle of the MatCfg of a cfg-string.
   #cfg(scope: HandleScope, cfgstr: string): Handle {
-    return scope.create('matcfg', 'RAWDATA', cfgstr);
+    return scope.create('matcfg', cfgstr);
   }
 
   // Handle of the Info object of a cfg-string.

@@ -108,6 +108,6 @@ target_link_options(
   -sSTACK_SIZE=${ncweb_stack_size}
   #The functions of the NCrystal C API for JSON queries, and those of
   #ncweb_plugins.cc:
-  -sEXPORTED_FUNCTIONS=_malloc,_free,_ncrystal_jsonquery,_ncrystal_dealloc_string,_ncrystal_fill_jsonarray,_ncrystal_jsonquery_inputarray,_ncrystal_jsonquery_inputtext,_ncrystal_sethaltonerror,_ncrystal_setquietonerror,_ncrystal_error,_ncrystal_lasterror,_ncrystal_clearerror,_ncweb_error,_ncweb_has_plugin,_ncweb_plugin,_ncweb_plugin_test
-  -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToNewUTF8,stringToUTF8,lengthBytesUTF8,HEAPF64
+  -sEXPORTED_FUNCTIONS=_malloc,_free,_ncrystal_query,_ncrystal_dealloc_string,_ncrystal_fill_jsonarray,_ncrystal_sethaltonerror,_ncrystal_setquietonerror,_ncrystal_error,_ncrystal_lasterror,_ncrystal_clearerror,_ncweb_error,_ncweb_has_plugin,_ncweb_plugin,_ncweb_plugin_test
+  -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToNewUTF8,stringToUTF8,lengthBytesUTF8,HEAPF64,HEAPU32
 )

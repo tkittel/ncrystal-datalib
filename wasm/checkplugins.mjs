@@ -63,22 +63,43 @@ function fail(what, msg = mod.UTF8ToString(mod._ncweb_error()) || '?') {
   process.exit(1);
 }
 
-// NCrystal JSON query (items of type number[] are passed as input arrays),
-// failing on errors (or giving them, with failOnError false).
-function query(items, failOnError = true) {
-  const parts = items.map((item) => {
-    if (typeof item === 'string') return item;
-    const buf = mod._malloc(item.length * 8);
-    mod.HEAPF64.set(item, buf / 8);
-    const ptr = mod._ncrystal_jsonquery_inputarray(buf, item.length);
-    mod._free(buf);
-    const placeholder = mod.UTF8ToString(ptr);
-    mod._ncrystal_dealloc_string(ptr);
-    return placeholder;
+// NCrystal query (strings, plus arrays of numbers for the queries taking
+// them), failing on errors (or giving them, with failOnError false).
+function query(items, arrays = [], failOnError = true) {
+  const all = ['noexcept', ...items];
+  const ptrs = [];
+  const alloc = (n) => {
+    const p = mod._malloc(Math.max(n, 1));
+    ptrs.push(p);
+    return p;
+  };
+  const strs = all.map((s) => {
+    const n = mod.lengthBytesUTF8(s);
+    const p = alloc(n + 1);
+    mod.stringToUTF8(s, p, n + 1);
+    return [p, n];
   });
-  const qptr = mod.stringToNewUTF8(['noexcept', ...parts].join('\x07'));
-  const rptr = mod._ncrystal_jsonquery(qptr);
-  mod._free(qptr);
+  const arrs = arrays.map((a) => {
+    const p = alloc(a.length * 8);
+    mod.HEAPF64.set(a, p / 8);
+    return [p, a.length];
+  });
+  const table = alloc(8 * (strs.length + arrs.length));
+  mod.HEAPU32.set(
+    [strs, arrs].flatMap((l) => [...l.map((e) => e[0]), ...l.map((e) => e[1])]),
+    table / 4,
+  );
+  const ns = strs.length;
+  const rptr = mod._ncrystal_query(
+    table,
+    table + 4 * ns,
+    ns,
+    table + 8 * ns,
+    table + 8 * ns + 4 * arrs.length,
+    arrs.length,
+    0,
+  );
+  for (const p of ptrs) mod._free(p);
   const res = JSON.parse(mod.UTF8ToString(rptr));
   mod._ncrystal_dealloc_string(rptr);
   if (res.error && failOnError)
@@ -88,12 +109,12 @@ function query(items, failOnError = true) {
 
 // Scattering cross sections (barn) at energies (eV), or an error message.
 function crossSections(cfgstr, ekin) {
-  const cfg = query(['createhandle', 'matcfg', 'RAWDATA', cfgstr], false);
+  const cfg = query(['createhandle', 'matcfg', cfgstr], [], false);
   if (cfg.error) return cfg.error;
-  const sc = query(['createhandle', 'scatter', cfg], false);
+  const sc = query(['createhandle', 'scatter', cfg], [], false);
   const xs = sc.error
     ? sc.error
-    : query(['processhandle', sc, 'xsect', ekin], false);
+    : query(['processhandle', sc, 'xsect'], [ekin], false);
   if (!sc.error) query(['handle', 'release', sc]);
   query(['handle', 'release', cfg]);
   return xs.error ?? xs;
@@ -146,19 +167,12 @@ if (mode === '--test') {
   console.log(`checkplugins: the components of ${name} add up`);
 } else {
   // Cross sections of aluminium at 2 and 5 Aa:
-  const cfg = query([
-    'createhandle',
-    'matcfg',
-    'RAWDATA',
-    'stdlib::Al_sg225.ncmat',
-  ]);
+  const cfg = query(['createhandle', 'matcfg', 'stdlib::Al_sg225.ncmat']);
   const sc = query(['createhandle', 'scatter', cfg]);
-  const scatter = query([
-    'processhandle',
-    sc,
-    'xsect',
-    [0.0818 / 2 ** 2, 0.0818 / 5 ** 2],
-  ]);
+  const scatter = query(
+    ['processhandle', sc, 'xsect'],
+    [[0.0818 / 2 ** 2, 0.0818 / 5 ** 2]],
+  );
   query(['handle', 'release', sc]);
   query(['handle', 'release', cfg]);
   if (!scatter.every((xs) => Number.isFinite(xs) && xs > 0)) {

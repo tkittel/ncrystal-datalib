@@ -11,8 +11,9 @@ Short record of what has been decided, and why. Details live in the code.
   library and plugin code included) and starts in milliseconds.
 - A custom build also allows extra code to be compiled in, such as plugins.
 - `engine/ncquery.ts` is a small layer over the JSON queries which knows
-  nothing of the queries themselves: arrays in and out (as placeholders,
-  with no limit on size), texts in, errors as exceptions, and query handles
+  nothing of the queries themselves: items of any characters and arrays in
+  (with `ncrystal_query`), large arrays out (as placeholders, with no limit on
+  size), errors as exceptions, and query handles
   (`["createhandle",...]`), which are released together when an engine call
   is done, also when it fails. NCrystal keeps an object as long as a handle
   refers to it, so a tested count of handles before and after each engine
@@ -180,7 +181,7 @@ Short record of what has been decided, and why. Details live in the code.
   way once.
 - Scattering kernels, the planes of a family, cross sections, sampled
   scatterings and the text of data files also come from JSON queries, with
-  arrays as placeholders (`ncrystal_fill_jsonarray`).
+  large arrays out as placeholders (`ncrystal_fill_jsonarray`).
 - A kernel is shown as colours behind the plot area, with the kinematic
   limits for a few neutron energies. The plot library used has no such plots in the edition
   bundled, so the plot description has a "field" which the plot adapter
