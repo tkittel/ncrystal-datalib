@@ -21,16 +21,52 @@
 
 """Data from publications in 3rdparty/literature/.
 
-Measurements which are not available from a data library are kept in one
-hand-edited JSON file per data set, named after its ID. See the README.md
-file of that directory for the format.
+Measurements which are not in EXFOR are kept in one hand-edited JSON file
+per data set, named after its ID (lower case letters, digits and
+underscores, e.g. first author, year and material):
+
+  {
+   "id": "author2000_al",
+   "reference": {
+    "authors": ["A.Author", "B.Author"],
+    "title": "Title of the publication",
+    "publication": "A Journal 1 (2000) 2-3",
+    "year": 2000,
+    "doi": "10.1234/5678",
+    "url": "https://example.org/"
+   },
+   "origin": "What was measured, and how the values were obtained.",
+   "terms": "CC-BY-4.0",
+   "licence_stated_at": "https://example.org/",
+   "communication": {"by": "A.Author", "year": 2026},
+   "internal_note": "Notes for developers, never shown on the website.",
+   "series": [
+    {
+     "temperature_K": 293.0,
+     "energy_eV": [0.001, 0.002],
+     "xs_barn": [3.0, 2.0],
+     "xs_err_barn": [0.1, 0.2]
+    }
+   ]
+  }
+
+- "reference" needs "doi" or "url". It can only be left out with the terms
+  "personal-communication".
+- "terms" and "licence_stated_at" are as in provenance.json (see
+  provenance.py).
+- "communication" notes that an author gave the values for use here. It is
+  needed with the terms "personal-communication", and optional otherwise.
+- "series" has one item per sample temperature. "temperature_K" and
+  "xs_err_barn" can be left out if not known.
+- Values are kept as published, e.g. per molecule. Conversion to values per
+  atom is done where the data is used ("divide_by" in validation/).
 """
 
 import json
 import math
 import re
 
-from . import bases
+from . import provenance, terms
 from .errors import DataError, no_more
 from .normalise import Series
 from .paths import literature_dir
@@ -47,14 +83,6 @@ def cache_path( dataid ):
 
 def cached_ids():
     return sorted( f.stem for f in literature_dir.glob('*.json') )
-
-def _text( table, key, *, optional = False ):
-    value = table.pop( key, None )
-    if value is None and optional:
-        return None
-    if not isinstance( value, str ) or not value.strip():
-        raise DataError( f'missing or invalid "{key}"' )
-    return value
 
 def _is_number( v, *, positive = False ):
     # (bool is a subclass of int, but not a number here)
@@ -77,11 +105,11 @@ def _reference( ref ):
     if not ( isinstance( authors, list ) and authors
              and all( isinstance( a, str ) for a in authors ) ):
         raise DataError( 'missing or invalid "authors"' )
-    _text( ref, 'title' )
-    _text( ref, 'publication' )
+    provenance.text( ref, 'title' )
+    provenance.text( ref, 'publication' )
     _year( ref )
-    if not any( [ _text( ref, 'doi', optional = True ),
-                  _text( ref, 'url', optional = True ) ] ):
+    if not any( [ provenance.text( ref, 'doi', optional = True ),
+                  provenance.text( ref, 'url', optional = True ) ] ):
         raise DataError( 'reference needs "doi" or "url"' )
     no_more( ref, 'reference' )
 
@@ -90,27 +118,21 @@ def _year( table ):
     if not isinstance( year, int ) or isinstance( year, bool ):
         raise DataError( 'missing or invalid "year"' )
 
-def _basis( rest ):
-    # The basis on which the values are kept (see bases.py). A licence needs
-    # the address at which it is stated, and values given by one of their
-    # authors need who and when (which can also be noted with any basis).
-    # Otherwise the values are from the publication, which must be given.
-    basis = _text( rest, 'basis' )
-    bases.check( basis )
-    stated_at = _text( rest, 'licence_stated_at', optional = True )
-    if bases.is_licence( basis ) != ( stated_at is not None ):
-        raise DataError( '"licence_stated_at" is needed for a licence, and'
-                         ' only then' )
+def _terms( rest ):
+    # The terms under which the values are kept (see terms.py). Values given
+    # by one of their authors need who and when (which can also be noted
+    # with other terms). Otherwise the publication must be given.
+    kind, _ = provenance.take_terms( rest )
     comm = rest.pop( 'communication', None )
-    if basis == 'personal-communication' and comm is None:
+    if kind == 'personal-communication' and comm is None:
         raise DataError( '"communication" is needed for a personal'
                          ' communication' )
     if comm is not None:
         comm = dict( comm ) if isinstance( comm, dict ) else {}
-        _text( comm, 'by' )
+        provenance.text( comm, 'by' )
         _year( comm )
         no_more( comm, 'communication' )
-    if basis != 'personal-communication' and 'reference' not in rest:
+    if kind != 'personal-communication' and 'reference' not in rest:
         raise DataError( 'missing "reference"' )
 
 def load( dataid ):
@@ -123,10 +145,11 @@ def load( dataid ):
         rest = dict( data )
         if rest.pop( 'id', None ) != dataid:
             raise DataError( '"id" must be the name of the file' )
-        _basis( rest )
+        _terms( rest )
         if 'reference' in rest:
             _reference( rest.pop( 'reference' ) or {} )
-        _text( rest, 'origin' )
+        provenance.text( rest, 'origin' )
+        provenance.text( rest, 'internal_note', optional = True )
         series = rest.pop( 'series', None )
         if not isinstance( series, list ) or not series:
             raise DataError( 'missing or invalid "series"' )
@@ -170,7 +193,7 @@ def describe( record ):
         'url' : ( f'https://doi.org/{doi}' if doi
                   else ref['url'] if ref else None ),
         'origin' : record['origin'],
-        'basis' : bases.describe( record['basis'],
+        'terms' : terms.describe( record['terms'],
                                   stated_at = record.get('licence_stated_at'),
                                   by = comm and comm['by'],
                                   year = comm and comm['year'] ),

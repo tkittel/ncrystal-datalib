@@ -43,15 +43,15 @@ test('index lists the files', () => {
   expect(files.sort()).toEqual(index.map((m) => `${m}.json`).sort());
 });
 
-test('each data set has its source and basis', () => {
+test('each data set has its source and terms', () => {
   for (const material of readJson('index.json').materials as string[]) {
     const data: MaterialValidation = readJson(`${material}.json`);
     for (const plot of data.plots)
       for (const { source: src } of plot.datasets) {
-        expect(src.basis.label).toBeTruthy();
+        expect(src.terms.label).toBeTruthy();
         // (a licence, a personal communication, or a publication)
         expect(
-          src.basis.url ?? src.basis.by ?? src.publications[0]?.text,
+          src.terms.url ?? src.terms.by ?? src.publications[0]?.text,
         ).toBeTruthy();
       }
   }

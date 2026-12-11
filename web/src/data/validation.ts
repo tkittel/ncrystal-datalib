@@ -30,11 +30,11 @@ export interface Publication {
   note: string;
 }
 
-// The basis on which a data set is shown (one of a list known to the
+// The terms under which a data set is shown (one of a list known to the
 // tooling): a licence (with its text at url, stated at stated_at), the
 // citation of the publication, or a personal communication (by, in year,
 // which can also be noted besides the others).
-export interface Basis {
+export interface Terms {
   id: string;
   label: string;
   url: string | null;
@@ -59,7 +59,7 @@ export interface DataSource {
   // How the values were obtained, for data which is not from a library
   // (otherwise empty).
   origin: string;
-  basis: Basis;
+  terms: Terms;
 }
 
 // Measured total cross sections (barn per atom) at neutron energies (eV),

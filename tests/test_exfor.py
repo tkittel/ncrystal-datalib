@@ -86,7 +86,7 @@ def test_describe():
     assert info['year'] == '1960'
     assert info['publications'] == [ { 'text' : 'Physical Review 1, 2 (1960)',
                                        'doi' : None, 'note' : '' } ]
-    assert info['basis']['id'] == 'CC-BY-4.0'
+    assert info['terms']['id'] == 'CC-BY-4.0'
     assert info['updated'] == '2020-01-02'
 
 def test_publication():

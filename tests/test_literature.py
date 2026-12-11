@@ -32,7 +32,7 @@ good = {
                     'year' : 2000,
                     'doi' : '10.1234/5678' },
     'origin' : 'Values from table 1.',
-    'basis' : 'CC-BY-4.0',
+    'terms' : 'CC-BY-4.0',
     'licence_stated_at' : 'https://example.org/',
     'series' : [ { 'temperature_K' : 77.0,
                    'energy_eV' : [ 0.001, 0.002 ],
@@ -65,8 +65,8 @@ def test_load( datadir ):
     assert info['origin'] == 'Values from table 1.'
     assert info['publications'] == [ { 'text' : 'A Journal 1 (2000) 2-3',
                                        'doi' : '10.1234/5678', 'note' : '' } ]
-    assert info['basis']['label'] == 'CC BY 4.0'
-    assert info['basis']['stated_at'] == 'https://example.org/'
+    assert info['terms']['label'] == 'CC BY 4.0'
+    assert info['terms']['stated_at'] == 'https://example.org/'
     with pytest.raises( DataError, match = 'No literature data' ):
         literature.load( 'author2001_al' )
 
@@ -85,7 +85,7 @@ def series( **kwargs ):
 
 def test_personal_communication( datadir ):
     # Values given by an author need no publication:
-    data = without( 'reference', basis = 'personal-communication',
+    data = without( 'reference', terms = 'personal-communication',
                     licence_stated_at = None,
                     communication = { 'by' : 'A.Author', 'year' : 2026 } )
     write( datadir, data )
@@ -94,32 +94,39 @@ def test_personal_communication( datadir ):
     assert info['year'] == '2026'
     assert info['publications'] == []
     assert info['url'] is None
-    assert info['basis']['by'] == 'A.Author'
-    assert info['basis']['year'] == 2026
+    assert info['terms']['by'] == 'A.Author'
+    assert info['terms']['year'] == 2026
 
 def test_communication_with_licence( datadir ):
     # A personal communication can be noted besides a licence:
     write( datadir, changed( communication = { 'by' : 'B.Author',
                                                'year' : 2026 } ) )
-    basis = literature.describe( literature.load( 'author2000_al' ) )['basis']
-    assert ( basis['id'], basis['by'], basis['year'] ) == ( 'CC-BY-4.0',
+    terms = literature.describe( literature.load( 'author2000_al' ) )['terms']
+    assert ( terms['id'], terms['by'], terms['year'] ) == ( 'CC-BY-4.0',
                                                            'B.Author', 2026 )
+
+def test_internal_note( datadir ):
+    # Notes for developers are accepted, and not passed to the website:
+    write( datadir, changed( internal_note = 'x' ) )
+    info = literature.describe( literature.load( 'author2000_al' ) )
+    assert 'x' not in info.values()
 
 @pytest.mark.parametrize( 'data,msg', [
     ( changed( id = 'other' ), 'name of the file' ),
     ( changed( origin = '' ), '"origin"' ),
-    ( changed( basis = None ), '"basis"' ),
-    ( changed( basis = 'CC-BY-NC-4.0' ), 'unknown basis "CC-BY-NC-4.0"' ),
+    ( changed( terms = None ), '"terms"' ),
+    ( changed( terms = 'CC-BY-NC-4.0' ), 'unknown terms "CC-BY-NC-4.0"' ),
     ( changed( licence_stated_at = None ), '"licence_stated_at"' ),
-    ( changed( basis = 'publication-values' ), '"licence_stated_at"' ),
+    ( changed( terms = 'publication-values' ), '"licence_stated_at"' ),
     ( changed( communication = { 'by' : 'A.Author' } ), '"year"' ),
-    ( without( 'reference', basis = 'publication-values',
+    ( without( 'reference', terms = 'publication-values',
                licence_stated_at = None ), 'missing "reference"' ),
-    ( without( 'licence_stated_at', basis = 'personal-communication' ),
+    ( without( 'licence_stated_at', terms = 'personal-communication' ),
       '"communication"' ),
-    ( without( 'licence_stated_at', basis = 'personal-communication',
+    ( without( 'licence_stated_at', terms = 'personal-communication',
                communication = { 'by' : 'A.Author' } ), '"year"' ),
     ( changed( comment = 'x' ), 'unknown keys in file' ),
+    ( changed( internal_note = '' ), '"internal_note"' ),
     ( changed( series = [] ), '"series"' ),
     ( reference( authors = 'A.Author' ), '"authors"' ),
     ( reference( year = '2000' ), '"year"' ),

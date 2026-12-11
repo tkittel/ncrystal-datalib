@@ -403,11 +403,15 @@ Short record of what has been decided, and why. Details live in the code.
   further sources can be added without changes elsewhere.
 - Measurements which are not in a data library are kept in hand-edited
   files in `3rdparty/literature/`, each stating its publication, how the
-  values were obtained, and their basis.
+  values were obtained, and their terms.
 - The Apache 2.0 licence of this repository does not cover `3rdparty/`.
-  Each folder there has a README with its own terms and attribution.
-- Data from others is only kept on a basis from the short list in
-  `bases.py`: licences (with the address at which the licence is stated),
+  Provenance is kept as data, not prose: a `provenance.json` per folder (in
+  each file for `literature/`) with a fixed set of fields, and only the files
+  listed in `provenance.py` are allowed. Anything else fails the checks, so
+  nothing ends up there unnoticed. Notes for developers go under
+  `internal_note`, never shown on the website.
+- Data from others is only kept under terms from the short list in
+  `terms.py`: licences (with the address at which the licence is stated),
   numerical values from a publication which is cited (factual values, not
   figures or text), or values given for use here by one of their authors
   (personal communication, which can also be noted besides a licence).
@@ -417,7 +421,7 @@ Short record of what has been decided, and why. Details live in the code.
   journals and conferences from the EXFOR dictionary (MIT licence), of which
   only the codes used are kept in `3rdparty/exfordict/`.
 - Each validation plot links to a page with where its data come from,
-  their publications and their basis, which starts with the terms of their
+  their publications and their terms, which starts with the terms of their
   use (no claim of ownership, not covered by the Apache 2.0 licence, no
   warranty, removal requests in the NCrystal forum; no email address).
 - Start with the per-material comparisons with measured cross sections.

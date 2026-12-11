@@ -46,9 +46,9 @@ def test_write( tmp_path ):
     assert src['updated'] is None
     doi = src['publications'][0]['doi']
     assert src['url'] == f'https://doi.org/{doi}'
-    assert src['basis']['id'] == 'CC-BY-SA-4.0'
-    assert src['basis']['stated_at'].startswith( 'https://arxiv.org/' )
-    assert src['basis']['by'] == 'J.I. Márquez Damián'
+    assert src['terms']['id'] == 'CC-BY-SA-4.0'
+    assert src['terms']['stated_at'].startswith( 'https://arxiv.org/' )
+    assert src['terms']['by'] == 'J.I. Márquez Damián'
     assert dataset['label'] == 'J.R.Granada et al. (2021)'
     assert [ s['temperature'] for s in dataset['series'] ] == [ 20.0, 293.0 ]
     raw = literature.series( literature.load( src['id'] ) )
@@ -66,7 +66,7 @@ def test_write( tmp_path ):
     assert dataset['divide_by'] == 3
     src = dataset['source']
     assert src['library'] == 'EXFOR'
-    assert src['basis']['id'] == 'CC-BY-4.0'
+    assert src['terms']['id'] == 'CC-BY-4.0'
     assert src['publications']
     assert src['url'].startswith( 'https://' )
     assert dataset['label'].startswith( src['authors'][0] )

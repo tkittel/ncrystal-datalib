@@ -51,7 +51,7 @@ const plot: ValidationPlot = {
         updated: '2000-01-01',
         url: 'https://example.org/',
         origin: '',
-        basis: {
+        terms: {
           id: 'CC-BY-4.0',
           label: 'CC BY 4.0',
           url: 'https://creativecommons.org/licenses/by/4.0/',

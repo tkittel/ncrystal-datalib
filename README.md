@@ -57,6 +57,6 @@ Licence and citation
 
 Everything in this repository is available under the Apache 2.0 licence (see
 the [LICENSE](LICENSE) and [NOTICE](NOTICE) files), except for the data from
-other sources in [3rdparty/](3rdparty/README.md), which comes with its own
-terms. If you use NCrystal or its data library for your work, please cite the
+other sources in [3rdparty/](3rdparty/), which comes with its own
+terms (see its `provenance.json` files). If you use NCrystal or its data library for your work, please cite the
 references listed in the [NOTICE](NOTICE) file.

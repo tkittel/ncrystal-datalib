@@ -23,7 +23,10 @@
 
 The radii are those which Wikidata holds for the chemical elements, and
 serve to draw atoms in sizes which tell them apart: they are not used for
-any physics.
+any physics. Elements without a value in Wikidata are not in the file.
+
+The file is written by "ncdatalibtool radii", not by hand. Wikidata can be
+edited by anyone, so look at the changes when running the command again.
 """
 
 import datetime
@@ -110,9 +113,6 @@ def load():
 def fetch():
     """Downloads the radii, and writes them to the file."""
     data = {
-        'source' : 'Wikidata (https://www.wikidata.org), property P14937'
-                   ' ("covalent radius") of the chemical elements',
-        'licence' : 'CC0 1.0',
         'retrieved' : datetime.date.today().isoformat(),
         'unit' : 'pm',
         'radii' : extract( download() ),

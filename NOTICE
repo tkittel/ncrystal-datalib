@@ -11,9 +11,9 @@ agreement No 676548 (the BrightnESS project) and 951782 (the HighNESS project).
 All files are distributed under the Apache 2.0 license, available at
 http://www.apache.org/licenses/LICENSE-2.0, as well as in the LICENSE file found
 in this repository. The only exception is the files in the 3rdparty/ directory,
-which hold data published by others: the README.md file in each of its
-subdirectories states the origin of the data there, and the licence and
-attribution which apply to it.
+which hold data published by others: the provenance.json file in each of its
+subdirectories (or each file, in 3rdparty/literature/) states the origin of
+the data there, and the terms under which it is kept.
 
 A very substantial effort went into developing NCrystal. If you use it for your
 work, we would appreciate it if you would use the following primary reference in

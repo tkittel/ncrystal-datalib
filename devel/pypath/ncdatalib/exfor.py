@@ -26,13 +26,20 @@ on GitHub, with one file per EXFOR entry. An EXFOR subentry is identified by
 8 characters: the 5 characters of its entry, and its 3 digit number in that
 entry. For each subentry used, the cache holds a JSON file with the parts of
 the upstream file concerning that subentry, with unchanged contents.
+
+The files are not edited by hand: "ncdatalibtool fetch" downloads those
+missing, "fetch --update" all again, and "ncdatalibtool upstream" compares
+them with upstream. A scheduled job (.github/workflows/upstream.yml) runs
+the comparison. When entries are revised, look at what changed before
+updating. GitHub turns scheduled jobs off after 60 days without activity in
+a repository, so check now and then that it still runs.
 """
 
 import http.client
 import re
 import urllib.request
 
-from . import bases, exfordict, normalise
+from . import exfordict, normalise, provenance, terms
 from .errors import DataError
 from .jsonfmt import strict_loads, write_json
 from .paths import exfor_dir
@@ -92,7 +99,8 @@ def cache_path( subent ):
     return exfor_dir / f'{subent}.json'
 
 def cached_ids():
-    return sorted( f.stem for f in exfor_dir.glob('*.json') )
+    return sorted( f.stem for f in exfor_dir.glob('*.json')
+                   if f.name != 'provenance.json' )
 
 def load( subent ):
     # The cached data of a subentry.
@@ -166,9 +174,6 @@ def series( record ):
     # The measurements of a cached subentry (a list of normalise.Series).
     return normalise.exfor_series( record )
 
-# Where the IAEA states the licence of its EXFOR files:
-_licence_stated_at = 'https://github.com/IAEA-NDS/exfor_json'
-
 def _publication( ref, names ):
     # A reference of an EXFOR entry: its code written out with the names of
     # the EXFOR dictionary, with the DOI, which is a field or a line
@@ -188,6 +193,7 @@ def describe( record ):
     bib = record['bib_record']
     pubs = bib['references']
     names = exfordict.load()
+    prov = provenance.load( 'exfor' )
     return {
         'library' : name,
         'id' : record['subentry'],
@@ -198,6 +204,6 @@ def describe( record ):
         'updated' : record['entry_last_updated'],
         'url' : browse_url( record['subentry'] ),
         'origin' : '',
-        'basis' : bases.describe( 'CC-BY-4.0',
-                                  stated_at = _licence_stated_at ),
+        'terms' : terms.describe( prov['terms'],
+                                  stated_at = prov['licence_stated_at'] ),
     }

@@ -23,7 +23,7 @@
 
 import argparse
 
-from . import defs, exfor, exfordict, radii, repochecks, sitedata
+from . import defs, exfor, exfordict, provenance, radii, repochecks, sitedata
 from .errors import DataError
 
 def _series( source, dataid ):
@@ -60,6 +60,7 @@ def _check_data():
     if None not in records:
         problems += attempt( exfordict.check, records ) or []
     radii_data = attempt( radii.load )
+    problems += provenance.check()
     print( f'Checked {len(matdefs)} materials using '
            + ' and '.join( counts ) )
     if radii_data:

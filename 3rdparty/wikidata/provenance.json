@@ -1,0 +1,8 @@
+{
+ "origin": {
+  "text": "Values of the property \"covalent radius\" (P14937) of the chemical elements in Wikidata, retrieved on the date given in covalent_radii.json, with the mean where an element has several values.",
+  "url": "https://www.wikidata.org/wiki/Property:P14937"
+ },
+ "terms": "CC0-1.0",
+ "licence_stated_at": "https://www.wikidata.org/wiki/Wikidata:Licensing"
+}

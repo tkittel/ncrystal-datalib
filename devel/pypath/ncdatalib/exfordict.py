@@ -26,6 +26,10 @@ The references of EXFOR entries are written in codes, e.g.
 3rdparty/exfordict/codes.json holds the names of the journals and
 conferences used in the cached EXFOR entries, taken from the JSON version of
 the EXFOR dictionary of the IAEA, to write the references out in full.
+
+The file is written by "ncdatalibtool fetch", not by hand. "ncdatalibtool
+check" checks that it holds exactly the codes used, and "ncdatalibtool
+upstream" that it is in sync with its source.
 """
 
 import http.client

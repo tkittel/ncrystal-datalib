@@ -1,0 +1,8 @@
+{
+ "origin": {
+  "text": "Names of journals (dictionary 5) and conferences (dictionary 7) from the JSON version of the EXFOR dictionary of the IAEA Nuclear Data Section, unchanged. Only the codes used in exfor/ are kept.",
+  "url": "https://github.com/IAEA-NDS/exfor_dictionary"
+ },
+ "terms": "MIT",
+ "licence_stated_at": "https://github.com/IAEA-NDS/exfor_dictionary/blob/main/LICENSE"
+}

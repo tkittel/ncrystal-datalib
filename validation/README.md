@@ -43,7 +43,7 @@ Each `[[plot.data]]` table adds one measured data set, which is either of:
   Calculated, evaluated or derived values (EXFOR reaction codes with
   `CALC`, `EVAL`, `DERIV` or `RECOM`) are rejected.
 - `literature`: the ID of a data set from a publication, kept in
-  [`3rdparty/literature/`](../3rdparty/literature/README.md). Only for data
+  [`3rdparty/literature/`](../devel/pypath/ncdatalib/literature.py). Only for data
   which is not in EXFOR.
 
 and can have:
@@ -56,7 +56,7 @@ Measurements on single crystals are best compared with a `bragg=0` curve,
 and a `note` saying so.
 
 After adding a reference to new EXFOR data, download it to the cache in
-[`3rdparty/exfor/`](../3rdparty/exfor/README.md) and check the result:
+[`3rdparty/exfor/`](../3rdparty/exfor/) and check the result:
 
 ```
 ./devel/bin/ncdatalibtool fetch

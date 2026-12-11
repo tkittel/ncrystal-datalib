@@ -23,8 +23,8 @@
 
 The result is a JSON file per material with its plots, including the
 measured data converted to energies in eV and cross sections in barn per
-atom, with where each data set comes from and on which basis it is shown
-(see bases.py), and index.json with the list of materials.
+atom, with where each data set comes from and the terms under which it is
+shown (see terms.py), and index.json with the list of materials.
 """
 
 import json

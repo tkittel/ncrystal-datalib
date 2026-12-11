@@ -1,0 +1,9 @@
+{
+ "origin": {
+  "text": "Measured cross sections from EXFOR, the library of experimental nuclear reaction data maintained by the International Network of Nuclear Reaction Data Centres (NRDC) under the auspices of the IAEA (N. Otuka et al., Nuclear Data Sheets 120 (2014) 272-276, https://doi.org/10.1016/j.nds.2014.07.065), from its JSON version published by the IAEA Nuclear Data Section. Each file holds the parts of the upstream file of an EXFOR entry which concern one subentry, with unchanged contents and a different layout of the JSON text.",
+  "url": "https://github.com/IAEA-NDS/exfor_json"
+ },
+ "terms": "CC-BY-4.0",
+ "licence_stated_at": "https://github.com/IAEA-NDS/exfor_json",
+ "internal_note": "Attribution: cite the EXFOR subentry and the date of its last update, and the publication of the measurement, and state that the data was reformatted."
+}
