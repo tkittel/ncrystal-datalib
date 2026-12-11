@@ -132,10 +132,17 @@ export function pluginsOfCfg(
   return [...new Set(names)];
 }
 
+// The plugins in the order shown: any with "dummy" in the lower-cased name
+// (the examples of NCrystal) last.
+export function shownOrder(plugins: PluginInfo[]): PluginInfo[] {
+  const dummy = (p: PluginInfo) => p.name.toLowerCase().includes('dummy');
+  return [...plugins.filter((p) => !dummy(p)), ...plugins.filter(dummy)];
+}
+
 // The data files of the plugins which can be used, as entries of the list
 // of materials, whether the plugins are in use or not.
 export function pluginEntries(plugins: PluginInfo[]): MaterialEntry[] {
-  return plugins
+  return shownOrder(plugins)
     .filter((p) => !p.problem)
     .flatMap((p) =>
       p.files.map((f) => ({

@@ -26,6 +26,7 @@ import {
   pluginOffer,
   pluginSourceUrl,
   pluginsOfCfg,
+  shownOrder,
   textWithLinks,
   usablePlugins,
   withoutPlugin,
@@ -154,5 +155,16 @@ test('data files of plugins as entries of the list of materials', () => {
       comments: ['', ' Water ', 'more'],
       plugin: 'WaterData',
     },
+  ]);
+});
+
+test('example plugins are shown last', () => {
+  const names = ['DummyPlugin', 'B', 'mydummydata', 'A'];
+  const shown = shownOrder(names.map((name) => plugin({ name })));
+  expect(shown.map((p) => p.name)).toEqual([
+    'B',
+    'A',
+    'DummyPlugin',
+    'mydummydata',
   ]);
 });

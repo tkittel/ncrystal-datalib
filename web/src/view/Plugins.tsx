@@ -25,6 +25,7 @@ import {
   pluginDataCfg,
   pluginOffer,
   pluginSourceUrl,
+  shownOrder,
   textWithLinks,
   usablePlugins,
   withoutPlugin,
@@ -94,7 +95,7 @@ export function Plugins(props: Props) {
         )}
       </p>
       <ul data-testid="plugin-list" ref={list}>
-        {plugins.map((p) => (
+        {shownOrder(plugins).map((p) => (
           <li
             key={p.name}
             data-plugin={p.name}
