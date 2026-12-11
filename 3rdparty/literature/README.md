@@ -8,8 +8,8 @@ are not available in the EXFOR library (data which is in EXFOR belongs in
 
 There is no common licence for the files in this folder. Each file names
 the publication its values come from, says how the values were obtained
-(`origin`), and states the terms which apply to them (`licence`). When
-using the data, cite the publication.
+(`origin`), and on which basis they are kept here (`basis`). When using the
+data, cite the publication.
 
 ## Format
 
@@ -28,7 +28,8 @@ and underscores, e.g. first author, year and material):
   "url": "https://example.org/"
  },
  "origin": "What was measured, and how the values were obtained.",
- "licence": "The terms which apply to the values.",
+ "basis": "CC-BY-4.0",
+ "licence_stated_at": "https://example.org/",
  "series": [
   {
    "temperature_K": 293.0,
@@ -41,6 +42,17 @@ and underscores, e.g. first author, year and material):
 ```
 
 - `reference` needs at least one of `doi` and `url`.
+- `basis` is one of those known to the tooling
+  ([`bases.py`](../../devel/pypath/ncdatalib/bases.py)), and nothing else is
+  accepted:
+  - a licence (`CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0`), with
+    `licence_stated_at` giving the address at which the licence of the
+    values is stated (e.g. that of the arXiv version of the publication);
+  - `publication-values`: numerical values from the publication, which is
+    then cited;
+  - `personal-communication`: values given for use here by one of their
+    authors, with `"communication": {"by": "A.Author", "year": 2026}` in
+    place of or in addition to `reference`.
 - `series` has one item per sample temperature. `temperature_K` and
   `xs_err_barn` can be left out if not known.
 - Values are kept as published, e.g. per molecule. Conversion to values per

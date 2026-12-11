@@ -403,9 +403,20 @@ Short record of what has been decided, and why. Details live in the code.
   further sources can be added without changes elsewhere.
 - Measurements which are not in a data library are kept in hand-edited
   files in `3rdparty/literature/`, each stating its publication, how the
-  values were obtained, and their licence.
+  values were obtained, and their basis.
 - The Apache 2.0 licence of this repository does not cover `3rdparty/`.
   Each folder there has a README with its own terms and attribution.
+- Data from others is only kept on a basis from a short list in
+  `bases.py`: CC0 1.0, CC BY 4.0 and CC BY-SA 4.0 (with the address at which
+  the licence is stated), numerical values from a publication which is
+  cited (factual values, not figures or text), or values given for use here
+  by one of their authors (personal communication). Anything else fails the
+  checks; adding to the list is a deliberate decision, as many licences do
+  not allow what is done here.
+- Each validation plot links to a page with where its data come from,
+  their publications and their basis, which starts with the terms of their
+  use (no claim of ownership, not covered by the Apache 2.0 licence, no
+  warranty, removal requests in the NCrystal forum; no email address).
 - Start with the per-material comparisons with measured cross sections.
   More kinds of validation plots are to follow, so nothing may assume there
   is only one kind.

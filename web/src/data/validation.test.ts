@@ -25,7 +25,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, expect, test } from 'vitest';
 import type { Core } from '../engine/core';
 import { testCore } from '../engine/testcore';
-import type { MaterialValidation } from './validation';
+import type { DataSource, MaterialValidation } from './validation';
 
 const datadir = new URL('../../public/validation/', import.meta.url);
 const readJson = (name: string) =>
@@ -36,11 +36,31 @@ beforeAll(async () => {
   core = await testCore();
 });
 
+const own = ['index.json', 'datasets.json'];
+
 test('index lists the files', () => {
-  const files = readdirSync(datadir).filter((f) => f !== 'index.json');
+  const files = readdirSync(datadir).filter((f) => !own.includes(f));
   const index: string[] = readJson('index.json').materials;
   expect(index.length).toBeGreaterThan(0);
   expect(files.sort()).toEqual(index.map((m) => `${m}.json`).sort());
+});
+
+test('each data set of the plots has its source and basis', () => {
+  const sources: Record<string, DataSource> = readJson('datasets.json');
+  const used = new Set<string>();
+  for (const material of readJson('index.json').materials as string[]) {
+    const data: MaterialValidation = readJson(`${material}.json`);
+    for (const plot of data.plots)
+      for (const d of plot.datasets) used.add(d.key);
+  }
+  expect([...used].sort()).toEqual(Object.keys(sources).sort());
+  for (const src of Object.values(sources)) {
+    expect(src.basis.label).toBeTruthy();
+    // (a licence, a personal communication, or a publication)
+    expect(
+      src.basis.url ?? src.basis.by ?? src.publications[0]?.text,
+    ).toBeTruthy();
+  }
 });
 
 test('materials and cfg-strings are valid', () => {

@@ -19,18 +19,10 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useMemo } from 'preact/hooks';
-import {
-  type Dataset,
-  loadValidation,
-  type ValidationPlot,
-} from '../data/validation';
+import { loadValidation, type ValidationPlot } from '../data/validation';
 import type { Engine } from '../engine/api';
 import { quoted, withoutStdlib } from '../model/materials';
-import {
-  seriesLabels,
-  validationGrid,
-  validationPlotSpec,
-} from '../model/validationplot';
+import { validationGrid, validationPlotSpec } from '../model/validationplot';
 import { PlotView } from './PlotView';
 import { useEngineCall } from './useengine';
 
@@ -42,10 +34,18 @@ interface Props {
   // whether it is of a file of the user (in place of the library's).
   cfg: string;
   own: boolean;
+  // The address of the page about the given measured data sets.
+  dataHref: (keys: string[]) => string;
 }
 
 // The validation plots of a material.
-export function ValidationSection({ engine, material, cfg, own }: Props) {
+export function ValidationSection({
+  engine,
+  material,
+  cfg,
+  own,
+  dataHref,
+}: Props) {
   const { value: data, error } = useEngineCall(
     () => loadValidation(material),
     [material],
@@ -69,16 +69,9 @@ export function ValidationSection({ engine, material, cfg, own }: Props) {
           plot={plot}
           cfg={cfg}
           own={own}
+          dataHref={dataHref}
         />
       ))}
-      {data?.plots.some((p) => p.datasets.some(fromExfor)) && (
-        <p class="attribution">
-          Measured data with an EXFOR link are from the EXFOR library,
-          maintained by the International Network of Nuclear Reaction Data
-          Centres (NRDC) and published by the IAEA Nuclear Data Section under
-          the CC BY 4.0 licence. Values were converted to eV and barn per atom.
-        </p>
-      )}
     </section>
   );
 }
@@ -89,12 +82,20 @@ interface PlotProps {
   plot: ValidationPlot;
   cfg: string;
   own: boolean;
+  dataHref: (keys: string[]) => string;
 }
 
-// One comparison plot, with the list of its data sources. In addition to
+// One comparison plot, with a link to where its data come from. In addition to
 // the cfg-strings of the plot, the one currently shown on the page is
 // included, so that the effect of changing it can be seen.
-function ComparisonPlot({ engine, material, plot, cfg, own }: PlotProps) {
+function ComparisonPlot({
+  engine,
+  material,
+  plot,
+  cfg,
+  own,
+  dataHref,
+}: PlotProps) {
   // (the same cfg-string with and without the prefix of the library is
   // one curve, unless the file is the user's)
   const known = plot.cfgs.some((c) =>
@@ -153,40 +154,15 @@ function ComparisonPlot({ engine, material, plot, cfg, own }: PlotProps) {
       ))}
       <PlotView spec={spec} testid="validation-plot" />
       {plot.comment && <p class="comment">Note: {plot.comment}</p>}
-      <ul class="sources">
-        {plot.datasets.map((dataset) => (
-          <li key={`${dataset.source.library}-${dataset.source.id}`}>
-            <Source dataset={dataset} />
-          </li>
-        ))}
-      </ul>
+      <p class="sources">
+        <a href={dataHref(plot.datasets.map((d) => d.key))}>Data sources</a>
+        {plot.datasets
+          .filter((d) => d.divide_by !== 1)
+          .map(
+            (d) => ` · ${d.label}: published values divided by ${d.divide_by}`,
+          )
+          .join('')}
+      </p>
     </div>
-  );
-}
-
-function fromExfor(dataset: Dataset): boolean {
-  return dataset.source.library === 'EXFOR';
-}
-
-// Where a data set comes from.
-function Source({ dataset }: { dataset: Dataset }) {
-  const src = dataset.source;
-  const link = fromExfor(dataset)
-    ? `EXFOR ${src.id}`
-    : src.doi
-      ? `doi:${src.doi}`
-      : 'publication';
-  return (
-    <>
-      <strong>{seriesLabels(dataset).join('; ')}</strong>:{' '}
-      {src.authors.join(', ')}
-      {src.title && `, "${src.title}"`} ({src.reference}).{' '}
-      <a href={src.url} target="_blank" rel="noreferrer">
-        {link}
-      </a>
-      {src.updated && ` (entry last updated ${src.updated})`}. {src.origin}
-      {dataset.divide_by !== 1 &&
-        ` Values were divided by ${dataset.divide_by} to get cross sections per atom.`}
-    </>
   );
 }

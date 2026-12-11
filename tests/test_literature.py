@@ -32,7 +32,8 @@ good = {
                     'year' : 2000,
                     'doi' : '10.1234/5678' },
     'origin' : 'Values from table 1.',
-    'licence' : 'CC BY 4.0.',
+    'basis' : 'CC-BY-4.0',
+    'licence_stated_at' : 'https://example.org/',
     'series' : [ { 'temperature_K' : 77.0,
                    'energy_eV' : [ 0.001, 0.002 ],
                    'xs_barn' : [ 3.0, 2.0 ],
@@ -61,12 +62,20 @@ def test_load( datadir ):
     info = literature.describe( record )
     assert info['year'] == '2000'
     assert info['url'] == 'https://doi.org/10.1234/5678'
-    assert info['origin'] == 'Values from table 1. CC BY 4.0.'
+    assert info['origin'] == 'Values from table 1.'
+    assert info['publications'] == [ { 'text' : 'A Journal 1 (2000) 2-3',
+                                       'doi' : '10.1234/5678', 'note' : '' } ]
+    assert info['basis']['label'] == 'CC BY 4.0'
+    assert info['basis']['stated_at'] == 'https://example.org/'
     with pytest.raises( DataError, match = 'No literature data' ):
         literature.load( 'author2001_al' )
 
 def changed( **kwargs ):
     return good | kwargs
+
+def without( key, **kwargs ):
+    return { k : v for k, v in changed( **kwargs ).items()
+             if k != key and v is not None }
 
 def reference( **kwargs ):
     return changed( reference = good['reference'] | kwargs )
@@ -74,10 +83,34 @@ def reference( **kwargs ):
 def series( **kwargs ):
     return changed( series = [ good['series'][0] | kwargs ] )
 
+def test_personal_communication( datadir ):
+    # Values given by an author need no publication:
+    data = without( 'reference', basis = 'personal-communication',
+                    licence_stated_at = None,
+                    communication = { 'by' : 'A.Author', 'year' : 2026 } )
+    write( datadir, data )
+    info = literature.describe( literature.load( 'author2000_al' ) )
+    assert info['authors'] == [ 'A.Author' ]
+    assert info['year'] == '2026'
+    assert info['publications'] == []
+    assert info['url'] is None
+    assert info['basis']['by'] == 'A.Author'
+
 @pytest.mark.parametrize( 'data,msg', [
     ( changed( id = 'other' ), 'name of the file' ),
     ( changed( origin = '' ), '"origin"' ),
-    ( changed( licence = None ), '"licence"' ),
+    ( changed( basis = None ), '"basis"' ),
+    ( changed( basis = 'MIT' ), 'unknown basis "MIT"' ),
+    ( changed( licence_stated_at = None ), '"licence_stated_at"' ),
+    ( changed( basis = 'publication-values' ), '"licence_stated_at"' ),
+    ( changed( communication = { 'by' : 'A.Author', 'year' : 2001 } ),
+      '"communication"' ),
+    ( without( 'reference', basis = 'publication-values',
+               licence_stated_at = None ), 'missing "reference"' ),
+    ( without( 'licence_stated_at', basis = 'personal-communication' ),
+      '"communication"' ),
+    ( without( 'licence_stated_at', basis = 'personal-communication',
+               communication = { 'by' : 'A.Author' } ), '"year"' ),
     ( changed( comment = 'x' ), 'unknown keys in file' ),
     ( changed( series = [] ), '"series"' ),
     ( reference( authors = 'A.Author' ), '"authors"' ),

@@ -247,13 +247,15 @@ button.link {
 }
 
 .welcome,
-.recipes {
+.recipes,
+.measured {
   max-width: 64rem;
   line-height: 1.45;
 }
 
 .welcome h2,
-.recipes h2 {
+.recipes h2,
+.measured h2 {
   margin: 0.6rem 0 0.3rem;
   font-size: 1.5rem;
   color: var(--accent);
@@ -274,7 +276,8 @@ button.link {
   color: var(--muted);
 }
 
-.welcome a {
+.welcome a,
+.measured a {
   color: var(--accent);
 }
 
@@ -759,18 +762,9 @@ pre {
 }
 
 .comment,
-.sources,
-.attribution {
+.sources {
   color: var(--muted);
   font-size: 0.8rem;
-}
-
-.sources {
-  padding-left: 1.2rem;
-}
-
-.sources strong {
-  color: var(--fg);
 }
 
 .composer {
@@ -1554,4 +1548,18 @@ pre {
   -webkit-user-select: text;
   pointer-events: all;
   cursor: text;
+}
+
+.measured .dataset h3 {
+  margin: 1rem 0 0.2rem;
+  font-size: 1rem;
+}
+
+.measured .dataset {
+  overflow-wrap: anywhere;
+}
+
+.measured .dataset p,
+.measured .dataset ul {
+  margin: 0.2rem 0;
 }

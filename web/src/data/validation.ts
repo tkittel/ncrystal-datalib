@@ -22,22 +22,43 @@
 // by "ncdatalibtool sitedata", from the definitions in validation/ and
 // the cached measurements in 3rdparty/.
 
+// A publication of a measured data set: as written in its library (e.g.
+// "J,PR,70,154,1946" in EXFOR), its DOI if known, and a note.
+export interface Publication {
+  text: string;
+  doi: string | null;
+  note: string;
+}
+
+// The basis on which a data set is shown (one of a list known to the
+// tooling): a licence (with its text at url, stated at stated_at), the
+// citation of the publication, or a personal communication (by).
+export interface Basis {
+  id: string;
+  label: string;
+  url: string | null;
+  stated_at: string | null;
+  by: string | null;
+}
+
 // Where a measured data set comes from.
 export interface DataSource {
   library: string;
   id: string;
+  label: string;
   title: string;
   authors: string[];
   year: string | null;
-  reference: string;
-  doi: string | null;
+  publications: Publication[];
   // When the entry in the library was last changed (null if not from a
   // library).
   updated: string | null;
-  url: string;
-  // How the values were obtained and their licence, for data which is not
-  // from a library (otherwise empty).
+  // The data in its library, or the publication (null if none).
+  url: string | null;
+  // How the values were obtained, for data which is not from a library
+  // (otherwise empty).
   origin: string;
+  basis: Basis;
 }
 
 // Measured total cross sections (barn per atom) at neutron energies (eV),
@@ -50,11 +71,12 @@ export interface DataSeries {
 }
 
 export interface Dataset {
+  // The key of its DataSource in loadDataSources().
+  key: string;
   label: string;
   note: string;
   // What the published values were divided by, to get values per atom.
   divide_by: number;
-  source: DataSource;
   series: DataSeries[];
 }
 
@@ -91,4 +113,9 @@ export async function loadValidationIndex(): Promise<string[]> {
 
 export function loadValidation(material: string): Promise<MaterialValidation> {
   return load(encodeURIComponent(material));
+}
+
+// Where each data set of the plots comes from, by its key.
+export function loadDataSources(): Promise<Record<string, DataSource>> {
+  return load('datasets');
 }

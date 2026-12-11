@@ -30,6 +30,7 @@ import json
 import math
 import re
 
+from . import bases
 from .errors import DataError, no_more
 from .normalise import Series
 from .paths import literature_dir
@@ -70,6 +71,48 @@ def _numbers( table, key, n = None, *, optional = False, positive = False ):
         raise DataError( f'missing or invalid "{key}"' )
     return [ float( v ) for v in value ]
 
+def _reference( ref ):
+    ref = dict( ref )
+    authors = ref.pop( 'authors', None )
+    if not ( isinstance( authors, list ) and authors
+             and all( isinstance( a, str ) for a in authors ) ):
+        raise DataError( 'missing or invalid "authors"' )
+    _text( ref, 'title' )
+    _text( ref, 'publication' )
+    _year( ref )
+    if not any( [ _text( ref, 'doi', optional = True ),
+                  _text( ref, 'url', optional = True ) ] ):
+        raise DataError( 'reference needs "doi" or "url"' )
+    no_more( ref, 'reference' )
+
+def _year( table ):
+    year = table.pop( 'year', None )
+    if not isinstance( year, int ) or isinstance( year, bool ):
+        raise DataError( 'missing or invalid "year"' )
+
+def _basis( rest ):
+    # The basis on which the values are kept (see bases.py). A licence needs
+    # the address at which it is stated, and values given by one of their
+    # authors need who and when. Otherwise the values are from the
+    # publication, which must then be given.
+    basis = _text( rest, 'basis' )
+    bases.check( basis )
+    stated_at = _text( rest, 'licence_stated_at', optional = True )
+    if bases.is_licence( basis ) != ( stated_at is not None ):
+        raise DataError( '"licence_stated_at" is needed for a licence, and'
+                         ' only then' )
+    comm = rest.pop( 'communication', None )
+    if ( basis == 'personal-communication' ) != ( comm is not None ):
+        raise DataError( '"communication" is needed for a personal'
+                         ' communication, and only then' )
+    if comm is not None:
+        comm = dict( comm ) if isinstance( comm, dict ) else {}
+        _text( comm, 'by' )
+        _year( comm )
+        no_more( comm, 'communication' )
+    elif 'reference' not in rest:
+        raise DataError( 'missing "reference"' )
+
 def load( dataid ):
     # The validated contents of the file of a data set.
     path = cache_path( dataid )
@@ -80,22 +123,10 @@ def load( dataid ):
         rest = dict( data )
         if rest.pop( 'id', None ) != dataid:
             raise DataError( '"id" must be the name of the file' )
-        ref = dict( rest.pop( 'reference', None ) or {} )
-        authors = ref.pop( 'authors', None )
-        if not ( isinstance( authors, list ) and authors
-                 and all( isinstance( a, str ) for a in authors ) ):
-            raise DataError( 'missing or invalid "authors"' )
-        _text( ref, 'title' )
-        _text( ref, 'publication' )
-        year = ref.pop( 'year', None )
-        if not isinstance( year, int ) or isinstance( year, bool ):
-            raise DataError( 'missing or invalid "year"' )
-        if not any( [ _text( ref, 'doi', optional = True ),
-                      _text( ref, 'url', optional = True ) ] ):
-            raise DataError( 'reference needs "doi" or "url"' )
-        no_more( ref, 'reference' )
+        _basis( rest )
+        if 'reference' in rest:
+            _reference( rest.pop( 'reference' ) or {} )
         _text( rest, 'origin' )
-        _text( rest, 'licence' )
         series = rest.pop( 'series', None )
         if not isinstance( series, list ) or not series:
             raise DataError( 'missing or invalid "series"' )
@@ -108,7 +139,7 @@ def load( dataid ):
             _numbers( s, 'xs_err_barn', n, optional = True )
             no_more( s, 'series' )
         no_more( rest, 'file' )
-    except ( DataError, ValueError, TypeError ) as e:
+    except ( DataError, ValueError, TypeError, AttributeError ) as e:
         raise DataError( f'{path.name}: {e}' ) from e
     return data
 
@@ -121,17 +152,25 @@ def series( record ):
 
 def describe( record ):
     # Where a data set comes from, for the website.
-    ref = record['reference']
-    doi = ref.get('doi')
+    ref = record.get('reference')
+    comm = record.get('communication')
+    pubs = []
+    if ref:
+        pubs.append( { 'text' : ref['publication'], 'doi' : ref.get('doi'),
+                       'note' : '' } )
+    doi = ref and ref.get('doi')
     return {
         'library' : name,
         'id' : record['id'],
-        'title' : ref['title'],
-        'authors' : ref['authors'],
-        'year' : str( ref['year'] ),
-        'reference' : ref['publication'],
-        'doi' : doi,
+        'title' : ref['title'] if ref else '',
+        'authors' : ref['authors'] if ref else [ comm['by'] ],
+        'year' : str( ( ref or comm )['year'] ),
+        'publications' : pubs,
         'updated' : None,
-        'url' : f'https://doi.org/{doi}' if doi else ref['url'],
-        'origin' : f"{record['origin']} {record['licence']}",
+        'url' : ( f'https://doi.org/{doi}' if doi
+                  else ref['url'] if ref else None ),
+        'origin' : record['origin'],
+        'basis' : bases.describe( record['basis'],
+                                  stated_at = record.get('licence_stated_at'),
+                                  by = comm and comm['by'] ),
     }

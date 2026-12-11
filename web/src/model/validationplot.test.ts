@@ -38,21 +38,10 @@ const plot: ValidationPlot = {
   ymax: 50,
   datasets: [
     {
+      key: 'exfor:12345002',
       label: 'A.Author et al. (1960)',
       note: 'powder',
       divide_by: 1,
-      source: {
-        library: 'EXFOR',
-        id: '12345002',
-        title: 'Title',
-        authors: ['A.Author', 'B.Author'],
-        year: '1960',
-        reference: 'J,PR,1,2,1960',
-        doi: null,
-        updated: '2000-01-01',
-        url: 'https://example.org/',
-        origin: '',
-      },
       series: [
         { temperature: 77.35, ekin: [0.01], xs: [2], xs_err: [0.1] },
         { temperature: 293.15, ekin: [0.02], xs: [3], xs_err: null },

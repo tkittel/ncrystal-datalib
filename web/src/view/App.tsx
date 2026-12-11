@@ -38,6 +38,7 @@ import { useCrossSections } from './crosssections';
 import { Header } from './Header';
 import { type InfoPart, InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
+import { MeasuredData } from './MeasuredData';
 import { MiniMCSection } from './MiniMCSection';
 import { ObjectsSection } from './ObjectsSection';
 import { OverviewSection } from './OverviewSection';
@@ -110,9 +111,15 @@ export function App({ engine, createEngine }: Props) {
   // (no cfg-string at first: the page then shows how to use it)
   const [url, setUrl] = useUrlState();
   const { cfg, view, kept, plugins, phases, phasesByMass } = url;
-  // (the recipes page is left for the material chosen)
+  // (the pages without a cfg-string are left for the material chosen)
   const setCfg = (c: string | undefined) =>
-    setUrl(view === 'recipes' ? { cfg: c, view: defaultView } : { cfg: c });
+    setUrl(
+      view === 'recipes' || view === 'measured'
+        ? { cfg: c, view: defaultView, datasets: [] }
+        : { cfg: c },
+    );
+  const measuredHref = (keys: string[]) =>
+    `#${formatHash({ ...url, cfg: undefined, view: 'measured', datasets: keys })}`;
   // (what is plotted against, and the axes, are in the address)
   const [quantity, setQuantity] = useState<XsQuantity>('scatter');
   const xsOptions: XsOptions = { xvar: url.xvar, quantity, axes: url.axes };
@@ -281,7 +288,10 @@ export function App({ engine, createEngine }: Props) {
         )}
         {pluginError && <PluginFailure error={pluginError} />}
         {!cfg && view === 'recipes' && <Recipes onSelect={setCfg} />}
-        {!cfg && view !== 'recipes' && (
+        {!cfg && view === 'measured' && (
+          <MeasuredData keys={url.datasets} allHref={measuredHref([])} />
+        )}
+        {!cfg && view !== 'recipes' && view !== 'measured' && (
           <Welcome
             version={info?.version}
             onSelect={(c) => {
@@ -419,6 +429,7 @@ export function App({ engine, createEngine }: Props) {
               material={material}
               cfg={usable}
               own={ownFile(userFiles, usable)}
+              dataHref={measuredHref}
             />
           )}
           {usable && current === 'objects' && (

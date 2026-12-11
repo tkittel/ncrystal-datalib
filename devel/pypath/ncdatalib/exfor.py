@@ -32,7 +32,7 @@ import http.client
 import re
 import urllib.request
 
-from . import normalise
+from . import bases, normalise
 from .errors import DataError
 from .jsonfmt import strict_loads, write_json
 from .paths import exfor_dir
@@ -166,19 +166,36 @@ def series( record ):
     # The measurements of a cached subentry (a list of normalise.Series).
     return normalise.exfor_series( record )
 
+# Where the IAEA states the licence of its EXFOR files:
+_licence_stated_at = 'https://github.com/IAEA-NDS/exfor_json'
+
+def _publication( ref ):
+    # A reference of an EXFOR entry: its EXFOR code (e.g. "J,PR,70,154,1946"
+    # for a journal), with the DOI, which is a field or a line "#doi:..." of
+    # the free text, and the other lines of the free text as a note.
+    lines = [ t.strip() for t in ref.get('free_txt') or [] ]
+    dois = [ t[5:].strip() for t in lines if t.lower().startswith('#doi:') ]
+    return {
+        'text' : ref['x4_code'].strip()[1:-1],
+        'doi' : ref.get('doi') or ( dois[0] if dois else None ),
+        'note' : ' '.join( t for t in lines
+                           if t and not t.lower().startswith('#doi:') ),
+    }
+
 def describe( record ):
     # Where the data of a cached subentry comes from, for the website.
     bib = record['bib_record']
-    pub = bib['references'][0] if bib['references'] else {}
+    pubs = bib['references']
     return {
         'library' : name,
         'id' : record['subentry'],
         'title' : bib['title'].strip(),
         'authors' : [ a['name'] for a in bib['authors'] ],
-        'year' : pub.get('publication_year'),
-        'reference' : ( pub.get('x4_code') or '' ).strip('()'),
-        'doi' : pub.get('doi'),
+        'year' : pubs[0].get('publication_year') if pubs else None,
+        'publications' : [ _publication( r ) for r in pubs ],
         'updated' : record['entry_last_updated'],
         'url' : browse_url( record['subentry'] ),
         'origin' : '',
+        'basis' : bases.describe( 'CC-BY-4.0',
+                                  stated_at = _licence_stated_at ),
     }

@@ -31,6 +31,7 @@ test('the state survives the address', () => {
       phasesByMass: false,
       xvar: 'energy',
       axes: { x: {}, y: {} },
+      datasets: [],
     },
     {
       cfg: 'gasmix::0.7xCO2+0.3xAr/1.5bar;temp=50C',
@@ -47,6 +48,17 @@ test('the state survives the address', () => {
         x: { scale: 'linear', range: [0.001, null] },
         y: { range: [1, 1e3] },
       },
+      datasets: [],
+    },
+    {
+      view: 'measured',
+      kept: [],
+      plugins: [],
+      phases: [],
+      phasesByMass: false,
+      xvar: 'energy',
+      axes: { x: {}, y: {} },
+      datasets: ['exfor:12345002', 'literature:a2000_b'],
     },
   ];
   for (const state of states)
