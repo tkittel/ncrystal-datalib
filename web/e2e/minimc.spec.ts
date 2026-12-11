@@ -164,3 +164,27 @@ test('single scatterings as S(q,omega) or S(alpha,beta)', async ({ page }) => {
   await drawn(sampled);
   await expect(sampled).toContainText('σ S(q,ω)');
 });
+
+test('editing the energy of single scatterings keeps the page in place', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('./#cfg=stdlib%3A%3AAl_sg225.ncmat&view=sim');
+  await drawn(page.getByTestId('sampled-energy'));
+  const input = page.getByLabel('Neutron energy (meV)');
+  // (the field at the top of the screen, the plots under it)
+  await input.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  const top = async () => (await input.boundingBox())?.y;
+  await input.click();
+  const before = await top();
+  await input.press('End');
+  for (let i = 0; i < 5; i++) await input.press('Backspace');
+  await expect(input).toHaveValue('');
+  await expect(page.getByTestId('sampled')).toContainText('above zero');
+  expect(await top()).toBe(before);
+  await input.pressSequentially('5');
+  await expect(page.getByTestId('sampled-kernel')).toContainText(
+    '5 meV neutrons',
+  );
+  expect(await top()).toBe(before);
+});

@@ -75,21 +75,25 @@ export function SampledSection({ engine, cfg }: Props) {
   // (the number of scatterings sampled, as a power of ten)
   const [nexp, setNexp] = useState(5);
   // (sampling starts once the typing pauses, as it can not be stopped once
-  // started)
+  // started; an energy which is not valid keeps the last valid one, so that
+  // its plots stay, and the page with them)
   const [settledText, setSettledText] = useState(energyText);
   useEffect(() => {
     const t = setTimeout(() => setSettledText(energyText), 600);
     return () => clearTimeout(t);
   }, [energyText]);
-  const energy = Number(settledText);
-  const valid = Number.isFinite(energy) && energy > 0;
+  const typed = Number(settledText);
+  const valid = Number.isFinite(typed) && typed > 0;
+  const [energy, setEnergy] = useState(Number(energyAtFirst));
+  useEffect(() => {
+    if (valid) setEnergy(typed);
+  }, [valid, typed]);
   const n = 10 ** nexp;
   // (elastic scatterings are left out afterwards, so that the material is
   // the same as elsewhere, which plugins can be slow to set up)
   const key = `${cfg} ${energy} ${n}`;
   const { value: s, error } = useEngineCall(
-    valid &&
-      materialTemperature !== undefined &&
+    materialTemperature !== undefined &&
       ((signal) => {
         const ekin = energy / 1000;
         return Promise.all([
@@ -189,7 +193,7 @@ export function SampledSection({ engine, cfg }: Props) {
         </p>
       )}
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
-      {valid && !error && (
+      {!error && (
         <>
           <PlotView spec={kernel} testid="sampled-kernel" />
           {kernel && (
