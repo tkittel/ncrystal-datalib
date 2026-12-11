@@ -172,3 +172,31 @@ test('sampled kernels keep the cross section', async () => {
       );
     }
 });
+
+test('the smeared elastic scattering does not change when zoomed into', async () => {
+  const core = await testCore();
+  const cfg = 'stdlib::Al_sg225.ncmat';
+  const energy = 2;
+  const xs = core.crossSections(cfg, Float64Array.of(energy / 1000))
+    .scatter[0] as number;
+  const s = core.sampleScatterings(cfg, energy / 1000, 1e5);
+  const k = sampledKernel(
+    { energy, ekin: energy / 1000, xs, ...s },
+    293.15,
+    'smeared',
+  );
+  // The value at beta = 0 summed over alpha, of the whole kernel and of a
+  // part with cells a quarter of the height:
+  const atZero = ({ alpha, beta, values }: ReturnType<typeof k.regrid>) => {
+    const j = beta.findIndex((b) => b > 0) - 1;
+    const da = (alpha[1] ?? 0) - (alpha[0] ?? 0);
+    let sum = 0;
+    for (let i = 0; i < alpha.length; i++)
+      sum += (values[j * alpha.length + i] ?? 0) * da;
+    return sum;
+  };
+  const amax = k.alpha.at(-1) as number;
+  const db = (k.beta[1] ?? 0) - (k.beta[0] ?? 0);
+  const part = k.regrid([0, amax * 1.01], [-3 * db, 3 * db]);
+  expect(atZero(part) / atZero(k)).toBeCloseTo(1, 1);
+});

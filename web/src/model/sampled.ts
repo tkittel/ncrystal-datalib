@@ -66,22 +66,38 @@ function reaches(e: number, alpha: number, beta: number): boolean {
   return (r - rf) ** 2 <= alpha && alpha <= (r + rf) ** 2;
 }
 
-// Spreads counts on a grid of na x nb cells over a few cells around each
-// (on the grid: none is lost).
-function smear(counts: Float64Array, na: number, nb: number): Float64Array {
-  // (just enough to be seen)
-  const width = 0.7;
-  const reach = 2;
-  const weights = Array.from({ length: 2 * reach + 1 }, (_, k) =>
-    Math.exp(-0.5 * ((k - reach) / width) ** 2),
-  );
-  const along = (from: Float64Array, step: number, n: number) => {
+// Spreads counts on a grid of na x nb cells with gaussians, of the given
+// widths in cells along each axis. Of each cell's counts, none is lost to
+// cells which are not valid (beyond the edges of what is possible).
+function smear(
+  counts: Float64Array,
+  na: number,
+  nb: number,
+  [wa, wb]: [number, number],
+  validA: (i: number) => boolean,
+  validB: (j: number) => boolean,
+): Float64Array {
+  const along = (
+    from: Float64Array,
+    width: number,
+    step: number,
+    n: number,
+    valid: (q: number) => boolean,
+  ) => {
+    const reach = Math.ceil(3 * width);
+    const weights = Array.from({ length: 2 * reach + 1 }, (_, k) =>
+      Math.exp(-0.5 * ((k - reach) / width) ** 2),
+    );
     const to = new Float64Array(from.length);
     from.forEach((v, at) => {
       if (!v) return;
       const pos = Math.floor(at / step) % n;
-      const on = (k: number) => pos + k - reach >= 0 && pos + k - reach < n;
+      const on = (k: number) => {
+        const q = pos + k - reach;
+        return q >= 0 && q < n && valid(q);
+      };
       const total = weights.reduce((sum, w, k) => (on(k) ? sum + w : sum), 0);
+      if (!total) return;
       weights.forEach((w, k) => {
         if (!on(k)) return;
         const t = at + (k - reach) * step;
@@ -90,8 +106,12 @@ function smear(counts: Float64Array, na: number, nb: number): Float64Array {
     });
     return to;
   };
-  return along(along(counts, 1, na), na, nb);
+  return along(along(counts, wa, 1, na, validA), wb, na, nb, validB);
 }
+
+// The width of the smeared elastic scattering, in cells of the grid of the
+// whole kernel (the same whatever part of it is shown).
+const smearWidth = 0.7;
 
 // The least number of scatterings behind each value of a sampled kernel,
 // and how many cells to each side may be pooled to get them.
@@ -180,6 +200,8 @@ export function sampledKernel(
     b[i] = ef - e;
     bmax = Math.max(bmax, b[i] ?? 0);
   }
+  // (the whole kernel: all within the kinematic limit)
+  const amax = (Math.sqrt(e) + Math.sqrt(e + bmax)) ** 2 || 1;
   const regrid = ([a0, a1]: Range, [b0, b1]: Range): KernelGrid => {
     const [na, nb] = grid;
     const [da, db] = [(a1 - a0) / na || 1, (b1 - b0) / nb || 1];
@@ -192,7 +214,16 @@ export function sampledKernel(
       (_, j) => b0 + (j + 0.5) * db,
     );
     const counts = new Float64Array(na * nb);
-    const elasticCounts = new Float64Array(na * nb);
+    // (when smeared, on a grid with margins, from which scatterings just
+    // outside are smeared in)
+    const smeared = elastic === 'smeared';
+    const [wa, wb] = [
+      (smearWidth * amax) / na / da,
+      (smearWidth * (bmax + e)) / nb / db,
+    ];
+    const [ma, mb] = smeared ? [Math.ceil(3 * wa), Math.ceil(3 * wb)] : [0, 0];
+    const [pa, pb] = [na + 2 * ma, nb + 2 * mb];
+    const elasticCounts = new Float64Array(pa * pb);
     const reached = new Uint8Array(na * nb);
     if (!(e > 0 && s.xs > 0 && n)) return { alpha, beta, values: counts };
     for (let i = 0; i < n; i++) {
@@ -202,13 +233,27 @@ export function sampledKernel(
       const bi = b[i] ?? 0;
       // (the highest value is on the upper edge)
       const jb = bi === b1 ? nb - 1 : Math.floor((bi - b0) / db);
-      if (ia >= 0 && ia < na && jb >= 0 && jb < nb) {
-        const into = el ? elasticCounts : counts;
-        into[jb * na + ia] = (into[jb * na + ia] ?? 0) + 1;
-      }
+      if (el) {
+        const [ie, je] = [ia + ma, jb + mb];
+        if (ie >= 0 && ie < pa && je >= 0 && je < pb)
+          elasticCounts[je * pa + ie] = (elasticCounts[je * pa + ie] ?? 0) + 1;
+      } else if (ia >= 0 && ia < na && jb >= 0 && jb < nb)
+        counts[jb * na + ia] = (counts[jb * na + ia] ?? 0) + 1;
     }
-    const shown =
-      elastic === 'smeared' ? smear(elasticCounts, na, nb) : elasticCounts;
+    const spread = smeared
+      ? smear(
+          elasticCounts,
+          pa,
+          pb,
+          [wa, wb],
+          (i) => a0 + (i - ma + 0.5) * da > 0,
+          (j) => b0 + (j - mb + 0.5) * db > -e,
+        )
+      : elasticCounts;
+    const shown = new Float64Array(na * nb);
+    for (let j = 0; j < nb; j++)
+      for (let i = 0; i < na; i++)
+        shown[j * na + i] = spread[(j + mb) * pa + i + ma] ?? 0;
     // (a cell is reached by its centre, or as it has counts, which are never
     // to be lost)
     for (let j = 0; j < nb; j++)
@@ -226,7 +271,6 @@ export function sampledKernel(
       values: pooled(counts, shown, reached, perS, na),
     };
   };
-  const amax = (Math.sqrt(e) + Math.sqrt(e + bmax)) ** 2 || 1;
   return { ...regrid([0, amax], [-e, bmax]), regrid };
 }
 
