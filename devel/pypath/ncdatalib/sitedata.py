@@ -23,9 +23,8 @@
 
 The result is a JSON file per material with its plots, including the
 measured data converted to energies in eV and cross sections in barn per
-atom, index.json with the list of materials, and datasets.json with where
-each data set comes from and on which basis it is shown (see bases.py), by
-the key of the data set used in the plots.
+atom, with where each data set comes from and on which basis it is shown
+(see bases.py), and index.json with the list of materials.
 """
 
 import json
@@ -38,22 +37,16 @@ def _rounded( values ):
     # Limited to 9 significant digits, for smaller files.
     return [ float( f'{v:.9g}' ) for v in values ]
 
-def key( ref ):
-    # The key of a data set, e.g. "exfor:22505003".
-    return f'{ref.source}:{ref.id}'
-
-def _dataset( ref, infos ):
-    # A data set of a plot. Where it comes from goes to infos, by its key.
+def _dataset( ref ):
     source = sources[ref.source]
     record = source.load( ref.id )
-    info = infos.setdefault( key( ref ), source.describe( record ) )
+    info = source.describe( record )
     authors, year = info['authors'], info['year']
     label = authors[0] if authors else f'{source.name} {ref.id}'
     if len( authors ) > 1:
         label += ' et al.'
     if year:
         label += f' ({year})'
-    info['label'] = label
     series = []
     for s in sorted( source.series( record ),
                      key = lambda s : s.temperature or 0.0 ):
@@ -65,14 +58,14 @@ def _dataset( ref, infos ):
             'xs_err' : s.xs_err and _rounded( x * scale for x in s.xs_err ),
         } )
     return {
-        'key' : key( ref ),
         'label' : label,
         'note' : ref.note,
         'divide_by' : ref.divide_by,
+        'source' : info,
         'series' : series,
     }
 
-def _plot( matdef, plot, infos ):
+def _plot( matdef, plot ):
     return {
         'kind' : plot.kind,
         'cfgs' : [ matdef.cfgstr( c ) for c in plot.cfg ],
@@ -81,7 +74,7 @@ def _plot( matdef, plot, infos ):
         'xmax' : plot.xmax,
         'ymin' : plot.ymin,
         'ymax' : plot.ymax,
-        'datasets' : [ _dataset( d, infos ) for d in plot.data ],
+        'datasets' : [ _dataset( d ) for d in plot.data ],
     }
 
 def write( matdefs, outdir = sitedata_dir ):
@@ -89,12 +82,10 @@ def write( matdefs, outdir = sitedata_dir ):
     removes other files there. Files are only written if their contents
     change, so that their times of modification tell the build what
     changed."""
-    infos = {}
     files = { f'{m.material}.json' : {
         'material' : m.material,
-        'plots' : [ _plot( m, p, infos ) for p in m.plots ] } for m in matdefs }
+        'plots' : [ _plot( m, p ) for p in m.plots ] } for m in matdefs }
     files['index.json'] = { 'materials' : [ m.material for m in matdefs ] }
-    files['datasets.json'] = dict( sorted( infos.items() ) )
     outdir.mkdir( parents = True, exist_ok = True )
     for path in outdir.iterdir():
         if path.name not in files:

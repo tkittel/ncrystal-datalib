@@ -248,14 +248,14 @@ button.link {
 
 .welcome,
 .recipes,
-.measured {
+.plotsources {
   max-width: 64rem;
   line-height: 1.45;
 }
 
 .welcome h2,
 .recipes h2,
-.measured h2 {
+.plotsources h2 {
   margin: 0.6rem 0 0.3rem;
   font-size: 1.5rem;
   color: var(--accent);
@@ -277,7 +277,7 @@ button.link {
 }
 
 .welcome a,
-.measured a {
+.plotsources a {
   color: var(--accent);
 }
 
@@ -765,6 +765,14 @@ pre {
 .sources {
   color: var(--muted);
   font-size: 0.8rem;
+}
+
+ul.sources {
+  padding-left: 1.2rem;
+}
+
+.sources strong {
+  color: var(--fg);
 }
 
 .composer {
@@ -1550,16 +1558,16 @@ pre {
   cursor: text;
 }
 
-.measured .dataset h3 {
+.plotsources .dataset h3 {
   margin: 1rem 0 0.2rem;
   font-size: 1rem;
 }
 
-.measured .dataset {
+.plotsources .dataset {
   overflow-wrap: anywhere;
 }
 
-.measured .dataset p,
-.measured .dataset ul {
+.plotsources .dataset p,
+.plotsources .dataset ul {
   margin: 0.2rem 0;
 }

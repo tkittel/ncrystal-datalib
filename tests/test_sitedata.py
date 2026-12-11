@@ -35,14 +35,13 @@ def test_write( tmp_path ):
     sitedata.write( matdefs, outdir )
     index = json.loads( ( outdir / 'index.json' ).read_text() )
     assert index == { 'materials' : [ m.material for m in matdefs ] }
-    assert len( list( outdir.iterdir() ) ) == 4
-    infos = json.loads( ( outdir / 'datasets.json' ).read_text() )
+    assert len( list( outdir.iterdir() ) ) == 3
 
     # Data from a publication, with a series per temperature:
     data = json.loads( ( outdir / f'{matdefs[0].material}.json' ).read_text() )
     dataset, = data['plots'][0]['datasets']
-    assert dataset['key'] == 'literature:granada2021_mgh2'
-    src = infos[dataset['key']]
+    src = dataset['source']
+    assert src['id'] == 'granada2021_mgh2'
     assert src['library'] == 'literature'
     assert src['updated'] is None
     doi = src['publications'][0]['doi']
@@ -65,15 +64,10 @@ def test_write( tmp_path ):
     assert ( plot['xmin'], plot['xmax'] ) == ( 1e-4, 1.0 )
     dataset = plot['datasets'][0]
     assert dataset['divide_by'] == 3
-    src = infos[dataset['key']]
+    src = dataset['source']
     assert src['library'] == 'EXFOR'
     assert src['basis']['id'] == 'CC-BY-4.0'
     assert src['publications']
-    # (exactly the data sets of the plots are described)
-    used = { d['key'] for m in matdefs for p in json.loads(
-        ( outdir / f'{m.material}.json' ).read_text() )['plots']
-             for d in p['datasets'] }
-    assert set( infos ) == used
     assert src['url'].startswith( 'https://' )
     assert dataset['label'].startswith( src['authors'][0] )
     raw = exfor.series( exfor.load( src['id'] ) )
@@ -105,8 +99,7 @@ class Source:
 ] )
 def test_labels( monkeypatch, authors, label ):
     monkeypatch.setitem( sitedata.sources, 'test', Source( authors ) )
-    dataset = sitedata._dataset( defs.DataRef( source = 'test', id = 'x' ),
-                                 {} )
+    dataset = sitedata._dataset( defs.DataRef( source = 'test', id = 'x' ) )
     assert dataset['label'] == label
 
 def test_rewrite( tmp_path ):
@@ -121,5 +114,4 @@ def test_rewrite( tmp_path ):
     sitedata.write( matdefs[:1], tmp_path )
     times = { f.name : f.stat().st_mtime for f in tmp_path.iterdir() }
     assert times.pop( 'index.json' ) > 1
-    assert times.pop( 'datasets.json' ) > 1
     assert times == { 'Al_sg225.ncmat.json' : 1 }

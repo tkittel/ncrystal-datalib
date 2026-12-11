@@ -39,32 +39,40 @@ test('validation plots compare with measured data', async ({ page }) => {
   await expect(plot).toContainText('Al_sg225.ncmat;temp=250K');
   await expect(plot).toContainText('Total cross section (barn per atom)');
 
-  // Where the data of a plot come from, on a page of its own:
-  await section.getByRole('link', { name: 'Data sources' }).first().click();
-  await expect(page).toHaveURL(/view=measured&dataset=exfor%3A\d{8}/);
-  const measured = page.getByTestId('measured');
-  const datasets = measured.getByTestId('dataset');
-  await expect(datasets.first()).toBeVisible();
-  const shown = await datasets.count();
-  const exfor = measured.getByRole('link', { name: /^EXFOR \d{8}$/ }).first();
-  await expect(exfor).toHaveAttribute('href', /exfor_json/);
+  const source = section.getByRole('link', { name: /^EXFOR \d{8}$/ }).first();
+  await expect(source).toHaveAttribute('href', /exfor_json/);
+
+  // The data of a plot in detail, with the terms of their use:
+  await section
+    .getByRole('link', { name: 'Details and terms of use of the data' })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/view=validation&sources=0$/);
+  const details = page.getByTestId('plotsources');
+  await expect(details.getByRole('heading', { level: 2 })).toHaveText(
+    /^Measured data in (the plot|plot 1 of \d+) of Al_sg225.ncmat$/,
+  );
+  await expect(details.getByTestId('dataset').first()).toBeVisible();
   await expect(
-    measured.getByRole('link', { name: 'CC BY 4.0' }).first(),
+    details.getByRole('link', { name: /^EXFOR \d{8}$/ }).first(),
+  ).toHaveAttribute('href', /exfor_json/);
+  await expect(
+    details.getByRole('link', { name: 'CC BY 4.0' }).first(),
   ).toHaveAttribute('href', /creativecommons.org\/licenses\/by\/4.0/);
-  await expect(measured).toContainText('Discussions forum');
-  // (all data sets, of all plots, from there)
-  await measured.getByRole('link', { name: 'All measured data' }).click();
-  await expect(page).toHaveURL(/view=measured$/);
-  await expect.poll(() => datasets.count()).toBeGreaterThan(shown);
-  await expect(measured).toContainText('Numerical values from the publication');
-  await expect(measured).toContainText('CC BY-SA 4.0');
-  await expect(measured).toContainText(
+  await expect(details).toContainText('Discussions forum');
+  await details.getByRole('link', { name: 'Back to the plots' }).click();
+  await expect(page).toHaveURL(/view=validation$/);
+  await drawn(plot);
+
+  // A licence, and a personal communication from an author:
+  await page.goto(
+    './#cfg=MgH2_sg136_MagnesiumHydride.ncmat&view=validation&sources=0',
+  );
+  await expect(details).toContainText('CC BY-SA 4.0');
+  await expect(details).toContainText(
     'Personal communication from J.I. Márquez Damián (2026)',
   );
-  // (and back to the plots)
-  await page.goBack();
-  await page.goBack();
-  await drawn(plot);
+  await expect(details).toContainText('Published values divided by 3');
 
   // Materials without measured data have no such view:
   await page.goto('./#cfg=C_sg227_Diamond.ncmat&view=validation');

@@ -19,10 +19,19 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useMemo } from 'preact/hooks';
-import { loadValidation, type ValidationPlot } from '../data/validation';
+import {
+  type Dataset,
+  loadValidation,
+  type ValidationPlot,
+} from '../data/validation';
 import type { Engine } from '../engine/api';
 import { quoted, withoutStdlib } from '../model/materials';
-import { validationGrid, validationPlotSpec } from '../model/validationplot';
+import {
+  seriesLabels,
+  validationGrid,
+  validationPlotSpec,
+} from '../model/validationplot';
+import { PlotSources } from './PlotSources';
 import { PlotView } from './PlotView';
 import { useEngineCall } from './useengine';
 
@@ -34,8 +43,11 @@ interface Props {
   // whether it is of a file of the user (in place of the library's).
   cfg: string;
   own: boolean;
-  // The address of the page about the given measured data sets.
-  dataHref: (keys: string[]) => string;
+  // The plot (counted from 0) whose measured data are shown in detail in
+  // place of the plots, if any, and the address of that view (or of the
+  // plots, for undefined).
+  sources?: number;
+  href: (plot?: number) => string;
 }
 
 // The validation plots of a material.
@@ -44,13 +56,25 @@ export function ValidationSection({
   material,
   cfg,
   own,
-  dataHref,
+  sources,
+  href,
 }: Props) {
   const { value: data, error } = useEngineCall(
     () => loadValidation(material),
     [material],
   );
 
+  const detailed = sources === undefined ? undefined : data?.plots[sources];
+  if (data && detailed && sources !== undefined)
+    return (
+      <PlotSources
+        material={data.material}
+        index={sources}
+        count={data.plots.length}
+        datasets={detailed.datasets}
+        back={href()}
+      />
+    );
   return (
     <section class="validation" data-testid="validation">
       <h2>Validation against measurements</h2>
@@ -69,7 +93,7 @@ export function ValidationSection({
           plot={plot}
           cfg={cfg}
           own={own}
-          dataHref={dataHref}
+          details={href(i)}
         />
       ))}
     </section>
@@ -82,10 +106,11 @@ interface PlotProps {
   plot: ValidationPlot;
   cfg: string;
   own: boolean;
-  dataHref: (keys: string[]) => string;
+  // The address of the measured data of the plot in detail.
+  details: string;
 }
 
-// One comparison plot, with a link to where its data come from. In addition to
+// One comparison plot, with the list of its data sources. In addition to
 // the cfg-strings of the plot, the one currently shown on the page is
 // included, so that the effect of changing it can be seen.
 function ComparisonPlot({
@@ -94,7 +119,7 @@ function ComparisonPlot({
   plot,
   cfg,
   own,
-  dataHref,
+  details,
 }: PlotProps) {
   // (the same cfg-string with and without the prefix of the library is
   // one curve, unless the file is the user's)
@@ -154,15 +179,45 @@ function ComparisonPlot({
       ))}
       <PlotView spec={spec} testid="validation-plot" />
       {plot.comment && <p class="comment">Note: {plot.comment}</p>}
+      <ul class="sources">
+        {plot.datasets.map((dataset) => (
+          <li key={`${dataset.source.library}-${dataset.source.id}`}>
+            <Source dataset={dataset} />
+          </li>
+        ))}
+      </ul>
       <p class="sources">
-        <a href={dataHref(plot.datasets.map((d) => d.key))}>Data sources</a>
-        {plot.datasets
-          .filter((d) => d.divide_by !== 1)
-          .map(
-            (d) => ` · ${d.label}: published values divided by ${d.divide_by}`,
-          )
-          .join('')}
+        <a href={details}>Details and terms of use of the data</a>
       </p>
     </div>
+  );
+}
+
+// Where a data set comes from.
+function Source({ dataset }: { dataset: Dataset }) {
+  const src = dataset.source;
+  const doi = src.publications[0]?.doi;
+  const link =
+    src.library === 'EXFOR'
+      ? `EXFOR ${src.id}`
+      : doi
+        ? `doi:${doi}`
+        : 'publication';
+  return (
+    <>
+      <strong>{seriesLabels(dataset).join('; ')}</strong>:{' '}
+      {src.authors.join(', ')}
+      {src.title && `, "${src.title}"`}
+      {src.publications[0] && ` (${src.publications[0].text})`}.{' '}
+      {src.url && (
+        <a href={src.url} target="_blank" rel="noreferrer">
+          {link}
+        </a>
+      )}
+      {src.updated && ` (entry last updated ${src.updated})`}
+      {src.url && '.'}
+      {dataset.divide_by !== 1 &&
+        ` Values were divided by ${dataset.divide_by} to get cross sections per atom.`}
+    </>
   );
 }

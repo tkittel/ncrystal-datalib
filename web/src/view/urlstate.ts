@@ -46,9 +46,8 @@ export const views = [
   'sim',
   'data',
   'objects',
-  // (not of a material: pages shown without a cfg-string)
+  // (not of a material: the recipes page, shown without a cfg-string)
   'recipes',
-  'measured',
 ] as const;
 export type View = (typeof views)[number];
 export const defaultView: View = 'overview';
@@ -63,8 +62,9 @@ export interface UrlState {
   phasesByMass: boolean;
   xvar: XVar;
   axes: AxisChoices;
-  // Keys of the measured data sets shown on their page (all if none).
-  datasets: string[];
+  // The validation plot (counted from 0) whose measured data are shown in
+  // detail, in place of the plots.
+  sources?: number;
 }
 
 function parseAxis(scale: string | null, range: string | null): AxisChoice {
@@ -99,7 +99,6 @@ export function parseHash(hash: string): UrlState {
     plugins: params.getAll('plugin'),
     phases: params.getAll('phase').map(parsePhase),
     phasesByMass: params.get('phasesby') === 'mass',
-    datasets: view === 'measured' ? params.getAll('dataset') : [],
     xvar:
       (['energy', 'wavelength'] as const).find(
         (v) => v === params.get('xvar'),
@@ -109,7 +108,12 @@ export function parseHash(hash: string): UrlState {
       y: parseAxis(params.get('yscale'), params.get('yrange')),
     },
   } as const;
-  return cfg ? { cfg, ...rest } : rest;
+  const sources = Number(params.get('sources') ?? Number.NaN);
+  const withSources =
+    view === 'validation' && Number.isInteger(sources) && sources >= 0
+      ? { ...rest, sources }
+      : rest;
+  return cfg ? { cfg, ...withSources } : withSources;
 }
 
 const readUrl = () => parseHash(location.hash.slice(1));
@@ -123,8 +127,8 @@ export function formatHash(state: UrlState): string {
   for (const p of state.plugins) params.append('plugin', p);
   for (const p of state.phases) params.append('phase', phaseText(p));
   if (state.phasesByMass) params.set('phasesby', 'mass');
-  if (state.view === 'measured')
-    for (const d of state.datasets) params.append('dataset', d);
+  if (state.view === 'validation' && state.sources !== undefined)
+    params.set('sources', String(state.sources));
   // (plots are only shown of a cfg-string, but are kept for the next one)
   if (state.cfg) {
     if (state.xvar !== defaultXVar) params.set('xvar', state.xvar);
@@ -145,6 +149,7 @@ function writeUrl(state: UrlState): void {
   const moved =
     now.cfg !== state.cfg ||
     now.view !== state.view ||
+    now.sources !== state.sources ||
     !sameList(now.plugins, state.plugins);
   const hash = formatHash(state);
   // (setting location.hash to '' would leave a bare # behind)
@@ -165,7 +170,6 @@ function merge(now: UrlState, next: UrlState): UrlState {
     ...next,
     kept: keep(now.kept, next.kept),
     plugins: keep(now.plugins, next.plugins),
-    datasets: keep(now.datasets, next.datasets),
     phases: sameList(texts(now.phases), texts(next.phases))
       ? now.phases
       : next.phases,
@@ -186,7 +190,7 @@ const same = (a: UrlState, b: UrlState) => {
     m.axes === a.axes &&
     m.kept === a.kept &&
     m.plugins === a.plugins &&
-    m.datasets === a.datasets &&
+    a.sources === b.sources &&
     m.phases === a.phases
   );
 };

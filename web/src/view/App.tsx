@@ -38,7 +38,6 @@ import { useCrossSections } from './crosssections';
 import { Header } from './Header';
 import { type InfoPart, InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
-import { MeasuredData } from './MeasuredData';
 import { MiniMCSection } from './MiniMCSection';
 import { ObjectsSection } from './ObjectsSection';
 import { OverviewSection } from './OverviewSection';
@@ -111,15 +110,18 @@ export function App({ engine, createEngine }: Props) {
   // (no cfg-string at first: the page then shows how to use it)
   const [url, setUrl] = useUrlState();
   const { cfg, view, kept, plugins, phases, phasesByMass } = url;
-  // (the pages without a cfg-string are left for the material chosen)
+  // (the recipes page is left for the material chosen)
   const setCfg = (c: string | undefined) =>
     setUrl(
-      view === 'recipes' || view === 'measured'
-        ? { cfg: c, view: defaultView, datasets: [] }
-        : { cfg: c },
+      view === 'recipes'
+        ? { cfg: c, view: defaultView }
+        : { cfg: c, sources: undefined },
     );
-  const measuredHref = (keys: string[]) =>
-    `#${formatHash({ ...url, cfg: undefined, view: 'measured', datasets: keys })}`;
+  // The address of the validation plots, or of the measured data of one.
+  const validationHref = (plot?: number) => {
+    const { sources: _, ...rest } = url;
+    return `#${formatHash({ ...rest, view: 'validation', ...(plot === undefined ? {} : { sources: plot }) })}`;
+  };
   // (what is plotted against, and the axes, are in the address)
   const [quantity, setQuantity] = useState<XsQuantity>('scatter');
   const xsOptions: XsOptions = { xvar: url.xvar, quantity, axes: url.axes };
@@ -288,10 +290,7 @@ export function App({ engine, createEngine }: Props) {
         )}
         {pluginError && <PluginFailure error={pluginError} />}
         {!cfg && view === 'recipes' && <Recipes onSelect={setCfg} />}
-        {!cfg && view === 'measured' && (
-          <MeasuredData keys={url.datasets} allHref={measuredHref([])} />
-        )}
-        {!cfg && view !== 'recipes' && view !== 'measured' && (
+        {!cfg && view !== 'recipes' && (
           <Welcome
             version={info?.version}
             onSelect={(c) => {
@@ -346,7 +345,7 @@ export function App({ engine, createEngine }: Props) {
             class="tabs views"
             tabs={offered}
             selected={current}
-            onSelect={(v) => setUrl({ view: v })}
+            onSelect={(v) => setUrl({ view: v, sources: undefined })}
             panel="view-panel"
           />
         )}
@@ -429,7 +428,8 @@ export function App({ engine, createEngine }: Props) {
               material={material}
               cfg={usable}
               own={ownFile(userFiles, usable)}
-              dataHref={measuredHref}
+              sources={url.sources}
+              href={validationHref}
             />
           )}
           {usable && current === 'objects' && (

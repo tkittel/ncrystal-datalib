@@ -47,7 +47,6 @@ export interface Basis {
 export interface DataSource {
   library: string;
   id: string;
-  label: string;
   title: string;
   authors: string[];
   year: string | null;
@@ -73,12 +72,11 @@ export interface DataSeries {
 }
 
 export interface Dataset {
-  // The key of its DataSource in loadDataSources().
-  key: string;
   label: string;
   note: string;
   // What the published values were divided by, to get values per atom.
   divide_by: number;
+  source: DataSource;
   series: DataSeries[];
 }
 
@@ -115,9 +113,4 @@ export async function loadValidationIndex(): Promise<string[]> {
 
 export function loadValidation(material: string): Promise<MaterialValidation> {
   return load(encodeURIComponent(material));
-}
-
-// Where each data set of the plots comes from, by its key.
-export function loadDataSources(): Promise<Record<string, DataSource>> {
-  return load('datasets');
 }

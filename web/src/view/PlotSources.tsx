@@ -18,34 +18,34 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-// Where the measured data of the validation plots come from, and on which
-// basis they are shown here.
+// The measured data of a validation plot in detail: where each data set
+// comes from, and on which basis it is shown here.
 
-import {
-  type Basis,
-  type DataSource,
-  loadDataSources,
-} from '../data/validation';
-import { useEngineCall } from './useengine';
+import type { Basis, Dataset } from '../data/validation';
+import { seriesLabels } from '../model/validationplot';
 
 interface Props {
-  // Keys of the data sets to show (all if empty), and the address of the
-  // page with all of them.
-  keys: string[];
-  allHref: string;
+  material: string;
+  // The plot (counted from 0), of how many, and its data sets.
+  index: number;
+  count: number;
+  datasets: Dataset[];
+  // The address of the plots.
+  back: string;
 }
 
 const forum = 'https://github.com/mctools/ncrystal/discussions';
-const exforDictionary = 'https://github.com/IAEA-NDS/exfor_dictionary';
 
-export function MeasuredData({ keys, allHref }: Props) {
-  const { value: sources, error } = useEngineCall(loadDataSources, []);
-  const shown = Object.entries(sources ?? {}).filter(
-    ([k]) => !keys.length || keys.includes(k),
-  );
+export function PlotSources({ material, index, count, datasets, back }: Props) {
   return (
-    <section class="measured" data-testid="measured">
-      <h2>Measured data</h2>
+    <section class="plotsources" data-testid="plotsources">
+      <p>
+        <a href={back}>Back to the plots</a>
+      </p>
+      <h2>
+        Measured data in{' '}
+        {count > 1 ? `plot ${index + 1} of ${count}` : 'the plot'} of {material}
+      </h2>
       <p>
         Experimental and reference data used for modelling and validation are
         reproduced here for scientific purposes. NCrystal claims no ownership of
@@ -60,8 +60,8 @@ export function MeasuredData({ keys, allHref }: Props) {
         The data are provided as is, without warranty of any kind. Values may
         have been digitised or processed from the original publications, and may
         contain errors introduced in that process. All values were reformatted,
-        and in the plots converted to eV and barn per atom. Refer to the
-        original sources for authoritative values.
+        and converted to eV and barn per atom. Refer to the original sources for
+        authoritative values.
       </p>
       <p>
         If you are a rights holder and have concerns about the inclusion of any
@@ -71,14 +71,8 @@ export function MeasuredData({ keys, allHref }: Props) {
         </a>
         , and we will review it promptly.
       </p>
-      {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
-      {keys.length > 0 && sources && (
-        <p>
-          The data of one plot. <a href={allHref}>All measured data</a>
-        </p>
-      )}
-      {shown.map(([key, src]) => (
-        <Source key={key} src={src} />
+      {datasets.map((d) => (
+        <Details key={`${d.source.library}-${d.source.id}`} dataset={d} />
       ))}
     </section>
   );
@@ -92,11 +86,11 @@ function link(url: string, text: string) {
   );
 }
 
-function Source({ src }: { src: DataSource }) {
-  const exfor = src.library === 'EXFOR';
+function Details({ dataset }: { dataset: Dataset }) {
+  const src = dataset.source;
   return (
     <div class="dataset" data-testid="dataset">
-      <h3>{src.label}</h3>
+      <h3>{seriesLabels(dataset).join('; ')}</h3>
       <p>
         {src.authors.join(', ')}
         {src.title && `: "${src.title}"`}
@@ -114,17 +108,21 @@ function Source({ src }: { src: DataSource }) {
           ))}
         </ul>
       )}
-      {exfor && src.url && (
+      {src.library === 'EXFOR' && src.url && (
         <p>
           From {link(src.url, `EXFOR ${src.id}`)}, entry last updated{' '}
           {src.updated}, of the EXFOR library maintained by the International
           Network of Nuclear Reaction Data Centres (NRDC) and published by the
-          IAEA Nuclear Data Section. Names of journals and conferences in the
-          references are from the {link(exforDictionary, 'EXFOR dictionary')}{' '}
-          (MIT licence).
+          IAEA Nuclear Data Section.
         </p>
       )}
       {src.origin && <p>{src.origin}</p>}
+      {dataset.divide_by !== 1 && (
+        <p>
+          Published values divided by {dataset.divide_by} to get values per
+          atom.
+        </p>
+      )}
       <p>
         <BasisText basis={src.basis} />
       </p>
