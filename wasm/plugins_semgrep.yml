@@ -1,8 +1,9 @@
 # Rules of semgrep for the sources of plugins, checked by "build.py --strict".
 # Plugins must not do any of this, as their code runs in the browsers of the
 # users of the website, and wherever NCrystal is installed with them. The
-# rules are patterns of the text, so that they hold however the code is
-# written (and also in comments: a false alarm costs a rewording).
+# rules are patterns of the text (also in comments: a false alarm costs a
+# rewording), for what leaves no trace in the compiled code. Functions which
+# plugins must not call are found in that instead (build.py).
 
 rules:
 - id: javascript
@@ -13,24 +14,6 @@ rules:
     include: ['*.cc', '*.hh', '*.c', '*.h', '*.cpp', '*.hpp', '*.cxx', '*.hxx',
               '*.icc', '*.inc', '*.ipp', '*.tpp']
   pattern-regex: \b(EM_JS|EM_ASYNC_JS|EM_ASM\w*|MAIN_THREAD_\w*EM_ASM\w*|EM_JS_DEPS|emscripten_run_script\w*|emscripten_async_run_script|emscripten_(fetch|wget|async_wget)\w*|import_module|import_name)\b
-- id: programs
-  message: Runs other programs
-  severity: ERROR
-  languages: [regex]
-  paths: *code
-  pattern-regex: (?<![\w.>:])(?:(?:std)?::)?(system|popen|_popen|_wpopen|exec[lv]p?e?|fork|vfork|posix_spawnp?|ShellExecute\w*|CreateProcess\w*|WinExec)\s*\(
-- id: network
-  message: Uses the network
-  severity: ERROR
-  languages: [regex]
-  paths: *code
-  pattern-regex: (?<![\w.>:])(?:::)?(socket|connect|getaddrinfo|gethostbyname|curl_\w+|WSAStartup|InternetOpen\w*|URLDownloadToFile\w*)\s*\(
-- id: libraries
-  message: Loads libraries at run time
-  severity: ERROR
-  languages: [regex]
-  paths: *code
-  pattern-regex: (?<![\w.>:])(?:::)?(dlopen|dlsym|LoadLibrary\w*|GetProcAddress)\s*\(
 - id: assembly
   message: Has inline assembly
   severity: ERROR

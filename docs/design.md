@@ -294,9 +294,11 @@ Short record of what has been decided, and why. Details live in the code.
 - Bad plugins are to be caught in the plugin database of NCrystal, not on
   the website, which only leaves them out. `build.py --strict` fails with
   one line for each plugin left out, and checks more closely: each entry
-  must give an SPDX id, own tests must pass within 30 s, semgrep must find
-  nothing of what `wasm/plugins_semgrep.yml` forbids (running JavaScript or
-  other programs, the network, loading libraries, inline assembly,
+  must give an SPDX id, own tests must pass within 30 s, the compiled code
+  must call none of the functions in `_forbidden_calls` of `build.py`
+  (files not read through NCrystal, other programs, the network, loading
+  libraries, system calls), semgrep must find nothing of what
+  `wasm/plugins_semgrep.yml` forbids (JavaScript, inline assembly,
   downloads in CMake), and the scattering components of each data file
   of a plugin with code must add up to the total (others have the physics
   of NCrystal, or of plugins with code). NCrystal's `plugindb.yml` runs it through

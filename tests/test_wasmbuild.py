@@ -364,8 +364,8 @@ def test_semgrep( build, tmp_path ):
     for name, code in (
             ( 'Clean', 'int f() { return asmfoo(1) + mysystem(2); }' ),
             ( 'Js', 'EM_JS(void, f, (), { alert(1); });' ),
-            ( 'Runs', 'void f() { std::system("ls"); }' ),
-            ( 'Hidden', 'void f() { popen("ls","r"); }' ) ):
+            ( 'Asm', 'void f() { asm volatile ("nop"); }' ),
+            ( 'Hidden', 'void f() { __asm__("nop"); }' ) ):
         p = build.Plugin( name, { 'github_repo_key': 'someone/x' } )
         p.dir, p.code = tmp_path / 'src' / name, True
         write( p.dir / 'src' / 'NCThing.cc', code )
@@ -375,8 +375,8 @@ def test_semgrep( build, tmp_path ):
     build.check_with_semgrep( found, tmp_path / 'work' )
     assert [ p.problem for p in found ] == [
         None, 'Embeds or runs JavaScript (src/NCThing.cc line 1)',
-        'Runs other programs (src/NCThing.cc line 1)',
-        'Runs other programs (src/NCThing.cc line 1)' ]
+        'Has inline assembly (src/NCThing.cc line 1)',
+        'Has inline assembly (src/NCThing.cc line 1)' ]
 
 def test_strict_entries( build ):
     p = build.Plugin( 'X', { 'github_repo_key': 'someone/x',
@@ -385,3 +385,21 @@ def test_strict_entries( build ):
     p = build.Plugin( 'X', { 'github_repo_key': 'someone/x',
                              'gitref': 'v1.0', 'spdx_license': 'Apache-2.0' } )
     assert ( p.problem, p.gitref, p.spdx ) == ( None, 'v1.0', 'Apache-2.0' )
+
+def test_forbidden_call( build ):
+    files = 'Reads or writes files directly, not through NCrystal'
+    for sym, what in (
+            ( 'fopen', files ),
+            ( 'std::__2::basic_filebuf<char, std::__2::char_traits<char>>'
+              '::open(char const*, unsigned int)', files ),
+            ( 'vtable for std::__2::basic_ifstream<char, '
+              'std::__2::char_traits<char>>', files ),
+            ( 'std::__2::__fs::filesystem::__status(std::__2::__fs::'
+              'filesystem::path const&, std::__2::error_code*)', files ),
+            ( 'system', 'Runs other programs' ),
+            ( 'dlopen', 'Loads libraries at run time' ),
+            ( 'syscall', 'Makes system calls directly' ),
+            ( 'strlen', None ), ( 'systemd', None ),
+            ( 'NCrystal::Foo::open(char const*)', None ),
+            ( 'std::__2::basic_stringbuf<char>::str() const', None ) ):
+        assert build.forbidden_call( sym ) == what, sym

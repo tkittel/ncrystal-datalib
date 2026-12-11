@@ -479,6 +479,59 @@ def imports_from_js( wasmfile ):
         i += size
     return 0
 
+# Functions which plugins must not call, by what calling them means. C++
+# names are demangled, and matched up to the first "(" or "<".
+_forbidden_calls = {
+    'Reads or writes files directly, not through NCrystal' : (
+        'fopen', 'fopen64', 'freopen', 'open', 'open64', 'openat', 'creat',
+        'remove', 'unlink', 'unlinkat', 'rename', 'renameat', 'mkdir',
+        'mkdirat', 'rmdir', 'chdir', 'opendir', 'stat', 'lstat', 'access',
+        'truncate', 'symlink', 'link', 'chmod',
+        'std::__2::basic_filebuf', 'std::__2::basic_ifstream',
+        'std::__2::basic_ofstream', 'std::__2::basic_fstream',
+        'std::__2::__fs::filesystem::' ),
+    'Runs other programs' : (
+        'system', 'popen', 'execl', 'execlp', 'execle', 'execv', 'execvp',
+        'execvpe', 'execve', 'fork', 'vfork', 'posix_spawn',
+        'posix_spawnp' ),
+    'Uses the network' : (
+        'socket', 'connect', 'bind', 'listen', 'accept', 'getaddrinfo',
+        'gethostbyname' ),
+    'Loads libraries at run time' : ( 'dlopen', 'dlsym' ),
+    'Makes system calls directly' : ( 'syscall', ),
+}
+
+def forbidden_call( symbol ):
+    # What calling a function means, if plugins must not call it.
+    name = re.split( r'[(<]', re.sub( r'^(vtable|VTT|typeinfo) for ', '',
+                                      symbol ), maxsplit = 1 )[0]
+    for what, names in _forbidden_calls.items():
+        if any( name == n or ( n.endswith('::') and name.startswith( n ) )
+                for n in names ):
+            return what
+    return None
+
+def check_calls( plugins, blddir ):
+    # Leaves out the plugins with code which call functions they must not:
+    # their compiled code tells, however the sources are written.
+    nm = shutil.which('emnm')
+    if not nm:
+        raise SystemExit( 'ERROR: emnm (of Emscripten) not found' )
+    for p in plugins:
+        if p.problem or not p.code:
+            continue
+        objdir = blddir / 'CMakeFiles' / f'ncwebplugin_{p.name}.dir'
+        for obj in sorted( objdir.rglob('*.o') ):
+            out = capture( nm, '--undefined-only', '--just-symbol-name',
+                           '-C', obj )
+            found = [ ( w, sym ) for sym in out.splitlines()
+                      if ( w := forbidden_call( sym ) ) ]
+            if found:
+                what, sym = found[0]
+                src = obj.name.removesuffix('.o')
+                p.problem = f'{what} ({sym} in {src})'
+                break
+
 def check_with_semgrep( plugins, workdir ):
     # Leaves out the plugins with code in which semgrep finds what the rules
     # in plugins_semgrep.yml forbid. Their sources are copied without hidden
@@ -529,11 +582,13 @@ def largest_working( plugins, works ):
             kept.append( p )
     return kept
 
-def build_module( plugins, bld, jobs, prefix, test_timeout = 300 ):
+def build_module( plugins, bld, jobs, prefix, strict = False ):
     # Builds the module with the code of as many plugins as possible: a
     # plugin whose code does not compile, link or start, which adds
     # JavaScript, or which does not pass its own test functions (in time),
-    # is left out.
+    # is left out. With strict, also one which calls functions it must not,
+    # and the time for tests is shorter.
+    test_timeout = 30 if strict else 300
     blddir = bld / 'ncweb_bld'
     def configure( candidates, linked ):
         cmake_configure( wasmdir, blddir,
@@ -573,6 +628,10 @@ def build_module( plugins, bld, jobs, prefix, test_timeout = 300 ):
                'Its code could not be compiled for the web' )
     # (also those which need one left out are not linked)
     compiled = [ p for p in compiled if not p.problem ]
+    if strict:
+        check_calls( compiled, blddir )
+        leave_out_unmet( plugins )
+        compiled = [ p for p in compiled if not p.problem ]
     linked = largest_working( compiled, links )
     leave_out( [ p for p in compiled if p not in linked ],
                'Its code could not be linked for the web' )
@@ -715,8 +774,7 @@ def main():
     fetch_plugins( plugins, src, repo, commit, bld / 'plugins_src' )
     if args.strict:
         check_with_semgrep( plugins, bld / 'semgrep' )
-    build_module( plugins, bld, args.jobs, prefix,
-                  test_timeout = 30 if args.strict else 300 )
+    build_module( plugins, bld, args.jobs, prefix, strict = args.strict )
     leave_out_unmet( plugins )
     if args.strict:
         check_components( plugins, bld / 'ncweb_bld' )
