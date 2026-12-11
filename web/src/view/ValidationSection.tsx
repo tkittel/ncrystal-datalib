@@ -187,7 +187,7 @@ function ComparisonPlot({
         ))}
       </ul>
       <p class="sources">
-        <a href={details}>Details and terms of use of the data</a>
+        <a href={details}>More details about the data sources.</a>
       </p>
     </div>
   );

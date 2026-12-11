@@ -44,7 +44,7 @@ test('validation plots compare with measured data', async ({ page }) => {
 
   // The data of a plot in detail, with the terms of their use:
   await section
-    .getByRole('link', { name: 'Details and terms of use of the data' })
+    .getByRole('link', { name: 'More details about the data sources.' })
     .first()
     .click();
   await expect(page).toHaveURL(/view=validation&sources=0$/);
