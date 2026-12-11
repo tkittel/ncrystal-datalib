@@ -80,7 +80,8 @@ Short record of what has been decided, and why. Details live in the code.
 - Curves of several cfg-strings are compared by keeping cfg-strings while
   moving on to others (as with several cfg-strings given to `nctool`). The
   plot then shows one cross section for each of them, named by how the
-  cfg-strings differ. Those kept are part of the address of the page.
+  cfg-strings differ (in the parts of their standard forms). Those kept
+  are part of the address of the page.
 - Cross sections are plotted against energy on logarithmic axes (at first,
   as in most data and codes of neutron physics), or against wavelength on
   linear ones. A row of small controls right under the plot chooses
@@ -119,9 +120,18 @@ Short record of what has been decided, and why. Details live in the code.
   those finding nothing, offer the forms composing materials as entries
   before what they find: gas mixtures are much used, but are not data files
   which could be listed.
+- Cfg-strings are never taken apart here: NCrystal tokenises them, as
+  written and without loading data (`["matcfg","tokenise",...]`), or
+  decodes them (`["matcfg","decode",...]`). Cfg-strings are only written
+  here, from those parts. Whether two are the same material is whether
+  NCrystal makes the same material object for both (same `uid`).
 - The parameter panel takes the list of parameters and their documentation
-  from NCrystal, and lets NCrystal check each change and write the resulting
-  cfg-string in its standard form. Only how they are shown is the
+  from NCrystal, and the values set from the tokens of the cfg-string. A
+  change sets the parameter to the value as typed, the others stay as
+  written, and NCrystal checks the result. A cfg-string setting "pseudo"
+  parameters (e.g. `bragg`, setting `coh_elas`) is edited in the form
+  NCrystal normalises it to, as only NCrystal knows what they set. Only
+  how they are shown is the
   website's: groups by what the parameters are for (expert ones last and
   closed, those of CIF files only for those), a note after some names, a
   text for some defaults, and a box to switch `inelas` off and on (`arrangeParams` in `model/cfgparams.ts`). New
@@ -346,7 +356,8 @@ Short record of what has been decided, and why. Details live in the code.
   them by volume, so they are converted with the densities of the phases,
   as NCrystal gives them. Its result is checked as typed for what can be
   seen without NCrystal (fractions adding up to 1), and by NCrystal once
-  shown. The phases are kept in the address of the
+  shown. Parameters for the material as a whole (following the phases in
+  the cfg-string) have a field of their own. The phases are kept in the address of the
   page, like the curves kept for comparison.
 - A recipes page (`#view=recipes`, reached from the examples of the
   landing page) lists cfg-strings for what users often need, grouped by

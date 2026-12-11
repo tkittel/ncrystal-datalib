@@ -151,6 +151,14 @@ test('materials of several phases', async ({ page }) => {
   );
   await expect(page).toHaveURL(/phasesby=mass/);
   await byMass.uncheck();
+  // Parameters of the material as a whole follow the phases:
+  const whole = panel.getByLabel('parameters of the material as a whole');
+  await whole.fill('temp=20C');
+  await expect(panel.getByTestId('phases-cfg')).toHaveText(
+    `"${result};temp=20C"`,
+  );
+  await expect(page).toHaveURL(/phaseparams=temp/);
+  await whole.fill('');
   await panel.getByRole('button', { name: 'Show', exact: true }).click();
   await expect(cfg).toHaveValue(result);
   // (the overview plot cuts long cfg-strings short)
@@ -167,6 +175,7 @@ test('materials of several phases', async ({ page }) => {
   await panel.getByRole('button', { name: 'Remove all' }).click();
   await expect(panel).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit the phases' }).click();
+  // (as written)
   await expect(panel.getByLabel('cfg-string of phase 2')).toHaveValue(
     'Cu_sg225.ncmat;temp=200K',
   );
@@ -184,4 +193,19 @@ test('materials of several phases', async ({ page }) => {
   await panel.getByRole('button', { name: 'Add a phase' }).click();
   await expect(panel.getByLabel('cfg-string of phase 3')).toHaveValue('');
   await expect(panel.getByLabel('fraction of phase 3')).toHaveValue('0');
+});
+
+test('phases of a cfg-string are edited as written', async ({ page }) => {
+  const cfg =
+    'phases<0.4*Al_sg225.ncmat;temp=20C&0.6*Cu_sg225.ncmat>;temp=30C;density=0.9x';
+  await page.goto(`./#cfg=${encodeURIComponent(cfg)}`);
+  await page.getByRole('button', { name: 'Edit the phases' }).click();
+  const panel = page.getByTestId('phases');
+  await expect(panel.getByLabel('cfg-string of phase 1')).toHaveValue(
+    'Al_sg225.ncmat;temp=20C',
+  );
+  await expect(
+    panel.getByLabel('parameters of the material as a whole'),
+  ).toHaveValue('temp=30C;density=0.9x');
+  await expect(panel.getByTestId('phases-cfg')).toHaveText(`"${cfg}"`);
 });

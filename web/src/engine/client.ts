@@ -33,8 +33,8 @@ interface Pending {
   signal?: AbortSignal;
 }
 
-// (registerData too, so that files are there for normaliseCfg, which reads
-// them)
+// (registerData too, so that files are there for normaliseCfg and
+// decodeCfg, which read them)
 const quickCalls: (keyof EngineCalls)[] = [
   'registerData',
   'buildInfo',
@@ -42,6 +42,8 @@ const quickCalls: (keyof EngineCalls)[] = [
   'elements',
   'cfgParams',
   'normaliseCfg',
+  'decodeCfg',
+  'tokeniseCfg',
 ];
 
 // The data files registered, which all engines get: those in use, each
@@ -218,6 +220,9 @@ export function createEngine(): StoppableEngine {
     elements: call('elements'),
     cfgParams: call('cfgParams'),
     normaliseCfg: call('normaliseCfg'),
+    decodeCfg: call('decodeCfg'),
+    tokeniseCfg: call('tokeniseCfg'),
+    materialId: call('materialId'),
     miniMC: call('miniMC'),
     stop: () => {
       registering.delete(register);

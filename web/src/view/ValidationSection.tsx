@@ -25,8 +25,9 @@ import {
   type ValidationPlot,
 } from '../data/validation';
 import type { Engine } from '../engine/api';
-import { quoted, withoutStdlib } from '../model/materials';
+import { quoted } from '../model/materials';
 import {
+  cfgTemperature,
   seriesLabels,
   validationGrid,
   validationPlotSpec,
@@ -39,10 +40,8 @@ interface Props {
   engine: Engine;
   // Name of a material with validation plots.
   material: string;
-  // The cfg-string currently shown on the page (for the same material), and
-  // whether it is of a file of the user (in place of the library's).
+  // The cfg-string currently shown on the page (for the same material).
   cfg: string;
-  own: boolean;
   // The plot (counted from 0) whose measured data are shown in detail in
   // place of the plots, if any, and the address of that view (or of the
   // plots, for undefined).
@@ -55,7 +54,6 @@ export function ValidationSection({
   engine,
   material,
   cfg,
-  own,
   sources,
   href,
 }: Props) {
@@ -92,7 +90,6 @@ export function ValidationSection({
           material={data.material}
           plot={plot}
           cfg={cfg}
-          own={own}
           details={href(i)}
         />
       ))}
@@ -105,7 +102,6 @@ interface PlotProps {
   material: string;
   plot: ValidationPlot;
   cfg: string;
-  own: boolean;
   // The address of the measured data of the plot in detail.
   details: string;
 }
@@ -113,18 +109,28 @@ interface PlotProps {
 // One comparison plot, with the list of its data sources. In addition to
 // the cfg-strings of the plot, the one currently shown on the page is
 // included, so that the effect of changing it can be seen.
-function ComparisonPlot({
-  engine,
-  material,
-  plot,
-  cfg,
-  own,
-  details,
-}: PlotProps) {
-  // (the same cfg-string with and without the prefix of the library is
-  // one curve, unless the file is the user's)
-  const known = plot.cfgs.some((c) =>
-    own ? c.trim() === cfg.trim() : withoutStdlib(c) === withoutStdlib(cfg),
+function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
+  // The cfg-strings as NCrystal decodes them (undefined where it can not):
+  const { value: decoded } = useEngineCall(
+    (signal) =>
+      Promise.all(
+        plot.cfgs.map((c) =>
+          engine.decodeCfg(c, signal).catch(() => undefined),
+        ),
+      ),
+    [engine, plot],
+  );
+  // Whether the cfg-string shown is of the same material as one of the
+  // plot, as NCrystal makes the same material object for both (unknown at
+  // first):
+  const { value: known } = useEngineCall(
+    async (signal) => {
+      const id = (c: string) =>
+        engine.materialId(c, signal).catch(() => undefined);
+      const [shown, ...ids] = await Promise.all([cfg, ...plot.cfgs].map(id));
+      return shown !== undefined && ids.includes(shown);
+    },
+    [engine, plot, cfg],
   );
   const grid = useMemo(() => validationGrid(plot), [plot]);
   // (each on its own: the measured data are shown even if a curve fails)
@@ -152,7 +158,7 @@ function ComparisonPlot({
     [engine, grid],
   );
   const { value: extra } = useEngineCall(
-    !known && ((signal) => curvesOf([cfg], signal)),
+    known === false && ((signal) => curvesOf([cfg], signal)),
     [engine, grid, cfg],
   );
   // (the curves of the plot and the measured data stay while that of the
@@ -163,12 +169,19 @@ function ComparisonPlot({
   );
   const errors = [...(mine?.errors ?? []), ...(extra?.errors ?? [])];
 
-  const spec = useMemo(
-    () =>
-      curves &&
-      validationPlotSpec(material, plot, curves, known ? undefined : cfg),
-    [material, plot, curves, known, cfg],
-  );
+  const spec = useMemo(() => {
+    if (!curves || !decoded) return undefined;
+    const temperature = (c: string) => {
+      const d = decoded[plot.cfgs.indexOf(c)];
+      return d && cfgTemperature(d);
+    };
+    return validationPlotSpec(
+      material,
+      plot,
+      curves.map((c) => ({ ...c, temperature: temperature(c.cfg) })),
+      known === false ? cfg : undefined,
+    );
+  }, [material, plot, curves, decoded, known, cfg]);
 
   return (
     <div class="comparison">

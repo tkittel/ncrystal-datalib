@@ -20,7 +20,7 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PluginInfo } from '../engine/api';
-import { libraryName, quoted } from '../model/materials';
+import { quoted } from '../model/materials';
 import {
   pluginDataCfg,
   pluginOffer,
@@ -37,8 +37,9 @@ interface Props {
   // Names of those in use.
   used: string[];
   onUse: (names: string[]) => void;
-  // The cfg-string shown, if any, and how to show another.
-  cfg?: string;
+  // The name of the data file shown (as in the list of materials), if
+  // any, and how to show another.
+  selected?: string;
   onSelect: (cfg: string) => void;
   // A plugin to bring into view, with what is told about it opened.
   shown?: { name: string; n: number };
@@ -48,7 +49,7 @@ interface Props {
 // files of those in use are listed with them, to be shown from there:
 // putting a plugin to use does not by itself change the material shown.
 export function Plugins(props: Props) {
-  const { plugins, used, onUse, cfg, onSelect, shown: asked } = props;
+  const { plugins, used, onUse, selected, onSelect, shown: asked } = props;
   const list = useRef<HTMLUListElement>(null);
   // Plugins not in use whose description was asked for:
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
@@ -65,7 +66,6 @@ export function Plugins(props: Props) {
     item.scrollIntoView({ block: 'nearest' });
     item.querySelector('input')?.focus();
   }, [asked, plugins]);
-  const shown = cfg ? libraryName(cfg) : undefined;
   if (!plugins) return <p class="status">Loading...</p>;
   const usable = usablePlugins(plugins, used);
   const toggle = (name: string) =>
@@ -137,7 +137,7 @@ export function Plugins(props: Props) {
                         <button
                           key={f.name}
                           type="button"
-                          class={fcfg === shown ? 'entry selected' : 'entry'}
+                          class={fcfg === selected ? 'entry selected' : 'entry'}
                           title={
                             f.comments.find((c) => c.trim()) ?? quoted(fcfg)
                           }

@@ -18,8 +18,10 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import type { PluginInfo } from '../engine/api';
+import type { Core } from '../engine/core';
+import { testCore } from '../engine/testcore';
 import {
   formatSize,
   pluginEntries,
@@ -31,6 +33,12 @@ import {
   usablePlugins,
   withoutPlugin,
 } from './plugins';
+
+let core: Core;
+
+beforeAll(async () => {
+  core = await testCore();
+});
 
 const plugin = (over: Partial<PluginInfo>): PluginInfo => ({
   name: 'Some',
@@ -126,16 +134,41 @@ test('plugins needed by others', () => {
 });
 
 test('plugins of a cfg-string', () => {
-  expect(pluginsOfCfg('plugins::A/x.ncmat;temp=10K')).toEqual(['A']);
+  // (data names as NCrystal tokenises them, data types as it decodes them
+  // where the plugins are in use)
+  const al = core.decodeCfg('Al_sg225.ncmat');
+  const plugins = ['A', 'AB', 'B'];
+  const of = (cfg: string, textDataType = 'ncmat', ext = {}) =>
+    pluginsOfCfg(core.tokeniseCfg(cfg), { ...al, textDataType }, plugins, ext);
+  expect(of('plugins::A/x.ncmat')).toEqual(['A']);
   expect(
-    pluginsOfCfg('phases<0.5*plugins::A/x.ncmat&0.5*plugins::A/y.ncmat>'),
-  ).toEqual(['A']);
-  expect(pluginsOfCfg('stdlib::Al_sg225.ncmat')).toEqual([]);
-  // Plugins which read files by the extension of their names:
+    of('phases<0.5*plugins::A/x.ncmat&0.5*plugins::AB/y.ncmat>;temp=20'),
+  ).toEqual(['A', 'AB']);
+  expect(of('Al_sg225.ncmat')).toEqual([]);
+  // Plugins which read the data by its format:
   const extensions = { B: ['nxs'] };
-  expect(pluginsOfCfg('my.nxs;temp=10K', extensions)).toEqual(['B']);
-  expect(pluginsOfCfg('plugins::A/x.nxs', extensions)).toEqual(['A', 'B']);
-  expect(pluginsOfCfg('my.ncmat', extensions)).toEqual([]);
+  expect(of('my.nxs', 'nxs', extensions)).toEqual(['B']);
+  expect(of('plugins::A/x.nxs', 'nxs', extensions)).toEqual(['A', 'B']);
+  expect(of('my.ncmat', 'ncmat', extensions)).toEqual([]);
+  expect(
+    pluginsOfCfg(
+      undefined,
+      {
+        ...al,
+        phases: [
+          { fraction: 0.5, cfg: al },
+          { fraction: 0.5, cfg: { ...al, textDataType: 'nxs' } },
+        ],
+      },
+      plugins,
+      extensions,
+    ),
+  ).toEqual(['B']);
+  // Data files of plugins not in use, which NCrystal can not decode:
+  const cfg = 'phases<0.5*Al_sg225.ncmat&0.5*plugins::AB/y.ncmat>';
+  expect(pluginsOfCfg(core.tokeniseCfg(cfg), undefined, plugins)).toEqual([
+    'AB',
+  ]);
 });
 
 test('data files of plugins as entries of the list of materials', () => {

@@ -19,17 +19,19 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { CfgParam, CfgParamGroup, Engine } from '../engine/api';
+import type { CfgParam, CfgParamGroup, CfgTokens, Engine } from '../engine/api';
 import {
   arrangeParams,
+  cfgText,
   defaultTexts,
-  editableGroups,
   isEnabled,
   paramNotes,
-  parseCfg,
+  setParams,
+  setsPseudo,
   splitDescription,
   switches,
   typedValue,
+  usesCif,
   withParam,
 } from '../model/cfgparams';
 
@@ -42,35 +44,61 @@ interface Props {
   open?: boolean;
 }
 
+// What the fields show: a cfg-string, its parts as written (as NCrystal
+// normalises it, if it sets "pseudo" parameters), and whether it uses CIF
+// data (as NCrystal decodes it).
+interface Shown {
+  cfg: string;
+  tokens: CfgTokens;
+  cif: boolean;
+}
+
 // The parameters of the cfg-string, with their documentation from NCrystal.
-// Changing one gives a new cfg-string.
+// Changing one sets it in the cfg-string to the value typed, once NCrystal
+// accepts it.
 export function CfgParams({ engine, cfg, onChange, open }: Props) {
   const [groups, setGroups] = useState<CfgParamGroup[]>([]);
   const [groupsError, setGroupsError] = useState<string>();
-  // The cfg-string in standard form (if it is valid), with the cfg-string
-  // it is of:
-  const [norm, setNorm] = useState<{ cfg: string; text?: string }>();
-  // (for answers which come after the cfg-string changed)
+  const [shown, setShown] = useState<Shown>();
+  // The last made (shown at the next drawing), and the cfg-string now (for
+  // answers which come after it changed):
+  const latest = useRef<Shown>(undefined);
   const cfgNow = useRef(cfg);
   cfgNow.current = cfg;
-  // The edits of parameters, one after the other:
-  const edits = useRef<Promise<string | undefined>>(undefined);
+  // (changes one after the other, each from what the one before made)
+  const changes = useRef(Promise.resolve());
   // The parameter last changed, and what was wrong with its value:
   const [problem, setProblem] = useState<{ name: string; message: string }>();
 
   useEffect(() => {
     engine.cfgParams().then(
-      (g) => setGroups(editableGroups(g)),
+      (g) => setGroups(g),
       (e: Error) => setGroupsError(e.message),
     );
   }, [engine]);
 
   useEffect(() => {
+    // (nothing new for the cfg-string made here)
+    if (latest.current?.cfg === cfg) return;
     const abort = new AbortController();
     setProblem(undefined);
-    engine.normaliseCfg(cfg, abort.signal).then(
-      (text) => abort.signal.aborted || setNorm({ cfg, text }),
-      () => abort.signal.aborted || setNorm({ cfg }),
+    const show = (s: Shown | undefined) => {
+      if (abort.signal.aborted) return;
+      latest.current = s;
+      setShown(s);
+    };
+    const { signal } = abort;
+    const tokensOf = async () => {
+      const [tokens, docs] = await Promise.all([
+        engine.tokeniseCfg(cfg, signal),
+        engine.cfgParams(),
+      ]);
+      if (!setsPseudo(tokens, docs)) return tokens;
+      return engine.tokeniseCfg(await engine.normaliseCfg(cfg, signal), signal);
+    };
+    Promise.all([tokensOf(), engine.decodeCfg(cfg, signal)]).then(
+      ([tokens, decoded]) => show({ cfg, tokens, cif: usesCif(decoded) }),
+      () => show(undefined),
     );
     return () => abort.abort();
   }, [engine, cfg]);
@@ -81,35 +109,27 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
         Could not get the parameters of cfg-strings from NCrystal: {groupsError}
       </p>
     );
-  const normalised = norm?.text;
-  if (normalised === undefined) return null;
-  const { data, params } = parseCfg(normalised);
+  if (!shown) return null;
+  const params = setParams(shown.tokens);
 
-  // (only for the cfg-string shown, not one before it; an edit made before
-  // the answer to the one before starts from that answer)
   const change = (name: string, value: string | null) => {
-    if (norm?.cfg !== cfg) return;
-    const start = cfg;
-    const before = edits.current ?? Promise.resolve(undefined);
-    edits.current = before.then(async (last) => {
-      // (from the result of the edit before, unless the cfg-string was
-      // changed elsewhere meanwhile)
-      const now = cfgNow.current;
-      const from = now === last ? last : now === start ? normalised : undefined;
-      if (from === undefined) return last;
-      if ((parseCfg(from).params.get(name) ?? null) === value) return from;
+    changes.current = changes.current.then(async () => {
+      const from = latest.current;
+      if (!from || from.cfg !== cfgNow.current) return;
+      const tokens = withParam(from.tokens, name, value);
+      const next = cfgText(tokens);
       try {
-        const next = await engine.normaliseCfg(withParam(from, name, value));
-        if (cfgNow.current !== now) return last;
-        setProblem(undefined);
-        setNorm({ cfg: next, text: next });
+        // (NCrystal checks it)
+        const decoded = await engine.decodeCfg(next);
+        if (cfgNow.current !== from.cfg) return;
+        latest.current = { cfg: next, tokens, cif: usesCif(decoded) };
         cfgNow.current = next;
-        onChange(next);
-        return next;
+        setProblem(undefined);
+        setShown(latest.current);
+        if (next !== from.cfg) onChange(next);
       } catch (e) {
-        if (cfgNow.current === now)
+        if (cfgNow.current === from.cfg)
           setProblem({ name, message: (e as Error).message });
-        return from;
       }
     });
   };
@@ -121,10 +141,12 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
         {params.size > 0 && ` (${params.size} changed)`}
       </summary>
       <p class="hint">
-        The parameters which can follow the name of the data in a cfg-string.
+        {shown.tokens.phases.length
+          ? 'The parameters which can follow the phases in a cfg-string, for the material as a whole.'
+          : 'The parameters which can follow the name of the data in a cfg-string.'}{' '}
         Empty fields have their default values.
       </p>
-      {arrangeParams(groups, data, params).map((group) => (
+      {arrangeParams(groups, shown.cif, params).map((group) => (
         <details key={group.title} class="group" open={group.open}>
           <summary>{group.title}</summary>
           {group.params.map((p) => (

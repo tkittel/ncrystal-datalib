@@ -18,8 +18,11 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
+import type { Core } from '../engine/core';
+import { testCore } from '../engine/testcore';
 import {
+  cfgParts,
   comparisonPlot,
   componentCfg,
   noAxisChoices,
@@ -28,6 +31,12 @@ import {
   xsEnergyGrid,
   xsPlot,
 } from './xsplot';
+
+let core: Core;
+
+beforeAll(async () => {
+  core = await testCore();
+});
 
 test('energy grid', () => {
   const grid = xsEnergyGrid(1e-5, 10, 7);
@@ -92,32 +101,39 @@ test('parts of the scattering', () => {
   expect(Array.from(plot.curves[3]?.y ?? [])).toEqual([0, 3]);
 });
 
+// (of normalised cfg-strings, as the plots compare them)
+const tokens = (cfg: string) => core.tokeniseCfg(core.normaliseCfg(cfg));
+
 test('what cfg-strings have in common', () => {
-  expect(
-    splitCommon(['A.ncmat', 'A.ncmat;temp=100K', ' A.ncmat ; temp=600K;']),
-  ).toEqual({ common: 'A.ncmat', rest: ['', 'temp=100K', 'temp=600K'] });
-  expect(
-    splitCommon(['A.ncmat;bragg=0;temp=20', 'A.ncmat;temp=30;bragg=0']),
-  ).toEqual({ common: 'A.ncmat;bragg=0', rest: ['temp=20', 'temp=30'] });
-  expect(splitCommon(['A.ncmat;temp=20', 'B.ncmat;temp=20'])).toEqual({
+  const split = (cfgs: string[]) =>
+    splitCommon(cfgs.map((c) => cfgParts(tokens(c))));
+  const al = 'Al_sg225.ncmat';
+  expect(split([al, `${al};temp=100K`, ` ${al} ; temp=600K;`])).toEqual({
+    common: al,
+    rest: ['', 'temp=100', 'temp=600'],
+  });
+  expect(split([`${al};bragg=0;temp=20`, `${al};temp=30;bragg=0`])).toEqual({
+    common: `${al};coh_elas=0`,
+    rest: ['temp=20', 'temp=30'],
+  });
+  expect(split([`${al};temp=20`, 'Cu_sg225.ncmat;temp=20'])).toEqual({
     common: 'temp=20',
-    rest: ['A.ncmat', 'B.ncmat'],
+    rest: [al, 'Cu_sg225.ncmat'],
   });
-  // Semicolons inside phases do not split:
-  expect(
-    splitCommon(['phases<0.5*A.ncmat;temp=20&0.5*B.ncmat>', 'A.ncmat;temp=20']),
-  ).toEqual({
+  // Phases are not taken apart:
+  const phases = `phases<0.5*${al};temp=20&0.5*Cu_sg225.ncmat>`;
+  expect(split([` ${phases} `, `${al};temp=20`])).toEqual({
     common: '',
-    rest: ['phases<0.5*A.ncmat;temp=20&0.5*B.ncmat>', 'A.ncmat;temp=20'],
+    rest: [phases, `${al};temp=20`],
   });
-  expect(splitCommon(['A.ncmat'])).toEqual({ common: 'A.ncmat', rest: [''] });
+  expect(split([al])).toEqual({ common: al, rest: [''] });
 });
 
 test('plot comparing cfg-strings', () => {
   const ekin = Float64Array.of(0.01, 1);
   const curves = [
     {
-      cfg: 'A.ncmat',
+      cfg: 'Al_sg225.ncmat',
       xs: {
         ekin,
         scatter: Float64Array.of(2, 3),
@@ -125,7 +141,7 @@ test('plot comparing cfg-strings', () => {
       },
     },
     {
-      cfg: 'A.ncmat;temp=100K',
+      cfg: 'Al_sg225.ncmat;temp=100K',
       xs: {
         ekin,
         scatter: Float64Array.of(1, 4),
@@ -133,17 +149,25 @@ test('plot comparing cfg-strings', () => {
       },
     },
   ];
-  const scatter = comparisonPlot(curves, 'energy', 'scatter');
-  expect(scatter.title).toBe('A.ncmat: scattering cross section');
+  const scatter = comparisonPlot(
+    curves.map((c) => ({ ...c, tokens: tokens(c.cfg) })),
+    'energy',
+    'scatter',
+  );
+  expect(scatter.title).toBe('Al_sg225.ncmat: scattering cross section');
   expect(scatter.y.label).toBe('Scattering cross section (barn per atom)');
   expect(scatter.curves.map((c) => c.label)).toEqual([
     'no further parameters',
-    'temp=100K',
+    'temp=100',
   ]);
   expect(Array.from(scatter.curves[1]?.y ?? [])).toEqual([1, 4]);
   expect(scatter.legend).toBe('inside');
 
-  const total = comparisonPlot(curves, 'wavelength', 'total');
+  const total = comparisonPlot(
+    curves.map((c) => ({ ...c, tokens: tokens(c.cfg) })),
+    'wavelength',
+    'total',
+  );
   expect(Array.from(total.curves[0]?.y ?? [])).toEqual([2.5, 3.05]);
   expect(total.curves[0]?.x[1]).toBeCloseTo(0.28601, 5);
   // The range covers all curves:

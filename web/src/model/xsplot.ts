@@ -20,8 +20,8 @@
 
 // Cross section plots.
 
-import type { CrossSections } from '../engine/api';
-import { splitCfg } from './cfgparams';
+import type { CfgTokens, CrossSections } from '../engine/api';
+import { cfgText } from './cfgparams';
 import type { Axis, PlotSpec } from './plot';
 import { ekin2wl } from './units';
 
@@ -167,18 +167,20 @@ export const xsQuantities = [
 ] as const;
 export type XsQuantity = (typeof xsQuantities)[number]['quantity'];
 
-// What cfg-strings have in common (the parts found in all of them), and
-// the rest of each. Without anything in common, the rests are the complete
-// cfg-strings.
-export function splitCommon(cfgs: string[]): {
+// The parts of a cfg-string which are compared (from its parts as written,
+// best of its standard form, so that the same values are written alike):
+// the name of its data, or its phases, and its parameters.
+export function cfgParts(t: CfgTokens): string[] {
+  const params = t.params.map(([k, v]) => `${k}=${v}`);
+  return [cfgText({ ...t, params: [] }), ...params];
+}
+
+// What lists of parts have in common (the parts found in all of them), and
+// the rest of each. Without anything in common, the rests are all parts.
+export function splitCommon(parts: string[][]): {
   common: string;
   rest: string[];
 } {
-  const parts = cfgs.map((cfg) =>
-    splitCfg(cfg)
-      .map((p) => p.trim())
-      .filter(Boolean),
-  );
   const shared = (parts[0] ?? []).filter((p) =>
     parts.every((other) => other.includes(p)),
   );
@@ -198,11 +200,11 @@ export interface CfgXs {
 // have in common goes in the title, so that the curves are named by their
 // differences.
 export function comparisonPlot(
-  curves: CfgXs[],
+  curves: (CfgXs & { tokens: CfgTokens })[],
   xvar: XVar,
   quantity: XsQuantity,
 ): PlotSpec {
-  const { common, rest } = splitCommon(curves.map((c) => c.cfg));
+  const { common, rest } = splitCommon(curves.map((c) => cfgParts(c.tokens)));
   const name = xsQuantities.find((q) => q.quantity === quantity)?.label;
   const what = `${name} cross section`;
   const lines = curves.map(({ xs }, i) => ({

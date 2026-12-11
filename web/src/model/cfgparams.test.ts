@@ -18,65 +18,115 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import type { CfgParam } from '../engine/api';
+import type { Core } from '../engine/core';
+import { testCore } from '../engine/testcore';
 import {
   arrangeParams,
-  editableGroups,
+  cfgText,
   isEnabled,
-  parseCfg,
+  setParams,
+  setsPseudo,
   splitDescription,
   typedValue,
+  usesCif,
   withParam,
 } from './cfgparams';
+
+let core: Core;
+
+beforeAll(async () => {
+  core = await testCore();
+});
 
 const param = (name: string, type: string, defaultValue: string | null) =>
   ({ name, type, units: null, defaultValue, description: '' }) as CfgParam;
 
-test('parsing cfg-strings in standard form', () => {
-  expect(parseCfg('Al_sg225.ncmat')).toEqual({
-    data: 'Al_sg225.ncmat',
-    params: new Map(),
-  });
-  const cfg = parseCfg('Al_sg225.ncmat;dir1=@crys_hkl:1,1,1@lab:0,0,1;temp=20');
-  expect(cfg.data).toBe('Al_sg225.ncmat');
-  expect([...cfg.params]).toEqual([
-    ['dir1', '@crys_hkl:1,1,1@lab:0,0,1'],
-    ['temp', '20'],
+test('parameters of cfg-strings', () => {
+  const set = (cfg: string) => [...setParams(core.tokeniseCfg(cfg))];
+  expect(set('Al_sg225.ncmat')).toEqual([]);
+  // (as written, the last of repeated ones)
+  expect(set('Al_sg225.ncmat;temp=20C;bragg=0;mos=1deg;temp=30')).toEqual([
+    ['bragg', '0'],
+    ['mos', '1deg'],
+    ['temp', '30'],
   ]);
-  // Parameters of single phases are part of the data:
-  const phases = parseCfg('phases<0.5*A.ncmat;temp=20&0.5*B.ncmat>;temp=300');
-  expect(phases.data).toBe('phases<0.5*A.ncmat;temp=20&0.5*B.ncmat>');
-  expect([...phases.params]).toEqual([['temp', '300']]);
-  expect(parseCfg('gasmix::air/2bar;density=0.5x').data).toBe(
-    'gasmix::air/2bar',
-  );
+  // Of several phases, those of the material as a whole:
+  expect(
+    set(
+      'phases<0.5*Al_sg225.ncmat;vdoslux=1&0.5*Cu_sg225.ncmat>;temp=300;density=2gcm3',
+    ),
+  ).toEqual([
+    ['temp', '300'],
+    ['density', '2gcm3'],
+  ]);
 });
 
 test('changing parameters', () => {
-  const cfg = 'A.ncmat;coh_elas=0;temp=200';
-  expect(withParam(cfg, 'temp', '20C')).toBe('A.ncmat;coh_elas=0;temp=20C');
-  expect(withParam(cfg, 'vdoslux', '5')).toBe(
-    'A.ncmat;coh_elas=0;temp=200;vdoslux=5',
+  const changed = (cfg: string, name?: string, value?: string | null) => {
+    const t = core.tokeniseCfg(cfg);
+    return cfgText(name === undefined ? t : withParam(t, name, value ?? null));
+  };
+  const cfgs = [
+    'Al_sg225.ncmat',
+    'stdlib::Al_sg225.ncmat;coh_elas=0;temp=200;dcutoffup=inf;mos=1deg',
+    'Al_sg225.ncmat;dir1=@crys_hkl:1,1,1@lab:0,0,1;' +
+      'dir2=@crys:0,0,1@lab:1,0,0;lcaxis=@dir1;rot=0,1,0:30deg',
+    'Al_sg225.ncmat;lcaxis=@lab:0,1,0;density=0.05perAa3;phasechoice=0',
+    'phases<0.7*Al_sg225.ncmat;vdoslux=1&0.3*Cu_sg225.ncmat;density=0.9x>;' +
+      'temp=300;density=2gcm3;phasechoice=1',
+    'freegas::Ar/1.5kgm3;temp=250',
+    'gasmix::air/2bar;density=0.5x',
+  ];
+  // Nothing changed, the same cfg-string:
+  for (const cfg of cfgs) expect(changed(cfg)).toBe(cfg);
+  const cfg = 'Al_sg225.ncmat;coh_elas=0;temp=200';
+  expect(changed(cfg, 'temp', '20C')).toBe(
+    'Al_sg225.ncmat;coh_elas=0;temp=20C',
   );
-  expect(withParam(cfg, 'coh_elas', null)).toBe('A.ncmat;temp=200');
-  expect(withParam('A.ncmat', 'temp', null)).toBe('A.ncmat');
-  expect(withParam('phases<0.5*A.ncmat&0.5*B.ncmat>', 'temp', '5')).toBe(
-    'phases<0.5*A.ncmat&0.5*B.ncmat>;temp=5',
+  expect(changed(cfg, 'vdoslux', '5')).toBe(
+    'Al_sg225.ncmat;coh_elas=0;temp=200;vdoslux=5',
   );
+  expect(changed(cfg, 'coh_elas', null)).toBe('Al_sg225.ncmat;temp=200');
+  expect(changed('Al_sg225.ncmat', 'temp', null)).toBe('Al_sg225.ncmat');
+  const phases = 'phases<0.5*Al_sg225.ncmat&0.5*Cu_sg225.ncmat;temp=20>';
+  expect(changed(phases, 'temp', '5')).toBe(`${phases};temp=5`);
+  expect(changed(`${phases};temp=5`, 'temp', null)).toBe(phases);
+  expect(changed(phases, 'phasechoice', '1')).toBe(`${phases};phasechoice=1`);
+  // (NCrystal takes -1 for dcutoff, as 0, but not -2)
+  const dcutoff = (v: string) =>
+    core.decodeCfg(changed(cfg, 'dcutoff', v)).params.dcutoff;
+  expect(dcutoff('-1')).toBe(0);
+  expect(() => dcutoff('-2')).toThrow(/dcutoff/);
 });
 
-test('editable parameters', () => {
-  const groups = editableGroups([
-    {
-      title: 'G1',
-      params: [param('a', 'boolean', '1'), param('b', 'pseudo', null)],
-    },
-    { title: 'G2', params: [param('c', 'pseudo', null)] },
-  ]);
-  expect(groups.map((g) => [g.title, g.params.map((p) => p.name)])).toEqual([
-    ['G1', ['a']],
-  ]);
+test('pseudo parameters', () => {
+  const groups = core.cfgParams();
+  const sets = (cfg: string) => setsPseudo(core.tokeniseCfg(cfg), groups);
+  expect(sets('Al_sg225.ncmat;bragg=0')).toBe(true);
+  expect(sets('Al_sg225.ncmat;coh_elas=0;temp=20C')).toBe(false);
+  expect(sets('phases<0.5*Al_sg225.ncmat;elas=0&0.5*Cu_sg225.ncmat>')).toBe(
+    false,
+  );
+  expect(sets('phases<0.5*Al_sg225.ncmat&0.5*Cu_sg225.ncmat>;elas=0')).toBe(
+    true,
+  );
+  // (not shown, as those they set are)
+  const names = arrangeParams(groups, false, new Map()).flatMap((g) =>
+    g.params.map((p) => p.name),
+  );
+  expect(names).toContain('coh_elas');
+  expect(names).not.toContain('bragg');
+});
+
+test('CIF data', () => {
+  core.registerData('my.cif', 'not read yet');
+  expect(usesCif(core.decodeCfg('my.cif'))).toBe(true);
+  expect(usesCif(core.decodeCfg('Al_sg225.ncmat'))).toBe(false);
+  expect(usesCif(core.decodeCfg('phases<0.5*Al_sg225.ncmat&0.5*my.cif>'))).toBe(
+    true,
+  );
 });
 
 test('values', () => {
@@ -108,22 +158,21 @@ test('parameters arranged in groups', () => {
     },
     { title: 'Scatter', params: [param('coh_elas', 'boolean', '1')] },
   ];
-  const shown = (data: string, set = new Map<string, string>()) =>
-    arrangeParams(groups, data, set).map((g) => [
+  const shown = (cif: boolean, set = new Map<string, string>()) =>
+    arrangeParams(groups, cif, set).map((g) => [
       g.title,
       g.open,
       g.params.map((p) => p.name),
     ]);
-  expect(shown('Al_sg225.ncmat')).toEqual([
+  expect(shown(false)).toEqual([
     ['Common', true, ['temp']],
     ['Physics components included', true, ['coh_elas']],
     ['For experts', false, ['infofactory']],
     ['Other', false, ['newparam']],
   ]);
   // (the parameters of CIF files only for those, or when one is set)
-  expect(shown('my.CIF').at(-2)).toEqual(['CIF files', false, ['cif.block']]);
-  expect(shown('codid::9008460').at(-2)?.[0]).toBe('CIF files');
-  expect(shown('A.ncmat', new Map([['cif.block', 'x']])).at(-2)?.[0]).toBe(
+  expect(shown(true).at(-2)).toEqual(['CIF files', false, ['cif.block']]);
+  expect(shown(false, new Map([['cif.block', 'x']])).at(-2)?.[0]).toBe(
     'CIF files',
   );
 });

@@ -26,8 +26,10 @@ import type {
   BrowsedEntry,
   BuildInfo,
   CfgParamGroup,
+  CfgTokens,
   CrossSections,
   CrystalStructure,
+  DecodedCfg,
   DumpVerbosity,
   Dynamics,
   EngineCalls,
@@ -83,6 +85,24 @@ interface RawCfgDoc {
     default_value_str?: string;
     description: string;
   }[];
+}
+// Result of the "matcfg decode" JSON query (only the fields used here).
+interface RawMatCfg {
+  ismultiphase: boolean;
+  data_name?: string;
+  textdata_name?: string;
+  textdata_type?: string;
+  textdata_uid?: string;
+  pars?: [string, unknown][];
+  phases?: [number, RawMatCfg][];
+  phasechoices: number[];
+  density: DecodedCfg['density'];
+}
+// Result of the "matcfg tokenise" JSON query.
+interface RawTokens {
+  dataname?: string;
+  params: [string, string][];
+  phases?: { fraction: string; dataname: string; params: [string, string][] }[];
 }
 interface RawTallyDoc {
   hists: Record<string, { short_descr: string; unit: string }>;
@@ -609,6 +629,37 @@ export class Core implements EngineCalls {
     return this.#query(['matcfg', 'normalise', cfgstr]) as string;
   }
 
+  decodeCfg(cfgstr: string): DecodedCfg {
+    return decodedCfg(this.#query(['matcfg', 'decode', cfgstr]) as RawMatCfg);
+  }
+
+  tokeniseCfg(cfgstr: string): CfgTokens {
+    const raw = this.#query([
+      'matcfg',
+      'tokenise',
+      cfgstr,
+      'override',
+    ]) as RawTokens;
+    return {
+      dataName: raw.dataname ?? '',
+      params: raw.params,
+      phases: (raw.phases ?? []).map((p) => ({
+        fraction: p.fraction,
+        dataName: p.dataname,
+        params: p.params,
+      })),
+    };
+  }
+
+  materialId(cfgstr: string): string {
+    return this.#nc.withHandles((scope) => {
+      const { uid } = this.#info(scope, cfgstr).query('basic') as {
+        uid: number | string;
+      };
+      return String(uid);
+    });
+  }
+
   miniMC(cfgstr: string, scenario: string, tallies: string[]): MiniMCResult {
     this.#tallyDoc ??= this.#query(['mmc', 'cfgdoc', 'tally']) as RawTallyDoc;
     const doc = this.#tallyDoc.hists;
@@ -669,6 +720,22 @@ export class Core implements EngineCalls {
     }
   }
 }
+function decodedCfg(raw: RawMatCfg): DecodedCfg {
+  return {
+    dataName: raw.data_name ?? '',
+    textDataName: raw.textdata_name ?? '',
+    textDataType: raw.textdata_type ?? '',
+    textDataUid: raw.textdata_uid ?? '',
+    params: Object.fromEntries(raw.pars ?? []),
+    phases: (raw.phases ?? []).map(([fraction, p]) => ({
+      fraction,
+      cfg: decodedCfg(p),
+    })),
+    phaseChoices: raw.phasechoices,
+    density: raw.density,
+  };
+}
+
 // A process as ncrystal_dbg_process gives it.
 interface RawProcess {
   name: string;

@@ -18,17 +18,23 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
+import type { Core } from '../engine/core';
+import { testCore } from '../engine/testcore';
 import {
   densitiesWanted,
   editablePhases,
   fillFractions,
-  parsePhase,
   phaseChoice,
   phasesCfg,
-  phaseText,
-  splitPhases,
+  usedCfgs,
 } from './phases';
+
+let core: Core;
+
+beforeAll(async () => {
+  core = await testCore();
+});
 
 const al = 'Al_sg225.ncmat';
 const cu = 'Cu_sg225.ncmat;temp=200K';
@@ -40,8 +46,12 @@ test('cfg-string of phases', () => {
       { cfg: ` ${cu} `, fraction: '.30' },
     ]),
   ).toEqual({ cfg: `phases<0.7*${al}&0.3*${cu}>` });
+  // (as NCrystal tells)
+  const nested = new Set([`phases<1*${al}>`]);
   const problem = (phases: { cfg: string; fraction: string }[]) =>
-    'problem' in phasesCfg(phases) ? phasesCfg(phases) : undefined;
+    'problem' in phasesCfg(phases, '', undefined, nested)
+      ? phasesCfg(phases, '', undefined, nested)
+      : undefined;
   // (phases of fraction 0 are left out, a single one is the cfg-string)
   expect(
     phasesCfg([
@@ -87,7 +97,9 @@ test('densities wanted for fractions by mass', () => {
     { cfg: 'Fe_sg229_Iron-alpha.ncmat', fraction: '0' },
     { cfg: `phases<1*${al}>`, fraction: '0.5' },
   ];
-  expect(densitiesWanted(phases, new Set([al]))).toEqual([cu]);
+  const nested = new Set([`phases<1*${al}>`]);
+  expect(densitiesWanted(phases, new Set([al]), nested)).toEqual([cu]);
+  expect(usedCfgs(phases)).toEqual([al, cu, `phases<1*${al}>`]);
 });
 
 test('fractions by mass', () => {
@@ -96,40 +108,55 @@ test('fractions by mass', () => {
     { cfg: cu, fraction: '0.5' },
   ];
   const densities = new Map<string, number | string>([[al, 2]]);
-  expect(phasesCfg(phases, densities)).toEqual({
+  expect(phasesCfg(phases, '', densities)).toEqual({
     problem: 'Finding the densities of the phases...',
   });
   // (equal masses take up volumes in the inverse ratio of the densities)
   densities.set(cu, 6);
-  expect(phasesCfg(phases, densities)).toEqual({
+  expect(phasesCfg(phases, '', densities)).toEqual({
     cfg: `phases<0.75*${al}&0.25*${cu}>`,
   });
   densities.set(cu, 7);
-  expect(phasesCfg(phases, densities)).toEqual({
+  expect(phasesCfg(phases, '', densities)).toEqual({
     cfg: `phases<0.777778*${al}&0.222222*${cu}>`,
   });
   densities.set(cu, 'Unknown material');
-  expect(phasesCfg(phases, densities)).toEqual({
+  expect(phasesCfg(phases, '', densities)).toEqual({
     problem: 'Phase 2: Unknown material',
   });
 });
 
 test('phases of a cfg-string', () => {
-  expect(splitPhases(`phases<0.7*${al}&0.3*${cu}>;temp=100K`)).toEqual([
-    { cfg: `${al};temp=100K`, fraction: '0.7' },
-    { cfg: `${cu};temp=100K`, fraction: '0.3' },
-  ]);
-  expect(splitPhases(al)).toBeUndefined();
-  // (a phase typed without a fraction keeps its cfg-string whole)
-  expect(splitPhases(`phases<${al}&0.5*${cu}>`)?.[0]).toEqual({
-    cfg: al,
-    fraction: '',
+  const phases = (cfg: string) => editablePhases(core.tokeniseCfg(cfg));
+  // (as written, with the parameters of the material as a whole apart)
+  expect(phases(`phases<0.7*${al}&0.3*${cu}>;vdoslux=2;temp=20C`)).toEqual({
+    phases: [
+      { cfg: al, fraction: '0.7' },
+      { cfg: cu, fraction: '0.3' },
+    ],
+    params: 'vdoslux=2;temp=20C',
   });
-  expect(parsePhase(phaseText({ cfg: cu, fraction: '0.3' }))).toEqual({
-    cfg: cu,
-    fraction: '0.3',
-  });
+  expect(phases(al)).toBeUndefined();
   expect(phaseChoice(al, 1)).toBe(`${al};phasechoice=1`);
+});
+
+test('parameters of the material as a whole', () => {
+  const phases = [
+    { cfg: al, fraction: '0.5' },
+    { cfg: cu, fraction: '0.5' },
+  ];
+  expect(phasesCfg(phases, ' temp=20C;density=2gcm3 ')).toEqual({
+    cfg: `phases<0.5*${al}&0.5*${cu}>;temp=20C;density=2gcm3`,
+  });
+  expect(phasesCfg([{ cfg: cu, fraction: '1' }], 'temp=20C')).toEqual({
+    cfg: `${cu};temp=20C`,
+  });
+  // (back as edited)
+  const { cfg } = phasesCfg(phases, 'temp=20C') as { cfg: string };
+  expect(editablePhases(core.tokeniseCfg(cfg))).toEqual({
+    phases,
+    params: 'temp=20C',
+  });
 });
 
 test('fractions made to add up to 1', () => {
@@ -167,18 +194,6 @@ test('filled fractions are accepted', () => {
     const filled = fillFractions(fractions.map(phase));
     expect(phasesCfg(filled), fractions.join()).toHaveProperty('cfg');
   }
-});
-
-test('parameters of the material as a whole are not given to the phases', () => {
-  const cfg = 'phases<0.5*Al_sg225.ncmat&0.5*Mg_sg194.ncmat>;temp=200K';
-  expect(splitPhases(`${cfg};density=2gcm3;phasechoice=0`)).toEqual([
-    { fraction: '0.5', cfg: 'Al_sg225.ncmat;temp=200K' },
-    { fraction: '0.5', cfg: 'Mg_sg194.ncmat;temp=200K' },
-  ]);
-  // (and the phases can then not be edited, which would lose them)
-  expect(editablePhases(cfg)).toHaveLength(2);
-  expect(editablePhases(`${cfg};density=2gcm3`)).toBeUndefined();
-  expect(editablePhases(`${cfg};phasechoice=1`)).toBeUndefined();
 });
 
 test('phases need a cfg-string', () => {

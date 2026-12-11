@@ -20,8 +20,12 @@
 
 // What is told about the plugins of NCrystal.
 
-import type { MaterialEntry, PluginInfo } from '../engine/api';
-import { dataNames } from './materials';
+import type {
+  CfgTokens,
+  DecodedCfg,
+  MaterialEntry,
+  PluginInfo,
+} from '../engine/api';
 
 // Where the sources of a plugin can be read: at the commit which was built,
 // if that is known.
@@ -114,22 +118,34 @@ export function pluginDataCfg(plugin: string, file: string): string {
   return `plugins::${plugin}/${file}`;
 }
 
-// The plugins whose data files a cfg-string uses, and those which read the
-// data files it uses, by the file extensions which they
-// add (by plugin, without the dot).
+// The plugins (of those named) whose data files a cfg-string uses (from its
+// parts as written, which NCrystal gives without loading anything, also for
+// data files of plugins not in use), and those which read its data by its
+// format (by the file extensions which they add, by plugin), from the
+// cfg-string as NCrystal decodes it (if it can).
 export function pluginsOfCfg(
-  cfg: string,
+  tokens: CfgTokens | undefined,
+  decoded: DecodedCfg | undefined,
+  plugins: string[],
   extensions: Record<string, string[]> = {},
 ): string[] {
-  const names = dataNames(cfg).flatMap((n) => {
-    const own = /^plugins::([^/]+)\//.exec(n)?.[1];
-    const ext = /\.([^./]+)$/.exec(n)?.[1] ?? '';
-    const readers = Object.keys(extensions).filter((p) =>
-      extensions[p]?.includes(ext),
-    );
-    return own ? [own, ...readers] : readers;
-  });
-  return [...new Set(names)];
+  const names = tokens
+    ? [tokens.dataName, ...tokens.phases.map((p) => p.dataName)]
+    : [];
+  const types = decoded
+    ? decoded.phases.length
+      ? decoded.phases.map((p) => p.cfg.textDataType)
+      : [decoded.textDataType]
+    : [];
+  const found = [
+    ...names.flatMap((n) =>
+      plugins.filter((p) => n.startsWith(pluginDataCfg(p, ''))),
+    ),
+    ...Object.keys(extensions).filter((p) =>
+      types.some((t) => extensions[p]?.includes(t)),
+    ),
+  ];
+  return [...new Set(found)];
 }
 
 // The plugins in the order shown: any with "dummy" in the lower-cased name

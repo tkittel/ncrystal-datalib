@@ -293,6 +293,43 @@ export interface CfgParamGroup {
   params: CfgParam[];
 }
 
+// A cfg-string as NCrystal decodes it.
+export interface DecodedCfg {
+  // Of a single phase (empty for several phases): the name of the data as in
+  // the cfg-string (e.g. "stdlib::Al_sg225.ncmat"), and of the data found
+  // (e.g. "Al_sg225.ncmat"), its format (e.g. "ncmat"), and an id which is
+  // the same for the same data (in one engine).
+  dataName: string;
+  textDataName: string;
+  textDataType: string;
+  textDataUid: string;
+  // The parameters set (in the order of NCrystal), with values as NCrystal
+  // gives them in JSON, in the default units (e.g. kelvin, radian). Empty
+  // for several phases: those after the phases are among those of each.
+  params: Record<string, unknown>;
+  // The phases with their fractions of the volume (none for a single phase).
+  phases: { fraction: number; cfg: DecodedCfg }[];
+  // The phases chosen with "phasechoice", in turn.
+  phaseChoices: number[];
+  // As set with "density": a factor, in g/cm3, or in atoms per cubic
+  // angstrom.
+  density: {
+    type: 'scalefactor' | 'density_gcm3' | 'numberdensity_perAa3';
+    value: number;
+  };
+}
+
+// The parts of a cfg-string as written, as NCrystal splits it without
+// reading anything ("tokenise"): a repeated parameter only with its last
+// value. Parameters are [name, value] in the order written; for several
+// phases, params are those after the phases.
+export interface CfgTokens {
+  // Empty for several phases.
+  dataName: string;
+  params: [string, string][];
+  phases: { fraction: string; dataName: string; params: [string, string][] }[];
+}
+
 // How much of long lists the description of a material gives: 0 shortens
 // them, 1 less so, and 2 gives all of them.
 export type DumpVerbosity = 0 | 1 | 2;
@@ -364,6 +401,13 @@ export interface EngineCalls {
   // The cfg-string in the standard form of NCrystal: one value for each
   // parameter set, with standard names and units, in a fixed order.
   normaliseCfg(cfgstr: string): string;
+  // The cfg-string as NCrystal reads it (which loads its data).
+  decodeCfg(cfgstr: string): DecodedCfg;
+  // The parts of a cfg-string as written (loads nothing).
+  tokeniseCfg(cfgstr: string): CfgTokens;
+  // An id of the material of a cfg-string, the same for cfg-strings which
+  // give the same material (that of NCrystal's Info object).
+  materialId(cfgstr: string): string;
   // MiniMC simulation of a scenario (e.g. "1.8Aa pencil on 1cm sphere", see
   // the NCrystal documentation), counting the given quantities.
   miniMC(cfgstr: string, scenario: string, tallies: string[]): MiniMCResult;

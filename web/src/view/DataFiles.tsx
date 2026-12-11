@@ -31,10 +31,15 @@ const maxLines = 1000;
 
 // The data which a cfg-string is built on.
 export function DataFiles({ engine, cfg }: { engine: Engine; cfg: string }) {
-  const names = useMemo(() => dataNames(cfg), [cfg]);
+  const { value: decoded, error } = useEngineCall(
+    (signal) => engine.decodeCfg(cfg, signal),
+    [engine, cfg],
+  );
+  if (error)
+    return <p class="status" data-state="error">{`Error: ${error}`}</p>;
   return (
     <>
-      {names.map((name) => (
+      {(decoded ? dataNames(decoded) : []).map((name) => (
         <DataFile key={name} engine={engine} name={name} />
       ))}
     </>

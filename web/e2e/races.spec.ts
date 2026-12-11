@@ -58,7 +58,7 @@ test('parameters changed one right after the other', async ({ page }) => {
   const coh = panel.getByLabel('coh_elas (incl. Bragg diffraction)');
   await coh.click();
   const input = page.getByTestId('cfg-input');
-  await expect(input).toHaveValue(/temp=293\.15/);
+  await expect(input).toHaveValue(/temp=20C/);
   await expect(input).toHaveValue(/coh_elas=0/);
   await expect(coh).not.toBeChecked();
 });

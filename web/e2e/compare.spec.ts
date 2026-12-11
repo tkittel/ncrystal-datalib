@@ -50,7 +50,8 @@ test('curves of several cfg-strings can be compared', async ({ page }) => {
   await expect(plot).toContainText('Coherent elastic scattering');
   await cfg.fill('stdlib::Al_sg225.ncmat;temp=600K');
   await cfg.press('Enter');
-  await expect(plot).toContainText('temp=600K');
+  // (named by the parameters as NCrystal decodes them)
+  await expect(plot).toContainText('temp=600');
   await expect(plot).toContainText('no further parameters');
   await expect(plot).toContainText(
     'stdlib::Al_sg225.ncmat: scattering cross section',
@@ -67,7 +68,7 @@ test('curves of several cfg-strings can be compared', async ({ page }) => {
   );
   await page.reload();
   await expect(kept).toHaveCount(2);
-  await expect(plot).toContainText('temp=600K');
+  await expect(plot).toContainText('temp=600');
 
   // Dropping them brings back the plot of the one cfg-string:
   await kept.first().getByRole('button', { name: 'Drop' }).click();

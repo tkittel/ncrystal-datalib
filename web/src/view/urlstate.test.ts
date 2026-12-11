@@ -28,6 +28,7 @@ test('the state survives the address', () => {
       kept: [],
       plugins: [],
       phases: [],
+      phaseParams: '',
       phasesByMass: false,
       xvar: 'energy',
       axes: { x: {}, y: {} },
@@ -41,6 +42,7 @@ test('the state survives the address', () => {
         { fraction: '0.25', cfg: 'phases<0.5*A.ncmat&0.5*B.ncmat>' },
         { fraction: '', cfg: 'C.ncmat; dcutoff=0.5' },
       ],
+      phaseParams: 'temp=20C;density=2gcm3',
       phasesByMass: true,
       xvar: 'wavelength',
       axes: {
@@ -54,6 +56,7 @@ test('the state survives the address', () => {
       kept: [],
       plugins: [],
       phases: [],
+      phaseParams: '',
       phasesByMass: false,
       xvar: 'energy',
       axes: { x: {}, y: {} },

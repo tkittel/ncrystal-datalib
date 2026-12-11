@@ -18,75 +18,76 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-// Editing the parameters of a cfg-string. This works on cfg-strings in the
-// standard form of NCrystal (see normaliseCfg of the engine), and leaves all
-// knowledge of names, values and units to NCrystal: changed cfg-strings are
-// to be brought to standard form again, which also checks them.
+// Editing the parameters of a cfg-string. NCrystal splits cfg-strings into
+// their parts as written (see tokeniseCfg of the engine), and changed ones
+// are written here from those parts, to be checked by NCrystal.
 
-import type { CfgParam, CfgParamGroup } from '../engine/api';
+import type {
+  CfgParam,
+  CfgParamGroup,
+  CfgTokens,
+  DecodedCfg,
+} from '../engine/api';
 
-// A cfg-string in standard form, split up: the data part (a file name or
-// similar, or several phases), and the parameters set after it.
-export interface ParsedCfg {
-  data: string;
-  params: Map<string, string>;
+type Params = CfgTokens['params'];
+
+const paramsText = (params: Params) =>
+  params.map(([k, v]) => `${k}=${v}`).join(';');
+
+const joined = (...parts: string[]) => parts.filter(Boolean).join(';');
+
+// The cfg-string of its parts.
+export function cfgText(t: CfgTokens): string {
+  if (!t.phases.length) return joined(t.dataName, paramsText(t.params));
+  const phases = t.phases
+    .map((p) => `${p.fraction}*${joined(p.dataName, paramsText(p.params))}`)
+    .join('&');
+  return joined(`phases<${phases}>`, paramsText(t.params));
 }
 
-// The parts of a cfg-string between its semicolons: the data part, and
-// then the parameters.
-export function splitCfg(cfg: string): string[] {
-  // Semicolons inside the brackets of "phases<...>" belong to the phases:
-  const items: string[] = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i <= cfg.length; i++) {
-    const ch = cfg[i];
-    if (ch === '<') depth++;
-    else if (ch === '>') depth--;
-    else if (ch === undefined || (ch === ';' && depth === 0)) {
-      items.push(cfg.slice(start, i));
-      start = i + 1;
-    }
-  }
-  return items;
-}
-
-export function parseCfg(normalised: string): ParsedCfg {
-  const items = splitCfg(normalised);
-  const params = new Map<string, string>();
-  for (const item of items.slice(1)) {
-    const i = item.indexOf('=');
-    if (i > 0) params.set(item.slice(0, i), item.slice(i + 1));
-  }
-  return { data: items[0] ?? '', params };
-}
-
-// The cfg-string with a parameter set to a value, or no longer set (null).
-// The result is not in standard form.
+// The parts of a cfg-string with a parameter set to a value (where it was,
+// or last), or no longer set (null). For several phases, it is one of those
+// after the phases, which are those of the material as a whole.
 export function withParam(
-  normalised: string,
+  t: CfgTokens,
   name: string,
   value: string | null,
-): string {
-  const { data, params } = parseCfg(normalised);
-  params.delete(name);
-  if (value !== null) params.set(name, value);
-  return [data, ...[...params].map(([k, v]) => `${k}=${v}`)].join(';');
+): CfgTokens {
+  const params: Params = t.params.flatMap(([k, v]): Params => {
+    if (k !== name) return [[k, v]];
+    return value === null ? [] : [[k, value]];
+  });
+  if (value !== null && !t.params.some(([k]) => k === name))
+    params.push([name, value]);
+  return { ...t, params };
 }
 
-// The parameters which can be edited: all but the "pseudo" ones, which are
-// only other ways of setting those.
-export function editableGroups(groups: CfgParamGroup[]): CfgParamGroup[] {
-  return groups
-    .map((g) => ({ ...g, params: g.params.filter((p) => p.type !== 'pseudo') }))
-    .filter((g) => g.params.length > 0);
-}
+// The parameters set (for several phases, after the phases), by name, as
+// written.
+export const setParams = (t: CfgTokens): Map<string, string> =>
+  new Map(t.params);
+
+const isPseudo = (p: CfgParam) => p.type === 'pseudo';
+
+// Whether "pseudo" parameters are set (after the phases, for several), as
+// those set others, which only NCrystal knows (normalising the cfg-string
+// sets those instead).
+export const setsPseudo = (t: CfgTokens, groups: CfgParamGroup[]): boolean => {
+  const pseudo = new Set(
+    groups.flatMap((g) => g.params.filter(isPseudo).map((p) => p.name)),
+  );
+  return t.params.some(([k]) => pseudo.has(k));
+};
+
+// Whether a decoded cfg-string uses CIF data.
+export const usesCif = (cfg: DecodedCfg): boolean =>
+  cfg.textDataType === 'cif' || cfg.phases.some((p) => usesCif(p.cfg));
 
 // The parameters as shown: in groups by what they are for (names and
 // descriptions are NCrystal's), with a note after some names and a text for
 // some default values. Parameters not named here go in "Other", so that new
 // ones are shown too. The parameters of CIF files only for those (or when
-// one is set).
+// one is set). Not the "pseudo" ones (other ways of setting the others).
 export interface ParamGroup {
   title: string;
   open: boolean;
@@ -135,28 +136,26 @@ export const defaultTexts: Record<string, string> = {
   temp: 'from the material',
   dcutoff: 'automatic',
 };
-const isCif = (data: string) => /(\.cif$|^(codid|mpid)::)/i.test(data);
-
 export function arrangeParams(
   groups: CfgParamGroup[],
-  data: string,
+  cif: boolean,
   set: Map<string, string>,
 ): ParamGroup[] {
-  const all = groups.flatMap((g) => g.params);
+  const all = groups.flatMap((g) => g.params).filter((p) => !isPseudo(p));
   const byName = new Map(all.map((p) => [p.name, p]));
   const placed = new Set(layout.flatMap((g) => g.names));
-  const cif = all.filter((p) => p.name.startsWith('cif.'));
+  const cifParams = all.filter((p) => p.name.startsWith('cif.'));
   const result: ParamGroup[] = layout.map((g) => ({
     title: g.title,
     open: g.open ?? false,
     params: g.names.flatMap((n) => byName.get(n) ?? []),
   }));
-  if (isCif(data) || cif.some((p) => set.has(p.name)))
-    result.push({ title: 'CIF files', open: false, params: cif });
+  if (cif || cifParams.some((p) => set.has(p.name)))
+    result.push({ title: 'CIF files', open: false, params: cifParams });
   result.push({
     title: 'Other',
     open: false,
-    params: all.filter((p) => !placed.has(p.name) && !cif.includes(p)),
+    params: all.filter((p) => !placed.has(p.name) && !cifParams.includes(p)),
   });
   return result.filter((g) => g.params.length > 0);
 }

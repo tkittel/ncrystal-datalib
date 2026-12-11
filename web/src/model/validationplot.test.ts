@@ -18,8 +18,10 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import type { ValidationPlot } from '../data/validation';
+import type { Core } from '../engine/core';
+import { testCore } from '../engine/testcore';
 import {
   cfgTemperature,
   logRangeY,
@@ -27,6 +29,12 @@ import {
   validationGrid,
   validationPlotSpec,
 } from './validationplot';
+
+let core: Core;
+
+beforeAll(async () => {
+  core = await testCore();
+});
 
 const plot: ValidationPlot = {
   kind: 'total_xs',
@@ -117,21 +125,19 @@ test('range of a logarithmic y-axis', () => {
 });
 
 test('temperatures of cfg-strings', () => {
-  const t = (cfg: string) => cfgTemperature(`Al_sg225.ncmat;${cfg}`);
-  expect(t('temp=200')).toBe(200);
-  expect(t('temp = 200K ;dcutoff=0.5')).toBe(200);
-  expect(t('temp=20C')).toBeCloseTo(293.15);
-  expect(t('temp=70F')).toBeCloseTo(294.261);
-  expect(t('temp=-20C')).toBeCloseTo(253.15);
-  expect(t('temp=-40F')).toBeCloseTo(233.15);
-  expect(t('temp=100K;temp=200K')).toBe(200);
-  for (const bad of [
-    'temp=300k',
-    'TEMP=300K',
-    'temp=-1',
-    'temp=0',
-    'temp=1.2.3',
-    'dcutoff=0.5',
+  const t = (cfg: string) => cfgTemperature(core.decodeCfg(cfg));
+  const al = 'Al_sg225.ncmat';
+  expect(t(`${al};temp=200`)).toBe(200);
+  expect(t(`${al};temp = 200K ;dcutoff=0.5`)).toBe(200);
+  expect(t(`${al};temp=20C`)).toBeCloseTo(293.15);
+  expect(t(`${al};temp=70F`)).toBeCloseTo(294.261);
+  expect(t(`${al};temp=100K;temp=200K`)).toBe(200);
+  expect(t(`phases<0.5*${al}&0.5*Cu_sg225.ncmat>;temp=50`)).toBe(50);
+  for (const none of [
+    `${al};temp=-1`,
+    `${al};dcutoff=0.5`,
+    al,
+    `phases<0.5*${al};temp=50&0.5*Cu_sg225.ncmat>`,
   ])
-    expect(t(bad)).toBeUndefined();
+    expect(t(none)).toBeUndefined();
 });

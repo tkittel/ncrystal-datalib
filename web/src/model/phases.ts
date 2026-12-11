@@ -19,10 +19,12 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 // Materials of several phases, as NCrystal writes them in a cfg-string:
-// "phases<0.7*A.ncmat&0.3*B.ncmat;temp=200K>", with the fraction of the
-// volume which each phase takes up.
+// "phases<0.7*A.ncmat&0.3*B.ncmat;temp=200K>;density=2gcm3", with the
+// fraction of the volume which each phase takes up, and parameters of the
+// material as a whole after the phases.
 
-import { splitCfg } from './cfgparams';
+import type { CfgTokens } from '../engine/api';
+import { cfgText } from './cfgparams';
 
 export interface Phase {
   cfg: string;
@@ -34,10 +36,14 @@ export interface Phase {
 // fraction of 0 are left out (so several can be tried in turn), and a
 // single phase left is the cfg-string itself. With densities (g/cm3, or why
 // there is none, by cfg-string), the fractions are by mass and are turned
-// into the fractions by volume which NCrystal takes.
+// into the fractions by volume which NCrystal takes. Those of nested are
+// known to have phases themselves. The parameters of the material as a
+// whole (params, as written in a cfg-string) follow.
 export function phasesCfg(
   phases: Phase[],
+  params = '',
   densities?: Map<string, number | string>,
+  nested: ReadonlySet<string> = new Set(),
 ): { cfg: string } | { problem: string } {
   for (const [i, p] of phases.entries()) {
     const f = Number(p.fraction);
@@ -46,7 +52,7 @@ export function phasesCfg(
     if (!f) continue;
     const cfg = p.cfg.trim();
     if (!cfg) return { problem: `Phase ${i + 1} has no cfg-string.` };
-    if (nested(cfg))
+    if (nested.has(cfg))
       return { problem: `Phase ${i + 1} can not itself have phases.` };
     const density = densities?.get(cfg);
     if (typeof density === 'string')
@@ -59,7 +65,9 @@ export function phasesCfg(
     return {
       problem: `The fractions add up to ${Number(sum.toPrecision(9))}, not 1.`,
     };
-  if (used.length === 1) return { cfg: used[0]?.cfg.trim() ?? '' };
+  const after = (cfg: string) =>
+    params.trim() ? `${cfg};${params.trim()}` : cfg;
+  if (used.length === 1) return { cfg: after(used[0]?.cfg.trim() ?? '') };
   let fractions = used.map((p) => Number(p.fraction));
   if (densities) {
     const rho = used.map((p) => densities.get(p.cfg.trim()));
@@ -69,7 +77,7 @@ export function phasesCfg(
     fractions = scaledToOne(volumes);
   }
   const parts = used.map((p, i) => `${fractions[i]}*${p.cfg.trim()}`);
-  return { cfg: `phases<${parts.join('&')}>` };
+  return { cfg: after(`phases<${parts.join('&')}>`) };
 }
 
 const round = (x: number) => Number(x.toPrecision(6));
@@ -96,44 +104,20 @@ function scaledToOne(values: number[]): number[] {
 
 // A phase as NCrystal writes it, "fraction*cfg" (also in the page address).
 export const phaseText = (p: Phase) => `${p.fraction}*${p.cfg}`;
-export function parsePhase(text: string): Phase {
-  const star = text.indexOf('*');
-  return star < 0
-    ? { fraction: '', cfg: text.trim() }
-    : {
-        fraction: text.slice(0, star).trim(),
-        cfg: text.slice(star + 1).trim(),
-      };
-}
 
-// Parameters after the phases which are of the material as a whole, not
-// of each phase.
-const wholeParams = ['density', 'phasechoice'];
-const paramName = (p: string) => p.split('=')[0]?.trim().toLowerCase() ?? '';
-
-// The phases of a cfg-string, if it has phases. Parameters after the
-// phases, which apply to all of them, are given to each (but those of the
-// material as a whole).
-export function splitPhases(cfg: string): Phase[] | undefined {
-  const [data = '', ...params] = splitCfg(cfg.trim());
-  const inner = /^phases\s*<(.*)>$/s.exec(data.trim())?.[1];
-  if (inner === undefined) return undefined;
-  const after = params
-    .map((p) => p.trim())
-    .filter((p) => p && !wholeParams.includes(paramName(p)));
-  return inner.split('&').map((part) => {
-    const p = parsePhase(part);
-    return { ...p, cfg: [p.cfg, ...after].join(';') };
-  });
-}
-
-// The phases of a cfg-string, if they can be edited one at a time: not
-// with parameters of the material as a whole, which would be lost.
-export function editablePhases(cfg: string): Phase[] | undefined {
-  const params = splitCfg(cfg.trim()).slice(1);
-  return params.some((p) => wholeParams.includes(paramName(p)))
-    ? undefined
-    : splitPhases(cfg);
+// The phases of a cfg-string (from its parts as written), and the
+// parameters of the material as a whole, if it has phases.
+export function editablePhases(
+  t: CfgTokens,
+): { phases: Phase[]; params: string } | undefined {
+  if (!t.phases.length) return undefined;
+  return {
+    phases: t.phases.map((p) => ({
+      cfg: cfgText({ dataName: p.dataName, params: p.params, phases: [] }),
+      fraction: p.fraction,
+    })),
+    params: cfgText({ dataName: '', params: t.params, phases: [] }),
+  };
 }
 
 // The cfg-string of one phase of a material of several phases, by its index.
@@ -145,15 +129,17 @@ export const phaseChoice = (cfg: string, phase: number) =>
 export function densitiesWanted(
   phases: Phase[],
   known: { has: (cfg: string) => boolean },
+  nested: ReadonlySet<string> = new Set(),
 ): string[] {
-  return phases
-    .filter((p) => Number(p.fraction) > 0)
-    .map((p) => p.cfg.trim())
-    .filter((c) => c && !nested(c) && !known.has(c));
+  return usedCfgs(phases).filter((c) => !nested.has(c) && !known.has(c));
 }
 
-// Whether a cfg-string has phases itself.
-const nested = (cfg: string) => /[<>&]/.test(cfg);
+// The cfg-strings of the phases used.
+export const usedCfgs = (phases: Phase[]): string[] =>
+  phases
+    .filter((p) => Number(p.fraction) > 0)
+    .map((p) => p.cfg.trim())
+    .filter(Boolean);
 
 // The fractions made to add up to 1: those not given (empty) share what the
 // others leave (if they leave anything), and otherwise all are scaled.

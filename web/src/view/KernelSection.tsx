@@ -64,10 +64,17 @@ export function KernelSection({ engine, cfg, info }: Props) {
   const custom = useEngineCall(
     (signal) => {
       // (the standard library has no such sections)
-      const names = dataNames(cfg).filter((n) => !n.startsWith('stdlib::'));
-      return Promise.all(names.map((n) => engine.dataText(n, signal))).then(
-        (texts) => texts.flatMap(customSections),
-      );
+      const of = async () => {
+        const decoded = await engine.decodeCfg(cfg, signal);
+        const names = dataNames(decoded).filter(
+          (n) => !n.startsWith('stdlib::'),
+        );
+        const texts = await Promise.all(
+          names.map((n) => engine.dataText(n, signal)),
+        );
+        return texts.flatMap(customSections);
+      };
+      return of();
     },
     [engine, cfg],
   );

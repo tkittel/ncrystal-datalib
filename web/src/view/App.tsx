@@ -23,6 +23,7 @@ import { fileExtensions } from '../data/fileextensions';
 import { loadValidationIndex } from '../data/validation';
 import type {
   BuildInfo,
+  DecodedCfg,
   Engine,
   MaterialEntry,
   StoppableEngine,
@@ -49,6 +50,7 @@ import { SampledSection } from './SampledSection';
 import { panelProps, Tabs, tabId } from './Tabs';
 import { UserFiles } from './UserFiles';
 import { defaultView, formatHash, useUrlState, type View } from './urlstate';
+import { useEngineCall } from './useengine';
 import { type UserFile, useUserFiles } from './userfiles';
 import { ValidationSection } from './ValidationSection';
 import { Welcome } from './Welcome';
@@ -83,24 +85,21 @@ interface Props {
   createEngine: () => StoppableEngine;
 }
 
-// The entry of the list of materials for the data file of a cfg-string,
-// unless a file of the user takes its place.
+// The entry of the list of materials for the data file of a decoded
+// cfg-string, unless a file of the user takes its place.
 function libraryEntry(
   materials: MaterialEntry[],
   userFiles: UserFile[],
-  cfg: string,
+  cfg: DecodedCfg | undefined,
 ): MaterialEntry | undefined {
-  return ownFile(userFiles, cfg)
-    ? undefined
-    : materials.find((m) => m.name === libraryName(cfg));
+  if (!cfg || ownFile(userFiles, cfg)) return undefined;
+  const name = libraryName(cfg);
+  return materials.find((m) => m.name === name);
 }
 
-// Whether the data file of a cfg-string is one of the user's.
-function ownFile(userFiles: UserFile[], cfg: string): boolean {
-  const name = libraryName(cfg);
-  return (
-    !cfg.trim().startsWith('stdlib::') && userFiles.some((f) => f.name === name)
-  );
+// Whether the data file of a decoded cfg-string is one of the user's.
+function ownFile(userFiles: UserFile[], cfg: DecodedCfg): boolean {
+  return !cfg.phases.length && userFiles.some((f) => f.name === cfg.dataName);
 }
 
 export function App({ engine, createEngine }: Props) {
@@ -109,7 +108,7 @@ export function App({ engine, createEngine }: Props) {
   const [validated, setValidated] = useState(new Set<string>());
   // (no cfg-string at first: the page then shows how to use it)
   const [url, setUrl] = useUrlState();
-  const { cfg, view, kept, plugins, phases, phasesByMass } = url;
+  const { cfg, view, kept, plugins, phases, phaseParams, phasesByMass } = url;
   // (the recipes page is left for the material chosen)
   const setCfg = (c: string | undefined) =>
     setUrl(
@@ -185,9 +184,16 @@ export function App({ engine, createEngine }: Props) {
     () => pluginEntries(info?.plugins ?? []),
     [info],
   );
-  // The data file of the cfg-string (if it is not a more complex one), by
-  // its name in the library:
-  const material = cfg ? libraryName(cfg) : '';
+  // The cfg-string as NCrystal decodes it, and the data file of it (if it is
+  // not a more complex one), by its name in the library (the decoded one
+  // before stays meanwhile, so that the views stay):
+  const decodedCall = useEngineCall(
+    !!cfg && ((signal) => engine.decodeCfg(cfg, signal)),
+    [engine, cfg, dataVersion],
+    true,
+  );
+  const decoded = decodedCall.value;
+  const material = (decoded && libraryName(decoded)) ?? '';
   // The views on offer, of which the first is shown if the one asked for
   // is not among them:
   const hasValidation = validated.has(material);
@@ -198,7 +204,18 @@ export function App({ engine, createEngine }: Props) {
 
   // The plugins whose data the cfg-string uses, and those of them which are
   // not in use: then nothing can be shown but that.
-  const cfgPlugins = cfg ? pluginsOfCfg(cfg, fileExtensions.plugins) : [];
+  const { value: tokens } = useEngineCall(
+    !!cfg && ((signal) => engine.tokeniseCfg(cfg, signal)),
+    [engine, cfg],
+  );
+  const cfgPlugins = cfg
+    ? pluginsOfCfg(
+        tokens,
+        decodedCall.busy ? undefined : decoded,
+        (info?.plugins ?? []).map((p) => p.name),
+        fileExtensions.plugins,
+      )
+    : [];
   const missing = cfgPlugins.filter((p) => !plugins.includes(p));
   const active = missing.length ? undefined : cfg;
 
@@ -264,7 +281,7 @@ export function App({ engine, createEngine }: Props) {
             plugins={info?.plugins}
             used={plugins}
             onUse={(names) => setUrl({ plugins: names })}
-            cfg={cfg}
+            selected={material}
             onSelect={setCfg}
             shown={pluginShown}
           />
@@ -272,17 +289,24 @@ export function App({ engine, createEngine }: Props) {
       </aside>
       <main>
         <CfgForm
+          engine={engine}
           {...(cfg && { cfg })}
           onCfg={setCfg}
           onAddPhase={(p) => setUrl({ phases: [...phases, p] })}
-          onEditPhases={(ps) => setUrl({ phases: ps, phasesByMass: false })}
+          onEditPhases={(ps, params) =>
+            setUrl({ phases: ps, phaseParams: params, phasesByMass: false })
+          }
         />
         {phases.length > 0 && (
           <PhasesPanel
             key={dataVersion}
             engine={engine}
             phases={phases}
-            onPhases={(ps) => setUrl({ phases: ps })}
+            onPhases={(ps) =>
+              setUrl({ phases: ps, ...(!ps.length && { phaseParams: '' }) })
+            }
+            params={phaseParams}
+            onParams={(params) => setUrl({ phaseParams: params })}
             byMass={phasesByMass}
             onByMass={(byMass) => setUrl({ phasesByMass: byMass })}
             onShow={setCfg}
@@ -385,7 +409,7 @@ export function App({ engine, createEngine }: Props) {
             <OverviewSection
               key={dataVersion}
               {...xsProps}
-              entry={libraryEntry(materials, userFiles, usable)}
+              entry={libraryEntry(materials, userFiles, decoded)}
               validation={hasValidation}
               href={(v: View) => `#${formatHash({ ...url, view: v })}`}
               xvar={xsOptions.xvar}
@@ -427,7 +451,6 @@ export function App({ engine, createEngine }: Props) {
               engine={engine}
               material={material}
               cfg={usable}
-              own={ownFile(userFiles, usable)}
               sources={url.sources}
               href={validationHref}
             />
@@ -445,7 +468,7 @@ export function App({ engine, createEngine }: Props) {
               engine={engine}
               cfg={usable}
               part={current as InfoPart}
-              entry={libraryEntry(materials, userFiles, usable)}
+              entry={libraryEntry(materials, userFiles, decoded)}
             />
           )}
         </div>

@@ -21,9 +21,7 @@
 // The entries in the list of materials, and their cfg-strings.
 
 import type { SearchFacts } from '../data/searchindex';
-import type { MaterialEntry } from '../engine/api';
-import { splitCfg } from './cfgparams';
-import { splitPhases } from './phases';
+import type { DecodedCfg, MaterialEntry } from '../engine/api';
 import { meets, parseSearch } from './search';
 
 // An entry found by a search. If some of the words searched for are only
@@ -91,26 +89,23 @@ export function libraryCfg(name: string): string {
   return name.includes('::') ? name : stdlibPrefix + name;
 }
 
-// The cfg-string without the prefix of the standard data library.
-export function withoutStdlib(cfg: string): string {
-  const trimmed = cfg.trim();
-  return trimmed.startsWith(stdlibPrefix)
-    ? trimmed.slice(stdlibPrefix.length)
-    : trimmed;
+// The name of the data of a decoded cfg-string as in the list of materials
+// (or as named by the user's files, or as typed), unless it has several
+// phases.
+export function libraryName(cfg: DecodedCfg): string | undefined {
+  if (cfg.phases.length) return undefined;
+  return cfg.dataName === libraryCfg(cfg.textDataName)
+    ? cfg.textDataName
+    : cfg.dataName;
 }
 
-// The name of the data file of a cfg-string, as in the list of materials
-// (for cfg-strings which are not of several phases or otherwise composed).
-export function libraryName(cfg: string): string {
-  return withoutStdlib(splitCfg(cfg)[0] ?? '').trim();
-}
-
-// The names of the data which a cfg-string is built on (data files or the
-// like): one, or those of its phases if it is of the form "phases<...>".
-export function dataNames(cfg: string): string[] {
-  const cfgs = splitPhases(cfg)?.map((p) => p.cfg) ?? [cfg];
-  const names = cfgs.map((c) => (splitCfg(c)[0] ?? '').trim());
-  return [...new Set(names.filter(Boolean))];
+// The names of the data which a decoded cfg-string is built on (data files
+// or the like): one, or those of its phases.
+export function dataNames(cfg: DecodedCfg): string[] {
+  const names = cfg.phases.length
+    ? cfg.phases.map((p) => p.cfg.dataName)
+    : [cfg.dataName];
+  return [...new Set(names)];
 }
 
 // The title of a data file: the first sentence of its comments, which can go

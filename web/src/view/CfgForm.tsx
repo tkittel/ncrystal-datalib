@@ -19,23 +19,32 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useEffect, useState } from 'preact/hooks';
+import type { Engine } from '../engine/api';
 import { editablePhases, type Phase } from '../model/phases';
 import { CopyButton } from './CopyButton';
+import { useEngineCall } from './useengine';
 
 interface Props {
+  // Tells whether the cfg-string typed has phases.
+  engine: Engine;
   // The cfg-string shown, if any, and how to show another.
   cfg?: string;
   onCfg: (cfg: string | undefined) => void;
   // Adds a phase, or starts again with the phases of a cfg-string.
   onAddPhase: (phase: Phase) => void;
-  onEditPhases: (phases: Phase[]) => void;
+  onEditPhases: (phases: Phase[], params: string) => void;
 }
 
 // The cfg-string, which can be edited and then shown.
-export function CfgForm({ cfg, onCfg, onAddPhase, onEditPhases }: Props) {
+export function CfgForm(props: Props) {
+  const { engine, cfg, onCfg, onAddPhase, onEditPhases } = props;
   const [draft, setDraft] = useState(cfg ?? '');
   useEffect(() => setDraft(cfg ?? ''), [cfg]);
-  const phases = editablePhases(draft);
+  const { value: tokens } = useEngineCall(
+    !!draft.trim() && ((signal) => engine.tokeniseCfg(draft, signal)),
+    [engine, draft],
+  );
+  const phases = tokens && editablePhases(tokens);
   return (
     <form
       class="cfg"
@@ -57,7 +66,10 @@ export function CfgForm({ cfg, onCfg, onAddPhase, onEditPhases }: Props) {
       <button type="submit">Show</button>
       <CopyButton text={draft} />
       {phases ? (
-        <button type="button" onClick={() => onEditPhases(phases)}>
+        <button
+          type="button"
+          onClick={() => onEditPhases(phases.phases, phases.params)}
+        >
           Edit the phases
         </button>
       ) : (

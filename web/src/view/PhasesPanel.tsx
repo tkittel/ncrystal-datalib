@@ -27,15 +27,20 @@ import {
   fillFractions,
   type Phase,
   phasesCfg,
+  usedCfgs,
 } from '../model/phases';
 import { CopyButton } from './CopyButton';
 import { ThumbnailView } from './Thumbnail';
+import { useEngineCall } from './useengine';
 
 interface Props {
   // Finds the densities of the phases.
   engine: Engine;
   phases: Phase[];
   onPhases: (phases: Phase[]) => void;
+  // Parameters of the material as a whole, as written in a cfg-string.
+  params: string;
+  onParams: (params: string) => void;
   // Whether the fractions are by mass rather than by volume.
   byMass: boolean;
   onByMass: (byMass: boolean) => void;
@@ -46,13 +51,34 @@ interface Props {
 // Puts together a material of several phases, from cfg-strings made
 // anywhere on the page.
 export function PhasesPanel(props: Props) {
-  const { engine, phases, onPhases, byMass, onShow } = props;
+  const { engine, phases, onPhases, params, byMass, onShow } = props;
   // The densities (g/cm3) of the phases, or why there is none:
   const [densities, setDensities] = useState(
     () => new Map<string, number | string>(),
   );
+  // The cfg-strings used which have phases themselves, as NCrystal tells
+  // (the others stay meanwhile):
+  const used = usedCfgs(phases).join('\n');
+  const { value: nested } = useEngineCall(
+    async (signal) => {
+      const cfgs = used ? used.split('\n') : [];
+      const multi = await Promise.all(
+        cfgs.map((c) =>
+          engine.decodeCfg(c, signal).then(
+            (d) => d.phases.length > 0,
+            () => false,
+          ),
+        ),
+      );
+      return new Set(cfgs.filter((_, i) => multi[i]));
+    },
+    [engine, used],
+    true,
+  );
   // (found one at a time, as each can take a while)
-  const next = byMass ? densitiesWanted(phases, densities)[0] : undefined;
+  const next = byMass
+    ? densitiesWanted(phases, densities, nested)[0]
+    : undefined;
   useEffect(() => {
     if (next === undefined) return;
     const abort = new AbortController();
@@ -64,7 +90,12 @@ export function PhasesPanel(props: Props) {
     );
     return () => abort.abort();
   }, [engine, next]);
-  const result = phasesCfg(phases, byMass ? densities : undefined);
+  const result = phasesCfg(
+    phases,
+    params,
+    byMass ? densities : undefined,
+    nested,
+  );
   const change = (i: number, p: Partial<Phase>) =>
     onPhases(phases.map((q, j) => (i === j ? { ...q, ...p } : q)));
   return (
@@ -141,6 +172,17 @@ export function PhasesPanel(props: Props) {
           ))}
         </tbody>
       </table>
+      <label class="option wide">
+        Parameters of the material as a whole{' '}
+        <input
+          aria-label="parameters of the material as a whole"
+          spellcheck={false}
+          autocomplete="off"
+          placeholder="e.g. temp=200K;density=2gcm3"
+          value={params}
+          onInput={(ev) => props.onParams(ev.currentTarget.value)}
+        />
+      </label>
       {'cfg' in result ? (
         <p data-testid="phases-cfg">
           <code>{quoted(result.cfg)}</code>

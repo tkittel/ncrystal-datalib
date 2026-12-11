@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import { type Phase, parsePhase, phaseText } from '../model/phases';
+import { type Phase, phaseText } from '../model/phases';
 import {
   type AxisChoice,
   type AxisChoices,
@@ -31,7 +31,8 @@ import {
 // links to it can be shared: the cfg-string, which view of it, the
 // cfg-strings whose curves are kept for comparison, the plugins in use, and
 // the phases being put together (as "fraction*cfg", by volume unless
-// phasesby=mass), and how cross sections are plotted (against what, and the
+// phasesby=mass, with the parameters of the material as a whole as
+// phaseparams), and how cross sections are plotted (against what, and the
 // scales and ranges of the axes chosen, as xscale=log and xrange=lo,hi with
 // an end left empty to follow the data). Only what differs from what the page shows at first is
 // written, so the address stays bare until something is chosen.
@@ -59,6 +60,9 @@ export interface UrlState {
   // Names of the plugins in use.
   plugins: string[];
   phases: Phase[];
+  // Parameters of the material of the phases as a whole, as written in a
+  // cfg-string.
+  phaseParams: string;
   phasesByMass: boolean;
   xvar: XVar;
   axes: AxisChoices;
@@ -97,7 +101,8 @@ export function parseHash(hash: string): UrlState {
     view,
     kept: params.getAll('keep'),
     plugins: params.getAll('plugin'),
-    phases: params.getAll('phase').map(parsePhase),
+    phases: params.getAll('phase').map(phaseFromText),
+    phaseParams: params.get('phaseparams') ?? '',
     phasesByMass: params.get('phasesby') === 'mass',
     xvar:
       (['energy', 'wavelength'] as const).find(
@@ -126,6 +131,7 @@ export function formatHash(state: UrlState): string {
   for (const k of state.kept) params.append('keep', k);
   for (const p of state.plugins) params.append('plugin', p);
   for (const p of state.phases) params.append('phase', phaseText(p));
+  if (state.phaseParams) params.set('phaseparams', state.phaseParams);
   if (state.phasesByMass) params.set('phasesby', 'mass');
   if (state.view === 'validation' && state.sources !== undefined)
     params.set('sources', String(state.sources));
@@ -186,6 +192,7 @@ const same = (a: UrlState, b: UrlState) => {
     a.cfg === b.cfg &&
     a.view === b.view &&
     a.phasesByMass === b.phasesByMass &&
+    a.phaseParams === b.phaseParams &&
     a.xvar === b.xvar &&
     m.axes === a.axes &&
     m.kept === a.kept &&
@@ -229,4 +236,16 @@ export function useUrlState(): [UrlState, (change: Partial<UrlState>) => void] {
     [],
   );
   return [state, change];
+}
+
+// A phase as written in the address by phaseText: the fraction (as typed)
+// up to the first "*".
+function phaseFromText(text: string): Phase {
+  const star = text.indexOf('*');
+  return star < 0
+    ? { fraction: '', cfg: text.trim() }
+    : {
+        fraction: text.slice(0, star).trim(),
+        cfg: text.slice(star + 1).trim(),
+      };
 }

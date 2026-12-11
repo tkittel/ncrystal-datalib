@@ -21,6 +21,7 @@
 // Validation plots: NCrystal cross sections compared with measurements.
 
 import type { Dataset, ValidationPlot } from '../data/validation';
+import type { DecodedCfg } from '../engine/api';
 import { quoted } from './materials';
 import type { Curve, PlotSpec } from './plot';
 import { type CfgXs, totalXs, xsEnergyGrid } from './xsplot';
@@ -77,34 +78,27 @@ export function logRangeY(
   return [low / margin, high * margin];
 }
 
-// The temperature (K) which a cfg-string gives, if it does (the last one,
-// in K, C or F, as NCrystal reads them; one not above 0 K is not one).
-export function cfgTemperature(cfg: string): number | undefined {
-  const all = cfg.matchAll(
-    /(?:^|;)\s*temp\s*=\s*([-+]?[\d.]+(?:e[-+]?\d+)?)\s*([KCF]?)\s*(?=;|$)/g,
-  );
-  const m = [...all].at(-1);
-  const value = Number(m?.[1]);
-  if (!m || !Number.isFinite(value)) return undefined;
-  const unit = m[2];
-  const kelvin =
-    unit === 'C'
-      ? value + 273.15
-      : unit === 'F'
-        ? ((value - 32) * 5) / 9 + 273.15
-        : value;
-  return kelvin > 0 ? kelvin : undefined;
+// The temperature (K) set in a decoded cfg-string, if one is (the same in
+// all phases; one not above 0 K is not one).
+export function cfgTemperature(cfg: DecodedCfg): number | undefined {
+  const temps = cfg.phases.length
+    ? cfg.phases.map((p) => p.cfg.params.temp)
+    : [cfg.params.temp];
+  const t = temps[0];
+  return typeof t === 'number' && t > 0 && temps.every((u) => u === t)
+    ? t
+    : undefined;
 }
 
 // The plot of a comparison: a line per cfg-string and points per measured
 // series, on logarithmic axes. The cfg-string shown on the page, if added
 // to those of the plot, is dashed. When all cfg-strings of the plot give
 // temperatures, measurements at a known temperature have the colour of the
-// line nearest to it.
+// line nearest to it (temperatures as cfgTemperature gives them).
 export function validationPlotSpec(
   material: string,
   plot: ValidationPlot,
-  curves: CfgXs[],
+  curves: (CfgXs & { temperature?: number | undefined })[],
   shown?: string,
 ): PlotSpec {
   const lines: Curve[] = curves.map(({ cfg, xs }, i) => ({
@@ -114,8 +108,8 @@ export function validationPlotSpec(
     style: cfg === shown ? 'dashes' : 'line',
     colour: i,
   }));
-  const temps = curves.map(({ cfg }) =>
-    cfg === shown ? undefined : cfgTemperature(cfg),
+  const temps = curves.map(({ cfg, temperature }) =>
+    cfg === shown ? undefined : temperature,
   );
   const own = curves.filter(({ cfg }) => cfg !== shown).length;
   const byTemperature =

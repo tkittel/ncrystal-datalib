@@ -299,26 +299,29 @@ test('parameters of the cfg-string can be edited', async ({ page }) => {
   await expect(summary).toHaveText('Parameters (1 changed)');
   await summary.click();
 
-  // Values are checked and brought to standard form by NCrystal:
+  // Values are checked by NCrystal, and kept as typed ("pseudo" parameters
+  // as NCrystal normalises them):
   const coh = panel.getByLabel('coh_elas (incl. Bragg diffraction)');
+  const temp = panel.getByLabel('temp', { exact: true });
   await expect(coh).not.toBeChecked();
-  await panel.getByLabel('temp', { exact: true }).fill('20C');
-  await panel.getByLabel('temp', { exact: true }).press('Enter');
-  await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=293.15');
-  await expect(plot).toContainText('temp=293.15');
-  await expect(panel.getByLabel('temp', { exact: true })).toHaveValue('293.15');
+  await temp.fill('20C');
+  await temp.press('Enter');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=20C');
+  await expect(plot).toContainText('temp=20C');
+  await expect(temp).toHaveValue('20C');
   await expect(panel).toContainText('Units: K [default], C, F.');
 
-  await panel.getByLabel('temp', { exact: true }).fill('warm');
-  await panel.getByLabel('temp', { exact: true }).press('Enter');
+  await temp.fill('warm');
+  await temp.press('Enter');
   await expect(panel.locator('.problem')).toContainText('invalid value "warm"');
-  await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=293.15');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=20C');
+  await expect(temp).toHaveValue('warm');
 
   // Back to default values (the box is ticked once NCrystal has checked the
   // new cfg-string, so check() might look too early):
   await coh.click();
   await expect(coh).toBeChecked();
-  await expect(cfg).toHaveValue('Al_sg225.ncmat;temp=293.15');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;temp=20C');
   await expect(summary).toHaveText('Parameters (1 changed)');
   await panel.getByRole('button', { name: 'Reset' }).click();
   await expect(cfg).toHaveValue('Al_sg225.ncmat');
@@ -338,6 +341,47 @@ test('parameters of the cfg-string can be edited', async ({ page }) => {
   await model.press('Enter');
   await expect(cfg).toHaveValue('Al_sg225.ncmat;inelas=freegas');
   await expect(inelas).toBeChecked();
+});
+
+test('the same value typed again gives the same', async ({ page }) => {
+  await page.goto('./#cfg=Al_sg225.ncmat');
+  const cfg = page.getByTestId('cfg-input');
+  const panel = page.getByTestId('cfg-params');
+  await panel.locator('summary').first().click();
+  const dcutoff = panel.getByLabel('dcutoff', { exact: true });
+  await expect(dcutoff).toHaveAttribute('placeholder', 'automatic');
+  const type = async (text: string) => {
+    await dcutoff.fill(text);
+    await dcutoff.press('Enter');
+  };
+  await type('-1');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;dcutoff=-1');
+  await expect(dcutoff).toHaveValue('-1');
+  await expect(panel.locator('.problem')).toHaveCount(0);
+  await type('-2');
+  await expect(panel.locator('.problem')).toContainText('dcutoff');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;dcutoff=-1');
+  await expect(dcutoff).toHaveValue('-2');
+  await type('-1');
+  await expect(panel.locator('.problem')).toHaveCount(0);
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;dcutoff=-1');
+  await expect(dcutoff).toHaveValue('-1');
+});
+
+test('values typed are kept as typed', async ({ page }) => {
+  await page.goto('./#cfg=Al_sg225.ncmat');
+  const cfg = page.getByTestId('cfg-input');
+  const panel = page.getByTestId('cfg-params');
+  await panel.locator('summary').first().click();
+  const temp = panel.getByLabel('temp', { exact: true });
+  await temp.fill('20C');
+  await temp.press('Enter');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;temp=20C');
+  await expect(temp).toHaveValue('20C');
+  // (also after other changes)
+  await panel.getByLabel('coh_elas (incl. Bragg diffraction)').click();
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;temp=20C;coh_elas=0');
+  await expect(temp).toHaveValue('20C');
 });
 
 test('light and dark colours', async ({ page }) => {

@@ -386,6 +386,169 @@ test('cfg-strings in standard form', () => {
   expect(() => norm('Al_sg225.ncmat;temp=abc')).toThrow(/temp/);
 });
 
+test('cfg-strings decoded', () => {
+  const unset = { type: 'scalefactor', value: 1 };
+  const al = {
+    dataName: 'Al_sg225.ncmat',
+    textDataName: 'Al_sg225.ncmat',
+    textDataType: 'ncmat',
+    textDataUid: expect.any(String),
+    params: {},
+    phases: [],
+    phaseChoices: [],
+    density: unset,
+  };
+  expect(core.decodeCfg('Al_sg225.ncmat')).toEqual(al);
+  // The same data has the same id:
+  const uid = (cfg: string) => core.decodeCfg(cfg).textDataUid;
+  expect(uid('stdlib::Al_sg225.ncmat;temp=20')).toBe(uid('Al_sg225.ncmat'));
+  expect(uid('Cu_sg225.ncmat')).not.toBe(uid('Al_sg225.ncmat'));
+
+  // Values in the default units, in the order of NCrystal, the last one
+  // given if set more than once; pseudo-parameters set others:
+  const cfg =
+    ' stdlib::Al_sg225.ncmat ; temp=20C;bragg=0;mos=1deg;inelas=0;' +
+    'dir1=@crys_hkl:1,1,1@lab:0,0,1;dir2=@crys:0,0,1@lab:1,0,0;' +
+    'lcaxis=0,0,1;rot=0,1,0:0.5;dcutoffup=inf;vdoslux=5;vdoslux=2;' +
+    'density=2gcm3;phasechoice=0';
+  const decoded = core.decodeCfg(cfg);
+  expect(decoded).toEqual({
+    ...al,
+    dataName: 'stdlib::Al_sg225.ncmat',
+    params: {
+      coh_elas: false,
+      dcutoffup: Infinity,
+      dir1: { basis: 'hkl', crystal: [1, 1, 1], lab: [0, 0, 1] },
+      dir2: { basis: 'cartesian', crystal: [0, 0, 1], lab: [1, 0, 0] },
+      inelas: '0',
+      lcaxis: { form: 'cartesian', axis: [0, 0, 1] },
+      mos: expect.closeTo(Math.PI / 180, 15),
+      rot: { axis: [0, 1, 0], angle: 0.5 },
+      temp: expect.closeTo(293.15, 10),
+      vdoslux: 2,
+    },
+    phaseChoices: [0],
+    density: { type: 'density_gcm3', value: 2 },
+  });
+  expect(Object.keys(decoded.params)).toEqual([
+    'coh_elas',
+    'dcutoffup',
+    'dir1',
+    'dir2',
+    'inelas',
+    'lcaxis',
+    'mos',
+    'rot',
+    'temp',
+    'vdoslux',
+  ]);
+  expect(
+    core.decodeCfg('Al_sg225.ncmat;lcaxis=@crys_hkl:0,0,1;density=0.5x').params,
+  ).toEqual({ lcaxis: { form: 'hkl', axis: [0, 0, 1] } });
+  expect(
+    core.decodeCfg('Al_sg225.ncmat;density=0.05perAa3;cif.block=x').density,
+  ).toEqual({ type: 'numberdensity_perAa3', value: 0.05 });
+
+  // Several phases: parameters after them are given to each phase (taking
+  // the place of their own), but density and phasechoice:
+  expect(
+    core.decodeCfg(
+      'phases<0.7*Al_sg225.ncmat;temp=20;vdoslux=1&0.3*stdlib::Cu_sg225.ncmat>;' +
+        'temp=100K;density=0.9x;phasechoice=1',
+    ),
+  ).toEqual({
+    dataName: '',
+    textDataName: '',
+    textDataType: '',
+    textDataUid: '',
+    params: {},
+    phases: [
+      {
+        fraction: 0.7,
+        cfg: { ...al, params: { temp: 100, vdoslux: 1 } },
+      },
+      {
+        fraction: 0.3,
+        cfg: {
+          ...al,
+          dataName: 'stdlib::Cu_sg225.ncmat',
+          textDataName: 'Cu_sg225.ncmat',
+          params: { temp: 100 },
+        },
+      },
+    ],
+    phaseChoices: [1],
+    density: { type: 'scalefactor', value: 0.9 },
+  });
+
+  // Composed materials, whose data NCrystal makes:
+  const gas = core.decodeCfg('freegas::Ar/1.5kgm3;temp=250K');
+  expect(gas).toEqual({
+    ...al,
+    dataName: 'freegas::Ar/1.5kgm3',
+    textDataName: 'Ar/1.5kgm3',
+    params: { temp: 250 },
+  });
+  const air = core.decodeCfg('gasmix::air/2bar;density=0.5x');
+  expect(air).toMatchObject({
+    dataName: 'gasmix::air/2bar',
+    textDataType: 'ncmat',
+    params: {},
+    density: { type: 'scalefactor', value: 0.5 },
+  });
+  expect(air.textDataName).toMatch(/^0\.78\d*xN2\+0\.209\d*xO2\+.*\/2bar$/);
+  expect(core.decodeCfg('solid::Al/2.7gcm3').textDataName).toBe('Al/2.7gcm3');
+
+  expect(() => core.decodeCfg('Al_sg225.ncmat;temp=abc')).toThrow(/temp/);
+  expect(() => core.decodeCfg('nosuchfile.ncmat')).toThrow(/nosuchfile/);
+});
+
+test('cfg-strings tokenised', () => {
+  // (without loading the data, values as written, the last of repeated
+  // parameters)
+  expect(
+    core.tokeniseCfg('nosuch.ncmat; temp = 20C ;bragg=0;temp=30;nosuch=1'),
+  ).toEqual({
+    dataName: 'nosuch.ncmat',
+    params: [
+      ['bragg', '0'],
+      ['temp', '30'],
+      ['nosuch', '1'],
+    ],
+    phases: [],
+  });
+  expect(
+    core.tokeniseCfg(
+      'phases<0.7*Al_sg225.ncmat;temp=20&0.3*plugins::X/y.ncmat>;density=2gcm3',
+    ),
+  ).toEqual({
+    dataName: '',
+    params: [['density', '2gcm3']],
+    phases: [
+      { fraction: '0.7', dataName: 'Al_sg225.ncmat', params: [['temp', '20']] },
+      { fraction: '0.3', dataName: 'plugins::X/y.ncmat', params: [] },
+    ],
+  });
+});
+
+test('identity of materials', () => {
+  // (the same when NCrystal makes the same material object for both)
+  const same = (a: string, b: string) =>
+    core.materialId(a) === core.materialId(b);
+  const al = 'stdlib::Al_sg225.ncmat';
+  expect(same(al, ` ${al} `)).toBe(true);
+  expect(same(`${al};temp=20C`, `${al};temp=293.15`)).toBe(true);
+  expect(same(`${al};bragg=0`, `${al};coh_elas=0`)).toBe(true);
+  expect(same(al, `${al};temp=20C`)).toBe(false);
+  expect(same(al, 'stdlib::Cu_sg225.ncmat')).toBe(false);
+  const phases = `phases<0.5*${al}&0.5*stdlib::Cu_sg225.ncmat>`;
+  expect(same(phases, phases.replace('0.5*', '0.50*'))).toBe(true);
+  expect(same(phases, `${phases};temp=300`)).toBe(false);
+  // (a file of the user's in place of the library's is other data)
+  core.registerData('own.ncmat', core.dataText(al));
+  expect(same(al, 'own.ncmat')).toBe(false);
+});
+
 test('MiniMC simulation', () => {
   const run = () =>
     core.miniMC('Al_sg225.ncmat', '1.8Aa pencil on 1cm sphere 1e4 times', [

@@ -78,7 +78,11 @@ if (upToDate(out, inputs)) {
   const compare = (cfgs: string[]) =>
     plotThumbnail(
       comparisonPlot(
-        cfgs.map((cfg) => ({ cfg, xs: core.crossSections(cfg, grid) })),
+        cfgs.map((cfg) => ({
+          cfg,
+          xs: core.crossSections(cfg, grid),
+          tokens: core.tokeniseCfg(core.normaliseCfg(cfg)),
+        })),
         'wavelength',
         'total',
       ),

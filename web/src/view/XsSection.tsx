@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { CrossSections, Engine } from '../engine/api';
+import type { CfgTokens, CrossSections, Engine } from '../engine/api';
 import { quoted } from '../model/materials';
 import type { Axis } from '../model/plot';
 import {
@@ -70,7 +70,16 @@ interface Props {
   onOptions: (options: XsOptions) => void;
 }
 
-const noneFound = { others: [] as CfgXs[], errors: [] };
+type Compared = CfgXs & { tokens: CfgTokens };
+
+// The parts of the standard form of a cfg-string, which are compared.
+const standardParts = async (
+  engine: Engine,
+  cfg: string,
+  signal: AbortSignal,
+): Promise<CfgTokens> =>
+  engine.tokeniseCfg(await engine.normaliseCfg(cfg, signal), signal);
+const noneFound = { others: [] as Compared[], errors: [] };
 
 // Cross sections of a cfg-string: its total, scattering and absorption
 // cross sections with the parts of the scattering, or, when curves are
@@ -87,10 +96,12 @@ export function XsSection(props: Props) {
       // (each on its own, so that one which fails hides no other)
       return Promise.allSettled(
         kept.map(async (k) => {
-          const res =
-            known.get(k) ?? (await engine.crossSections(k, ekinGrid, signal));
+          const [res, tokens] = await Promise.all([
+            known.get(k) ?? engine.crossSections(k, ekinGrid, signal),
+            standardParts(engine, k, signal),
+          ]);
           known.set(k, res);
-          return { cfg: k, xs: res };
+          return { cfg: k, xs: res, tokens };
         }),
       ).then((res) => ({
         others: res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
@@ -106,11 +117,18 @@ export function XsSection(props: Props) {
   );
   const { others, errors } = found ?? noneFound;
 
+  const { value: tokens } = useEngineCall(
+    (signal) => standardParts(engine, cfg, signal),
+    [engine, cfg],
+  );
+
   // The curves to compare: those kept, and the one of the page.
   const curves = useMemo(() => {
     const ready = others.filter((o) => kept.includes(o.cfg));
-    return kept.includes(cfg) || !xs ? ready : [...ready, { cfg, xs }];
-  }, [others, kept, cfg, xs]);
+    return kept.includes(cfg) || !xs || !tokens
+      ? ready
+      : [...ready, { cfg, xs, tokens }];
+  }, [others, kept, cfg, xs, tokens]);
   const comparing = kept.some((k) => k !== cfg);
   const { xvar, quantity, axes } = options;
   const [ranges, setRanges] = useState<PlotRanges>();

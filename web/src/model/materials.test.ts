@@ -18,16 +18,23 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import type { SearchFacts } from '../data/searchindex';
+import type { Core } from '../engine/core';
+import { testCore } from '../engine/testcore';
 import {
   dataNames,
   libraryCfg,
   libraryName,
   materialTitle,
   searchMaterials,
-  withoutStdlib,
 } from './materials';
+
+let core: Core;
+
+beforeAll(async () => {
+  core = await testCore();
+});
 
 const entries = [
   { name: 'Al_sg225.ncmat', description: 'Aluminium (Al, fcc)', comments: [] },
@@ -76,30 +83,33 @@ test('cfg-strings of library files', () => {
   expect(libraryCfg('plugins::WaterData/H2O_T300K.ncmat')).toBe(
     'plugins::WaterData/H2O_T300K.ncmat',
   );
-  expect(libraryName('plugins::WaterData/H2O_T300K.ncmat;temp=300K')).toBe(
-    'plugins::WaterData/H2O_T300K.ncmat',
-  );
-  expect(libraryName('stdlib::Al_sg225.ncmat;temp=20C')).toBe('Al_sg225.ncmat');
-  expect(libraryName(' Al_sg225.ncmat ; temp=20C')).toBe('Al_sg225.ncmat');
-  expect(libraryName('solid::Al/2.7gcm3')).toBe('solid::Al/2.7gcm3');
-  expect(withoutStdlib(' stdlib::Be_sg194.ncmat;bragg=0')).toBe(
-    'Be_sg194.ncmat;bragg=0',
-  );
-  expect(withoutStdlib('Be_sg194.ncmat')).toBe('Be_sg194.ncmat');
+  const name = (cfg: string) => libraryName(core.decodeCfg(cfg));
+  expect(name('stdlib::Al_sg225.ncmat;temp=20C')).toBe('Al_sg225.ncmat');
+  expect(name(' Al_sg225.ncmat ; temp=20C')).toBe('Al_sg225.ncmat');
+  expect(name('solid::Al/2.7gcm3')).toBe('solid::Al/2.7gcm3');
+  expect(name('phases<0.5*Al_sg225.ncmat&0.5*Cu_sg225.ncmat>')).toBe(undefined);
+  // (of a plugin, as NCrystal decodes it where the plugin is in use)
+  const plugin = 'plugins::WaterData/H2O_T300K.ncmat';
+  expect(
+    libraryName({
+      ...core.decodeCfg('Al_sg225.ncmat'),
+      dataName: plugin,
+      textDataName: 'WaterData/H2O_T300K.ncmat',
+    }),
+  ).toBe(plugin);
 });
 
 test('names of the data of a cfg-string', () => {
-  expect(dataNames('stdlib::Al_sg225.ncmat;temp=20C')).toEqual([
+  const names = (cfg: string) => dataNames(core.decodeCfg(cfg));
+  expect(names('stdlib::Al_sg225.ncmat;temp=20C')).toEqual([
     'stdlib::Al_sg225.ncmat',
   ]);
-  expect(dataNames(' solid::Al/2.7gcm3 ')).toEqual(['solid::Al/2.7gcm3']);
+  expect(names(' solid::Al/2.7gcm3 ')).toEqual(['solid::Al/2.7gcm3']);
   expect(
-    dataNames(
-      'phases<0.1*Al_sg225.ncmat;temp=5K&0.9*Be_sg194.ncmat>;dcutoff=1',
-    ),
+    names('phases<0.1*Al_sg225.ncmat;temp=5K&0.9*Be_sg194.ncmat>;dcutoff=1'),
   ).toEqual(['Al_sg225.ncmat', 'Be_sg194.ncmat']);
-  expect(dataNames('phases<0.5*void.ncmat&0.5*void.ncmat>')).toEqual([
-    'void.ncmat',
+  expect(names('phases<0.5*Al_sg225.ncmat&0.5*Al_sg225.ncmat>')).toEqual([
+    'Al_sg225.ncmat',
   ]);
 });
 
