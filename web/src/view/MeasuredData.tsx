@@ -36,6 +36,7 @@ interface Props {
 }
 
 const forum = 'https://github.com/mctools/ncrystal/discussions';
+const exforDictionary = 'https://github.com/IAEA-NDS/exfor_dictionary';
 
 export function MeasuredData({ keys, allHref }: Props) {
   const { value: sources, error } = useEngineCall(loadDataSources, []);
@@ -118,18 +119,26 @@ function Source({ src }: { src: DataSource }) {
           From {link(src.url, `EXFOR ${src.id}`)}, entry last updated{' '}
           {src.updated}, of the EXFOR library maintained by the International
           Network of Nuclear Reaction Data Centres (NRDC) and published by the
-          IAEA Nuclear Data Section.
+          IAEA Nuclear Data Section. Names of journals and conferences in the
+          references are from the {link(exforDictionary, 'EXFOR dictionary')}{' '}
+          (MIT licence).
         </p>
       )}
       {src.origin && <p>{src.origin}</p>}
       <p>
-        <BasisText basis={src.basis} year={src.year} />
+        <BasisText basis={src.basis} />
       </p>
     </div>
   );
 }
 
-function BasisText({ basis, year }: { basis: Basis; year: string | null }) {
+function BasisText({ basis }: { basis: Basis }) {
+  const told = basis.by && (
+    <>
+      Personal communication from {basis.by}
+      {basis.year && ` (${basis.year})`}.
+    </>
+  );
   if (basis.url)
     return (
       <>
@@ -137,15 +146,8 @@ function BasisText({ basis, year }: { basis: Basis; year: string | null }) {
         {basis.stated_at && (
           <>, as stated at {link(basis.stated_at, basis.stated_at)}</>
         )}
-        .
+        . {told}
       </>
     );
-  if (basis.by)
-    return (
-      <>
-        Personal communication from {basis.by}
-        {year && ` (${year})`}.
-      </>
-    );
-  return <>{basis.label} cited above.</>;
+  return told || <>{basis.label} cited above.</>;
 }

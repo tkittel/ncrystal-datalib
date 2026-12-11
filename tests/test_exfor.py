@@ -84,7 +84,7 @@ def test_describe():
     assert info['id'] == '12345002'
     assert info['authors'] == [ 'A.B' ]
     assert info['year'] == '1960'
-    assert info['publications'] == [ { 'text' : 'J,PR,1,2,1960',
+    assert info['publications'] == [ { 'text' : 'Physical Review 1, 2 (1960)',
                                        'doi' : None, 'note' : '' } ]
     assert info['basis']['id'] == 'CC-BY-4.0'
     assert info['updated'] == '2020-01-02'
@@ -93,8 +93,9 @@ def test_publication():
     # The DOI can be in the free text:
     ref = { 'x4_code' : '(J,PR,70,154,1946)', 'doi' : None,
             'free_txt' : [ ' Main reference', '#doi:10.1103/PhysRev.70.154' ] }
-    assert exfor._publication( ref ) == {
-        'text' : 'J,PR,70,154,1946', 'doi' : '10.1103/PhysRev.70.154',
+    names = { 'journals' : { 'PR' : 'Phys. Rev.' }, 'conferences' : {} }
+    assert exfor._publication( ref, names ) == {
+        'text' : 'Phys. Rev. 70, 154 (1946)', 'doi' : '10.1103/PhysRev.70.154',
         'note' : 'Main reference' }
 
 def test_upstream( tmp_path, monkeypatch ):

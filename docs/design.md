@@ -407,12 +407,16 @@ Short record of what has been decided, and why. Details live in the code.
 - The Apache 2.0 licence of this repository does not cover `3rdparty/`.
   Each folder there has a README with its own terms and attribution.
 - Data from others is only kept on a basis from a short list in
-  `bases.py`: CC0 1.0, CC BY 4.0 and CC BY-SA 4.0 (with the address at which
-  the licence is stated), numerical values from a publication which is
-  cited (factual values, not figures or text), or values given for use here
-  by one of their authors (personal communication). Anything else fails the
-  checks; adding to the list is a deliberate decision, as many licences do
-  not allow what is done here.
+  `bases.py`: CC0 1.0, CC BY 4.0, CC BY-SA 4.0 and MIT (with the address at
+  which the licence is stated), numerical values from a publication which
+  is cited (factual values, not figures or text), or values given for use
+  here by one of their authors (personal communication, which can also be
+  noted besides a licence). Anything else fails the checks; adding to the
+  list is a deliberate decision, as many licences do not allow what is done
+  here.
+- The references of EXFOR entries are written out with the names of
+  journals and conferences from the EXFOR dictionary (MIT licence), of which
+  only the codes used are kept in `3rdparty/exfordict/`.
 - Each validation plot links to a page with where its data come from,
   their publications and their basis, which starts with the terms of their
   use (no claim of ownership, not covered by the Apache 2.0 licence, no

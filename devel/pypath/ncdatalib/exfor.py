@@ -32,7 +32,7 @@ import http.client
 import re
 import urllib.request
 
-from . import bases, normalise
+from . import bases, exfordict, normalise
 from .errors import DataError
 from .jsonfmt import strict_loads, write_json
 from .paths import exfor_dir
@@ -169,14 +169,15 @@ def series( record ):
 # Where the IAEA states the licence of its EXFOR files:
 _licence_stated_at = 'https://github.com/IAEA-NDS/exfor_json'
 
-def _publication( ref ):
-    # A reference of an EXFOR entry: its EXFOR code (e.g. "J,PR,70,154,1946"
-    # for a journal), with the DOI, which is a field or a line "#doi:..." of
-    # the free text, and the other lines of the free text as a note.
+def _publication( ref, names ):
+    # A reference of an EXFOR entry: its code written out with the names of
+    # the EXFOR dictionary, with the DOI, which is a field or a line
+    # "#doi:..." of the free text, and the other lines of the free text as a
+    # note.
     lines = [ t.strip() for t in ref.get('free_txt') or [] ]
     dois = [ t[5:].strip() for t in lines if t.lower().startswith('#doi:') ]
     return {
-        'text' : ref['x4_code'].strip()[1:-1],
+        'text' : exfordict.text( ref['x4_code'], names ),
         'doi' : ref.get('doi') or ( dois[0] if dois else None ),
         'note' : ' '.join( t for t in lines
                            if t and not t.lower().startswith('#doi:') ),
@@ -186,13 +187,14 @@ def describe( record ):
     # Where the data of a cached subentry comes from, for the website.
     bib = record['bib_record']
     pubs = bib['references']
+    names = exfordict.load()
     return {
         'library' : name,
         'id' : record['subentry'],
         'title' : bib['title'].strip(),
         'authors' : [ a['name'] for a in bib['authors'] ],
         'year' : pubs[0].get('publication_year') if pubs else None,
-        'publications' : [ _publication( r ) for r in pubs ],
+        'publications' : [ _publication( r, names ) for r in pubs ],
         'updated' : record['entry_last_updated'],
         'url' : browse_url( record['subentry'] ),
         'origin' : '',

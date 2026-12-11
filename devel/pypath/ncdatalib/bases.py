@@ -42,6 +42,7 @@ bases = {
                          'https://creativecommons.org/licenses/by/4.0/' ),
     'CC-BY-SA-4.0' : Basis( 'CC BY-SA 4.0',
                             'https://creativecommons.org/licenses/by-sa/4.0/' ),
+    'MIT' : Basis( 'MIT', 'https://opensource.org/license/mit' ),
     # Numerical values from a publication, which is cited:
     'publication-values' : Basis( 'Numerical values from the publication' ),
     # Values given by one of their authors, for use here:
@@ -57,9 +58,9 @@ def check( basis ):
 def is_licence( basis ):
     return check( basis ).url is not None
 
-def describe( basis, *, stated_at = None, by = None ):
+def describe( basis, *, stated_at = None, by = None, year = None ):
     # The basis of a data set, for the website: the licence and where it is
-    # stated, or who gave the values.
+    # stated, or who gave the values and when.
     b = check( basis )
     return { 'id' : basis, 'label' : b.label, 'url' : b.url,
-             'stated_at' : stated_at, 'by' : by }
+             'stated_at' : stated_at, 'by' : by, 'year' : year }

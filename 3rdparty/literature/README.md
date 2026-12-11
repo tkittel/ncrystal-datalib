@@ -53,6 +53,9 @@ and underscores, e.g. first author, year and material):
   - `personal-communication`: values given for use here by one of their
     authors, with `"communication": {"by": "A.Author", "year": 2026}` in
     place of or in addition to `reference`.
+
+  `communication` can also be given with the other bases, to note that an
+  author gave the values for use here.
 - `series` has one item per sample temperature. `temperature_K` and
   `xs_err_barn` can be left out if not known.
 - Values are kept as published, e.g. per molecule. Conversion to values per

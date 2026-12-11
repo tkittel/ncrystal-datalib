@@ -23,7 +23,7 @@
 
 import argparse
 
-from . import defs, exfor, radii, repochecks, sitedata
+from . import defs, exfor, exfordict, radii, repochecks, sitedata
 from .errors import DataError
 
 def _series( source, dataid ):
@@ -56,6 +56,9 @@ def _check_data():
         for dataid in sorted( needed & cached ):
             attempt( _series, source, dataid )
         counts.append( f'{len(needed)} data sets from {source.name}' )
+    records = [ attempt( exfor.load, i ) for i in exfor.cached_ids() ]
+    if None not in records:
+        problems += attempt( exfordict.check, records ) or []
     radii_data = attempt( radii.load )
     print( f'Checked {len(matdefs)} materials using '
            + ' and '.join( counts ) )
@@ -97,9 +100,14 @@ def _fetch( update ):
     exfor.fetch( needed )
     if not needed:
         print( 'Nothing to fetch' )
+    # (the names of the journals and conferences of the references)
+    if needed or update:
+        exfordict.fetch( [ exfor.load( i ) for i in exfor.cached_ids() ] )
 
 def _upstream():
     problems = exfor.check_upstream( exfor.cached_ids() )
+    problems += exfordict.check_upstream(
+        [ exfor.load( i ) for i in exfor.cached_ids() ] )
     for p in problems:
         print( p )
     if problems:

@@ -27,5 +27,6 @@ reporoot = pathlib.Path(__file__).resolve().parents[3]
 validation_dir = reporoot / 'validation'
 exfor_dir = reporoot / '3rdparty' / 'exfor'
 literature_dir = reporoot / '3rdparty' / 'literature'
+exfordict_file = reporoot / '3rdparty' / 'exfordict' / 'codes.json'
 radii_file = reporoot / '3rdparty' / 'wikidata' / 'covalent_radii.json'
 sitedata_dir = reporoot / 'web' / 'public' / 'validation'

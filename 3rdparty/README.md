@@ -16,6 +16,9 @@ each plot with the data.
 - [`exfor/`](exfor/README.md): measured cross sections from the EXFOR
   library (CC BY 4.0). Written by `devel/bin/ncdatalibtool`, not to be
   edited by hand.
+- [`exfordict/`](exfordict/README.md): names of journals and conferences
+  from the EXFOR dictionary (MIT), for the references of EXFOR entries.
+  Written by `devel/bin/ncdatalibtool`, not to be edited by hand.
 - [`literature/`](literature/README.md): measured cross sections from
   publications, for data which is not in EXFOR. Each file states its own
   origin and basis.

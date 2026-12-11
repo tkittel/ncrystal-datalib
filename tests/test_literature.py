@@ -95,16 +95,24 @@ def test_personal_communication( datadir ):
     assert info['publications'] == []
     assert info['url'] is None
     assert info['basis']['by'] == 'A.Author'
+    assert info['basis']['year'] == 2026
+
+def test_communication_with_licence( datadir ):
+    # A personal communication can be noted besides a licence:
+    write( datadir, changed( communication = { 'by' : 'B.Author',
+                                               'year' : 2026 } ) )
+    basis = literature.describe( literature.load( 'author2000_al' ) )['basis']
+    assert ( basis['id'], basis['by'], basis['year'] ) == ( 'CC-BY-4.0',
+                                                           'B.Author', 2026 )
 
 @pytest.mark.parametrize( 'data,msg', [
     ( changed( id = 'other' ), 'name of the file' ),
     ( changed( origin = '' ), '"origin"' ),
     ( changed( basis = None ), '"basis"' ),
-    ( changed( basis = 'MIT' ), 'unknown basis "MIT"' ),
+    ( changed( basis = 'CC-BY-NC-4.0' ), 'unknown basis "CC-BY-NC-4.0"' ),
     ( changed( licence_stated_at = None ), '"licence_stated_at"' ),
     ( changed( basis = 'publication-values' ), '"licence_stated_at"' ),
-    ( changed( communication = { 'by' : 'A.Author', 'year' : 2001 } ),
-      '"communication"' ),
+    ( changed( communication = { 'by' : 'A.Author' } ), '"year"' ),
     ( without( 'reference', basis = 'publication-values',
                licence_stated_at = None ), 'missing "reference"' ),
     ( without( 'licence_stated_at', basis = 'personal-communication' ),

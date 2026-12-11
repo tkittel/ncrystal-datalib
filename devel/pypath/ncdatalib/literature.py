@@ -93,8 +93,8 @@ def _year( table ):
 def _basis( rest ):
     # The basis on which the values are kept (see bases.py). A licence needs
     # the address at which it is stated, and values given by one of their
-    # authors need who and when. Otherwise the values are from the
-    # publication, which must then be given.
+    # authors need who and when (which can also be noted with any basis).
+    # Otherwise the values are from the publication, which must be given.
     basis = _text( rest, 'basis' )
     bases.check( basis )
     stated_at = _text( rest, 'licence_stated_at', optional = True )
@@ -102,15 +102,15 @@ def _basis( rest ):
         raise DataError( '"licence_stated_at" is needed for a licence, and'
                          ' only then' )
     comm = rest.pop( 'communication', None )
-    if ( basis == 'personal-communication' ) != ( comm is not None ):
+    if basis == 'personal-communication' and comm is None:
         raise DataError( '"communication" is needed for a personal'
-                         ' communication, and only then' )
+                         ' communication' )
     if comm is not None:
         comm = dict( comm ) if isinstance( comm, dict ) else {}
         _text( comm, 'by' )
         _year( comm )
         no_more( comm, 'communication' )
-    elif 'reference' not in rest:
+    if basis != 'personal-communication' and 'reference' not in rest:
         raise DataError( 'missing "reference"' )
 
 def load( dataid ):
@@ -172,5 +172,6 @@ def describe( record ):
         'origin' : record['origin'],
         'basis' : bases.describe( record['basis'],
                                   stated_at = record.get('licence_stated_at'),
-                                  by = comm and comm['by'] ),
+                                  by = comm and comm['by'],
+                                  year = comm and comm['year'] ),
     }

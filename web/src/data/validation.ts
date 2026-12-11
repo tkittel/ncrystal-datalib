@@ -32,13 +32,15 @@ export interface Publication {
 
 // The basis on which a data set is shown (one of a list known to the
 // tooling): a licence (with its text at url, stated at stated_at), the
-// citation of the publication, or a personal communication (by).
+// citation of the publication, or a personal communication (by, in year,
+// which can also be noted besides the others).
 export interface Basis {
   id: string;
   label: string;
   url: string | null;
   stated_at: string | null;
   by: string | null;
+  year: number | null;
 }
 
 // Where a measured data set comes from.

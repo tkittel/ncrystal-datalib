@@ -58,6 +58,9 @@ test('validation plots compare with measured data', async ({ page }) => {
   await expect.poll(() => datasets.count()).toBeGreaterThan(shown);
   await expect(measured).toContainText('Numerical values from the publication');
   await expect(measured).toContainText('CC BY-SA 4.0');
+  await expect(measured).toContainText(
+    'Personal communication from J.I. Márquez Damián (2026)',
+  );
   // (and back to the plots)
   await page.goBack();
   await page.goBack();
