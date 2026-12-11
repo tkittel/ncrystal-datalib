@@ -406,14 +406,13 @@ Short record of what has been decided, and why. Details live in the code.
   values were obtained, and their basis.
 - The Apache 2.0 licence of this repository does not cover `3rdparty/`.
   Each folder there has a README with its own terms and attribution.
-- Data from others is only kept on a basis from a short list in
-  `bases.py`: CC0 1.0, CC BY 4.0, CC BY-SA 4.0 and MIT (with the address at
-  which the licence is stated), numerical values from a publication which
-  is cited (factual values, not figures or text), or values given for use
-  here by one of their authors (personal communication, which can also be
-  noted besides a licence). Anything else fails the checks; adding to the
-  list is a deliberate decision, as many licences do not allow what is done
-  here.
+- Data from others is only kept on a basis from the short list in
+  `bases.py`: licences (with the address at which the licence is stated),
+  numerical values from a publication which is cited (factual values, not
+  figures or text), or values given for use here by one of their authors
+  (personal communication, which can also be noted besides a licence).
+  Anything else fails the checks. A licence is only added after checking
+  that it allows what is done here.
 - The references of EXFOR entries are written out with the names of
   journals and conferences from the EXFOR dictionary (MIT licence), of which
   only the codes used are kept in `3rdparty/exfordict/`.

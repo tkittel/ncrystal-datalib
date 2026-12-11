@@ -45,7 +45,7 @@ and underscores, e.g. first author, year and material):
 - `basis` is one of those known to the tooling
   ([`bases.py`](../../devel/pypath/ncdatalib/bases.py)), and nothing else is
   accepted:
-  - a licence (`CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0`), with
+  - a licence (by its SPDX id, e.g. `CC-BY-4.0`), with
     `licence_stated_at` giving the address at which the licence of the
     values is stated (e.g. that of the arXiv version of the publication);
   - `publication-values`: numerical values from the publication, which is

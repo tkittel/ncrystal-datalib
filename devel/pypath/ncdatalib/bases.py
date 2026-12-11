@@ -43,6 +43,8 @@ bases = {
     'CC-BY-SA-4.0' : Basis( 'CC BY-SA 4.0',
                             'https://creativecommons.org/licenses/by-sa/4.0/' ),
     'MIT' : Basis( 'MIT', 'https://opensource.org/license/mit' ),
+    'Apache-2.0' : Basis( 'Apache 2.0',
+                          'https://www.apache.org/licenses/LICENSE-2.0' ),
     # Numerical values from a publication, which is cited:
     'publication-values' : Basis( 'Numerical values from the publication' ),
     # Values given by one of their authors, for use here:
