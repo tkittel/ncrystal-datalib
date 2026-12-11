@@ -1,0 +1,428 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Kittelmann <tkittel@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 08:15:33 +0000
+Subject: [PATCH] Plugins: loading is all or nothing
+
+If the registration function of a plugin throws, the factories and test
+functions it registered are removed again, and factories it removed are
+restored, before the exception propagates. Changes to the registries are
+recorded with undo functions while a plugin is loaded
+(Plugins::detail::registerUndoForPluginLoad). Cfg-variables of factories
+are never removed and stay registered. New test app_pluginrollback.
+
+Assisted-by: claude-code:claude-opus-5.5
+---
+ docs/changes_for_changelog2.txt               |   9 +
+ .../include/NCrystal/plugins/NCPluginMgmt.hh  |  11 ++
+ ncrystal_core/src/factories/NCFactImpl.cc     |  36 +++-
+ ncrystal_core/src/plugins/NCPluginMgmt.cc     |  68 +++++++-
+ tests/src/app_pluginrollback/main.cc          | 158 ++++++++++++++++++
+ tests/src/app_pluginrollback/test.log         |  30 ++++
+ 6 files changed, 301 insertions(+), 11 deletions(-)
+ create mode 100644 tests/src/app_pluginrollback/main.cc
+ create mode 100644 tests/src/app_pluginrollback/test.log
+
+diff --git a/docs/changes_for_changelog2.txt b/docs/changes_for_changelog2.txt
+index 07ce348..836f5fb 100644
+--- a/docs/changes_for_changelog2.txt
++++ b/docs/changes_for_changelog2.txt
+@@ -339,3 +339,12 @@ CHANGELOG at release time, after which both files are dropped).
+        cxx_std_17, and older standards give a compile error). The C API is
+        still usable from C (C90) and C++11. NCRYSTAL_BUILD_STRICT accepts
+        17, 20, 23 and 26.
++
++### Plugins
++
++     * Loading a plugin is now all or nothing: if its registration function
++       throws, the factories and test functions it registered are removed
++       again and factories it removed are restored, before the exception
++       propagates. Before, a plugin which failed to load could still affect
++       results, and loading it again failed as its factories were already
++       registered.
+diff --git a/ncrystal_core/include/NCrystal/plugins/NCPluginMgmt.hh b/ncrystal_core/include/NCrystal/plugins/NCPluginMgmt.hh
+index 72fc541..f32434f 100644
+--- a/ncrystal_core/include/NCrystal/plugins/NCPluginMgmt.hh
++++ b/ncrystal_core/include/NCrystal/plugins/NCPluginMgmt.hh
+@@ -50,6 +50,11 @@ namespace NCRYSTAL_NAMESPACE {
+     // The loadBuiltinPlugin does the same, but directly providing the plugin
+     // name and registration function to call.
+     //
++    // If the registration function throws, the exception propagates and the
++    // plugin is not loaded: the factories and test functions it registered are
++    // removed again, and factories it removed are restored (cfg-variables of
++    // its factories stay registered, as they are never removed).
++    //
+     // Normally the plugin interface is not accessed. Rather, dynamic plugins
+     // are enabled by adding them to the NCRYSTAL_PLUGIN_LIST environment
+     // variable or ensuring that an ncrystal-pluginmanager command returns them
+@@ -91,6 +96,12 @@ namespace NCRYSTAL_NAMESPACE {
+     namespace detail {
+       //For internal usage in NCDataSources.cc:
+       NCRYSTAL_API std::vector<PairSS> getPluginDataDirDB();
++
++      //For internal usage in NCFactImpl.cc: functions changing registries call
++      //this with a function undoing the change. While a plugin is loaded, these
++      //are kept and called in reverse order if its registration function
++      //throws. Otherwise nothing is done:
++      NCRYSTAL_API void registerUndoForPluginLoad( voidfct_t undo );
+     }
+   }
+ }
+diff --git a/ncrystal_core/src/factories/NCFactImpl.cc b/ncrystal_core/src/factories/NCFactImpl.cc
+index a8a5996..4ebae05 100644
+--- a/ncrystal_core/src/factories/NCFactImpl.cc
++++ b/ncrystal_core/src/factories/NCFactImpl.cc
+@@ -294,18 +294,37 @@ namespace NCRYSTAL_NAMESPACE {
+         std::vector<FactoryClassShPtr> m_db;
+         mutable std::mutex m_dbmutex;//Must lock whenever accessing m_db
+       public:
++        //If a plugin being loaded fails, the list is restored to old (see
++        //Plugins::detail::registerUndoForPluginLoad):
++        void registerUndo( std::vector<FactoryClassShPtr> old )
++        {
++          auto undo = [this,old{std::move(old)}]()
++          {
++            NCRYSTAL_LOCK_GUARD(m_dbmutex);
++            m_db = old;
++            cleanup();//invalidate all caches
++          };
++          Plugins::detail::registerUndoForPluginLoad( std::move(undo) );
++        }
++
+         void removeFactoryIfExists(const std::string& name)
+         {
+-          NCRYSTAL_LOCK_GUARD(m_dbmutex);//lock while accessing m_db
+-          //NB: names are unique (enforced by addFactory), so there is
+-          //    at most one matching entry:
+-          for ( auto it = m_db.begin(); it != m_db.end(); ++it ) {
+-            if ( (*it)->name() == name ) {
+-              m_db.erase( it );
+-              cleanup();//invalidate all caches
+-              return;
++          std::vector<FactoryClassShPtr> old;
++          {
++            NCRYSTAL_LOCK_GUARD(m_dbmutex);//lock while accessing m_db
++            //NB: names are unique (enforced by addFactory), so there is
++            //    at most one matching entry:
++            for ( auto it = m_db.begin(); it != m_db.end(); ++it ) {
++              if ( (*it)->name() == name ) {
++                old = m_db;
++                m_db.erase( it );
++                cleanup();//invalidate all caches
++                break;
++              }
+             }
+           }
++          if ( !old.empty() )
++            registerUndo( std::move(old) );
+         }
+ 
+         bool hasFactory(const std::string& name)
+@@ -349,6 +368,7 @@ namespace NCRYSTAL_NAMESPACE {
+                                                     std::move(vardefs) );
+             }
+           }
++          registerUndo( m_db );
+           if ( !inserted )
+             m_db.push_back(std::move(f));
+           cleanup();//invalidate all caches
+diff --git a/ncrystal_core/src/plugins/NCPluginMgmt.cc b/ncrystal_core/src/plugins/NCPluginMgmt.cc
+index 1719e03..d40e393 100644
+--- a/ncrystal_core/src/plugins/NCPluginMgmt.cc
++++ b/ncrystal_core/src/plugins/NCPluginMgmt.cc
+@@ -45,6 +45,49 @@ namespace NCRYSTAL_NAMESPACE {
+         return db;
+       }
+ 
++      //Undo functions of changes made while a plugin is loaded (see
++      //detail::registerUndoForPluginLoad):
++      struct PluginLoadUndoDB {
++        std::mutex mtx;
++        bool active = false;
++        std::vector<voidfct_t> undos;
++      };
++
++      PluginLoadUndoDB& getPluginLoadUndoDB()
++      {
++        static PluginLoadUndoDB db;
++        return db;
++      }
++
++      //Call regfct, and undo all registry changes it made if it throws. Only
++      //called with the plugin management mutex locked, so one at a time:
++      void callRegFctOrUndo( const voidfct_t& regfct )
++      {
++        auto& db = getPluginLoadUndoDB();
++        auto stop = [&db]()
++        {
++          std::vector<voidfct_t> res;
++          NCRYSTAL_LOCK_GUARD(db.mtx);
++          db.active = false;
++          std::swap( res, db.undos );
++          return res;
++        };
++        {
++          NCRYSTAL_LOCK_GUARD(db.mtx);
++          nc_assert_always( !db.active && db.undos.empty() );
++          db.active = true;
++        }
++        try {
++          regfct();
++        } catch (...) {
++          auto undos = stop();
++          for ( auto it = undos.rbegin(); it != undos.rend(); ++it )
++            (*it)();
++          throw;
++        }
++        stop();
++      }
++
+       void runRegisteredPluginTestFunctions( std::size_t skip = 0 )
+       {
+         auto testfcts = getRegisteredPluginTestFunctions();
+@@ -183,7 +226,7 @@ namespace NCRYSTAL_NAMESPACE {
+         }
+ 
+         try {
+-          regfct();
++          callRegFctOrUndo( regfct );
+         } catch (std::exception& e) {
+           NCRYSTAL_RAWOUT("NCrystal ERROR: Problems while loading plugin!\n");
+           throw;
+@@ -222,6 +265,14 @@ namespace NCRYSTAL_NAMESPACE {
+         NCRYSTAL_LOCK_GUARD(db.mtx);
+         return db.data;
+       }
++
++      void registerUndoForPluginLoad( voidfct_t undo )
++      {
++        auto& db = getPluginLoadUndoDB();
++        NCRYSTAL_LOCK_GUARD(db.mtx);
++        if ( db.active )
++          db.undos.push_back( std::move(undo) );
++      }
+     }
+   }
+ }
+@@ -641,8 +692,19 @@ void NCP::registerPluginTestFunction( std::string test_name,
+                                       voidfct_t test_fct )
+ {
+   auto& db = getPluginTestFctsDB();
+-  NCRYSTAL_LOCK_GUARD( db.mtx );
+-  db.fcts.emplace_back( std::move(test_name), std::move(test_fct) );
++  std::size_t n;
++  {
++    NCRYSTAL_LOCK_GUARD( db.mtx );
++    n = db.fcts.size();
++    db.fcts.emplace_back( std::move(test_name), std::move(test_fct) );
++  }
++  detail::registerUndoForPluginLoad( [n]()
++  {
++    auto& db2 = getPluginTestFctsDB();
++    NCRYSTAL_LOCK_GUARD( db2.mtx );
++    if ( n < db2.fcts.size() )
++      db2.fcts.resize( n );
++  } );
+ }
+ 
+ std::vector<std::pair<std::string,NC::voidfct_t>>
+diff --git a/tests/src/app_pluginrollback/main.cc b/tests/src/app_pluginrollback/main.cc
+new file mode 100644
+index 0000000..1e37775
+--- /dev/null
++++ b/tests/src/app_pluginrollback/main.cc
+@@ -0,0 +1,158 @@
++////////////////////////////////////////////////////////////////////////////////
++//                                                                            //
++//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
++//                                                                            //
++//  Copyright 2015-2026 NCrystal developers                                   //
++//                                                                            //
++//  Licensed under the Apache License, Version 2.0 (the "License");           //
++//  you may not use this file except in compliance with the License.          //
++//  You may obtain a copy of the License at                                   //
++//                                                                            //
++//      http://www.apache.org/licenses/LICENSE-2.0                            //
++//                                                                            //
++//  Unless required by applicable law or agreed to in writing, software       //
++//  distributed under the License is distributed on an "AS IS" BASIS,         //
++//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
++//  See the License for the specific language governing permissions and       //
++//  limitations under the License.                                            //
++//                                                                            //
++////////////////////////////////////////////////////////////////////////////////
++
++//Test that a plugin whose registration function throws leaves nothing
++//registered: added factories are removed, removed factories are back in their
++//old places, and test functions are gone. The plugin can then be loaded.
++
++#include "NCrystal/NCrystal.hh"
++#include "NCrystal/plugins/NCPluginMgmt.hh"
++#include <iostream>
++#include <sstream>
++
++namespace NC = NCrystal;
++namespace NCF = NCrystal::FactImpl;
++namespace NCP = NCrystal::Plugins;
++
++#define REQUIRE(x) nc_assert_always(x)
++
++namespace {
++
++  //Factories of the plugin (only their registration matters):
++  template<class TBase, class TProdRV>
++  class TestFact : public TBase {
++  public:
++    const char * name() const noexcept override { return "rbtest"; }
++    NC::Priority query( const typename TBase::key_type& ) const override
++    {
++      return NC::Priority::Unable;
++    }
++    TProdRV produce( const typename TBase::key_type& ) const override
++    {
++      NCRYSTAL_THROW(LogicError,"Not expected to be called");
++    }
++  };
++  class TestTDFact final
++    : public TestFact<NCF::TextDataFactory,NC::TextDataSource> {
++  public:
++    BrowseList browse() const override { return {}; }
++  };
++  using TestInfoFact = TestFact<NCF::InfoFactory,NC::InfoPtr>;
++  using TestScatFact = TestFact<NCF::ScatterFactory,NC::ProcImpl::ProcPtr>;
++  using TestAbsFact = TestFact<NCF::AbsorptionFactory,NC::ProcImpl::ProcPtr>;
++
++  bool g_fail = true;
++
++  void registerPlugin()
++  {
++    NCF::registerFactory( NC::ncmake_unique<TestTDFact>() );
++    NCF::registerFactory( NC::ncmake_unique<TestInfoFact>() );
++    NCF::registerFactory( NC::ncmake_unique<TestScatFact>() );
++    NCF::registerFactory( NC::ncmake_unique<TestAbsFact>() );
++    NCF::removeTextDataFactoryIfExists( "relpath" );
++    NCP::registerPluginTestFunction( "rbtest_fct", [](){} );
++    if ( g_fail )
++      NCRYSTAL_THROW(CalcError,"Registration of rbtest failed");
++  }
++
++  //All factories (in order), test functions and plugins:
++  std::string state()
++  {
++    std::ostringstream ss;
++    auto add = [&ss]( const char * lbl, const auto& list )
++    {
++      ss << lbl << ':';
++      for ( auto& f : list )
++        ss << ' ' << f->name();
++      ss << '\n';
++    };
++    add( "TextData", NCF::getTextDataFactoryList() );
++    add( "Info", NCF::getInfoFactoryList() );
++    add( "Scatter", NCF::getScatterFactoryList() );
++    add( "Absorption", NCF::getAbsorptionFactoryList() );
++    ss << "Test functions:";
++    for ( auto& e : NCP::getRegisteredPluginTestFunctions() )
++      ss << ' ' << e.first;
++    ss << "\nPlugins:";
++    for ( auto& e : NCP::loadedPlugins() )
++      ss << ' ' << e.pluginName;
++    ss << '\n';
++    return ss.str();
++  }
++
++  void summary()
++  {
++    using FT = NCF::FactoryType;
++    auto yesno = []( bool b ) { return b ? "yes" : "no"; };
++    unsigned ntestfcts = 0;
++    for ( auto& e : NCP::getRegisteredPluginTestFunctions() )
++      if ( e.first == "rbtest_fct" )
++        ++ntestfcts;
++    bool loaded = false;
++    for ( auto& e : NCP::loadedPlugins() )
++      if ( e.pluginName == "rbtest" )
++        loaded = true;
++    std::cout << "  rbtest factories: TextData="
++              << yesno( NCF::hasFactory( FT::TextData, "rbtest" ) )
++              << " Info=" << yesno( NCF::hasFactory( FT::Info, "rbtest" ) )
++              << " Scatter="
++              << yesno( NCF::hasFactory( FT::Scatter, "rbtest" ) )
++              << " Absorption="
++              << yesno( NCF::hasFactory( FT::Absorption, "rbtest" ) )
++              << std::endl;
++    std::cout << "  relpath factory: "
++              << yesno( NCF::hasFactory( FT::TextData, "relpath" ) )
++              << std::endl;
++    std::cout << "  rbtest test functions: " << ntestfcts << std::endl;
++    std::cout << "  rbtest loaded: " << yesno( loaded ) << std::endl;
++  }
++
++  void load()
++  {
++    std::cout << "Loading rbtest (failing: " << ( g_fail ? "yes" : "no" )
++              << ")" << std::endl;
++    try {
++      NCP::loadBuiltinPlugin( "rbtest", registerPlugin );
++      std::cout << "  -> loaded" << std::endl;
++    } catch ( NC::Error::Exception& e ) {
++      std::cout << "  -> " << e.getTypeName() << ": " << e.what() << std::endl;
++    }
++    summary();
++  }
++}
++
++int main()
++{
++  NCP::ensurePluginsLoaded();
++  const std::string s0 = state();
++  REQUIRE( NCF::hasFactory( NCF::FactoryType::TextData, "relpath" ) );
++  summary();
++  load();
++  REQUIRE( state() == s0 );
++  load();//again, as nothing was left over
++  REQUIRE( state() == s0 );
++  g_fail = false;
++  load();
++  const std::string s1 = state();
++  REQUIRE( s1 != s0 );
++  load();//already loaded, so registration function not called
++  REQUIRE( state() == s1 );
++  return 0;
++}
+diff --git a/tests/src/app_pluginrollback/test.log b/tests/src/app_pluginrollback/test.log
+new file mode 100644
+index 0000000..538442e
+--- /dev/null
++++ b/tests/src/app_pluginrollback/test.log
+@@ -0,0 +1,30 @@
++  rbtest factories: TextData=no Info=no Scatter=no Absorption=no
++  relpath factory: yes
++  rbtest test functions: 0
++  rbtest loaded: no
++Loading rbtest (failing: yes)
++NCrystal ERROR: Problems while loading plugin!
++  -> CalcError: Registration of rbtest failed
++  rbtest factories: TextData=no Info=no Scatter=no Absorption=no
++  relpath factory: yes
++  rbtest test functions: 0
++  rbtest loaded: no
++Loading rbtest (failing: yes)
++NCrystal ERROR: Problems while loading plugin!
++  -> CalcError: Registration of rbtest failed
++  rbtest factories: TextData=no Info=no Scatter=no Absorption=no
++  relpath factory: yes
++  rbtest test functions: 0
++  rbtest loaded: no
++Loading rbtest (failing: no)
++  -> loaded
++  rbtest factories: TextData=yes Info=yes Scatter=yes Absorption=yes
++  relpath factory: no
++  rbtest test functions: 1
++  rbtest loaded: yes
++Loading rbtest (failing: no)
++  -> BadInput: ERROR: attempting to load plugin named "rbtest" more than once!
++  rbtest factories: TextData=yes Info=yes Scatter=yes Absorption=yes
++  relpath factory: no
++  rbtest test functions: 1
++  rbtest loaded: yes
