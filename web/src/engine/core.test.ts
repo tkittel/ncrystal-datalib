@@ -251,6 +251,36 @@ test('positions in cells without symmetry to apply', () => {
   );
 });
 
+test('positions in cells without a space group', () => {
+  core.registerData(
+    'nosg.ncmat',
+    [
+      'NCMAT v7',
+      '@CELL',
+      '  cubic 4',
+      '@ATOMPOSITIONS',
+      '  Al 0 0 0',
+      '  Al 0.5 0.5 0',
+      '  Al 0.5 0 0.5',
+      '  Al 0 0.5 0.5',
+      '@DEBYETEMPERATURE',
+      '  Al 400',
+      '',
+    ].join('\n'),
+  );
+  const info = core.materialInfo('nosg.ncmat', options);
+  expect(info.structure?.spacegroup).toBeNull();
+  const [al] = info.atoms;
+  expect(info.atoms.length).toBe(1);
+  expect(al?.sites).toBeNull();
+  expect(al?.positions?.map((p) => p.join(' ')).sort()).toEqual([
+    '0 0 0',
+    '0 0.5 0.5',
+    '0.5 0 0.5',
+    '0.5 0.5 0',
+  ]);
+});
+
 // Everything read from NCrystal is there: no field went missing.
 test(
   'results are complete',
