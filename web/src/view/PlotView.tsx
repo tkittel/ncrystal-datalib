@@ -83,7 +83,10 @@ function onKey(ev: KeyboardEvent) {
   if (ev.key !== 'ArrowLeft' || ev.altKey || ev.ctrlKey || ev.metaKey) return;
   if (ev.shiftKey || ev.defaultPrevented) return;
   const t = ev.target as HTMLElement | null;
-  if (t?.closest('input, textarea, select, [contenteditable]')) return;
+  // (not where the key moves a text cursor or changes a value)
+  const typing =
+    'input:not([type="checkbox"]):not([type="radio"]):not([type="button"])';
+  if (t?.closest(`${typing}, textarea, select, [contenteditable]`)) return;
   while (zoomed.length && !zoomed[zoomed.length - 1]?.isConnected) zoomed.pop();
   const el = zoomed[zoomed.length - 1];
   if (!el) return;

@@ -139,6 +139,8 @@ export function XsSection(props: Props) {
       xs && {
         ...xsPlot(xs, xvar, quoted(cfg), components, absorption),
         legendRoom: 1,
+        // (the view stays when absorption is included or not)
+        keepZoom: `${cfg} ${xvar}`,
       },
     [xs, xvar, cfg, components, absorption],
   );

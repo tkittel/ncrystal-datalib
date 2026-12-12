@@ -79,6 +79,6 @@ export interface PlotSpec {
   // it instead), and no zooming (a click on it can lead on).
   small?: boolean;
   // A plot drawn in place of one with the same keepZoom keeps the part
-  // shown, and the steps of zooming back.
+  // zoomed to, if any, and the steps of zooming back.
   keepZoom?: string;
 }

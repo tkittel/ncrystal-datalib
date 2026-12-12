@@ -421,7 +421,11 @@ async function draw(
   if (!spec.small && matchMedia('(pointer: coarse)').matches)
     layout.dragmode = false;
   const kept = zoomStates.get(el);
-  const keep = !!spec.keepZoom && kept?.keepZoom === spec.keepZoom;
+  // (only a view zoomed to: otherwise the new plot is shown as a whole)
+  const keep =
+    !!spec.keepZoom &&
+    kept?.keepZoom === spec.keepZoom &&
+    kept.earlier.length > 0;
   if (keep && kept?.current) {
     const [x, y] = kept.current as [unknown[], unknown[]];
     layout.xaxis = { ...layout.xaxis, range: x, autorange: false };

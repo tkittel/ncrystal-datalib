@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from '@playwright/test';
-import { drawn, hasPlugin, redrawn } from './helpers';
+import { drawn, hasPlugin, plotParts, redrawn } from './helpers';
 
 test('browse materials, plot cross sections, report errors', async ({
   page,
@@ -298,11 +298,26 @@ test('the cfg-string can be given in the address', async ({ page }) => {
 test('absorption can be left out of the cross sections', async ({ page }) => {
   await page.goto('./#cfg=B4C_sg166_BoronCarbide.ncmat&view=xs');
   const plot = page.getByTestId('xs-plot');
+  await drawn(plot);
   await expect(plot).toContainText('Absorption');
+  // (a view zoomed to stays, and can still be left with the arrow key after
+  // the box is clicked)
+  const area = await plotParts(plot).area.boundingBox();
+  if (!area) throw new Error('No plot area');
+  await page.mouse.move(area.x + 0.2 * area.width, area.y + 0.2 * area.height);
+  await page.mouse.down();
+  await page.mouse.move(area.x + 0.6 * area.width, area.y + 0.6 * area.height, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  await expect(plot).toHaveAttribute('data-zoomsteps', '1');
   const box = page.getByLabel('Include absorption');
   await box.uncheck();
   await expect(plot).not.toContainText('Absorption');
   await expect(plot).toContainText('Total');
+  await expect(plot).toHaveAttribute('data-zoomsteps', '1');
+  await page.keyboard.press('ArrowLeft');
+  await expect(plot).toHaveAttribute('data-zoomsteps', '0');
   await box.check();
   await expect(plot).toContainText('Absorption');
 });
