@@ -156,11 +156,11 @@ export interface AtomData {
 
 // The unit cell of a crystal: lengths in angstrom, angles in degrees.
 export interface CrystalStructure {
-  // Number of the space group (1-230). If known, also the setting used (e.g.
-  // "167:h"), its Hermann-Mauguin symbol (e.g. "R -3 c:h"), and its symmetry:
-  // Hall symbol, number of operations (with centring), and whether it has
-  // an inversion centre.
-  spacegroup: number;
+  // Number of the space group (1-230), if known. If known, also the setting
+  // used (e.g. "167:h"), its Hermann-Mauguin symbol (e.g. "R -3 c:h"), and
+  // its symmetry: Hall symbol, number of operations (with centring), and
+  // whether it has an inversion centre.
+  spacegroup: number | null;
   setting: string | null;
   symbol: string | null;
   symmetry: {

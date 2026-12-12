@@ -44,7 +44,7 @@ import { CopyButton } from './CopyButton';
 import { DataFiles } from './DataFiles';
 import { KernelSection } from './KernelSection';
 import { PlotView } from './PlotView';
-import { UnitCellView } from './UnitCellView';
+import { Crystal, UnitCellView } from './UnitCellView';
 import { useEngineCall } from './useengine';
 
 // Number of families of lattice planes to list.
@@ -136,6 +136,13 @@ function Material({ engine, info, cfg, part }: MaterialProps) {
                 plane={plane}
                 crystal={info.structure ? crystalRows(info.structure) : []}
               />
+            </>
+          )}
+          {!scene && info.structure && (
+            <>
+              <h3>Unit cell</h3>
+              <p class="hint">No atom positions in the data.</p>
+              <Crystal rows={crystalRows(info.structure)} />
             </>
           )}
           {info.planes && info.structure && (

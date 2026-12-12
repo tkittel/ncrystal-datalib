@@ -431,7 +431,8 @@ export class Core implements EngineCalls {
     return {
       ...general,
       structure: structure && {
-        spacegroup: structure.spacegroup,
+        // (0 if not known)
+        spacegroup: structure.spacegroup || null,
         setting: structure.spacegroup_setting,
         ...this.#spaceGroup(structure.spacegroup_setting),
         a: structure.a,

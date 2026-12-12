@@ -88,8 +88,12 @@ function cellParameters(cell: Cell): string[] {
   ];
 }
 
-// The space group, as "R -3 c (number 167)".
-function spaceGroupText({ spacegroup, symbol }: CrystalStructure): string {
+// The space group, as "R -3 c (number 167)", if known.
+function spaceGroupText({
+  spacegroup,
+  symbol,
+}: CrystalStructure): string | undefined {
+  if (!spacegroup) return undefined;
   const number = `number ${spacegroup}`;
   return symbol ? `${symbol.split(':')[0]} (${number})` : number;
 }
@@ -140,15 +144,19 @@ const cellContents = (s: CrystalStructure) =>
 
 // About the crystal: its symmetry and its unit cell.
 export function crystalRows(s: CrystalStructure): InfoRow[] {
-  const system = crystalSystem(s.spacegroup);
-  const centring = s.symbol && centrings[s.symbol[0] ?? ''];
-  const rows: InfoRow[] = [
-    {
-      label: 'Crystal system',
-      value: centring ? `${system}, ${centring} lattice` : system,
-    },
-    { label: 'Space group', value: spaceGroupText(s) },
-  ];
+  const rows: InfoRow[] = [];
+  const group = spaceGroupText(s);
+  if (s.spacegroup && group) {
+    const system = crystalSystem(s.spacegroup);
+    const centring = s.symbol && centrings[s.symbol[0] ?? ''];
+    rows.push(
+      {
+        label: 'Crystal system',
+        value: centring ? `${system}, ${centring} lattice` : system,
+      },
+      { label: 'Space group', value: group },
+    );
+  }
   const code = s.setting?.split(':')[1];
   if (code)
     rows.push({
@@ -202,7 +210,8 @@ export function summaryRows(info: MaterialInfo, crystal = true): InfoRow[] {
   );
   add('Scattering length density', `${formatNumber(info.sld)} × 10⁻⁶ Å⁻²`);
   if (structure && crystal) {
-    add('Space group', spaceGroupText(structure));
+    const group = spaceGroupText(structure);
+    if (group) add('Space group', group);
     add('Unit cell', cellParameters(structure).join(', '));
     add('Unit cell contents', cellContents(structure));
   }
@@ -382,11 +391,13 @@ export function keyFacts(info: MaterialInfo): InfoRow[] {
 export function structureSummary(info: MaterialInfo): string | undefined {
   const s = info.structure;
   if (s) {
-    const system = crystalRows(s)[0]?.value ?? '';
-    const planes = info.planes
-      ? `, ${info.planes.total} families of lattice planes`
-      : '';
-    return `${system}, ${spaceGroupText(s)}, ${cellContents(s)}${planes}.`;
+    const parts = [
+      crystalRows(s).find((r) => r.label === 'Crystal system')?.value,
+      spaceGroupText(s),
+      cellContents(s),
+      info.planes && `${info.planes.total} families of lattice planes`,
+    ];
+    return `${parts.filter(Boolean).join(', ')}.`;
   }
   const crystals = info.phases.filter((p) => p.info.structure).length;
   if (crystals)

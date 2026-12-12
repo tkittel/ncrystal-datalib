@@ -288,6 +288,22 @@ test('overview of a material', () => {
   expect(structureSummary(crystal)).toBe(
     'Trigonal, rhombohedral lattice, R -3 c (number 167), 8 atoms in 228 Å³.',
   );
+  // (a space group which is not known, given as 0 by NCrystal)
+  const unknown = {
+    ...crystal,
+    structure: crystal.structure && {
+      ...crystal.structure,
+      spacegroup: null,
+      setting: null,
+      symbol: null,
+      symmetry: null,
+    },
+  };
+  expect(structureSummary(unknown)).toBe('8 atoms in 228 Å³.');
+  expect(crystalRows(unknown.structure as never).map((r) => r.label)).toEqual([
+    'Cell',
+    'Cell contents',
+  ]);
   expect(structureSummary(gas)).toBeUndefined();
   const mixed = {
     ...gas,

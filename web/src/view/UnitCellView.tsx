@@ -488,7 +488,7 @@ function Orbit(props: { scene: CellScene; atom: CellScene['atoms'][number] }) {
 }
 
 // The symmetry and the cell parameters.
-function Crystal({ rows }: { rows: InfoRow[] }) {
+export function Crystal({ rows }: { rows: InfoRow[] }) {
   return (
     <dl class="cellparams" data-testid="cell-parameters">
       {rows.map((r) => (
