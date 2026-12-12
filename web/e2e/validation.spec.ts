@@ -59,7 +59,9 @@ test('validation plots compare with measured data', async ({ page }) => {
   await expect(
     details.getByRole('link', { name: 'CC BY 4.0' }).first(),
   ).toHaveAttribute('href', /creativecommons.org\/licenses\/by\/4.0/);
-  await expect(details).toContainText('Discussions forum');
+  await expect(
+    details.getByRole('link', { name: 'open an issue' }),
+  ).toHaveAttribute('href', /github.com\/mctools\/ncrystal\/issues/);
   await details.getByRole('link', { name: 'Back to the plots' }).click();
   await expect(page).toHaveURL(/view=validation$/);
   await drawn(plot);

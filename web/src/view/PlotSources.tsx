@@ -35,7 +35,7 @@ interface Props {
   back: string;
 }
 
-const forum = 'https://github.com/mctools/ncrystal/discussions';
+const issues = 'https://github.com/mctools/ncrystal/issues';
 
 export function PlotSources({ material, index, count, datasets, back }: Props) {
   return (
@@ -71,9 +71,9 @@ export function PlotSources({ material, index, count, datasets, back }: Props) {
         </p>
         <p>
           If you are a rights holder and have concerns about the inclusion of
-          any data, please open a request in the{' '}
-          <a href={forum} target="_blank" rel="noreferrer">
-            Discussions forum
+          any data, please{' '}
+          <a href={issues} target="_blank" rel="noreferrer">
+            open an issue
           </a>
           , and we will review it promptly.
         </p>
