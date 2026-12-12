@@ -88,41 +88,47 @@ test('dump', () => {
 });
 
 const options = { maxPlanes: 10 };
+// (for tests which load every file of the library, slow on small machines)
+const libraryTimeout = 60_000;
 
-test('browse', () => {
-  const al = core
-    .browse('stdlib')
-    .find((e) => e.fullkey === 'stdlib::Al_sg225.ncmat');
-  expect(al?.info).toMatchObject({
-    composition: [[13, [[0, 1]]]],
-    stateofmatter: 'Solid',
-    crystalline: true,
-    spacegroup: 225,
-    nphases: 1,
-  });
-  // Natural hydrogen next to deuterium (which the browse query once failed
-  // on):
-  core.registerData(
-    'hd.ncmat',
-    'NCMAT v7\n@STATEOFMATTER\n gas\n@DENSITY\n 0.5 kg_per_m3\n' +
-      '@DYNINFO\n element H\n fraction 1/4\n type freegas\n' +
-      '@DYNINFO\n element D\n fraction 3/4\n type freegas\n',
-  );
-  const hd = core
-    .browse('virtual')
-    .find((e) => e.fullkey === 'virtual::hd.ncmat');
-  expect(hd?.error).toBeUndefined();
-  expect(hd?.info?.composition).toEqual([
-    [
-      1,
+test(
+  'browse',
+  () => {
+    const al = core
+      .browse('stdlib')
+      .find((e) => e.fullkey === 'stdlib::Al_sg225.ncmat');
+    expect(al?.info).toMatchObject({
+      composition: [[13, [[0, 1]]]],
+      stateofmatter: 'Solid',
+      crystalline: true,
+      spacegroup: 225,
+      nphases: 1,
+    });
+    // Natural hydrogen next to deuterium (which the browse query once failed
+    // on):
+    core.registerData(
+      'hd.ncmat',
+      'NCMAT v7\n@STATEOFMATTER\n gas\n@DENSITY\n 0.5 kg_per_m3\n' +
+        '@DYNINFO\n element H\n fraction 1/4\n type freegas\n' +
+        '@DYNINFO\n element D\n fraction 3/4\n type freegas\n',
+    );
+    const hd = core
+      .browse('virtual')
+      .find((e) => e.fullkey === 'virtual::hd.ncmat');
+    expect(hd?.error).toBeUndefined();
+    expect(hd?.info?.composition).toEqual([
       [
-        [0, 0.25],
-        [2, 0.75],
+        1,
+        [
+          [0, 0.25],
+          [2, 0.75],
+        ],
       ],
-    ],
-  ]);
-  expect(hd?.info?.crystalline).toBe(false);
-});
+    ]);
+    expect(hd?.info?.crystalline).toBe(false);
+  },
+  libraryTimeout,
+);
 
 test('processes', () => {
   const scatter = core.process('stdlib::Al_sg225.ncmat', 'scatter');
@@ -246,30 +252,34 @@ test('positions in cells without symmetry to apply', () => {
 });
 
 // Everything read from NCrystal is there: no field went missing.
-test('results are complete', () => {
-  const check = (x: unknown, path: string): void => {
-    expect(x, path).not.toBeUndefined();
-    if (typeof x === 'number' && !Number.isFinite(x))
-      expect(x === Number.POSITIVE_INFINITY, path).toBe(true);
-    else if (Array.isArray(x) || ArrayBuffer.isView(x))
-      for (const [i, y] of Array.from(x as ArrayLike<unknown>).entries())
-        check(y, `${path}[${i}]`);
-    else if (x && typeof x === 'object')
-      for (const [k, y] of Object.entries(x)) check(y, `${path}.${k}`);
-  };
-  for (const cfg of [
-    'Al_sg225.ncmat',
-    'LiquidHeavyWaterD2O_T293.6K.ncmat',
-    'gasmix::He/2bar',
-    'phases<0.8*Al_sg225.ncmat&0.2*Fe_sg229_Iron-alpha.ncmat>',
-  ]) {
-    check(core.materialInfo(cfg, options), cfg);
-    check(core.process(cfg, 'scatter'), cfg);
-    check(core.process(cfg, 'absorption'), cfg);
-  }
-  check(core.listMaterials(), 'list');
-  check(core.browse('stdlib'), 'browse');
-});
+test(
+  'results are complete',
+  () => {
+    const check = (x: unknown, path: string): void => {
+      expect(x, path).not.toBeUndefined();
+      if (typeof x === 'number' && !Number.isFinite(x))
+        expect(x === Number.POSITIVE_INFINITY, path).toBe(true);
+      else if (Array.isArray(x) || ArrayBuffer.isView(x))
+        for (const [i, y] of Array.from(x as ArrayLike<unknown>).entries())
+          check(y, `${path}[${i}]`);
+      else if (x && typeof x === 'object')
+        for (const [k, y] of Object.entries(x)) check(y, `${path}.${k}`);
+    };
+    for (const cfg of [
+      'Al_sg225.ncmat',
+      'LiquidHeavyWaterD2O_T293.6K.ncmat',
+      'gasmix::He/2bar',
+      'phases<0.8*Al_sg225.ncmat&0.2*Fe_sg229_Iron-alpha.ncmat>',
+    ]) {
+      check(core.materialInfo(cfg, options), cfg);
+      check(core.process(cfg, 'scatter'), cfg);
+      check(core.process(cfg, 'absorption'), cfg);
+    }
+    check(core.listMaterials(), 'list');
+    check(core.browse('stdlib'), 'browse');
+  },
+  libraryTimeout,
+);
 
 test('information on other kinds of materials', () => {
   const d2o = core.materialInfo('LiquidHeavyWaterD2O_T293.6K.ncmat', options);
