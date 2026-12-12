@@ -1627,3 +1627,16 @@ ul.sources {
 .legendcontrols .check {
   white-space: nowrap;
 }
+
+/* The cfg-string with all that is shown of it (App). */
+.cfgbox {
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+@media (max-width: 40rem) {
+  .cfgbox {
+    padding: 0.4rem;
+  }
+}

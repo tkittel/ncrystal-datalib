@@ -314,192 +314,195 @@ export function App({ engine, createEngine }: Props) {
         </div>
       </aside>
       <main>
-        <CfgForm
-          engine={engine}
-          {...(cfg && { cfg })}
-          onCfg={setCfg}
-          onAddPhase={(p) => setUrl({ phases: [...phases, p] })}
-          onEditPhases={(ps, params) =>
-            setUrl({ phases: ps, phaseParams: params, phasesByMass: false })
-          }
-        />
-        {phases.length > 0 && (
-          <PhasesPanel
-            key={dataVersion}
+        {/* (the cfg-string and all shown of it, framed together) */}
+        <div class={active ? 'cfgbox' : undefined} data-testid="cfgbox">
+          <CfgForm
             engine={engine}
-            phases={phases}
-            onPhases={(ps) =>
-              setUrl({ phases: ps, ...(!ps.length && { phaseParams: '' }) })
-            }
-            params={phaseParams}
-            onParams={(params) => setUrl({ phaseParams: params })}
-            byMass={phasesByMass}
-            onByMass={(byMass) => setUrl({ phasesByMass: byMass })}
-            onShow={setCfg}
-          />
-        )}
-        {pluginError && <PluginFailure error={pluginError} />}
-        {!cfg && view === 'recipes' && <Recipes onSelect={setCfg} />}
-        {!cfg && view !== 'recipes' && (
-          <Welcome
-            version={info?.version}
-            onSelect={(c) => {
-              // (examples show the parameters closed, also after a card
-              // which opened them)
-              setParamsOpen(false);
-              setCfg(c);
-            }}
-            onGo={(go) => {
-              if ('page' in go) {
-                setUrl({ view: go.page });
-                return;
-              }
-              if ('tab' in go) {
-                setTab(go.tab);
-                if (go.tab === 'library') setSearchFocus((n) => n + 1);
-                return;
-              }
-              setParamsOpen(go.params ?? false);
-              setUrl({ cfg: go.cfg, view: go.view ?? defaultView });
-            }}
-          />
-        )}
-        {cfg && missing.length > 0 && (
-          <MissingPlugins
-            missing={missing}
-            available={usablePlugins(
-              info?.plugins ?? [],
-              (info?.plugins ?? []).map((p) => p.name),
-            )}
-            onEnable={(names) =>
-              setUrl({
-                plugins: usablePlugins(info?.plugins ?? [], [
-                  ...plugins,
-                  ...names,
-                ]),
-              })
+            {...(cfg && { cfg })}
+            onCfg={setCfg}
+            onAddPhase={(p) => setUrl({ phases: [...phases, p] })}
+            onEditPhases={(ps, params) =>
+              setUrl({ phases: ps, phaseParams: params, phasesByMass: false })
             }
           />
-        )}
-        {active && (
-          <CfgParams
-            engine={engine}
-            cfg={active}
-            onChange={setCfg}
-            open={paramsOpen}
-          />
-        )}
-        {active && (
-          <Tabs
-            prefix="view"
-            class="tabs views"
-            tabs={offered}
-            selected={current}
-            onSelect={(v) => setUrl({ view: v, sources: undefined })}
-            panel="view-panel"
-          />
-        )}
-        {active && cfgPlugins.length > 0 && (
-          <PluginWarning
-            plugins={cfgPlugins}
-            onShow={(name) => {
-              setTab('plugins');
-              setPluginShown((n) => ({ name, n: (n?.n ?? 0) + 1 }));
-            }}
-          />
-        )}
-        {active && warnings && warnings.length > 0 && (
-          <MaterialWarnings warnings={warnings} />
-        )}
-        {startError && (
-          <p class="status" data-state="error">
-            {startError}
+          {phases.length > 0 && (
+            <PhasesPanel
+              key={dataVersion}
+              engine={engine}
+              phases={phases}
+              onPhases={(ps) =>
+                setUrl({ phases: ps, ...(!ps.length && { phaseParams: '' }) })
+              }
+              params={phaseParams}
+              onParams={(params) => setUrl({ phaseParams: params })}
+              byMass={phasesByMass}
+              onByMass={(byMass) => setUrl({ phasesByMass: byMass })}
+              onShow={setCfg}
+            />
+          )}
+          {pluginError && <PluginFailure error={pluginError} />}
+          {!cfg && view === 'recipes' && <Recipes onSelect={setCfg} />}
+          {!cfg && view !== 'recipes' && (
+            <Welcome
+              version={info?.version}
+              onSelect={(c) => {
+                // (examples show the parameters closed, also after a card
+                // which opened them)
+                setParamsOpen(false);
+                setCfg(c);
+              }}
+              onGo={(go) => {
+                if ('page' in go) {
+                  setUrl({ view: go.page });
+                  return;
+                }
+                if ('tab' in go) {
+                  setTab(go.tab);
+                  if (go.tab === 'library') setSearchFocus((n) => n + 1);
+                  return;
+                }
+                setParamsOpen(go.params ?? false);
+                setUrl({ cfg: go.cfg, view: go.view ?? defaultView });
+              }}
+            />
+          )}
+          {cfg && missing.length > 0 && (
+            <MissingPlugins
+              missing={missing}
+              available={usablePlugins(
+                info?.plugins ?? [],
+                (info?.plugins ?? []).map((p) => p.name),
+              )}
+              onEnable={(names) =>
+                setUrl({
+                  plugins: usablePlugins(info?.plugins ?? [], [
+                    ...plugins,
+                    ...names,
+                  ]),
+                })
+              }
+            />
+          )}
+          {active && (
+            <CfgParams
+              engine={engine}
+              cfg={active}
+              onChange={setCfg}
+              open={paramsOpen}
+            />
+          )}
+          {active && (
+            <Tabs
+              prefix="view"
+              class="tabs views"
+              tabs={offered}
+              selected={current}
+              onSelect={(v) => setUrl({ view: v, sources: undefined })}
+              panel="view-panel"
+            />
+          )}
+          {active && cfgPlugins.length > 0 && (
+            <PluginWarning
+              plugins={cfgPlugins}
+              onShow={(name) => {
+                setTab('plugins');
+                setPluginShown((n) => ({ name, n: (n?.n ?? 0) + 1 }));
+              }}
+            />
+          )}
+          {active && warnings && warnings.length > 0 && (
+            <MaterialWarnings warnings={warnings} />
+          )}
+          {startError && (
+            <p class="status" data-state="error">
+              {startError}
+            </p>
+          )}
+          <p
+            class="status"
+            data-testid="status"
+            data-state={state}
+            role={state === 'error' ? 'alert' : 'status'}
+          >
+            {state === 'error' && `Error: ${xs.error}`}
+            {state === 'error' &&
+              xs.error?.startsWith('Could not find data') &&
+              ' (names are case-sensitive; the list of materials shows those of the data library)'}
+            {xs.partsError &&
+              `Parts of the scattering not shown: ${xs.partsError}`}
           </p>
-        )}
-        <p
-          class="status"
-          data-testid="status"
-          data-state={state}
-          role={state === 'error' ? 'alert' : 'status'}
-        >
-          {state === 'error' && `Error: ${xs.error}`}
-          {state === 'error' &&
-            xs.error?.startsWith('Could not find data') &&
-            ' (names are case-sensitive; the list of materials shows those of the data library)'}
-          {xs.partsError &&
-            `Parts of the scattering not shown: ${xs.partsError}`}
-        </p>
-        <div
-          id="view-panel"
-          role="tabpanel"
-          aria-labelledby={tabId('view', current)}
-        >
-          {usable && current === 'overview' && (
-            <OverviewSection
-              key={dataVersion}
-              {...xsProps}
-              entry={libraryEntry(materials, userFiles, decoded)}
-              validation={hasValidation}
-              href={(v: View) => `#${formatHash({ ...url, view: v })}`}
-              xvar={xsOptions.xvar}
-              onXVar={(xvar) => setUrl({ xvar, axes: noAxisChoices })}
-            />
-          )}
-          {usable && current === 'xs' && (
-            <XsSection
-              key={dataVersion}
-              {...xsProps}
-              kept={kept}
-              onKept={(k) => setUrl({ kept: k })}
-              onSelect={setCfg}
-              options={xsOptions}
-              onOptions={setXsOptions}
-            />
-          )}
-          {/* Kept when not shown, so that its results stay: */}
-          {usable && (
-            <div hidden={current !== 'sim'}>
-              <MiniMCSection
+          <div
+            id="view-panel"
+            role="tabpanel"
+            aria-labelledby={tabId('view', current)}
+          >
+            {usable && current === 'overview' && (
+              <OverviewSection
                 key={dataVersion}
-                cfg={usable}
-                shown={current === 'sim'}
-                createEngine={createEngine}
+                {...xsProps}
+                entry={libraryEntry(materials, userFiles, decoded)}
+                validation={hasValidation}
+                href={(v: View) => `#${formatHash({ ...url, view: v })}`}
+                xvar={xsOptions.xvar}
+                onXVar={(xvar) => setUrl({ xvar, axes: noAxisChoices })}
               />
-            </div>
-          )}
-          {usable && current === 'sim' && (
-            <SampledSection
-              key={`${dataVersion} ${usable}`}
-              engine={engine}
-              cfg={usable}
-            />
-          )}
-          {usable && current === 'validation' && (
-            <ValidationSection
-              key={dataVersion}
-              engine={engine}
-              material={material}
-              cfg={usable}
-              sources={url.sources}
-              href={validationHref}
-            />
-          )}
-          {usable && current === 'objects' && (
-            <ObjectsSection
-              key={`${dataVersion} ${usable}`}
-              engine={engine}
-              cfg={usable}
-            />
-          )}
-          {usable && infoParts.includes(current as InfoPart) && (
-            <InfoSection
-              key={`${dataVersion} ${usable}`}
-              engine={engine}
-              cfg={usable}
-              part={current as InfoPart}
-              entry={libraryEntry(materials, userFiles, decoded)}
-            />
-          )}
+            )}
+            {usable && current === 'xs' && (
+              <XsSection
+                key={dataVersion}
+                {...xsProps}
+                kept={kept}
+                onKept={(k) => setUrl({ kept: k })}
+                onSelect={setCfg}
+                options={xsOptions}
+                onOptions={setXsOptions}
+              />
+            )}
+            {/* Kept when not shown, so that its results stay: */}
+            {usable && (
+              <div hidden={current !== 'sim'}>
+                <MiniMCSection
+                  key={dataVersion}
+                  cfg={usable}
+                  shown={current === 'sim'}
+                  createEngine={createEngine}
+                />
+              </div>
+            )}
+            {usable && current === 'sim' && (
+              <SampledSection
+                key={`${dataVersion} ${usable}`}
+                engine={engine}
+                cfg={usable}
+              />
+            )}
+            {usable && current === 'validation' && (
+              <ValidationSection
+                key={dataVersion}
+                engine={engine}
+                material={material}
+                cfg={usable}
+                sources={url.sources}
+                href={validationHref}
+              />
+            )}
+            {usable && current === 'objects' && (
+              <ObjectsSection
+                key={`${dataVersion} ${usable}`}
+                engine={engine}
+                cfg={usable}
+              />
+            )}
+            {usable && infoParts.includes(current as InfoPart) && (
+              <InfoSection
+                key={`${dataVersion} ${usable}`}
+                engine={engine}
+                cfg={usable}
+                part={current as InfoPart}
+                entry={libraryEntry(materials, userFiles, decoded)}
+              />
+            )}
+          </div>
         </div>
       </main>
     </BuildContext.Provider>
