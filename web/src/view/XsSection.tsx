@@ -48,6 +48,8 @@ export interface XsOptions {
   xvar: XVar;
   // The cross section shown when comparing cfg-strings.
   quantity: XsQuantity;
+  // Whether the plot of a single cfg-string includes absorption.
+  absorption: boolean;
   // The scales and ranges of the axes, where chosen.
   axes: AxisChoices;
 }
@@ -130,11 +132,15 @@ export function XsSection(props: Props) {
       : [...ready, { cfg, xs, tokens }];
   }, [others, kept, cfg, xs, tokens]);
   const comparing = kept.some((k) => k !== cfg);
-  const { xvar, quantity, axes } = options;
+  const { xvar, quantity, absorption, axes } = options;
   const [ranges, setRanges] = useState<PlotRanges>();
   const single = useMemo(
-    () => xs && xsPlot(xs, xvar, quoted(cfg), components),
-    [xs, xvar, cfg, components],
+    () =>
+      xs && {
+        ...xsPlot(xs, xvar, quoted(cfg), components, absorption),
+        legendRoom: 1,
+      },
+    [xs, xvar, cfg, components, absorption],
   );
   const comparison = useMemo(
     () =>
@@ -223,6 +229,23 @@ export function XsSection(props: Props) {
         spec={plot}
         testid="xs-plot"
         partial={!comparing && !props.complete}
+        legendControls={
+          !comparing && (
+            <label class="check">
+              <input
+                type="checkbox"
+                checked={absorption}
+                onChange={(e) =>
+                  props.onOptions({
+                    ...options,
+                    absorption: e.currentTarget.checked,
+                  })
+                }
+              />
+              Include absorption
+            </label>
+          )
+        }
         onRanges={setRanges}
         changed={hasAxisChoices(axes) || xvar !== defaultXVar}
         onReset={() =>

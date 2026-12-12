@@ -409,6 +409,7 @@ async function draw(
                 xanchor: 'right',
                 y: 1,
                 bgcolor: palette.legend,
+                ...(room && { title: room }),
               },
             }),
   };

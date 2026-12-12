@@ -290,6 +290,18 @@ test('the cfg-string can be given in the address', async ({ page }) => {
   ).toHaveCSS('user-select', 'text');
 });
 
+test('absorption can be left out of the cross sections', async ({ page }) => {
+  await page.goto('./#cfg=B4C_sg166_BoronCarbide.ncmat&view=xs');
+  const plot = page.getByTestId('xs-plot');
+  await expect(plot).toContainText('Absorption');
+  const box = page.getByLabel('Include absorption');
+  await box.uncheck();
+  await expect(plot).not.toContainText('Absorption');
+  await expect(plot).toContainText('Scattering');
+  await box.check();
+  await expect(plot).toContainText('Absorption');
+});
+
 test('parameters of the cfg-string can be edited', async ({ page }) => {
   await page.goto('./#cfg=Al_sg225.ncmat%3Bbragg%3D0');
   const cfg = page.getByTestId('cfg-input');

@@ -76,6 +76,12 @@ test('plot of cross sections', () => {
     1.05 * 2,
     12,
   );
+  // Without absorption: scattering in its own colour, and the range from it
+  const scattering = xsPlot(xs, 'wavelength', 'title', [], false);
+  expect(scattering.curves.map((c) => [c.label, c.colour])).toEqual([
+    ['Scattering', 1],
+  ]);
+  expect(scattering.y.range?.[1]).toBeCloseTo(1.05 * 3, 12);
 });
 
 test('parts of the scattering', () => {

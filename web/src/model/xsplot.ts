@@ -130,31 +130,39 @@ export function totalXs(xs: CrossSections): Float64Array {
 }
 
 // Plot of total, scattering and absorption cross sections, against either
-// neutron energy or wavelength. The parts of the scattering are included,
-// except for those which are zero.
+// neutron energy or wavelength, or without absorption only scattering. The
+// parts of the scattering are included, except for those which are zero.
 export function xsPlot(
   xs: CrossSections,
   xvar: XVar,
   title: string,
   components: ScatterComponent[] = [],
+  absorption = true,
 ): PlotSpec {
   const x = xValues(xs, xvar);
   const total = totalXs(xs);
+  // (each with its own colour, whichever are shown)
+  const line = (label: string, y: Float64Array, colour: number) =>
+    ({ label, x, y, style: 'line', colour }) as const;
   return {
     title,
-    ...xsAxes(xvar, x, [total], 'Cross section (barn per atom)'),
+    ...xsAxes(
+      xvar,
+      x,
+      [absorption ? total : xs.scatter],
+      'Cross section (barn per atom)',
+    ),
     curves: [
-      { label: 'Total', x, y: total, style: 'line' },
-      { label: 'Scattering', x, y: xs.scatter, style: 'line' },
-      { label: 'Absorption', x, y: xs.absorption, style: 'line' },
-      ...components
-        .filter((c) => c.scatter.some((v) => v > 0))
-        .map((c) => ({
-          label: c.label,
-          x,
-          y: c.scatter,
-          style: 'line' as const,
-        })),
+      ...(absorption
+        ? [
+            line('Total', total, 0),
+            line('Scattering', xs.scatter, 1),
+            line('Absorption', xs.absorption, 2),
+          ]
+        : [line('Scattering', xs.scatter, 1)]),
+      ...components.flatMap((c, i) =>
+        c.scatter.some((v) => v > 0) ? [line(c.label, c.scatter, 3 + i)] : [],
+      ),
     ],
   };
 }

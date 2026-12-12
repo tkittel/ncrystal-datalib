@@ -129,9 +129,16 @@ export function App({ engine, createEngine }: Props) {
   };
   // (what is plotted against, and the axes, are in the address)
   const [quantity, setQuantity] = useState<XsQuantity>('scatter');
-  const xsOptions: XsOptions = { xvar: url.xvar, quantity, axes: url.axes };
+  const [absorption, setAbsorption] = useState(true);
+  const xsOptions: XsOptions = {
+    xvar: url.xvar,
+    quantity,
+    absorption,
+    axes: url.axes,
+  };
   const setXsOptions = (o: XsOptions) => {
     setQuantity(o.quantity);
+    setAbsorption(o.absorption);
     setUrl({ xvar: o.xvar, axes: o.axes });
   };
   const [tab, setTab] = useState<Tab>('library');
