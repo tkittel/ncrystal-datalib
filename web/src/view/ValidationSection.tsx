@@ -79,9 +79,7 @@ export function ValidationSection({
       <h2>Validation against measurements</h2>
       <p class="hint">
         Each plot compares the total cross sections of NCrystal (lines) with
-        measurements (points). The cfg-string shown above is added as a dashed
-        line where it is not one of the plot's own, so that the effect of
-        changing it can be seen.
+        measurements (points).
       </p>
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
       {data?.plots.map(
@@ -104,7 +102,7 @@ export function ValidationSection({
             checked={morePlots}
             onChange={(e) => setMorePlots(e.currentTarget.checked)}
           />
-          More plots
+          Show more plots
         </label>
       )}
     </section>
@@ -120,10 +118,9 @@ interface PlotProps {
   details: string;
 }
 
-// One comparison plot, with the list of its data sources. In addition to
-// the curves of the plot, the cfg-string currently shown on the page is
-// included where it is not one of them, so that the effect of changing it
-// can be seen.
+// One comparison plot, with the list of its data sources. On request, the
+// cfg-string currently shown on the page is included where it is not one of
+// the plot, so that the effect of changing it can be seen.
 function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
   // Whether the cfg-string shown is of the same material as one of the
   // plot, as NCrystal makes the same material object for both (unknown at
@@ -139,9 +136,11 @@ function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
     },
     [engine, plot, cfg],
   );
+  const [current, setCurrent] = useState(false);
   const grid = useMemo(() => validationGrid(plot), [plot]);
   const { value: extra, error: extraError } = useEngineCall(
-    known === false &&
+    current &&
+      known === false &&
       (async (signal) => ({
         cfg,
         xs: await engine.crossSections(cfg, grid, signal),
@@ -149,15 +148,42 @@ function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
     [engine, grid, cfg],
   );
   const [all, setAll] = useState(false);
+  const checks = [
+    known === false && (
+      <label key="current" class="check">
+        <input
+          type="checkbox"
+          checked={current}
+          onChange={(e) => setCurrent(e.currentTarget.checked)}
+        />
+        Show current cfg-string
+      </label>
+    ),
+    hasExtras(plot) && (
+      <label key="all" class="check">
+        <input
+          type="checkbox"
+          checked={all}
+          onChange={(e) => setAll(e.currentTarget.checked)}
+        />
+        Show more data sets
+      </label>
+    ),
+  ].filter(Boolean);
   const spec = useMemo(
-    () => validationPlotSpec(material, plot, all, extra),
-    [material, plot, all, extra],
+    () => ({
+      ...validationPlotSpec(material, plot, all, extra),
+      legendRoom: checks.length,
+    }),
+    [material, plot, all, extra, checks.length],
   );
   const errors = [
     ...plot.curves.flatMap((c) =>
       c.error ? [`Error in ${quoted(c.cfg)}: ${c.error}`] : [],
     ),
-    ...(extraError ? [`Error in ${quoted(cfg)}: ${extraError}`] : []),
+    ...(current && extraError
+      ? [`Error in ${quoted(cfg)}: ${extraError}`]
+      : []),
   ];
 
   return (
@@ -170,18 +196,7 @@ function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
       <PlotView
         spec={spec}
         testid="validation-plot"
-        more={
-          hasExtras(plot) && (
-            <label class="check">
-              <input
-                type="checkbox"
-                checked={all}
-                onChange={(e) => setAll(e.currentTarget.checked)}
-              />
-              All curves
-            </label>
-          )
-        }
+        legendControls={checks.length > 0 && checks}
       />
       {plot.comment && <p class="comment">Note: {plot.comment}</p>}
       <ul class="sources">

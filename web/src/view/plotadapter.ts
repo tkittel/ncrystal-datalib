@@ -285,6 +285,12 @@ async function drawField(el: PlotElement): Promise<void> {
 // is removed in the middle of that, so removal waits for it.
 const drawing = new WeakMap<HTMLElement, Promise<void>>();
 
+// Font size (px) of the free lines at the top of a legend (legendRoom).
+const legendRoomFont = 16;
+
+// Narrower plots (px) have a legend asked for beside them below them.
+const besideMinWidth = 600;
+
 // Draws the plot in the element, replacing any earlier plot there.
 // onZoom is told how many steps back to earlier views there are (see
 // zoomBack), and the ranges shown, when drawn and whenever they change.
@@ -360,6 +366,17 @@ async function draw(
     return [outline, trace];
   });
   if (spec.field) traces.push(colourScale(spec.field, theme));
+  const legend =
+    spec.legend === 'beside' && el.clientWidth < besideMinWidth
+      ? 'below'
+      : spec.legend;
+  // (lines left free in the title of the legend)
+  const room = spec.legendRoom
+    ? {
+        text: Array(spec.legendRoom).fill('&nbsp;').join('<br>'),
+        font: { size: legendRoomFont },
+      }
+    : undefined;
   const layout: Partial<Layout> = {
     title: { text: spec.title, ...(spec.small && { font: { size: 13 } }) },
     xaxis: { ...axisLayout(spec.x, theme), fixedrange: !!spec.small },
@@ -373,10 +390,19 @@ async function draw(
     hoverlabel: { namelength: -1 },
     ...(spec.small
       ? { showlegend: false, hovermode: 'closest' as const, dragmode: false }
-      : spec.legend === 'beside'
-        ? {}
-        : spec.legend === 'below'
-          ? { legend: { orientation: 'h', x: 0, y: -0.2, yanchor: 'top' } }
+      : legend === 'beside'
+        ? room && { legend: { title: room } }
+        : legend === 'below'
+          ? {
+              legend: {
+                orientation: 'h',
+                x: 0,
+                // (moved under the title of the x-axis when drawn)
+                y: -0.2,
+                yanchor: 'top',
+                ...(room && { title: { ...room, side: 'top' } }),
+              },
+            }
           : {
               legend: {
                 x: 1,
@@ -401,6 +427,7 @@ async function draw(
     layout.yaxis = { ...layout.yaxis, range: y, autorange: false };
   }
   await (await loadPlotly()).react(el, traces, layout, config);
+  await legendUnderAxis(el);
   // The field is drawn now, and again whenever the view changes (which
   // also happens when the picture itself is put in):
   const plot = el as PlotElement;
@@ -427,11 +454,44 @@ async function draw(
   }
 }
 
+// Where the free lines at the top of the legend of a plot are, relative to
+// a box around it (undefined without a legend).
+export function legendRoomAt(
+  el: HTMLElement,
+  box: HTMLElement,
+): { left: number; top: number } | undefined {
+  const legend = el.querySelector('g.legend')?.getBoundingClientRect();
+  if (!legend) return undefined;
+  const at = box.getBoundingClientRect();
+  return { left: legend.left - at.left, top: legend.top - at.top };
+}
+
+// Moves a legend below a plot just under the title of its x-axis (its
+// position is relative to the height of the plot area, which changes with
+// the space the legend takes).
+async function legendUnderAxis(el: HTMLElement): Promise<void> {
+  // (none once the plot is removed)
+  const legend = (el as Partial<PlotElement>).layout?.legend;
+  if (legend?.orientation !== 'h') return;
+  const lib = await loadPlotly();
+  for (let i = 0; i < 3; i++) {
+    const area = el.querySelector('.nsewdrag')?.getBoundingClientRect();
+    const title = el.querySelector('.g-xtitle')?.getBoundingClientRect();
+    if (!area?.height || !title) return;
+    const y = -(title.bottom - area.bottom + 8) / area.height;
+    if (Math.abs(y - (legend.y ?? 0)) < 0.005) return;
+    legend.y = y;
+    await lib.relayout(el, { 'legend.y': y } as never);
+  }
+}
+
 // Fits the plot in the element (if any) to the size of the element.
 export async function resizePlot(el: HTMLElement): Promise<void> {
   const lib = await loadPlotly();
-  if (el.offsetWidth > 0 && el.classList.contains('js-plotly-plot'))
-    lib.Plots.resize(el);
+  if (el.offsetWidth > 0 && el.classList.contains('js-plotly-plot')) {
+    await lib.Plots.resize(el);
+    await legendUnderAxis(el);
+  }
 }
 
 // Releases what a plot in the element uses.

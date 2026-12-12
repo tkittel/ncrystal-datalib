@@ -36,8 +36,11 @@ test('validation plots compare with measured data', async ({ page }) => {
   await expect(page).toHaveURL(/view=validation$/);
   const plot = section.getByTestId('validation-plot').first();
   await drawn(plot);
-  await expect(plot).toContainText('Al_sg225.ncmat;temp=250K');
   await expect(plot).toContainText('Total cross section (barn per atom)');
+  // (the cfg-string of the page only on request)
+  await expect(plot).not.toContainText('Al_sg225.ncmat;temp=250K');
+  await section.getByLabel('Show current cfg-string').first().check();
+  await expect(plot).toContainText('Al_sg225.ncmat;temp=250K');
 
   const source = section.getByRole('link', { name: /^EXFOR \d{8}$/ }).first();
   await expect(source).toHaveAttribute('href', /exfor_json/);
@@ -85,7 +88,7 @@ test('validation plots compare with measured data', async ({ page }) => {
 
 test('extra curves and measurements are shown on request', async ({ page }) => {
   await page.goto('./#cfg=Fe_sg229_Iron-alpha.ncmat&view=validation');
-  const box = page.getByLabel('All curves');
+  const box = page.getByLabel('Show more data sets');
   const plot = page
     .getByTestId('comparison')
     .filter({ has: box })

@@ -1613,3 +1613,17 @@ ul.sources {
 .plotsources .smallprint p {
   margin: 0.3rem 0;
 }
+
+/* Controls in the lines left free at the top of a legend (legendRoom). */
+.legendcontrols {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  padding-left: 0.2rem;
+  font-size: 0.85rem;
+  line-height: 1.3rem;
+}
+
+.legendcontrols .check {
+  white-space: nowrap;
+}

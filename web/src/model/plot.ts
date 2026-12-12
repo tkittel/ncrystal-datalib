@@ -72,6 +72,9 @@ export interface PlotSpec {
   // Where the legend goes: in a corner of the plot area (the default),
   // beside it, which suits plots with many curves, or below it.
   legend?: 'inside' | 'beside' | 'below';
+  // Lines left free at the top of a legend beside the plot, for controls
+  // placed there by the page.
+  legendRoom?: number;
   // A small plot: a smaller title, no legend (pointing at a curve names
   // it instead), and no zooming (a click on it can lead on).
   small?: boolean;

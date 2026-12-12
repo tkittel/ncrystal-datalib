@@ -23,6 +23,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Axis, PlotSpec } from '../model/plot';
 import {
   drawPlot,
+  legendRoomAt,
   type PlotRanges,
   removePlot,
   resetView,
@@ -106,6 +107,7 @@ export function PlotView({
   onRanges,
   controls,
   more,
+  legendControls,
   changed = false,
   onReset,
 }: {
@@ -116,11 +118,20 @@ export function PlotView({
   controls?: ComponentChildren;
   // More controls, in the row of those of the plot itself:
   more?: ComponentChildren;
+  // Controls at the top of the legend, in the lines left free there
+  // (spec.legendRoom):
+  legendControls?: ComponentChildren;
   changed?: boolean;
   onReset?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const ndrawn = useRef(0);
+  const [roomAt, setRoomAt] = useState<{ left: number; top: number }>();
+  const placeControls = () =>
+    ref.current &&
+    box.current &&
+    setRoomAt(legendRoomAt(ref.current, box.current));
   const { theme } = useTheme();
   const [steps, setSteps] = useState(0);
   // (kept apart, so that a new function each render does not draw anew)
@@ -149,6 +160,7 @@ export function PlotView({
       () => {
         setDrawn(true);
         setError(undefined);
+        placeControls();
         if (!partial) el.dataset.drawn = String(++ndrawn.current);
       },
       (e: Error) => setError(e.message),
@@ -160,7 +172,9 @@ export function PlotView({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => resizePlot(el));
+    const observer = new ResizeObserver(() =>
+      resizePlot(el).then(placeControls),
+    );
     observer.observe(el);
     return () => {
       observer.disconnect();
@@ -169,8 +183,16 @@ export function PlotView({
   }, []);
 
   return (
-    <div class="plotview">
+    <div class="plotview" ref={box}>
       <div class="plot" data-testid={testid} ref={ref} />
+      {legendControls && roomAt && (
+        <div
+          class="legendcontrols"
+          style={{ left: `${roomAt.left}px`, top: `${roomAt.top}px` }}
+        >
+          {legendControls}
+        </div>
+      )}
       {error && (
         <p class="status" data-state="error">
           Could not draw the plot: {error}
