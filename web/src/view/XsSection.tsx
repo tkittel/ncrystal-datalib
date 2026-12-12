@@ -163,12 +163,12 @@ export function XsSection(props: Props) {
           disabled={kept.includes(cfg)}
           onClick={() => props.onKept([...kept, cfg])}
         >
-          Keep this curve
+          Keep cfg-string for comparison
         </button>
         {kept.length === 0 ? (
           <span class="hint">
-            To compare curves, keep the one shown and then change the
-            cfg-string, for instance its temperature.
+            Then change the cfg-string (e.g. its temperature) to compare the
+            two.
           </span>
         ) : (
           <button type="button" onClick={() => props.onKept([])}>
