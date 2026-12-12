@@ -2,12 +2,15 @@
 
 One TOML file per material, named like its NCrystal data file but ending in
 `.toml` (so `Al_sg225.toml` is about `Al_sg225.ncmat`). The website shows the
-plots defined here, with the NCrystal curves calculated in the browser.
+plots defined here, with the NCrystal curves calculated when it is built.
+What is shown at first is chosen by hand for each plot: plots, curves and
+measurements marked "extra" are shown on request.
 
 ```toml
 [[plot]]
 kind = "total_xs"
 cfg = ["", "temp=77K"]
+extra_cfg = ["temp=600K"]
 comment = "Shown below the plot."
 xmin = 1e-4
 ymax = 30
@@ -16,9 +19,11 @@ ymax = 30
 exfor = "22505003"
 divide_by = 3
 note = "Added to the label of the data."
+extra_temperatures = [600]
 
 [[plot.data]]
 literature = "granada2021_mgh2"
+extra = true
 ```
 
 A `[[plot]]` table defines one plot:
@@ -31,11 +36,9 @@ A `[[plot]]` table defines one plot:
   (`stdlib::`), or a complete cfg-string, which starts with a data name
   (e.g. `"Al_sg225.ncmat;bragg=0"` or `"gasmix::He/1bar"`). Entries whose
   text before the first `;` has no `=` are complete cfg-strings.
+- `extra_cfg` (optional): more curves like those of `cfg`, shown on request.
+- `extra` (optional): `true` for a plot shown on request.
 - `comment` (optional): text shown below the plot.
-- `default_temperatures` (optional): for plots with many temperatures, the
-  temperatures (K) of the curves and measurements shown at first, e.g.
-  `[293, 773, 1143]`. The others are shown on request. Each must be that of
-  some measurements in the plot.
 - `xmin`, `xmax` (eV), `ymin`, `ymax` (barn), all optional: limits of the
   axes. Without them, energies from 1e-5 to 10 eV are shown, and the cross
   section axis follows the curves and data.
@@ -55,6 +58,9 @@ and can have:
 - `divide_by` (optional): number to divide the measured values by, for
   measurements given per molecule or formula unit rather than per atom.
 - `note` (optional): short text added to the label of the data.
+- `extra` (optional): `true` for data shown on request.
+- `extra_temperatures` (optional): temperatures (K) of the series of the data
+  set shown on request, e.g. `[573, 673]`. Each must be that of a series.
 
 Measurements on single crystals are best compared with a `bragg=0` curve,
 and a `note` saying so.

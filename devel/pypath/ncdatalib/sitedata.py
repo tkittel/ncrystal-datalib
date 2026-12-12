@@ -53,6 +53,7 @@ def _dataset( ref ):
         scale = 1.0 / ref.divide_by
         series.append( {
             'temperature' : s.temperature,
+            'extra' : ref.extra or ref.is_extra_temperature( s.temperature ),
             'ekin' : _rounded( s.ekin ),
             'xs' : _rounded( x * scale for x in s.xs ),
             'xs_err' : s.xs_err and _rounded( x * scale for x in s.xs_err ),
@@ -61,6 +62,7 @@ def _dataset( ref ):
         'label' : label,
         'note' : ref.note,
         'divide_by' : ref.divide_by,
+        'extra' : ref.extra,
         'source' : info,
         'series' : series,
     }
@@ -68,13 +70,14 @@ def _dataset( ref ):
 def _plot( matdef, plot ):
     return {
         'kind' : plot.kind,
+        'extra' : plot.extra,
         'cfgs' : [ matdef.cfgstr( c ) for c in plot.cfg ],
+        'extra_cfgs' : [ matdef.cfgstr( c ) for c in plot.extra_cfg ],
         'comment' : plot.comment,
         'xmin' : plot.xmin,
         'xmax' : plot.xmax,
         'ymin' : plot.ymin,
         'ymax' : plot.ymax,
-        'default_temperatures' : list( plot.default_temperatures ) or None,
         'datasets' : [ _dataset( d ) for d in plot.data ],
     }
 

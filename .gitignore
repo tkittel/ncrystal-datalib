@@ -20,4 +20,5 @@ venv/
 /web/test-results/
 /web/playwright-report/
 /web/public/validation/
+/web/public/validationcurves/
 /web/public/plugins/

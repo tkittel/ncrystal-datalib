@@ -23,12 +23,14 @@ import type { ValidationPlot } from '../data/validation';
 import type { Core } from '../engine/core';
 import { testCore } from '../engine/testcore';
 import {
-  atDefaultTemperature,
-  atDefaultTemperatures,
+  braggEdges,
   cfgTemperature,
   datasetLabel,
+  hasExtras,
   logRangeY,
   seriesLabels,
+  thinned,
+  validationEnergies,
   validationGrid,
   validationPlotSpec,
 } from './validationplot';
@@ -39,20 +41,34 @@ beforeAll(async () => {
   core = await testCore();
 });
 
+const curve = (cfg: string, temperature: number | null, xs: number[]) => ({
+  cfg,
+  error: null,
+  temperature,
+  ekin: [0.01, 1],
+  xs,
+});
+
 const plot: ValidationPlot = {
   kind: 'total_xs',
-  cfgs: ['X.ncmat', 'X.ncmat;temp=100K'],
+  extra: false,
+  cfgs: ['X.ncmat'],
+  extra_cfgs: ['X.ncmat;temp=100K'],
   comment: '',
   xmin: 1e-7,
   xmax: 1,
   ymin: null,
   ymax: 50,
-  default_temperatures: null,
+  curves: [
+    curve('X.ncmat', null, [2.5, 3.05]),
+    curve('X.ncmat;temp=100K', 100, [2, 3]),
+  ],
   datasets: [
     {
       label: 'A.Author et al. (1960)',
       note: 'powder',
       divide_by: 1,
+      extra: false,
       source: {
         library: 'EXFOR',
         id: '12345002',
@@ -73,8 +89,20 @@ const plot: ValidationPlot = {
         },
       },
       series: [
-        { temperature: 77.35, ekin: [0.01], xs: [2], xs_err: [0.1] },
-        { temperature: 293.15, ekin: [0.02], xs: [3], xs_err: null },
+        {
+          temperature: 77.35,
+          extra: false,
+          ekin: [0.01],
+          xs: [2],
+          xs_err: [0.1],
+        },
+        {
+          temperature: 293.15,
+          extra: true,
+          ekin: [0.02],
+          xs: [3],
+          xs_err: null,
+        },
       ],
     },
   ],
@@ -97,21 +125,76 @@ test('labels of series', () => {
 });
 
 test('plot with lines for cfg-strings and points for measurements', () => {
-  const xs = {
-    ekin: Float64Array.of(0.01, 1),
-    scatter: Float64Array.of(2, 3),
-    absorption: Float64Array.of(0.5, 0.05),
-  };
-  const spec = validationPlotSpec('X.ncmat', plot, [{ cfg: 'X.ncmat', xs }]);
+  const spec = validationPlotSpec('X.ncmat', plot, false);
   expect(spec.x.range).toEqual([1e-7, 1]);
   // Without a requested limit, the y-axis follows the values shown, and not
   // their uncertainties:
   expect(spec.y.range?.[0]).toBeCloseTo(2 / 1.1, 10);
   expect(spec.y.range?.[1]).toBe(50);
-  expect(spec.curves.map((c) => c.style)).toEqual(['line', 'points', 'points']);
+  // (without the extra curve and series)
+  expect(spec.curves.map((c) => c.style)).toEqual(['line', 'points']);
   expect(Array.from(spec.curves[0]?.y ?? [])).toEqual([2.5, 3.05]);
   expect(spec.curves[1]?.yerr).toEqual([0.1]);
-  expect(spec.curves[2]?.yerr).toBeUndefined();
+  expect(hasExtras(plot)).toBe(true);
+
+  // All, with that of the page, and colours which follow the curves:
+  const xs = {
+    ekin: Float64Array.of(0.01, 1),
+    scatter: Float64Array.of(2, 3),
+    absorption: Float64Array.of(0.5, 0.05),
+  };
+  const all = validationPlotSpec('X.ncmat', plot, true, {
+    cfg: 'X.ncmat;temp=5K',
+    xs,
+  });
+  expect(all.curves.map((c) => [c.style, c.colour])).toEqual([
+    ['line', 0],
+    ['line', 1],
+    ['dashes', 2],
+    ['points', 3],
+    ['points', 4],
+  ]);
+  expect(Array.from(all.curves[2]?.y ?? [])).toEqual([2.5, 3.05]);
+  expect(all.curves[4]?.yerr).toBeUndefined();
+});
+
+test('measurements have the colour of the line nearest in temperature', () => {
+  const temps: ValidationPlot = {
+    ...plot,
+    curves: [curve('A', 300, [1, 1]), curve('B', 100, [1, 1])],
+    extra_cfgs: ['B'],
+  };
+  const colours = (all: boolean) =>
+    validationPlotSpec('X', temps, all)
+      .curves.filter((c) => c.style === 'points')
+      .map((c) => c.colour);
+  expect(colours(true)).toEqual([1, 0]);
+  expect(colours(false)).toEqual([0]);
+});
+
+test('energies with points at Bragg edges', () => {
+  const info = core.materialInfo('Al_sg225.ncmat', { maxPlanes: 5 });
+  const edges = braggEdges(info, 3);
+  expect(edges).toHaveLength(3);
+  // (the first at the Bragg threshold, then increasing)
+  expect(edges[0]).toBeCloseTo(
+    0.081804209605 / (info.braggThreshold ?? 0) ** 2,
+    12,
+  );
+  expect([...edges].sort((a, b) => a - b)).toEqual(edges);
+  const e = validationEnergies(plot, [...edges, 1e3]);
+  expect(e.length).toBe(validationGrid(plot).length + 6);
+  expect([...e].sort((a, b) => a - b)).toEqual([...e]);
+  const at = e.findIndex((v) => v > (edges[0] as number) * 0.99999);
+  expect((e[at + 1] ?? 0) / (e[at] ?? 1)).toBeCloseTo(1 + 2e-7, 12);
+});
+
+test('points of curves which can be dropped', () => {
+  // A power law and a step, on logarithmic axes:
+  const x = [1, 2, 3, 4, 4, 5, 6];
+  const y = [1, 4, 9, 16, 32, 50, 72];
+  expect(thinned(x, y, 1e-9)).toEqual([0, 3, 4, 6]);
+  expect(thinned([1, 2, 3], [1, 0, 1], 1e-9)).toEqual([0, 1, 2]);
 });
 
 test('range of a logarithmic y-axis', () => {
@@ -147,15 +230,4 @@ test('temperatures of cfg-strings', () => {
     `phases<0.5*${al};temp=50&0.5*Cu_sg225.ncmat>`,
   ])
     expect(t(none)).toBeUndefined();
-});
-
-test('default temperatures of a plot', () => {
-  expect(atDefaultTemperature(plot as never, 77)).toBe(true);
-  const some = { ...plot, default_temperatures: [293] } as never;
-  expect(atDefaultTemperature(some, 293.6)).toBe(true);
-  expect(atDefaultTemperature(some, 77.3)).toBe(false);
-  expect(atDefaultTemperature(some, null)).toBe(true);
-  expect(
-    atDefaultTemperatures(some).datasets[0]?.series.map((s) => s.temperature),
-  ).toEqual([293.15]);
 });

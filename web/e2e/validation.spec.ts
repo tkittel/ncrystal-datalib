@@ -83,9 +83,9 @@ test('validation plots compare with measured data', async ({ page }) => {
   await expect(section).toHaveCount(0);
 });
 
-test('plots with many temperatures show some at first', async ({ page }) => {
+test('extra curves and measurements are shown on request', async ({ page }) => {
   await page.goto('./#cfg=Fe_sg229_Iron-alpha.ncmat&view=validation');
-  const box = page.getByLabel('All temperatures');
+  const box = page.getByLabel('All curves');
   const plot = page
     .getByTestId('comparison')
     .filter({ has: box })

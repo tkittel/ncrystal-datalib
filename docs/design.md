@@ -392,8 +392,12 @@ Short record of what has been decided, and why. Details live in the code.
 ## Validation data
 
 - Per-material validation plots are defined in hand-edited TOML files
-  (which data sets, which cfg-strings, plot settings). The NCrystal curves
-  are computed live in the browser.
+  (which data sets, which cfg-strings, plot settings, and what is shown
+  only on request, chosen by hand for each plot). The NCrystal curves of
+  the plots are computed at build time, as they can not change: on a grid
+  with points just below and above the first 50 Bragg edges, keeping only
+  the points needed for lines within 0.1% on logarithmic axes. Only the
+  curve of the cfg-string shown on the page is computed in the browser.
 - External data (EXFOR, COD, ...) is cached in `3rdparty/<source>/`, written
   by a fetch script. A scheduled CI job checks that the cache is still in
   sync with upstream, so upstream changes are noticed.

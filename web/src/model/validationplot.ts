@@ -21,46 +21,85 @@
 // Validation plots: NCrystal cross sections compared with measurements.
 
 import type { Dataset, ValidationPlot } from '../data/validation';
-import type { DecodedCfg } from '../engine/api';
+import type { DecodedCfg, MaterialInfo } from '../engine/api';
 import { quoted } from './materials';
 import type { Curve, PlotSpec } from './plot';
+import { wl2ekin } from './units';
 import { type CfgXs, totalXs, xsEnergyGrid } from './xsplot';
 
 // Energy range (eV) shown if a plot does not give one:
 const defaultRange: [number, number] = [1e-5, 10];
 
+// (axis limits as in ValidationPlot)
+type Range = Pick<ValidationPlot, 'xmin' | 'xmax'>;
+
 // Neutron energies (eV) at which to calculate the cross sections of a plot.
-export function validationGrid(plot: ValidationPlot): Float64Array {
+export function validationGrid(plot: Range): Float64Array {
   return xsEnergyGrid(
     Math.min(plot.xmin ?? defaultRange[0], defaultRange[0]),
     Math.max(plot.xmax ?? defaultRange[1], defaultRange[1]),
   );
 }
 
-// Whether a temperature (K) is among the default temperatures of a plot
-// (unknown ones are).
-export function atDefaultTemperature(
-  plot: ValidationPlot,
-  temperature: number | null | undefined,
-): boolean {
-  const defaults = plot.default_temperatures;
-  return (
-    !defaults ||
-    temperature === null ||
-    temperature === undefined ||
-    defaults.some((t) => Math.abs(t - temperature) < 1)
+// Energies (eV) of the Bragg edges of a material at the longest
+// wavelengths, at most n (for materials with phases, of all phases).
+export function braggEdges(info: MaterialInfo, n: number): number[] {
+  const dspacings = [info, ...info.phases.map((p) => p.info)].flatMap(
+    (i) => i.planes?.first.map((p) => p.dspacing) ?? [],
   );
+  return [...new Set(dspacings)]
+    .sort((a, b) => b - a)
+    .slice(0, n)
+    .map((d) => wl2ekin(2 * d));
 }
 
-// The plot with only the measurements at its default temperatures.
-export function atDefaultTemperatures(plot: ValidationPlot): ValidationPlot {
-  return {
-    ...plot,
-    datasets: plot.datasets.map((d) => ({
-      ...d,
-      series: d.series.filter((s) => atDefaultTemperature(plot, s.temperature)),
-    })),
+// The energies of the grid of a plot, with points just below and above
+// each Bragg edge (energies) in it, in increasing order.
+export function validationEnergies(plot: Range, edges: number[]): Float64Array {
+  const grid = validationGrid(plot);
+  const [lo, hi] = [grid[0] ?? 0, grid.at(-1) ?? 0];
+  const near = edges
+    .filter((e) => e > lo && e < hi)
+    .flatMap((e) => [e * (1 - 1e-7), e * (1 + 1e-7)]);
+  return Float64Array.from([...grid, ...near]).sort();
+}
+
+// The indices of the points of a curve to keep, such that straight lines
+// between them on logarithmic axes are within a relative tolerance of the
+// others. Points with values which are not positive are all kept.
+export function thinned(
+  x: ArrayLike<number>,
+  y: ArrayLike<number>,
+  tol: number,
+): number[] {
+  const n = x.length;
+  const lx = (i: number) => Math.log(x[i] as number);
+  const ly = (i: number) => Math.log(y[i] as number);
+  const positive = (i: number) => (y[i] as number) > 0 && (x[i] as number) > 0;
+  // Whether all points between a and b are near the line from a to b:
+  const fits = (a: number, b: number) => {
+    for (let i = a + 1; i < b; i++) {
+      const f = (lx(i) - lx(a)) / (lx(b) - lx(a));
+      if (Math.abs(ly(a) + f * (ly(b) - ly(a)) - ly(i)) > tol) return false;
+    }
+    return true;
   };
+  const keep: number[] = [];
+  let a = 0;
+  while (a < n) {
+    keep.push(a);
+    let b = a + 1;
+    if (positive(a))
+      while (
+        b + 1 < n &&
+        positive(b + 1) &&
+        lx(b + 1) > lx(a) &&
+        fits(a, b + 1)
+      )
+        b++;
+    a = b;
+  }
+  return keep;
 }
 
 // A temperature for a label: whole kelvin, or one decimal if below 100 K.
@@ -136,63 +175,80 @@ export function cfgTemperature(cfg: DecodedCfg): number | undefined {
     : undefined;
 }
 
-// The plot of a comparison: a line per cfg-string and points per measured
-// series, on logarithmic axes. The cfg-string shown on the page, if added
-// to those of the plot, is dashed. When all cfg-strings of the plot give
+// The plot of a comparison: a line per curve of the plot and points per
+// measured series, on logarithmic axes, without the extra ones unless all
+// are asked for. A curve of the cfg-string shown on the page (on another
+// grid), if given, is dashed. When all curves of the plot give
 // temperatures, measurements at a known temperature have the colour of the
-// line nearest to it (temperatures as cfgTemperature gives them).
+// line shown nearest to it. Colours follow the curves and series, whichever
+// are shown.
 export function validationPlotSpec(
   material: string,
   plot: ValidationPlot,
-  curves: (CfgXs & { temperature?: number | undefined })[],
-  shown?: string,
+  all: boolean,
+  shown?: CfgXs,
 ): PlotSpec {
-  const lines: Curve[] = curves.map(({ cfg, xs }, i) => ({
-    label: quoted(cfg),
-    x: xs.ekin,
-    y: totalXs(xs),
-    style: cfg === shown ? 'dashes' : 'line',
-    colour: i,
+  const extra = new Set(plot.extra_cfgs);
+  const own = plot.curves
+    .map((c, i) => ({ ...c, colour: i }))
+    .filter((c) => !c.error && (all || !extra.has(c.cfg)));
+  const lines: Curve[] = own.map((c) => ({
+    label: quoted(c.cfg),
+    x: c.ekin,
+    y: c.xs,
+    style: 'line',
+    colour: c.colour,
   }));
-  const temps = curves.map(({ cfg, temperature }) =>
-    cfg === shown ? undefined : temperature,
-  );
-  const own = curves.filter(({ cfg }) => cfg !== shown).length;
-  const byTemperature =
-    own > 1 && temps.filter((t) => t !== undefined).length === own;
-  const nearest = (t: number) => {
-    let best = 0;
-    temps.forEach((u, i) => {
-      const b = temps[best];
-      if (
-        u !== undefined &&
-        (b === undefined || Math.abs(u - t) < Math.abs(b - t))
-      )
-        best = i;
+  if (shown)
+    lines.push({
+      label: quoted(shown.cfg),
+      x: shown.xs.ekin,
+      y: totalXs(shown.xs),
+      style: 'dashes',
+      colour: plot.curves.length,
     });
-    return best;
+  const byTemperature =
+    plot.curves.length > 1 && plot.curves.every((c) => c.temperature !== null);
+  const nearest = (t: number) => {
+    let best: (typeof own)[number] | undefined;
+    for (const c of own)
+      if (
+        c.temperature !== null &&
+        (!best ||
+          Math.abs(c.temperature - t) <
+            Math.abs((best.temperature as number) - t))
+      )
+        best = c;
+    return best?.colour;
   };
-  let next = lines.length;
+  let next = plot.curves.length + 1;
   const points: Curve[] = plot.datasets.flatMap((dataset) => {
     const labels = seriesLabels(dataset);
-    return dataset.series.map((s, i) => ({
-      label: labels[i] ?? dataset.label,
-      x: s.ekin,
-      y: s.xs,
-      ...(s.xs_err ? { yerr: s.xs_err } : {}),
-      style: 'points' as const,
-      colour:
-        byTemperature && s.temperature !== null
+    return dataset.series.flatMap((s, i) => {
+      const colour =
+        (byTemperature && s.temperature !== null
           ? nearest(s.temperature)
-          : next++,
-    }));
+          : undefined) ?? next;
+      next++;
+      if (!all && (dataset.extra || s.extra)) return [];
+      return [
+        {
+          label: labels[i] ?? dataset.label,
+          x: s.ekin,
+          y: s.xs,
+          ...(s.xs_err ? { yerr: s.xs_err } : {}),
+          style: 'points' as const,
+          colour,
+        },
+      ];
+    });
   });
-  const all = [...lines, ...points];
+  const curves = [...lines, ...points];
   const xrange: [number, number] = [
     plot.xmin ?? defaultRange[0],
     plot.xmax ?? defaultRange[1],
   ];
-  const yrange = logRangeY(all, xrange);
+  const yrange = logRangeY(curves, xrange);
   return {
     title: `${material}: total cross section compared with measurements`,
     x: { label: 'Neutron energy (eV)', scale: 'log', range: xrange },
@@ -201,7 +257,15 @@ export function validationPlotSpec(
       scale: 'log',
       range: [plot.ymin ?? yrange[0], plot.ymax ?? yrange[1]],
     },
-    curves: all,
+    curves,
     legend: 'beside',
   };
+}
+
+// Whether a plot has extra curves or measurements, shown on request.
+export function hasExtras(plot: ValidationPlot): boolean {
+  return (
+    plot.extra_cfgs.length > 0 ||
+    plot.datasets.some((d) => d.extra || d.series.some((s) => s.extra))
+  );
 }

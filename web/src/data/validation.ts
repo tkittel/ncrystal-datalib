@@ -20,7 +20,9 @@
 
 // The validation data of the website: files written to public/validation/
 // by "ncdatalibtool sitedata", from the definitions in validation/ and
-// the cached measurements in 3rdparty/.
+// the cached measurements in 3rdparty/, and the NCrystal curves of their
+// plots, written to public/validationcurves/ by
+// scripts/validationcurves.ts.
 
 // A publication of a measured data set: as written in its library (e.g.
 // "J,PR,70,154,1946" in EXFOR), its DOI if known, and a note.
@@ -63,9 +65,11 @@ export interface DataSource {
 }
 
 // Measured total cross sections (barn per atom) at neutron energies (eV),
-// for a sample at the given temperature (K), if known.
+// for a sample at the given temperature (K), if known. Extra ones are
+// shown on request.
 export interface DataSeries {
   temperature: number | null;
+  extra: boolean;
   ekin: number[];
   xs: number[];
   xs_err: number[] | null;
@@ -76,25 +80,39 @@ export interface Dataset {
   note: string;
   // What the published values were divided by, to get values per atom.
   divide_by: number;
+  extra: boolean;
   source: DataSource;
   series: DataSeries[];
 }
 
+// The total cross section (barn per atom) of a cfg-string at neutron
+// energies (eV), with its temperature (K) if it sets one (see
+// cfgTemperature). If NCrystal failed, only the error.
+export interface ValidationCurve {
+  cfg: string;
+  error: string | null;
+  temperature: number | null;
+  ekin: number[];
+  xs: number[];
+}
+
 // Comparison of NCrystal cross sections for some cfg-strings with
 // measurements. The limits are those of the axes at first (energy in eV,
-// cross section in barn), where given.
+// cross section in barn), where given. Extra plots, curves (of extra_cfgs)
+// and data sets are shown on request.
 export interface ValidationPlot {
   kind: 'total_xs';
+  extra: boolean;
   cfgs: string[];
+  extra_cfgs: string[];
   comment: string;
   xmin: number | null;
   xmax: number | null;
   ymin: number | null;
   ymax: number | null;
-  // For plots with many temperatures, those (K) of the curves and
-  // measurements shown at first (null for all):
-  default_temperatures: number[] | null;
   datasets: Dataset[];
+  // Of cfgs and extra_cfgs, in that order.
+  curves: ValidationCurve[];
 }
 
 export interface MaterialValidation {
@@ -102,8 +120,28 @@ export interface MaterialValidation {
   plots: ValidationPlot[];
 }
 
-async function load<T>(name: string): Promise<T> {
-  const url = `${import.meta.env.BASE_URL}validation/${name}.json`;
+// The files of a material: its plots, and their curves.
+export type SitePlots = {
+  material: string;
+  plots: Omit<ValidationPlot, 'curves'>[];
+};
+export type SiteCurves = { plots: { curves: ValidationCurve[] }[] };
+
+export function withCurves(
+  site: SitePlots,
+  curves: SiteCurves,
+): MaterialValidation {
+  return {
+    material: site.material,
+    plots: site.plots.map((p, i) => ({
+      ...p,
+      curves: curves.plots[i]?.curves ?? [],
+    })),
+  };
+}
+
+async function load<T>(name: string, folder = 'validation'): Promise<T> {
+  const url = `${import.meta.env.BASE_URL}${folder}/${name}.json`;
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Could not load ${url}`);
   return response.json();
@@ -114,6 +152,13 @@ export async function loadValidationIndex(): Promise<string[]> {
   return (await load<{ materials: string[] }>('index')).materials;
 }
 
-export function loadValidation(material: string): Promise<MaterialValidation> {
-  return load(encodeURIComponent(material));
+export async function loadValidation(
+  material: string,
+): Promise<MaterialValidation> {
+  const name = encodeURIComponent(material);
+  const [site, curves] = await Promise.all([
+    load<SitePlots>(name),
+    load<SiteCurves>(name, 'validationcurves'),
+  ]);
+  return withCurves(site, curves);
 }

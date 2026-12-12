@@ -29,15 +29,18 @@ cfg = ["", "temp=77K", "Al_sg225.ncmat;bragg=0"]
 comment = "A comment."
 xmin = 1e-4
 ymax = 50
-default_temperatures = [293, 77.5]
+extra = true
+extra_cfg = ["temp=600K"]
 
 [[plot.data]]
 exfor = "11782004"
 divide_by = 3
 note = "A note."
+extra_temperatures = [293, 77.5]
 
 [[plot.data]]
 literature = "author2000_al"
+extra = true
 """
 
 def load( tmp_path, text ):
@@ -54,10 +57,15 @@ def test_load( tmp_path ):
         'Al_sg225.ncmat;bragg=0' ]
     assert ( plot.xmin, plot.xmax ) == ( 1e-4, None )
     assert ( plot.ymin, plot.ymax ) == ( None, 50.0 )
-    assert plot.default_temperatures == ( 293.0, 77.5 )
+    assert plot.extra
+    assert plot.extra_cfg == [ 'temp=600K' ]
     assert plot.data == [
-        defs.DataRef( 'exfor', '11782004', 3.0, 'A note.' ),
-        defs.DataRef( 'literature', 'author2000_al' ) ]
+        defs.DataRef( 'exfor', '11782004', 3.0, 'A note.',
+                      extra_temperatures = ( 293.0, 77.5 ) ),
+        defs.DataRef( 'literature', 'author2000_al', extra = True ) ]
+    assert plot.data[0].is_extra_temperature( 293.6 )
+    assert not plot.data[0].is_extra_temperature( 300 )
+    assert not plot.data[0].is_extra_temperature( None )
     assert defs.data_ids( [ m ], 'exfor' ) == [ '11782004' ]
     assert defs.data_ids( [ m ], 'literature' ) == [ 'author2000_al' ]
 
@@ -90,9 +98,13 @@ def test_cfgstr( cfg, full ):
     ( 'divide_by = 3', 'divide_by = 0', 'positive' ),
     ( 'divide_by = 3', 'divide_by = true', 'invalid value of "divide_by"' ),
     ( 'divide_by = 3', 'divide_by = nan', 'invalid value of "divide_by"' ),
-    ( '[293, 77.5]', '[293, 0]', 'invalid value of "default_temperatures"' ),
-    ( '[293, 77.5]', '[293, "7"]', 'invalid value of "default_temperatures"' ),
-    ( '[293, 77.5]', '[293, 293]', 'repeated value in "default_temperatures"' ),
+    ( '[293, 77.5]', '[293, 0]', 'invalid value of "extra_temperatures"' ),
+    ( '[293, 77.5]', '[293, "7"]', 'invalid value of "extra_temperatures"' ),
+    ( '[293, 77.5]', '[293, 293]', 'repeated value in "extra_temperatures"' ),
+    ( 'extra = true\nextra_cfg', 'extra = 1\nextra_cfg',
+      'invalid value of "extra"' ),
+    ( '["temp=600K"]', '["temp=77K"]', 'repeated' ),
+    ( '["temp=600K"]', '[1]', '"extra_cfg" must be' ),
     ( 'xmin = 1e-4', 'xmin = true', 'invalid value of "xmin"' ),
     ( 'ymax = 50', 'ymax = inf', 'invalid value of "ymax"' ),
     ( '"temp=77K"', '""', 'repeated' ),

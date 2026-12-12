@@ -19,17 +19,19 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 // Checks the validation data written by "ncdatalibtool sitedata" against
-// NCrystal: materials must exist and cfg-strings must be valid.
+// NCrystal (materials must exist), and its curves written by
+// scripts/validationcurves.ts (all cfg-strings must work).
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, expect, test } from 'vitest';
 import type { Core } from '../engine/core';
 import { testCore } from '../engine/testcore';
-import type { MaterialValidation } from './validation';
+import type { SiteCurves, SitePlots } from './validation';
 
 const datadir = new URL('../../public/validation/', import.meta.url);
-const readJson = (name: string) =>
-  JSON.parse(readFileSync(new URL(name, datadir), 'utf8'));
+const curvesdir = new URL('../../public/validationcurves/', import.meta.url);
+const readJson = (name: string, dir = datadir) =>
+  JSON.parse(readFileSync(new URL(name, dir), 'utf8'));
 let core: Core;
 
 beforeAll(async () => {
@@ -45,7 +47,7 @@ test('index lists the files', () => {
 
 test('each data set has its source and terms', () => {
   for (const material of readJson('index.json').materials as string[]) {
-    const data: MaterialValidation = readJson(`${material}.json`);
+    const data: SitePlots = readJson(`${material}.json`);
     for (const plot of data.plots)
       for (const { source: src } of plot.datasets) {
         expect(src.terms.label).toBeTruthy();
@@ -57,14 +59,25 @@ test('each data set has its source and terms', () => {
   }
 });
 
-test('materials and cfg-strings are valid', () => {
+test('materials and curves are valid', () => {
   const known = new Set(core.listMaterials().map((m) => m.name));
   for (const material of readJson('index.json').materials as string[]) {
     expect(known, material).toContain(material);
-    const data: MaterialValidation = readJson(`${material}.json`);
+    const data: SitePlots = readJson(`${material}.json`);
     expect(data.material).toBe(material);
-    for (const plot of data.plots)
-      for (const cfg of plot.cfgs)
-        expect(() => core.dump(cfg, 0), cfg).not.toThrow();
+    const curves: SiteCurves = readJson(`${material}.json`, curvesdir);
+    expect(curves.plots.length).toBe(data.plots.length);
+    data.plots.forEach((plot, i) => {
+      const made = curves.plots[i]?.curves ?? [];
+      expect(made.map((c) => c.cfg)).toEqual([
+        ...plot.cfgs,
+        ...plot.extra_cfgs,
+      ]);
+      for (const c of made) {
+        expect(c.error, c.cfg).toBeNull();
+        expect(c.xs.length, c.cfg).toBe(c.ekin.length);
+        expect(c.xs.length, c.cfg).toBeGreaterThan(10);
+      }
+    });
   }
 });

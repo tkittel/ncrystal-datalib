@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "sitedata": "../devel/bin/ncdatalibtool sitedata",
-    "generate": "node scripts/run.mjs searchindex.ts && node scripts/run.mjs thumbnails.ts && node scripts/run.mjs fileextensions.ts",
+    "generate": "node scripts/run.mjs searchindex.ts && node scripts/run.mjs validationcurves.ts && node scripts/run.mjs thumbnails.ts && node scripts/run.mjs fileextensions.ts",
     "predev": "npm run sitedata && npm run generate",
     "dev": "vite",
     "prebuild": "npm run sitedata && npm run generate",

@@ -25,7 +25,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { covalentRadius, elementOf } from '../src/data/radii';
 import type { SearchFacts } from '../src/data/searchindex';
-import type { MaterialValidation } from '../src/data/validation';
+import {
+  type SiteCurves,
+  type SitePlots,
+  withCurves,
+} from '../src/data/validation';
 import { testCore } from '../src/engine/testcore';
 import { unitCellScene } from '../src/model/matinfo';
 import { miniMCPlot } from '../src/model/minimc';
@@ -40,10 +44,7 @@ import {
   type Thumbnail,
 } from '../src/model/thumbnail';
 import { wl2ekin } from '../src/model/units';
-import {
-  validationGrid,
-  validationPlotSpec,
-} from '../src/model/validationplot';
+import { validationPlotSpec } from '../src/model/validationplot';
 import { comparisonPlot, xsEnergyGrid } from '../src/model/xsplot';
 import { upToDate } from './uptodate';
 
@@ -51,6 +52,10 @@ const web = new URL('../', import.meta.url);
 const generated = new URL('src/engine/generated/', web);
 const out = new URL('thumbnails.json', generated);
 const validation = new URL('public/validation/Al_sg225.ncmat.json', web);
+const validationCurves = new URL(
+  'public/validationcurves/Al_sg225.ncmat.json',
+  web,
+);
 const index = new URL('searchindex.json', generated);
 const inputs = [
   new URL('ncrystal.wasm', generated),
@@ -58,6 +63,7 @@ const inputs = [
   new URL('scripts/', web),
   new URL('src/', web),
   validation,
+  validationCurves,
   index,
   new URL('3rdparty/wikidata/covalent_radii.json', new URL('../', web)),
 ];
@@ -109,22 +115,17 @@ if (upToDate(out, inputs)) {
   );
   const scene = unitCellScene(core.materialInfo(corundum, { maxPlanes: 0 }));
   if (scene) thumbnails.structure = cellThumbnail(scene, width, height);
-  const { plots } = JSON.parse(
-    readFileSync(validation, 'utf8'),
-  ) as MaterialValidation;
-  const plot = plots[0];
-  if (plot) {
-    const ekin = validationGrid(plot);
-    const curves = plot.cfgs.map((cfg) => ({
-      cfg,
-      xs: core.crossSections(cfg, ekin),
-    }));
+  const read = <T>(u: URL) => JSON.parse(readFileSync(u, 'utf8')) as T;
+  const plot = withCurves(
+    read<SitePlots>(validation),
+    read<SiteCurves>(validationCurves),
+  ).plots[0];
+  if (plot)
     thumbnails.validation = plotThumbnail(
-      validationPlotSpec(al, plot, curves),
+      validationPlotSpec(al, plot, false),
       width,
       height,
     );
-  }
   // What can be composed, side by side: a gas mixture (molecules of
   // humid air: N2, O2, H2O, Ar) and an amorphous solid (two kinds of atoms
   // in no order). (positions in pixels, at 5 pixels per angstrom for the

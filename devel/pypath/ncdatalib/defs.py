@@ -47,6 +47,15 @@ class DataRef:
     id : str
     divide_by : float = 1.0
     note : str = ''
+    # Shown on request only: the whole data set, or its series at these
+    # temperatures (K):
+    extra : bool = False
+    extra_temperatures : tuple = ()
+
+    def is_extra_temperature( self, temperature ):
+        # Whether series at a temperature (K, or None) are shown on request.
+        return temperature is not None and any(
+            abs( t - temperature ) < 1 for t in self.extra_temperatures )
 
 @dataclasses.dataclass
 class PlotDef:
@@ -58,9 +67,9 @@ class PlotDef:
     xmax : float | None = None
     ymin : float | None = None
     ymax : float | None = None
-    # Temperatures (K) of the curves and measurements shown at first, all if
-    # empty (the others are shown on request):
-    default_temperatures : tuple = ()
+    # Shown on request only: the whole plot, and the curves of extra_cfg.
+    extra : bool = False
+    extra_cfg : list = dataclasses.field( default_factory = list )
 
 @dataclasses.dataclass
 class MaterialDef:
@@ -86,7 +95,7 @@ def _take( table, key, kind, default = None, *, required = False ):
             raise DataError( f'missing "{key}"' )
         return default
     value = table.pop( key )
-    if isinstance( value, bool ):
+    if isinstance( value, bool ) != ( kind is bool ):
         raise DataError( f'invalid value of "{key}"' )
     if kind is float and isinstance( value, int ):
         value = float( value )
@@ -104,6 +113,16 @@ def _limits( table, axis ):
         raise DataError( f'"{axis}min" must be less than "{axis}max"' )
     return lo, hi
 
+def _temperatures( table, key ):
+    # An optional list of distinct temperatures (K).
+    temps = _take( table, key, list, [] )
+    if not all( isinstance( t, int | float ) and not isinstance( t, bool )
+                and math.isfinite( t ) and t > 0 for t in temps ):
+        raise DataError( f'invalid value of "{key}"' )
+    if len( set( temps ) ) != len( temps ):
+        raise DataError( f'repeated value in "{key}"' )
+    return tuple( float( t ) for t in temps )
+
 def _dataref( table ):
     used = [ s for s in sources if s in table ]
     if len( used ) != 1:
@@ -112,7 +131,10 @@ def _dataref( table ):
     ref = DataRef( source = used[0],
                    id = _take( table, used[0], str, required = True ),
                    divide_by = _take( table, 'divide_by', float, 1.0 ),
-                   note = _take( table, 'note', str, '' ) )
+                   note = _take( table, 'note', str, '' ),
+                   extra = _take( table, 'extra', bool, False ),
+                   extra_temperatures = _temperatures( table,
+                                                       'extra_temperatures' ) )
     no_more( table, 'data' )
     sources[ref.source].check_id( ref.id )
     if not ref.divide_by > 0:
@@ -127,22 +149,18 @@ def _plotdef( table ):
                     data = _take( table, 'data', list, required = True ),
                     comment = _take( table, 'comment', str, '' ),
                     xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
-                    default_temperatures = tuple(
-                        _take( table, 'default_temperatures', list, [] ) ) )
+                    extra = _take( table, 'extra', bool, False ),
+                    extra_cfg = _take( table, 'extra_cfg', list, [] ) )
     no_more( table, 'plot' )
-    temps = plot.default_temperatures
-    if not all( isinstance( t, int | float ) and not isinstance( t, bool )
-                and math.isfinite( t ) and t > 0 for t in temps ):
-        raise DataError( 'invalid value of "default_temperatures"' )
-    if len( set( temps ) ) != len( temps ):
-        raise DataError( 'repeated value in "default_temperatures"' )
-    plot.default_temperatures = tuple( float( t ) for t in temps )
     if plot.kind not in plot_kinds:
         raise DataError( f'unknown kind of plot: "{plot.kind}"' )
     if not plot.cfg or not all( isinstance( c, str ) for c in plot.cfg ):
         raise DataError( '"cfg" must be a list of at least one text' )
-    if len( set( plot.cfg ) ) != len( plot.cfg ):
-        raise DataError( 'repeated entries in "cfg"' )
+    if not all( isinstance( c, str ) for c in plot.extra_cfg ):
+        raise DataError( '"extra_cfg" must be a list of texts' )
+    cfgs = plot.cfg + plot.extra_cfg
+    if len( set( cfgs ) ) != len( cfgs ):
+        raise DataError( 'repeated entries in "cfg" and "extra_cfg"' )
     if not plot.data or not all( isinstance( d, dict ) for d in plot.data ):
         raise DataError( 'a plot needs at least one [[plot.data]] table' )
     plot.data = [ _dataref( d ) for d in plot.data ]

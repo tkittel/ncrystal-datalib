@@ -27,10 +27,8 @@ import {
 import type { Engine } from '../engine/api';
 import { quoted } from '../model/materials';
 import {
-  atDefaultTemperature,
-  atDefaultTemperatures,
-  cfgTemperature,
   datasetLabel,
+  hasExtras,
   validationGrid,
   validationPlotSpec,
 } from '../model/validationplot';
@@ -63,6 +61,7 @@ export function ValidationSection({
     () => loadValidation(material),
     [material],
   );
+  const [morePlots, setMorePlots] = useState(false);
 
   const detailed = sources === undefined ? undefined : data?.plots[sources];
   if (data && detailed && sources !== undefined)
@@ -85,16 +84,29 @@ export function ValidationSection({
         changing it can be seen.
       </p>
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
-      {data?.plots.map((plot, i) => (
-        <ComparisonPlot
-          key={`${data.material}-${i}`}
-          engine={engine}
-          material={data.material}
-          plot={plot}
-          cfg={cfg}
-          details={href(i)}
-        />
-      ))}
+      {data?.plots.map(
+        (plot, i) =>
+          (morePlots || !plot.extra) && (
+            <ComparisonPlot
+              key={`${data.material}-${i}`}
+              engine={engine}
+              material={data.material}
+              plot={plot}
+              cfg={cfg}
+              details={href(i)}
+            />
+          ),
+      )}
+      {data?.plots.some((p) => p.extra) && (
+        <label class="check">
+          <input
+            type="checkbox"
+            checked={morePlots}
+            onChange={(e) => setMorePlots(e.currentTarget.checked)}
+          />
+          More plots
+        </label>
+      )}
     </section>
   );
 }
@@ -109,19 +121,10 @@ interface PlotProps {
 }
 
 // One comparison plot, with the list of its data sources. In addition to
-// the cfg-strings of the plot, the one currently shown on the page is
-// included, so that the effect of changing it can be seen.
+// the curves of the plot, the cfg-string currently shown on the page is
+// included where it is not one of them, so that the effect of changing it
+// can be seen.
 function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
-  // The cfg-strings as NCrystal decodes them (undefined where it can not):
-  const { value: decoded } = useEngineCall(
-    (signal) =>
-      Promise.all(
-        plot.cfgs.map((c) =>
-          engine.decodeCfg(c, signal).catch(() => undefined),
-        ),
-      ),
-    [engine, plot],
-  );
   // Whether the cfg-string shown is of the same material as one of the
   // plot, as NCrystal makes the same material object for both (unknown at
   // first):
@@ -129,82 +132,33 @@ function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
     async (signal) => {
       const id = (c: string) =>
         engine.materialId(c, signal).catch(() => undefined);
-      const [shown, ...ids] = await Promise.all([cfg, ...plot.cfgs].map(id));
+      const [shown, ...ids] = await Promise.all(
+        [cfg, ...plot.cfgs, ...plot.extra_cfgs].map(id),
+      );
       return shown !== undefined && ids.includes(shown);
     },
     [engine, plot, cfg],
   );
-  // Only the curves and measurements at the default temperatures of the
-  // plot, unless all are asked for (and only those curves are made):
-  const [all, setAll] = useState(false);
-  const limited = !!plot.default_temperatures && !all;
-  const temperature = (c: string) => {
-    const d = decoded?.[plot.cfgs.indexOf(c)];
-    return d && cfgTemperature(d);
-  };
-  const cfgs = !limited
-    ? plot.cfgs
-    : decoded &&
-      plot.cfgs.filter((c) => atDefaultTemperature(plot, temperature(c)));
   const grid = useMemo(() => validationGrid(plot), [plot]);
-  // (each on its own: the measured data are shown even if a curve fails)
-  const curvesOf = async (cfgs: string[], signal: AbortSignal) => {
-    const res = await Promise.allSettled(
-      cfgs.map(async (c) => ({
-        cfg: c,
-        xs: await engine.crossSections(c, grid, signal),
+  const { value: extra, error: extraError } = useEngineCall(
+    known === false &&
+      (async (signal) => ({
+        cfg,
+        xs: await engine.crossSections(cfg, grid, signal),
       })),
-    );
-    return {
-      curves: res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
-      errors: res.flatMap((r, i) =>
-        r.status === 'rejected'
-          ? [
-              `Error in ${quoted(cfgs[i] as string)}: ${(r.reason as Error).message}`,
-            ]
-          : [],
-      ),
-    };
-  };
-  // The curves of the plot are not made again when the cfg-string changes:
-  const { value: mine } = useEngineCall(
-    !!cfgs && ((signal) => curvesOf(cfgs, signal)),
-    [engine, grid, cfgs?.join('\n')],
-    true,
-  );
-  const { value: extra } = useEngineCall(
-    known === false && ((signal) => curvesOf([cfg], signal)),
     [engine, grid, cfg],
   );
-  // (the curves of the plot and the measured data stay while that of the
-  // page is made)
-  const curves = useMemo(
-    () => mine && [...mine.curves, ...(extra?.curves ?? [])],
-    [mine, extra],
+  const [all, setAll] = useState(false);
+  const spec = useMemo(
+    () => validationPlotSpec(material, plot, all, extra),
+    [material, plot, all, extra],
   );
-  const errors = [...(mine?.errors ?? []), ...(extra?.errors ?? [])];
-
-  const spec = useMemo(() => {
-    if (!curves || !decoded) return undefined;
-    const temperature = (c: string) => {
-      const d = decoded[plot.cfgs.indexOf(c)];
-      return d && cfgTemperature(d);
-    };
-    return validationPlotSpec(
-      material,
-      limited ? atDefaultTemperatures(plot) : plot,
-      curves
-        .map((c) => ({ ...c, temperature: temperature(c.cfg) }))
-        // (curves made before the box was cleared stay until made anew)
-        .filter(
-          (c) =>
-            !limited ||
-            c.cfg === cfg ||
-            atDefaultTemperature(plot, c.temperature),
-        ),
-      known === false ? cfg : undefined,
-    );
-  }, [material, plot, curves, decoded, known, cfg, limited]);
+  const errors = [
+    ...plot.curves.flatMap((c) =>
+      c.error ? [`Error in ${quoted(c.cfg)}: ${c.error}`] : [],
+    ),
+    ...(extraError ? [`Error in ${quoted(cfg)}: ${extraError}`] : []),
+  ];
 
   return (
     <div class="comparison" data-testid="comparison">
@@ -217,14 +171,14 @@ function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
         spec={spec}
         testid="validation-plot"
         more={
-          plot.default_temperatures && (
+          hasExtras(plot) && (
             <label class="check">
               <input
                 type="checkbox"
                 checked={all}
                 onChange={(e) => setAll(e.currentTarget.checked)}
               />
-              All temperatures
+              All curves
             </label>
           )
         }

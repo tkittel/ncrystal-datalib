@@ -6,6 +6,7 @@
       "!dist",
       "!src/engine/generated",
       "!public/validation",
+      "!public/validationcurves",
       "!public/plugins",
       "!playwright-report",
       "!test-results"
