@@ -90,11 +90,12 @@ def missing( plugins ):
         out.append( f'Node.js {node}' )
     elif output( 'npm', 'ls', cwd = webdir ) is None:
         out.append( 'the packages of the website (npm ci --prefix web)' )
-    elif not plugins and not os.environ.get('NCDATALIB_CHROMIUM'):
-        path = output( 'node', '-e', 'console.log(require("playwright")'
-                       '.chromium.executablePath())', cwd = webdir )
-        if not path or not pathlib.Path( path ).exists():
-            out.append( 'Chromium for Playwright' )
+    # (a headless launch, as in the tests, which also works with only the
+    # headless shell installed)
+    elif ( not plugins and not os.environ.get('NCDATALIB_CHROMIUM')
+           and output( 'node', '-e', 'require("playwright").chromium.launch()'
+                       '.then((b) => b.close())', cwd = webdir ) is None ):
+        out.append( 'Chromium for Playwright' )
     if output( 'emcc', '-dumpversion' ) != emscripten_version():
         out.append( f'Emscripten {emscripten_version()}, activated' )
     return out
