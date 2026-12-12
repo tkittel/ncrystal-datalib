@@ -62,9 +62,11 @@ test('kernels, planes of a family, and data files, in subpages', async ({
   await zoom(kernel, 0.2, 0.6);
   await expect(back).toBeVisible();
   await back.click();
-  await back.click();
+  // (also with the left arrow key, as in matplotlib, and not a tab change)
+  await page.keyboard.press('ArrowLeft');
   await expect(back).toHaveCount(0);
   await expect.poll(ticks).toEqual(before);
+  await expect(tab('Dynamics')).toHaveAttribute('aria-selected', 'true');
 
   await redrawn(kernel, () =>
     page.getByLabel('Neutron energies (meV)').fill('5'),

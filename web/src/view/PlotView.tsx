@@ -31,6 +31,30 @@ import {
 } from './plotadapter';
 import { useTheme } from './theme';
 
+// Plots zoomed in, the last zoomed last, with their zoom steps: the left
+// arrow key goes back a step in the last one (as in matplotlib), unless the
+// key is for a field of text or the like.
+const zoomed: HTMLElement[] = [];
+const zoomSteps = new WeakMap<HTMLElement, number>();
+function noteZoom(el: HTMLElement, steps: number) {
+  const i = zoomed.indexOf(el);
+  if (i >= 0) zoomed.splice(i, 1);
+  zoomSteps.set(el, steps);
+  if (steps > 0) zoomed.push(el);
+  if (zoomed.length === 1) window.addEventListener('keydown', onKey);
+}
+function onKey(ev: KeyboardEvent) {
+  if (ev.key !== 'ArrowLeft' || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  if (ev.shiftKey || ev.defaultPrevented) return;
+  const t = ev.target as HTMLElement | null;
+  if (t?.closest('input, textarea, select, [contenteditable]')) return;
+  while (zoomed.length && !zoomed[zoomed.length - 1]?.isConnected) zoomed.pop();
+  const el = zoomed[zoomed.length - 1];
+  if (!el) return;
+  ev.preventDefault();
+  zoomBack(el);
+}
+
 // Shows a plot, with a button to go back from zooming one step at a time.
 // onRanges is told the ranges of the axes shown, whenever they change.
 // With controls, these are in a row under the plot, with the button to go
@@ -80,6 +104,7 @@ export function PlotView({
     if (!el || !spec) return;
     const onZoom = (n: number, ranges: PlotRanges) => {
       setSteps(n);
+      noteZoom(el, n);
       tell.current?.(ranges);
     };
     drawPlot(el, spec, theme, onZoom).then(

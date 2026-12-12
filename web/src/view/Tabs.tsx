@@ -18,8 +18,8 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-// A row of tabs, which works as screen readers and keyboards expect: the
-// arrow keys (and Home and End) move between the tabs. The panel of a tab
+// A row of tabs, for screen readers and keyboards: Tab reaches the selected
+// one, and Home and End move to the first and last. The panel of a tab
 // has the id panelId(prefix, value).
 
 import { useEffect, useRef } from 'preact/hooks';
@@ -55,7 +55,6 @@ export function Tabs<T extends string>(props: {
       ?.querySelector<HTMLElement>(`#${tabId(prefix, t.value)}`)
       ?.focus();
   };
-  const at = tabs.findIndex((t) => t.value === selected);
   // The selected tab is in sight in a row too long for the page:
   useEffect(() => {
     const bar = ref.current;
@@ -65,9 +64,8 @@ export function Tabs<T extends string>(props: {
     if (t.left < b.left) bar.scrollLeft -= b.left - t.left;
     else if (t.right > b.right) bar.scrollLeft += t.right - b.right;
   }, [prefix, selected]);
+  // (not the arrow keys, as the left one zooms back in plots)
   const keys: Record<string, () => void> = {
-    ArrowRight: () => go(at + 1),
-    ArrowLeft: () => go(at - 1),
     Home: () => go(0),
     End: () => go(tabs.length - 1),
   };
