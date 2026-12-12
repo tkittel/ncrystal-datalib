@@ -118,8 +118,11 @@ test('single scatterings, sampled with the physics in use', async ({
   await expect(angle).toContainText('cos θ');
   const [e, a] = [await energy.boundingBox(), await angle.boundingBox()];
   expect(a?.y).toBe(e?.y);
-  // ... each with linear or logarithmic axes:
+  // ... each with a linear or logarithmic y-axis (not x, which has negative
+  // values):
   await redrawn(angle, () => angle.locator('..').getByLabel('log y').check());
+  for (const plot of [energy, angle])
+    await expect(plot.locator('..').getByLabel('log x')).toHaveCount(0);
 
   // Showing elastic scattering keeps the zoom:
   const back = sampled.locator('..').getByRole('button', { name: 'Undo zoom' });

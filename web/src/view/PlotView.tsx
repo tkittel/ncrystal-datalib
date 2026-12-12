@@ -213,18 +213,20 @@ export function PlotView({
           {more}
           {ownControls &&
             spec &&
-            (['x', 'y'] as const).map((name) => (
-              <label key={name} class="check">
-                <input
-                  type="checkbox"
-                  checked={spec[name].scale === 'log'}
-                  onChange={(e) =>
-                    setLogs({ ...logs, [name]: e.currentTarget.checked })
-                  }
-                />
-                log {name}
-              </label>
-            ))}
+            (['x', 'y'] as const)
+              .filter((name) => canBeLog(spec, name))
+              .map((name) => (
+                <label key={name} class="check">
+                  <input
+                    type="checkbox"
+                    checked={spec[name].scale === 'log'}
+                    onChange={(e) =>
+                      setLogs({ ...logs, [name]: e.currentTarget.checked })
+                    }
+                  />
+                  log {name}
+                </label>
+              ))}
           <button
             type="button"
             disabled={!steps}
@@ -261,6 +263,17 @@ export function PlotView({
       )}
     </div>
   );
+}
+
+// Whether an axis can be logarithmic: its values are not negative (zero
+// ones are left out on such an axis, as in histograms with empty bins).
+function canBeLog(spec: PlotSpec, name: 'x' | 'y'): boolean {
+  if (spec[name].scale === 'log') return true;
+  return spec.curves.every((c) => {
+    const v = c[name];
+    for (let i = 0; i < v.length; i++) if ((v[i] ?? 0) < 0) return false;
+    return true;
+  });
 }
 
 function hasLogs(logs: { x?: boolean; y?: boolean }): boolean {
