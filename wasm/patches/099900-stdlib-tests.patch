@@ -1,0 +1,48 @@
+Standard data library: test and CHANGELOG updates for the changed files
+
+Made again on every delivery of ncrystal-dataprep, so that the patches of
+the individual files are independent.
+
+diff --git a/docs/changes_for_changelog_stdlib.txt b/docs/changes_for_changelog_stdlib.txt
+new file mode 100644
+index 0000000..026d688
+--- /dev/null
++++ b/docs/changes_for_changelog_stdlib.txt
+@@ -0,0 +1,5 @@
++Changes to the standard data library, made in ncrystal-dataprep:
++
++- MgD2_sg136_MagnesiumDeuteride.ncmat: cell corrected to a=4.5025, c=3.0123 Aa
++  (Zachariasen et al. 1963, COD 2310994): the previously cited COD entry has
++  the cell of MgH2. Density +2.9%. Anisotropic displacements (uij) added.
+diff --git a/tests/scripts/refnc4d4.log b/tests/scripts/refnc4d4.log
+index ed51248..18d3f5a 100644
+--- a/tests/scripts/refnc4d4.log
++++ b/tests/scripts/refnc4d4.log
+@@ -58,7 +58,7 @@ Lu2SiO5_sg15.ncmat: identical
+ Mg2SiO4_sg62_MagnesiumSilicate.ncmat: identical
+ MgAl2O4_sg227_MAS.ncmat: identical
+ MgCO3_sg167_MagnesiumCarbonate.ncmat: identical
+-MgD2_sg136_MagnesiumDeuteride.ncmat: identical (incl. inelastic)
++MgD2_sg136_MagnesiumDeuteride.ncmat: excluded (uij added and cell corrected for release 5.0.0)
+ MgF2_sg136_MagnesiumFlouride.ncmat: identical
+ MgH2_sg136_MagnesiumHydride.ncmat: identical
+ MgO2H2_sg164_MagnesiumHydroxide.ncmat: identical
+@@ -130,4 +130,4 @@ ZrO2_sg137_Zirconia.ncmat: identical
+ ZrO2_sg14_Zirconia.ncmat: identical
+ Zr_sg194.ncmat: identical
+ void.ncmat: excluded (state of matter (gas) declared for release 5.0.0)
+-All 130 compared files identical.
++All 129 compared files identical.
+diff --git a/tests/scripts/refnc4d4.py b/tests/scripts/refnc4d4.py
+index a13a71f..19fca5a 100755
+--- a/tests/scripts/refnc4d4.py
++++ b/tests/scripts/refnc4d4.py
+@@ -33,6 +33,8 @@ from NCrystalDev.datasrc import browseFiles
+ #Stdlib files deliberately changed since 4.4.6 must be added here (with the
+ #reason) to be excluded from the comparison:
+ excluded_files = {
++    'MgD2_sg136_MagnesiumDeuteride.ncmat':
++    'uij added and cell corrected for release 5.0.0',
+     'SiO2-beta_sg180_BetaQuartz.ncmat':
+     'O z-coordinates snapped to exact fractions for release 5.0.0',
+     'void.ncmat':
