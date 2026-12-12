@@ -28,7 +28,7 @@ import type { Engine } from '../engine/api';
 import { quoted } from '../model/materials';
 import {
   cfgTemperature,
-  seriesLabels,
+  datasetLabel,
   validationGrid,
   validationPlotSpec,
 } from '../model/validationplot';
@@ -218,8 +218,7 @@ function Source({ dataset }: { dataset: Dataset }) {
         : 'publication';
   return (
     <>
-      <strong>{seriesLabels(dataset).join('; ')}</strong>:{' '}
-      {src.authors.join(', ')}
+      <strong>{datasetLabel(dataset)}</strong>: {src.authors.join(', ')}
       {src.title && `, "${src.title}"`}
       {src.publications[0] && ` (${src.publications[0].text})`}.{' '}
       {src.url && (

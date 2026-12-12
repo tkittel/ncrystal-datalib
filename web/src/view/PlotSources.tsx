@@ -21,8 +21,9 @@
 // The measured data of a validation plot in detail: where each data set
 // comes from, and the terms under which it is shown here.
 
+import type { ComponentChildren } from 'preact';
 import type { Dataset, Terms } from '../data/validation';
-import { seriesLabels } from '../model/validationplot';
+import { datasetTemperatures } from '../model/validationplot';
 
 interface Props {
   material: string;
@@ -46,34 +47,37 @@ export function PlotSources({ material, index, count, datasets, back }: Props) {
         Measured data in{' '}
         {count > 1 ? `plot ${index + 1} of ${count}` : 'the plot'} of {material}
       </h2>
-      <p>
-        Experimental and reference data used for modelling and validation are
-        reproduced here for scientific purposes. NCrystal claims no ownership of
-        these data, and they are not covered by the Apache 2.0 licence of
-        NCrystal and of this website. Each data set is reproduced under the
-        terms stated for it below: a licence, the citation of the publication
-        its values come from, or a personal communication from one of its
-        authors. Please cite the original source, and consult it for any terms
-        governing reuse.
-      </p>
-      <p>
-        The data are provided as is, without warranty of any kind. Values may
-        have been digitised or processed from the original publications, and may
-        contain errors introduced in that process. All values were reformatted,
-        and converted to eV and barn per atom. Refer to the original sources for
-        authoritative values.
-      </p>
-      <p>
-        If you are a rights holder and have concerns about the inclusion of any
-        data, please open a request in the{' '}
-        <a href={forum} target="_blank" rel="noreferrer">
-          Discussions forum
-        </a>
-        , and we will review it promptly.
-      </p>
       {datasets.map((d) => (
         <Details key={`${d.source.library}-${d.source.id}`} dataset={d} />
       ))}
+      <div class="smallprint">
+        <h3>Terms of use</h3>
+        <p>
+          Experimental and reference data used for modelling and validation are
+          reproduced here for scientific purposes. NCrystal claims no ownership
+          of these data, and they are not covered by the Apache 2.0 licence of
+          NCrystal and of this website. Each data set is reproduced under the
+          terms stated for it above: a licence, the citation of the publication
+          its values come from, or a personal communication from one of its
+          authors. Please cite the original source, and consult it for any terms
+          governing reuse.
+        </p>
+        <p>
+          The data are provided as is, without warranty of any kind. Values may
+          have been digitised or processed from the original publications, and
+          may contain errors introduced in that process. All values were
+          reformatted, and converted to eV and barn per atom. Refer to the
+          original sources for authoritative values.
+        </p>
+        <p>
+          If you are a rights holder and have concerns about the inclusion of
+          any data, please open a request in the{' '}
+          <a href={forum} target="_blank" rel="noreferrer">
+            Discussions forum
+          </a>
+          , and we will review it promptly.
+        </p>
+      </div>
     </section>
   );
 }
@@ -88,44 +92,61 @@ function link(url: string, text: string) {
 
 function Details({ dataset }: { dataset: Dataset }) {
   const src = dataset.source;
+  const temps = datasetTemperatures(dataset);
+  const row = (label: string, content: ComponentChildren) => (
+    <>
+      <dt>{label}</dt>
+      <dd>{content}</dd>
+    </>
+  );
   return (
     <div class="dataset" data-testid="dataset">
-      <h3>{seriesLabels(dataset).join('; ')}</h3>
-      <p>
-        {src.authors.join(', ')}
-        {src.title && `: "${src.title}"`}
-      </p>
-      {src.publications.length > 0 && (
-        <ul>
-          {src.publications.map((p) => (
-            <li key={p.text}>
+      <h3>{dataset.label}</h3>
+      <dl>
+        {dataset.note && row('Note', dataset.note)}
+        {temps &&
+          row(
+            dataset.series.length > 1 ? 'Temperatures' : 'Temperature',
+            temps,
+          )}
+        {row(
+          'Authors',
+          <>
+            {src.authors.join(', ')}
+            {src.title && <>: &ldquo;{src.title}&rdquo;</>}
+          </>,
+        )}
+        {src.publications.map((p) =>
+          row(
+            'Publication',
+            <>
               {p.text}
               {p.doi && (
                 <> ({link(`https://doi.org/${p.doi}`, `doi:${p.doi}`)})</>
               )}
               {p.note && ` [${p.note}]`}
-            </li>
-          ))}
-        </ul>
-      )}
-      {src.library === 'EXFOR' && src.url && (
-        <p>
-          From {link(src.url, `EXFOR ${src.id}`)}, entry last updated{' '}
-          {src.updated}, of the EXFOR library maintained by the International
-          Network of Nuclear Reaction Data Centres (NRDC) and published by the
-          IAEA Nuclear Data Section.
-        </p>
-      )}
-      {src.origin && <p>{src.origin}</p>}
-      {dataset.divide_by !== 1 && (
-        <p>
-          Published values divided by {dataset.divide_by} to get values per
-          atom.
-        </p>
-      )}
-      <p>
-        <TermsText terms={src.terms} />
-      </p>
+            </>,
+          ),
+        )}
+        {src.library === 'EXFOR' &&
+          src.url &&
+          row(
+            'EXFOR',
+            <>
+              {link(src.url, `EXFOR ${src.id}`)}, entry last updated{' '}
+              {src.updated}, of the EXFOR library maintained by the
+              International Network of Nuclear Reaction Data Centres (NRDC) and
+              published by the IAEA Nuclear Data Section.
+            </>,
+          )}
+        {src.origin && row('Origin', src.origin)}
+        {dataset.divide_by !== 1 &&
+          row(
+            'Per atom',
+            `Published values divided by ${dataset.divide_by} to get values per atom.`,
+          )}
+        {row('Terms', <TermsText terms={src.terms} />)}
+      </dl>
     </div>
   );
 }

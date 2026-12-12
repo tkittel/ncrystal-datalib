@@ -42,6 +42,26 @@ function temperatureLabel(kelvin: number): string {
   return `${+kelvin.toFixed(kelvin < 100 ? 1 : 0)} K`;
 }
 
+// The temperatures of the series of a data set, e.g. "293, 573 and 673 K"
+// ("" if none is known).
+export function datasetTemperatures(dataset: Dataset): string {
+  const ts = dataset.series
+    .map((s) => s.temperature)
+    .filter((t): t is number => t !== null)
+    .map((t) => temperatureLabel(t).replace(' K', ''));
+  const last = ts.pop();
+  if (last === undefined) return '';
+  return `${ts.length ? `${ts.join(', ')} and ` : ''}${last} K`;
+}
+
+// The label of a data set as a whole, e.g. "A.Author et al. (1960), 77 and
+// 300 K".
+export function datasetLabel(dataset: Dataset): string {
+  return [dataset.label, datasetTemperatures(dataset), dataset.note]
+    .filter(Boolean)
+    .join(', ');
+}
+
 // Labels of the series of a data set, e.g. "A.Author et al. (1960), 300 K".
 export function seriesLabels(dataset: Dataset): string[] {
   return dataset.series.map((s) =>

@@ -1572,7 +1572,44 @@ ul.sources {
   overflow-wrap: anywhere;
 }
 
-.plotsources .dataset p,
-.plotsources .dataset ul {
-  margin: 0.2rem 0;
+.plotsources .dataset dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.15rem 0.8rem;
+  margin: 0.3rem 0 0;
+}
+
+.plotsources .dataset dt {
+  color: var(--muted);
+}
+
+.plotsources .dataset dd {
+  margin: 0;
+}
+
+@media (max-width: 40rem) {
+  .plotsources .dataset dl {
+    grid-template-columns: 1fr;
+  }
+
+  .plotsources .dataset dd {
+    margin-bottom: 0.3rem;
+  }
+}
+
+.plotsources .smallprint {
+  margin-top: 1.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border, #ccc);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.plotsources .smallprint h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.85rem;
+}
+
+.plotsources .smallprint p {
+  margin: 0.3rem 0;
 }

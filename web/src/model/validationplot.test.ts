@@ -24,6 +24,7 @@ import type { Core } from '../engine/core';
 import { testCore } from '../engine/testcore';
 import {
   cfgTemperature,
+  datasetLabel,
   logRangeY,
   seriesLabels,
   validationGrid,
@@ -87,6 +88,9 @@ test('labels of series', () => {
     'A.Author et al. (1960), 77.3 K, powder',
     'A.Author et al. (1960), 293 K, powder',
   ]);
+  expect(datasetLabel(plot.datasets[0] as never)).toBe(
+    'A.Author et al. (1960), 77.3 and 293 K, powder',
+  );
 });
 
 test('plot with lines for cfg-strings and points for measurements', () => {
