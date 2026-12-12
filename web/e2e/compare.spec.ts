@@ -83,7 +83,7 @@ test('scales and ranges of the axes can be chosen', async ({ page }) => {
   const plot = page.getByTestId('xs-plot');
   await drawn(plot);
   const controls = page.getByTestId('plot-controls');
-  const reset = controls.getByRole('button', { name: 'Reset' });
+  const reset = controls.getByRole('button', { name: 'Reset axes' });
   await expect(reset).toBeDisabled();
   // At first against energy, on logarithmic axes:
   await expect(controls.getByLabel('energy')).toBeChecked();

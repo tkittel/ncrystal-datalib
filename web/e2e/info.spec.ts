@@ -32,7 +32,7 @@ test('kernels, planes of a family, and data files, in subpages', async ({
   const parts = plotParts(kernel);
   const back = page
     .getByTestId('kernel')
-    .getByRole('button', { name: 'Zoom out a step' });
+    .getByRole('button', { name: 'Undo zoom' });
   const zoom = async (plot: typeof kernel, f0: number, f1: number) => {
     await plot.scrollIntoViewIfNeeded();
     const box = await plotParts(plot).area.boundingBox();
@@ -60,9 +60,12 @@ test('kernels, planes of a family, and data files, in subpages', async ({
   const before = await ticks();
   await zoom(kernel, 0.1, 0.5);
   await zoom(kernel, 0.2, 0.6);
+  await zoom(kernel, 0.3, 0.7);
   await expect(back).toBeVisible();
   await back.click();
-  // (also with the left arrow key, as in matplotlib, and not a tab change)
+  // (also with a right click on the plot, as in McStas, and with the left
+  // arrow key, as in matplotlib, which is not a change of tab)
+  await parts.area.click({ button: 'right' });
   await page.keyboard.press('ArrowLeft');
   await expect(back).toHaveCount(0);
   await expect.poll(ticks).toEqual(before);

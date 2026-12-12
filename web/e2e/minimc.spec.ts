@@ -122,9 +122,7 @@ test('single scatterings, sampled with the physics in use', async ({
   await redrawn(angle, () => angle.locator('..').getByLabel('log y').check());
 
   // Showing elastic scattering keeps the zoom:
-  const back = sampled
-    .locator('..')
-    .getByRole('button', { name: 'Zoom out a step' });
+  const back = sampled.locator('..').getByRole('button', { name: 'Undo zoom' });
   await sampled.scrollIntoViewIfNeeded();
   const box = await plotParts(sampled).area.boundingBox();
   if (!box) throw new Error('No plot area');

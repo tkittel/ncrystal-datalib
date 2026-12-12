@@ -33,7 +33,8 @@ import { useTheme } from './theme';
 
 // Plots zoomed in, the last zoomed last, with their zoom steps: the left
 // arrow key goes back a step in the last one (as in matplotlib), unless the
-// key is for a field of text or the like.
+// key is for a field of text or the like. A right click on a plot zoomed in
+// goes back a step in it (as in McStas).
 const zoomed: HTMLElement[] = [];
 const zoomSteps = new WeakMap<HTMLElement, number>();
 function noteZoom(el: HTMLElement, steps: number) {
@@ -117,6 +118,18 @@ export function PlotView({
     );
   }, [spec, theme, partial]);
 
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onMenu = (ev: MouseEvent) => {
+      if (!zoomSteps.get(el)) return;
+      ev.preventDefault();
+      zoomBack(el);
+    };
+    el.addEventListener('contextmenu', onMenu);
+    return () => el.removeEventListener('contextmenu', onMenu);
+  }, []);
+
   // The plot follows the size of its element (which is also how a plot
   // drawn while hidden gets its size when shown):
   useEffect(() => {
@@ -164,22 +177,22 @@ export function PlotView({
           <button
             type="button"
             disabled={!steps}
-            title="Back to the view before the last zoom"
+            title="Back to the view before the last zoom (also: right click, left arrow key)"
             onClick={() => ref.current && zoomBack(ref.current)}
           >
-            Zoom out a step
+            Undo zoom
           </button>
           <button
             type="button"
             disabled={!steps && !changed && !(ownControls && hasLogs(logs))}
-            title="Back to the plot as it is at first"
+            title="Back to the axes as they are at first"
             onClick={() => {
               if (ref.current) resetView(ref.current);
               setLogs({});
               onReset?.();
             }}
           >
-            Reset
+            Reset axes
           </button>
         </div>
       ) : (
@@ -188,10 +201,10 @@ export function PlotView({
           <button
             type="button"
             class="zoomback"
-            title="Back to the view before the last zoom (a double click shows all)"
+            title="Back to the view before the last zoom (also: right click, left arrow key; a double click shows all)"
             onClick={() => ref.current && zoomBack(ref.current)}
           >
-            Zoom out a step
+            Undo zoom
           </button>
         )
       )}
