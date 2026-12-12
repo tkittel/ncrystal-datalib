@@ -261,7 +261,7 @@ test('warnings of NCrystal on making the material', async ({ page }) => {
     mimeType: 'text/plain',
     buffer: Buffer.from(text),
   });
-  await expect(warnings).toContainText('NCrystal warning:');
+  await expect(warnings).toContainText('Warning of NCrystal on loading');
   await expect(warnings).toContainText('deviate slightly from the symmetry');
   // (on the views without cross sections too, and for the material made
   // before)

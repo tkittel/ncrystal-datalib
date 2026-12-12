@@ -93,11 +93,17 @@ export function PluginFailure({ error }: { error: string }) {
   );
 }
 
-// The warnings of NCrystal on making the material.
+// The warnings of NCrystal on making the material: for the record, as the
+// material is shown all the same.
 export function MaterialWarnings({ warnings }: { warnings: string[] }) {
   return (
-    <div class="warning" data-testid="material-warnings">
-      <strong>NCrystal {plural(warnings, 'warning', 'warnings')}:</strong>
+    <div class="notice" data-testid="material-warnings">
+      <strong>
+        {plural(warnings, 'Warning', 'Warnings')} of NCrystal on loading this
+        material
+      </strong>{' '}
+      (when reading its data and setting up its physics; the results shown are
+      NCrystal's all the same):
       <ul>
         {warnings.map((w) => (
           <li key={w}>{w}</li>
