@@ -54,7 +54,10 @@ def _check_data():
             problems.append( f'{source.name} data in 3rdparty/{key}/ which'
                              f' is not used: {sorted(cached-needed)}' )
         for dataid in sorted( needed & cached ):
-            attempt( _series, source, dataid )
+            series = attempt( _series, source, dataid )
+            for ref in defs.data_refs( matdefs, key ):
+                if ref.id == dataid and series is not None:
+                    attempt( ref.select, series )
         counts.append( f'{len(needed)} data sets from {source.name}' )
     records = [ attempt( exfor.load, i ) for i in exfor.cached_ids() ]
     if None not in records:

@@ -47,6 +47,21 @@ class DataRef:
     id : str
     divide_by : float = 1.0
     note : str = ''
+    # Sample temperatures (K) of the series to show, all if empty:
+    temperatures : tuple = ()
+
+    def select( self, series ):
+        # The series to show, of those of the data set.
+        if not self.temperatures:
+            return list( series )
+        def near( s, t ):
+            return s.temperature is not None and abs( s.temperature - t ) < 1
+        for t in self.temperatures:
+            if not any( near( s, t ) for s in series ):
+                raise DataError( f'no series at {t:g} K in {self.source}'
+                                 f' data {self.id}' )
+        return [ s for s in series
+                 if any( near( s, t ) for t in self.temperatures ) ]
 
 @dataclasses.dataclass
 class PlotDef:
@@ -109,8 +124,16 @@ def _dataref( table ):
     ref = DataRef( source = used[0],
                    id = _take( table, used[0], str, required = True ),
                    divide_by = _take( table, 'divide_by', float, 1.0 ),
-                   note = _take( table, 'note', str, '' ) )
+                   note = _take( table, 'note', str, '' ),
+                   temperatures = tuple( _take( table, 'temperatures', list,
+                                                [] ) ) )
     no_more( table, 'data' )
+    if not all( isinstance( t, int | float ) and not isinstance( t, bool )
+                and math.isfinite( t ) and t > 0 for t in ref.temperatures ):
+        raise DataError( 'invalid value of "temperatures"' )
+    if len( set( ref.temperatures ) ) != len( ref.temperatures ):
+        raise DataError( 'repeated value in "temperatures"' )
+    ref.temperatures = tuple( float( t ) for t in ref.temperatures )
     sources[ref.source].check_id( ref.id )
     if not ref.divide_by > 0:
         raise DataError( '"divide_by" must be positive' )
@@ -156,6 +179,11 @@ def files():
 def load_all():
     """The definitions of all materials, sorted by name."""
     return [ load_file( f ) for f in files() ]
+
+def data_refs( matdefs, source ):
+    """All references to data sets of a source."""
+    return [ d for m in matdefs for p in m.plots for d in p.data
+             if d.source == source ]
 
 def data_ids( matdefs, source ):
     """IDs of all data sets of a source which are referred to."""

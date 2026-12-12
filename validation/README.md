@@ -51,6 +51,8 @@ and can have:
 - `divide_by` (optional): number to divide the measured values by, for
   measurements given per molecule or formula unit rather than per atom.
 - `note` (optional): short text added to the label of the data.
+- `temperatures` (optional): the sample temperatures (K) of the series to
+  show, for data sets with many, e.g. `[293, 573]`.
 
 Measurements on single crystals are best compared with a `bragg=0` curve,
 and a `note` saying so.

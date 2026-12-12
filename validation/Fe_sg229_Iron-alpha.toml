@@ -37,15 +37,46 @@ exfor = "11714002"
 
 [[plot]]
 kind = "total_xs"
-cfg = ["temp=293K", "temp=573K", "temp=673K", "temp=773K", "temp=873K", "temp=923K", "temp=973K", "temp=1023K", "temp=1073K", "temp=1143K"]
+cfg = ["temp=293K"]
 xmin = 0.002
 xmax = 0.1
 
 [[plot.data]]
 literature = "sato2023_fe"
+temperatures = [293]
 
 [[plot.data]]
 literature = "santisteban2001_fe"
+
+[[plot]]
+kind = "total_xs"
+cfg = ["temp=573K", "temp=673K", "temp=773K"]
+xmin = 0.002
+xmax = 0.1
+
+[[plot.data]]
+literature = "sato2023_fe"
+temperatures = [573, 673, 773]
+
+[[plot]]
+kind = "total_xs"
+cfg = ["temp=873K", "temp=923K", "temp=973K"]
+xmin = 0.002
+xmax = 0.1
+
+[[plot.data]]
+literature = "sato2023_fe"
+temperatures = [873, 923, 973]
+
+[[plot]]
+kind = "total_xs"
+cfg = ["temp=1023K", "temp=1073K", "temp=1143K"]
+xmin = 0.002
+xmax = 0.1
+
+[[plot.data]]
+literature = "sato2023_fe"
+temperatures = [1023, 1073, 1143]
 
 # EXFOR data which is not used:
 # - 31794002: values a factor of 9 below all other data (the energies or

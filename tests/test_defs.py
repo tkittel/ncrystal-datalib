@@ -18,6 +18,8 @@
 ##                                                                            ##
 ################################################################################
 
+import collections
+
 import pytest
 from ncdatalib import defs
 from ncdatalib.errors import DataError
@@ -37,6 +39,7 @@ note = "A note."
 
 [[plot.data]]
 literature = "author2000_al"
+temperatures = [293, 77.5]
 """
 
 def load( tmp_path, text ):
@@ -55,7 +58,8 @@ def test_load( tmp_path ):
     assert ( plot.ymin, plot.ymax ) == ( None, 50.0 )
     assert plot.data == [
         defs.DataRef( 'exfor', '11782004', 3.0, 'A note.' ),
-        defs.DataRef( 'literature', 'author2000_al' ) ]
+        defs.DataRef( 'literature', 'author2000_al',
+                      temperatures = ( 293.0, 77.5 ) ) ]
     assert defs.data_ids( [ m ], 'exfor' ) == [ '11782004' ]
     assert defs.data_ids( [ m ], 'literature' ) == [ 'author2000_al' ]
 
@@ -88,6 +92,9 @@ def test_cfgstr( cfg, full ):
     ( 'divide_by = 3', 'divide_by = 0', 'positive' ),
     ( 'divide_by = 3', 'divide_by = true', 'invalid value of "divide_by"' ),
     ( 'divide_by = 3', 'divide_by = nan', 'invalid value of "divide_by"' ),
+    ( '[293, 77.5]', '[293, 0]', 'invalid value of "temperatures"' ),
+    ( '[293, 77.5]', '[293, "77"]', 'invalid value of "temperatures"' ),
+    ( '[293, 77.5]', '[293, 293]', 'repeated value in "temperatures"' ),
     ( 'xmin = 1e-4', 'xmin = true', 'invalid value of "xmin"' ),
     ( 'ymax = 50', 'ymax = inf', 'invalid value of "ymax"' ),
     ( '"temp=77K"', '""', 'repeated' ),
@@ -98,3 +105,14 @@ def test_invalid( tmp_path, old, new, msg ):
     with pytest.raises( DataError, match = msg ) as e:
         load( tmp_path, good.replace( old, new ) )
     assert 'Al_sg225.toml' in str( e.value )
+
+def test_select():
+    S = collections.namedtuple( 'S', 'temperature' )
+    series = [ S( 77.0 ), S( 293.6 ), S( None ) ]
+    ref = defs.DataRef( 'literature', 'author2000_al' )
+    assert ref.select( series ) == series
+    ref.temperatures = ( 293.0, )
+    assert ref.select( series ) == [ S( 293.6 ) ]
+    ref.temperatures = ( 293.0, 500.0 )
+    with pytest.raises( DataError, match = 'no series at 500 K' ):
+        ref.select( series )

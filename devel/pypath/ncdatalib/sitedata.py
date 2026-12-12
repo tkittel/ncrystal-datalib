@@ -48,7 +48,7 @@ def _dataset( ref ):
     if year:
         label += f' ({year})'
     series = []
-    for s in sorted( source.series( record ),
+    for s in sorted( ref.select( source.series( record ) ),
                      key = lambda s : s.temperature or 0.0 ):
         scale = 1.0 / ref.divide_by
         series.append( {
