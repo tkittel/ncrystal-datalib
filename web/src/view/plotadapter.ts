@@ -152,8 +152,9 @@ interface ZoomState {
   earlier: unknown[][];
   // Called with the number of steps back there are, and the view shown.
   onChange?: (steps: number, view: PlotRanges) => void;
-  // Set while going back, which is not a step of its own.
-  restoring: boolean;
+  // The number of changes of view under way which go back, which are not
+  // steps of their own (several when going back quickly).
+  restoring: number;
   keepZoom?: string;
 }
 const zoomStates = new WeakMap<HTMLElement, ZoomState>();
@@ -185,8 +186,8 @@ function followZoom(el: PlotElement, change: Record<string, unknown>): void {
     /^[xy]axis\.(range|autorange)/.test(k),
   );
   if (!zoomed) return;
-  if (!state.restoring && state.current) state.earlier.push(state.current);
-  state.restoring = false;
+  if (state.restoring) state.restoring--;
+  else if (state.current) state.earlier.push(state.current);
   state.current = viewOf(el);
   state.onChange?.(state.earlier.length, shownView(el));
 }
@@ -197,7 +198,7 @@ export async function resetView(el: HTMLElement): Promise<void> {
   const view = state?.first as [unknown[], unknown[]] | undefined;
   if (!state || !view || !state.earlier.length) return;
   state.earlier = [];
-  state.restoring = true;
+  state.restoring++;
   await (await loadPlotly()).relayout(el, {
     'xaxis.range': view[0],
     'yaxis.range': view[1],
@@ -209,7 +210,7 @@ export async function zoomBack(el: HTMLElement): Promise<void> {
   const state = zoomStates.get(el);
   const view = state?.earlier.pop() as [unknown[], unknown[]] | undefined;
   if (!state || !view) return;
-  state.restoring = true;
+  state.restoring++;
   await (await loadPlotly()).relayout(el, {
     'xaxis.range': view[0],
     'yaxis.range': view[1],
@@ -413,7 +414,7 @@ async function draw(
           first: viewOf(plot),
           earlier: [],
           onChange: onZoom,
-          restoring: false,
+          restoring: 0,
           ...(spec.keepZoom && { keepZoom: spec.keepZoom }),
         };
   zoomStates.set(el, state);
