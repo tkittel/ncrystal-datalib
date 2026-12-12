@@ -42,12 +42,17 @@ export function xsEnergyGrid(lo = 1e-5, hi = 10, n = 3000): Float64Array {
 
 // The parts of the scattering cross section which NCrystal can calculate
 // separately, by their names in the cfg parameter "comp".
+// (colours as in the plots of NCrystal's nctool: numbers of the colours of
+// curves, which are blue, orange, green and pink)
 export const scatterComponents = [
-  { comp: 'coh_elas', label: 'Coherent elastic scattering' },
-  { comp: 'incoh_elas', label: 'Incoherent elastic scattering' },
-  { comp: 'inelas', label: 'Inelastic scattering' },
-  { comp: 'sans', label: 'Small-angle scattering (SANS)' },
+  { comp: 'coh_elas', label: 'Coherent elastic scattering', colour: 1 },
+  { comp: 'incoh_elas', label: 'Incoherent elastic scattering', colour: 2 },
+  { comp: 'inelas', label: 'Inelastic scattering', colour: 6 },
+  { comp: 'sans', label: 'Small-angle scattering (SANS)', colour: 5 },
 ] as const;
+
+// Colours of the other curves, as in nctool: total red, absorption purple.
+const xsColours = { total: 8, absorption: 7 };
 
 // The cfg-string for one part of the scattering of a cfg-string. Parts
 // which are disabled in that cfg-string stay disabled.
@@ -129,8 +134,8 @@ export function totalXs(xs: CrossSections): Float64Array {
   return xs.scatter.map((v, i) => v + (xs.absorption[i] ?? 0));
 }
 
-// Plot of total, scattering and absorption cross sections, against either
-// neutron energy or wavelength, or without absorption only scattering. The
+// Plot of the total and absorption cross sections, against either neutron
+// energy or wavelength, or without absorption of the total scattering. The
 // parts of the scattering are included, except for those which are zero.
 export function xsPlot(
   xs: CrossSections,
@@ -155,13 +160,21 @@ export function xsPlot(
     curves: [
       ...(absorption
         ? [
-            line('Total', total, 0),
-            line('Scattering', xs.scatter, 1),
-            line('Absorption', xs.absorption, 2),
+            line('Total', total, xsColours.total),
+            line('Absorption', xs.absorption, xsColours.absorption),
           ]
-        : [line('Scattering', xs.scatter, 1)]),
+        : [line('Total', xs.scatter, xsColours.total)]),
       ...components.flatMap((c, i) =>
-        c.scatter.some((v) => v > 0) ? [line(c.label, c.scatter, 3 + i)] : [],
+        c.scatter.some((v) => v > 0)
+          ? [
+              line(
+                c.label,
+                c.scatter,
+                scatterComponents.find((s) => s.label === c.label)?.colour ??
+                  9 + i,
+              ),
+            ]
+          : [],
       ),
     ],
   };

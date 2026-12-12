@@ -302,7 +302,7 @@ test('absorption can be left out of the cross sections', async ({ page }) => {
   const box = page.getByLabel('Include absorption');
   await box.uncheck();
   await expect(plot).not.toContainText('Absorption');
-  await expect(plot).toContainText('Scattering');
+  await expect(plot).toContainText('Total');
   await box.check();
   await expect(plot).toContainText('Absorption');
 });

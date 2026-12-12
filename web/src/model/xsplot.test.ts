@@ -54,11 +54,7 @@ test('plot of cross sections', () => {
   };
   const byEnergy = xsPlot(xs, 'energy', 'title');
   expect(byEnergy.x.scale).toBe('log');
-  expect(byEnergy.curves.map((c) => c.label)).toEqual([
-    'Total',
-    'Scattering',
-    'Absorption',
-  ]);
+  expect(byEnergy.curves.map((c) => c.label)).toEqual(['Total', 'Absorption']);
   expect(Array.from(byEnergy.curves[0]?.y ?? [])).toEqual([2.5, 3.05]);
   expect(byEnergy.curves[0]?.x).toBe(xs.ekin);
 
@@ -76,11 +72,13 @@ test('plot of cross sections', () => {
     1.05 * 2,
     12,
   );
-  // Without absorption: scattering in its own colour, and the range from it
+  // Without absorption: the total is the scattering, and the range is
+  // from it
   const scattering = xsPlot(xs, 'wavelength', 'title', [], false);
   expect(scattering.curves.map((c) => [c.label, c.colour])).toEqual([
-    ['Scattering', 1],
+    ['Total', 8],
   ]);
+  expect(Array.from(scattering.curves[0]?.y ?? [])).toEqual([2, 3]);
   expect(scattering.y.range?.[1]).toBeCloseTo(1.05 * 3, 12);
 });
 
@@ -100,11 +98,10 @@ test('parts of the scattering', () => {
   // Parts which are zero everywhere are left out:
   expect(plot.curves.map((c) => c.label)).toEqual([
     'Total',
-    'Scattering',
     'Absorption',
     'Part A',
   ]);
-  expect(Array.from(plot.curves[3]?.y ?? [])).toEqual([0, 3]);
+  expect(Array.from(plot.curves[2]?.y ?? [])).toEqual([0, 3]);
 });
 
 // (of normalised cfg-strings, as the plots compare them)
