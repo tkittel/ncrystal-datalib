@@ -29,6 +29,7 @@ import type {
   StoppableEngine,
 } from '../engine/api';
 import { libraryCfg, libraryName } from '../model/materials';
+import { structureSummary } from '../model/matinfo';
 import { pluginEntries, pluginsOfCfg, usablePlugins } from '../model/plugins';
 import { noAxisChoices, type XsQuantity } from '../model/xsplot';
 import { BuildContext } from './buildcontext';
@@ -202,8 +203,17 @@ export function App({ engine, createEngine }: Props) {
   // The views on offer, of which the first is shown if the one asked for
   // is not among them:
   const hasValidation = validated.has(material);
+  // (offered until known)
+  const { value: matInfo } = useEngineCall(
+    !!cfg && ((signal) => engine.materialInfo(cfg, { maxPlanes: 0 }, signal)),
+    [engine, cfg, dataVersion],
+    true,
+  );
+  const hasStructure = !matInfo || structureSummary(matInfo) !== undefined;
   const offered = mainViews.filter(
-    (v) => v.value !== 'validation' || hasValidation,
+    (v) =>
+      (v.value !== 'validation' || hasValidation) &&
+      (v.value !== 'structure' || hasStructure),
   );
   const current = offered.some((v) => v.value === view) ? view : defaultView;
 

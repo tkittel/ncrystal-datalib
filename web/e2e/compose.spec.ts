@@ -101,9 +101,8 @@ test('materials can be composed from a formula', async ({ page }) => {
   );
   await page.getByRole('tab', { name: 'Composition' }).click();
   await expect(page.getByTestId('properties')).toContainText('B 80 %, C 20 %');
-  await page.getByRole('tab', { name: 'Structure' }).click();
-  await expect(page.getByTestId('no-structure')).toBeVisible();
-  await expect(page.getByTestId('planes')).toHaveCount(0);
+  // (nothing to see of the structure of a material without one)
+  await expect(page.getByRole('tab', { name: 'Structure' })).toHaveCount(0);
 });
 
 test('materials of several phases', async ({ page }) => {

@@ -148,12 +148,6 @@ function Material({ engine, info, cfg, part }: MaterialProps) {
               onShow={show}
             />
           )}
-          {!scene && !info.planes && info.phases.length === 0 && (
-            <p class="hint" data-testid="no-structure">
-              This material is not a crystal, so it has no unit cell or lattice
-              planes.
-            </p>
-          )}
         </>
       )}
       {part === 'dynamics' && (
