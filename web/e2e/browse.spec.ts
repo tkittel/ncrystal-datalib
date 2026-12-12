@@ -192,13 +192,18 @@ test('browse materials, plot cross sections, report errors', async ({
   const orbit = page.getByTestId('orbit');
   const box = await cell.boundingBox();
   if (!box) throw new Error('No unit cell');
+  let hit = { x: 0, y: 0 };
   for (let i = 0; i < 100 && !(await orbit.count()); i++) {
     const [dx, dy] = [((i % 10) - 4.5) * 12, (Math.floor(i / 10) - 4.5) * 12];
-    await cell.click({
-      position: { x: box.width / 2 + dx, y: box.height / 2 + dy },
-    });
+    hit = { x: box.width / 2 + dx, y: box.height / 2 + dy };
+    await cell.click({ position: hit });
   }
   await expect(orbit).toContainText('a site of Al, multiplicity 4');
+  // (and clicking it again, or next to the atoms, no longer)
+  await cell.click({ position: hit });
+  await expect(orbit).toHaveCount(0);
+  await cell.click({ position: hit });
+  await expect(orbit).toHaveCount(1);
   await cell.click({ position: { x: 5, y: 5 } });
   await expect(orbit).toHaveCount(0);
   await expect(page.getByTestId('planes').getByRole('row')).toHaveCount(101);

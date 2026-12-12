@@ -296,10 +296,17 @@ export function UnitCellView({
     kind: pickedAtom.kind,
     site: pickedAtom.site,
   };
+  // (an atom of the site picked unpicks it)
   const pick = (x: number, y: number) => {
     const atom = atomAt(sprites.current, x, y);
-    const site = atom === undefined ? -1 : (scene.atoms[atom]?.site ?? -1);
-    setPicking(atom === undefined || site < 0 ? undefined : { scene, atom });
+    const a = atom === undefined ? undefined : scene.atoms[atom];
+    const again =
+      !!a && !!picked && a.kind === picked.kind && a.site === picked.site;
+    setPicking(
+      atom === undefined || !a || a.site < 0 || again
+        ? undefined
+        : { scene, atom },
+    );
   };
   const toggle = (label: string) => {
     const next = new Set(labels);

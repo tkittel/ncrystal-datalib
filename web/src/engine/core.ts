@@ -482,17 +482,16 @@ export class Core implements EngineCalls {
   // "atominfos" query), as fractions of the cell axes, or null if unknown.
   // NCrystal gives one position for each set of positions related by the
   // symmetry of the space group (the sites), from which it can also give all
-  // of them. Without sites, only the positions are known.
+  // of them.
   #positions(
     info: Handle,
     cell: RawStructure,
-  ):
-    | { positions: [number, number, number][]; sites: number[] | null }[]
-    | null {
+  ): { positions: [number, number, number][]; sites: number[] }[] | null {
     const sites = info.query('sites') as (RawSite[] | null)[] | null;
     if (!sites) return null;
     const complete = sites.map((s) => s ?? []);
-    // Without sites, only the positions in the cell:
+    // Without sites (data without symmetry), each position in the cell is
+    // a site of its own:
     if (complete.some((s) => s.length === 0))
       return sites.map((_, i) => {
         const flat = info.query('atompositions', String(i)) as Float64Array;
@@ -502,7 +501,7 @@ export class Core implements EngineCalls {
             flat[3 * j + 1] ?? 0,
             flat[3 * j + 2] ?? 0,
           ]),
-          sites: null,
+          sites: Array.from({ length: flat.length / 3 }, (_, j) => j),
         };
       });
     // Nothing to do without symmetry:

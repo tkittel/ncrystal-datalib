@@ -272,7 +272,8 @@ test('positions in cells without a space group', () => {
   expect(info.structure?.spacegroup).toBeNull();
   const [al] = info.atoms;
   expect(info.atoms.length).toBe(1);
-  expect(al?.sites).toBeNull();
+  // (each position a site of its own)
+  expect(al?.sites).toEqual([0, 1, 2, 3]);
   expect(al?.positions?.map((p) => p.join(' ')).sort()).toEqual([
     '0 0 0',
     '0 0.5 0.5',
