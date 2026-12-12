@@ -11,3 +11,11 @@ their own, never together with other changes.
 - EXFOR 30528 (Grabcev 1979, single crystals of Al, Si, Zn, Ge, Pb): now
   marked "single crystal", but plotted with the default curves rather than
   with `bragg=0` ones as [validation/README.md](validation/README.md) suggests.
+
+## Website
+
+- Validation curves: store them as NCrystal's `isomacroxstable` tables
+  (few points, exact at Bragg edges) rather than on a grid
+  ([web/scripts/validationcurves.ts](web/scripts/validationcurves.ts)). This
+  needs a patch first, so that the tables can also be made for parts of the
+  cross section (e.g. without absorption) and per atom.
