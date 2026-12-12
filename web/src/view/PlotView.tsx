@@ -31,10 +31,10 @@ import {
 } from './plotadapter';
 import { useTheme } from './theme';
 
-// Plots zoomed in, the last zoomed last: the left
-// arrow key goes back a step in the last one (as in matplotlib), unless the
-// key is for a field of text or the like. A right click on a plot zoomed in
-// goes back a step in it (as in McStas).
+// Plots zoomed in, the last zoomed last: the left arrow key goes back a step
+// in the last one (as in matplotlib), unless the key is for a field of text
+// or the like. A right click on a plot zoomed in goes back a step in it (as
+// in McStas).
 const zoomed: HTMLElement[] = [];
 function noteZoom(el: HTMLElement, steps: number) {
   const i = zoomed.indexOf(el);
@@ -46,10 +46,12 @@ function noteZoom(el: HTMLElement, steps: number) {
     window.addEventListener('keydown', onKey);
     // (by where the click is, as the plot library can put a cover over the
     // page while a mouse button is down)
+    window.addEventListener('mousedown', onRightDown, true);
     window.addEventListener('contextmenu', onMenu, true);
   }
 }
-function onMenu(ev: MouseEvent) {
+// The plot zoomed in at the point of a mouse event, if any.
+function zoomedAt(ev: MouseEvent): HTMLElement | undefined {
   const inside = (z: HTMLElement) => {
     const r = z.getBoundingClientRect();
     return (
@@ -60,10 +62,21 @@ function onMenu(ev: MouseEvent) {
       ev.clientY <= r.bottom
     );
   };
-  const el = [...zoomed].reverse().find(inside);
+  return [...zoomed].reverse().find(inside);
+}
+// (the menu of a right click on a plot zoomed in is not shown)
+let undone = false;
+function onRightDown(ev: MouseEvent) {
+  const el = ev.button === 2 ? zoomedAt(ev) : undefined;
   if (!el) return;
+  undone = true;
   ev.preventDefault();
+  ev.stopPropagation();
   zoomBack(el);
+}
+function onMenu(ev: MouseEvent) {
+  if (undone || zoomedAt(ev)) ev.preventDefault();
+  undone = false;
 }
 function onKey(ev: KeyboardEvent) {
   if (ev.key !== 'ArrowLeft' || ev.altKey || ev.ctrlKey || ev.metaKey) return;
