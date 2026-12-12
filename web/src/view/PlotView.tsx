@@ -31,18 +31,39 @@ import {
 } from './plotadapter';
 import { useTheme } from './theme';
 
-// Plots zoomed in, the last zoomed last, with their zoom steps: the left
+// Plots zoomed in, the last zoomed last: the left
 // arrow key goes back a step in the last one (as in matplotlib), unless the
 // key is for a field of text or the like. A right click on a plot zoomed in
 // goes back a step in it (as in McStas).
 const zoomed: HTMLElement[] = [];
-const zoomSteps = new WeakMap<HTMLElement, number>();
 function noteZoom(el: HTMLElement, steps: number) {
   const i = zoomed.indexOf(el);
   if (i >= 0) zoomed.splice(i, 1);
-  zoomSteps.set(el, steps);
+  // (for tests)
+  el.dataset.zoomsteps = String(steps);
   if (steps > 0) zoomed.push(el);
-  if (zoomed.length === 1) window.addEventListener('keydown', onKey);
+  if (zoomed.length === 1) {
+    window.addEventListener('keydown', onKey);
+    // (by where the click is, as the plot library can put a cover over the
+    // page while a mouse button is down)
+    window.addEventListener('contextmenu', onMenu, true);
+  }
+}
+function onMenu(ev: MouseEvent) {
+  const inside = (z: HTMLElement) => {
+    const r = z.getBoundingClientRect();
+    return (
+      z.isConnected &&
+      ev.clientX >= r.left &&
+      ev.clientX <= r.right &&
+      ev.clientY >= r.top &&
+      ev.clientY <= r.bottom
+    );
+  };
+  const el = [...zoomed].reverse().find(inside);
+  if (!el) return;
+  ev.preventDefault();
+  zoomBack(el);
 }
 function onKey(ev: KeyboardEvent) {
   if (ev.key !== 'ArrowLeft' || ev.altKey || ev.ctrlKey || ev.metaKey) return;
@@ -120,18 +141,6 @@ export function PlotView({
       (e: Error) => setError(e.message),
     );
   }, [spec, theme, partial]);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const onMenu = (ev: MouseEvent) => {
-      if (!zoomSteps.get(el)) return;
-      ev.preventDefault();
-      zoomBack(el);
-    };
-    el.addEventListener('contextmenu', onMenu);
-    return () => el.removeEventListener('contextmenu', onMenu);
-  }, []);
 
   // The plot follows the size of its element (which is also how a plot
   // drawn while hidden gets its size when shown):

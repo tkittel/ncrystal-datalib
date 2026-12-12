@@ -61,12 +61,17 @@ test('kernels, planes of a family, and data files, in subpages', async ({
   await zoom(kernel, 0.1, 0.5);
   await zoom(kernel, 0.2, 0.6);
   await zoom(kernel, 0.3, 0.7);
-  await expect(back).toBeVisible();
+  const steps = (n: number) =>
+    expect(kernel).toHaveAttribute('data-zoomsteps', String(n));
+  await steps(3);
   await back.click();
+  await steps(2);
   // (also with a right click on the plot, as in McStas, and with the left
   // arrow key, as in matplotlib, which is not a change of tab)
   await parts.area.click({ button: 'right' });
+  await steps(1);
   await page.keyboard.press('ArrowLeft');
+  await steps(0);
   await expect(back).toHaveCount(0);
   await expect.poll(ticks).toEqual(before);
   await expect(tab('Dynamics')).toHaveAttribute('aria-selected', 'true');
