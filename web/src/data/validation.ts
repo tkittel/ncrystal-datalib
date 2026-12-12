@@ -91,6 +91,9 @@ export interface ValidationPlot {
   xmax: number | null;
   ymin: number | null;
   ymax: number | null;
+  // For plots with many temperatures, those (K) of the curves and
+  // measurements shown at first (null for all):
+  default_temperatures: number[] | null;
   datasets: Dataset[];
 }
 

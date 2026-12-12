@@ -82,3 +82,22 @@ test('validation plots compare with measured data', async ({ page }) => {
   await expect(tab).toHaveCount(0);
   await expect(section).toHaveCount(0);
 });
+
+test('plots with many temperatures show some at first', async ({ page }) => {
+  await page.goto('./#cfg=Fe_sg229_Iron-alpha.ncmat&view=validation');
+  const box = page.getByLabel('All temperatures');
+  const plot = page
+    .getByTestId('comparison')
+    .filter({ has: box })
+    .getByTestId('validation-plot');
+  await drawn(plot);
+  await expect(plot).toContainText('temp=773K');
+  await expect(plot).toContainText('Sato et al. (2023), 773 K');
+  await expect(plot).not.toContainText('temp=573K');
+  await expect(plot).not.toContainText('573 K');
+  await box.check();
+  await expect(plot).toContainText('temp=573K');
+  await expect(plot).toContainText('Sato et al. (2023), 573 K');
+  await box.uncheck();
+  await expect(plot).not.toContainText('temp=573K');
+});

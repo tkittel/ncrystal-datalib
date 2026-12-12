@@ -37,6 +37,32 @@ export function validationGrid(plot: ValidationPlot): Float64Array {
   );
 }
 
+// Whether a temperature (K) is among the default temperatures of a plot
+// (unknown ones are).
+export function atDefaultTemperature(
+  plot: ValidationPlot,
+  temperature: number | null | undefined,
+): boolean {
+  const defaults = plot.default_temperatures;
+  return (
+    !defaults ||
+    temperature === null ||
+    temperature === undefined ||
+    defaults.some((t) => Math.abs(t - temperature) < 1)
+  );
+}
+
+// The plot with only the measurements at its default temperatures.
+export function atDefaultTemperatures(plot: ValidationPlot): ValidationPlot {
+  return {
+    ...plot,
+    datasets: plot.datasets.map((d) => ({
+      ...d,
+      series: d.series.filter((s) => atDefaultTemperature(plot, s.temperature)),
+    })),
+  };
+}
+
 // A temperature for a label: whole kelvin, or one decimal if below 100 K.
 function temperatureLabel(kelvin: number): string {
   return `${+kelvin.toFixed(kelvin < 100 ? 1 : 0)} K`;

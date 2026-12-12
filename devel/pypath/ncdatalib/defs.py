@@ -47,21 +47,6 @@ class DataRef:
     id : str
     divide_by : float = 1.0
     note : str = ''
-    # Sample temperatures (K) of the series to show, all if empty:
-    temperatures : tuple = ()
-
-    def select( self, series ):
-        # The series to show, of those of the data set.
-        if not self.temperatures:
-            return list( series )
-        def near( s, t ):
-            return s.temperature is not None and abs( s.temperature - t ) < 1
-        for t in self.temperatures:
-            if not any( near( s, t ) for s in series ):
-                raise DataError( f'no series at {t:g} K in {self.source}'
-                                 f' data {self.id}' )
-        return [ s for s in series
-                 if any( near( s, t ) for t in self.temperatures ) ]
 
 @dataclasses.dataclass
 class PlotDef:
@@ -73,6 +58,9 @@ class PlotDef:
     xmax : float | None = None
     ymin : float | None = None
     ymax : float | None = None
+    # Temperatures (K) of the curves and measurements shown at first, all if
+    # empty (the others are shown on request):
+    default_temperatures : tuple = ()
 
 @dataclasses.dataclass
 class MaterialDef:
@@ -124,16 +112,8 @@ def _dataref( table ):
     ref = DataRef( source = used[0],
                    id = _take( table, used[0], str, required = True ),
                    divide_by = _take( table, 'divide_by', float, 1.0 ),
-                   note = _take( table, 'note', str, '' ),
-                   temperatures = tuple( _take( table, 'temperatures', list,
-                                                [] ) ) )
+                   note = _take( table, 'note', str, '' ) )
     no_more( table, 'data' )
-    if not all( isinstance( t, int | float ) and not isinstance( t, bool )
-                and math.isfinite( t ) and t > 0 for t in ref.temperatures ):
-        raise DataError( 'invalid value of "temperatures"' )
-    if len( set( ref.temperatures ) ) != len( ref.temperatures ):
-        raise DataError( 'repeated value in "temperatures"' )
-    ref.temperatures = tuple( float( t ) for t in ref.temperatures )
     sources[ref.source].check_id( ref.id )
     if not ref.divide_by > 0:
         raise DataError( '"divide_by" must be positive' )
@@ -146,8 +126,17 @@ def _plotdef( table ):
                     cfg = _take( table, 'cfg', list, required = True ),
                     data = _take( table, 'data', list, required = True ),
                     comment = _take( table, 'comment', str, '' ),
-                    xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax )
+                    xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
+                    default_temperatures = tuple(
+                        _take( table, 'default_temperatures', list, [] ) ) )
     no_more( table, 'plot' )
+    temps = plot.default_temperatures
+    if not all( isinstance( t, int | float ) and not isinstance( t, bool )
+                and math.isfinite( t ) and t > 0 for t in temps ):
+        raise DataError( 'invalid value of "default_temperatures"' )
+    if len( set( temps ) ) != len( temps ):
+        raise DataError( 'repeated value in "default_temperatures"' )
+    plot.default_temperatures = tuple( float( t ) for t in temps )
     if plot.kind not in plot_kinds:
         raise DataError( f'unknown kind of plot: "{plot.kind}"' )
     if not plot.cfg or not all( isinstance( c, str ) for c in plot.cfg ):
@@ -179,11 +168,6 @@ def files():
 def load_all():
     """The definitions of all materials, sorted by name."""
     return [ load_file( f ) for f in files() ]
-
-def data_refs( matdefs, source ):
-    """All references to data sets of a source."""
-    return [ d for m in matdefs for p in m.plots for d in p.data
-             if d.source == source ]
 
 def data_ids( matdefs, source ):
     """IDs of all data sets of a source which are referred to."""

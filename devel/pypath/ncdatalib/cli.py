@@ -29,6 +29,17 @@ from .errors import DataError
 def _series( source, dataid ):
     return source.series( source.load( dataid ) )
 
+def _check_default_temperatures( matdef ):
+    # Each default temperature of a plot is that of measurements in it.
+    for plot in matdef.plots:
+        temps = [ s.temperature for d in plot.data
+                  for s in _series( defs.sources[d.source], d.id )
+                  if s.temperature is not None ]
+        for t in plot.default_temperatures:
+            if not any( abs( t - u ) < 1 for u in temps ):
+                raise DataError( f'{matdef.material}: no measurements at the'
+                                 f' default temperature {t:g} K' )
+
 def _check_data():
     # Checks which need no network: definitions are valid, and the cache
     # holds exactly the data they refer to, in a form which can be used.
@@ -54,11 +65,10 @@ def _check_data():
             problems.append( f'{source.name} data in 3rdparty/{key}/ which'
                              f' is not used: {sorted(cached-needed)}' )
         for dataid in sorted( needed & cached ):
-            series = attempt( _series, source, dataid )
-            for ref in defs.data_refs( matdefs, key ):
-                if ref.id == dataid and series is not None:
-                    attempt( ref.select, series )
+            attempt( _series, source, dataid )
         counts.append( f'{len(needed)} data sets from {source.name}' )
+    for m in matdefs:
+        attempt( _check_default_temperatures, m )
     records = [ attempt( exfor.load, i ) for i in exfor.cached_ids() ]
     if None not in records:
         problems += attempt( exfordict.check, records ) or []

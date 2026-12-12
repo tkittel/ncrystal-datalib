@@ -71,6 +71,7 @@ export function PlotView({
   partial = false,
   onRanges,
   controls,
+  more,
   changed = false,
   onReset,
 }: {
@@ -79,6 +80,8 @@ export function PlotView({
   partial?: boolean;
   onRanges?: (ranges: PlotRanges) => void;
   controls?: ComponentChildren;
+  // More controls, in the row of those of the plot itself:
+  more?: ComponentChildren;
   changed?: boolean;
   onReset?: () => void;
 }) {
@@ -160,6 +163,7 @@ export function PlotView({
       {controls || ownControls ? (
         <div class="plotcontrols" data-testid="plot-controls">
           {controls}
+          {more}
           {ownControls &&
             spec &&
             (['x', 'y'] as const).map((name) => (

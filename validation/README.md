@@ -32,6 +32,10 @@ A `[[plot]]` table defines one plot:
   (e.g. `"Al_sg225.ncmat;bragg=0"` or `"gasmix::He/1bar"`). Entries whose
   text before the first `;` has no `=` are complete cfg-strings.
 - `comment` (optional): text shown below the plot.
+- `default_temperatures` (optional): for plots with many temperatures, the
+  temperatures (K) of the curves and measurements shown at first, e.g.
+  `[293, 773, 1143]`. The others are shown on request. Each must be that of
+  some measurements in the plot.
 - `xmin`, `xmax` (eV), `ymin`, `ymax` (barn), all optional: limits of the
   axes. Without them, energies from 1e-5 to 10 eV are shown, and the cross
   section axis follows the curves and data.
@@ -51,8 +55,6 @@ and can have:
 - `divide_by` (optional): number to divide the measured values by, for
   measurements given per molecule or formula unit rather than per atom.
 - `note` (optional): short text added to the label of the data.
-- `temperatures` (optional): the sample temperatures (K) of the series to
-  show, for data sets with many, e.g. `[293, 573]`.
 
 Measurements on single crystals are best compared with a `bragg=0` curve,
 and a `note` saying so.

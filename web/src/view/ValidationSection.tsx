@@ -18,7 +18,7 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { useMemo } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import {
   type Dataset,
   loadValidation,
@@ -27,6 +27,8 @@ import {
 import type { Engine } from '../engine/api';
 import { quoted } from '../model/materials';
 import {
+  atDefaultTemperature,
+  atDefaultTemperatures,
   cfgTemperature,
   datasetLabel,
   validationGrid,
@@ -132,6 +134,18 @@ function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
     },
     [engine, plot, cfg],
   );
+  // Only the curves and measurements at the default temperatures of the
+  // plot, unless all are asked for (and only those curves are made):
+  const [all, setAll] = useState(false);
+  const limited = !!plot.default_temperatures && !all;
+  const temperature = (c: string) => {
+    const d = decoded?.[plot.cfgs.indexOf(c)];
+    return d && cfgTemperature(d);
+  };
+  const cfgs = !limited
+    ? plot.cfgs
+    : decoded &&
+      plot.cfgs.filter((c) => atDefaultTemperature(plot, temperature(c)));
   const grid = useMemo(() => validationGrid(plot), [plot]);
   // (each on its own: the measured data are shown even if a curve fails)
   const curvesOf = async (cfgs: string[], signal: AbortSignal) => {
@@ -154,8 +168,9 @@ function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
   };
   // The curves of the plot are not made again when the cfg-string changes:
   const { value: mine } = useEngineCall(
-    (signal) => curvesOf(plot.cfgs, signal),
-    [engine, grid],
+    !!cfgs && ((signal) => curvesOf(cfgs, signal)),
+    [engine, grid, cfgs?.join('\n')],
+    true,
   );
   const { value: extra } = useEngineCall(
     known === false && ((signal) => curvesOf([cfg], signal)),
@@ -177,20 +192,43 @@ function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
     };
     return validationPlotSpec(
       material,
-      plot,
-      curves.map((c) => ({ ...c, temperature: temperature(c.cfg) })),
+      limited ? atDefaultTemperatures(plot) : plot,
+      curves
+        .map((c) => ({ ...c, temperature: temperature(c.cfg) }))
+        // (curves made before the box was cleared stay until made anew)
+        .filter(
+          (c) =>
+            !limited ||
+            c.cfg === cfg ||
+            atDefaultTemperature(plot, c.temperature),
+        ),
       known === false ? cfg : undefined,
     );
-  }, [material, plot, curves, decoded, known, cfg]);
+  }, [material, plot, curves, decoded, known, cfg, limited]);
 
   return (
-    <div class="comparison">
+    <div class="comparison" data-testid="comparison">
       {errors.map((e) => (
         <p key={e} class="status" data-state="error">
           {e}
         </p>
       ))}
-      <PlotView spec={spec} testid="validation-plot" />
+      <PlotView
+        spec={spec}
+        testid="validation-plot"
+        more={
+          plot.default_temperatures && (
+            <label class="check">
+              <input
+                type="checkbox"
+                checked={all}
+                onChange={(e) => setAll(e.currentTarget.checked)}
+              />
+              All temperatures
+            </label>
+          )
+        }
+      />
       {plot.comment && <p class="comment">Note: {plot.comment}</p>}
       <ul class="sources">
         {plot.datasets.map((dataset) => (

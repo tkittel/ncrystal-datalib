@@ -58,12 +58,8 @@ def test_check_data( monkeypatch, files, needed, cached, problems ):
     monkeypatch.setattr( defs, 'load_file', load_file )
     monkeypatch.setattr( defs, 'sources', { 'test' : Source( cached ) } )
     monkeypatch.setattr( defs, 'data_ids', lambda *_ : needed )
-    # (a temperature which the data set "a" does not have)
-    monkeypatch.setattr( defs, 'data_refs', lambda *_ : [
-        defs.DataRef( 'test', 'a', temperatures = ( 300.0, ) ) ] )
-    used = 'a' in needed and 'a' in cached
-    missing = [ 'no series at 300 K in test data a' ] if used else []
-    assert cli._check_data() == problems + missing
+    monkeypatch.setattr( cli, '_check_default_temperatures', lambda *_ : None )
+    assert cli._check_data() == problems
 
 def test_repository():
     assert cli._check_data() == []

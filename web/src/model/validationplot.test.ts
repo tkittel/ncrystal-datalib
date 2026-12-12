@@ -23,6 +23,8 @@ import type { ValidationPlot } from '../data/validation';
 import type { Core } from '../engine/core';
 import { testCore } from '../engine/testcore';
 import {
+  atDefaultTemperature,
+  atDefaultTemperatures,
   cfgTemperature,
   datasetLabel,
   logRangeY,
@@ -45,6 +47,7 @@ const plot: ValidationPlot = {
   xmax: 1,
   ymin: null,
   ymax: 50,
+  default_temperatures: null,
   datasets: [
     {
       label: 'A.Author et al. (1960)',
@@ -144,4 +147,15 @@ test('temperatures of cfg-strings', () => {
     `phases<0.5*${al};temp=50&0.5*Cu_sg225.ncmat>`,
   ])
     expect(t(none)).toBeUndefined();
+});
+
+test('default temperatures of a plot', () => {
+  expect(atDefaultTemperature(plot as never, 77)).toBe(true);
+  const some = { ...plot, default_temperatures: [293] } as never;
+  expect(atDefaultTemperature(some, 293.6)).toBe(true);
+  expect(atDefaultTemperature(some, 77.3)).toBe(false);
+  expect(atDefaultTemperature(some, null)).toBe(true);
+  expect(
+    atDefaultTemperatures(some).datasets[0]?.series.map((s) => s.temperature),
+  ).toEqual([293.15]);
 });
