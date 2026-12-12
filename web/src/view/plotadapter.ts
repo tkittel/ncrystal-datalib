@@ -368,6 +368,8 @@ async function draw(
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: palette.area,
     font: { color: palette.text },
+    // (the whole name of a curve on hovering, e.g. with its temperature)
+    hoverlabel: { namelength: -1 },
     ...(spec.small
       ? { showlegend: false, hovermode: 'closest' as const, dragmode: false }
       : spec.legend === 'beside'
