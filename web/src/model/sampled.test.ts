@@ -209,14 +209,15 @@ test('the smeared elastic scattering does not change when zoomed into', async ()
     { kind: 'alphabeta', temperature: 293.15 },
     'smeared',
   );
-  // The value at beta = 0 summed over alpha, of the whole kernel and of a
-  // part with cells a quarter of the height:
+  // The values of the row of cells holding beta = 0, summed over alpha, of
+  // the whole kernel and of a part with much smaller cells:
   const atZero = ({
     x: alpha,
     y: beta,
     values,
   }: ReturnType<typeof k.regrid>) => {
-    const j = beta.findIndex((b) => b > 0) - 1;
+    const db = (beta[1] ?? 0) - (beta[0] ?? 0);
+    const j = Math.floor(0.5 - (beta[0] ?? 0) / db);
     const da = (alpha[1] ?? 0) - (alpha[0] ?? 0);
     let sum = 0;
     for (let i = 0; i < alpha.length; i++)
