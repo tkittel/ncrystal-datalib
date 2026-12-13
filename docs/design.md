@@ -130,7 +130,10 @@ Short record of what has been decided, and why. Details live in the code.
   change sets the parameter to the value as typed, the others stay as
   written, and NCrystal checks the result. A cfg-string setting "pseudo"
   parameters (e.g. `bragg`, setting `coh_elas`) is edited in the form
-  NCrystal normalises it to, as only NCrystal knows what they set. Only
+  NCrystal normalises it to, as only NCrystal knows what they set. The
+  exception is `lux`, chosen from its levels next to `temp`: it is kept as
+  written, and what is shown for it is what NCrystal decodes `elaslux`,
+  `vdoslux` and `knllux` to (their values as text when they differ). Only
   how they are shown is the
   website's: groups by what the parameters are for (expert ones last and
   closed, those of CIF files only for those), a note after some names, a

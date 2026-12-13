@@ -25,7 +25,11 @@ import { testCore } from '../engine/testcore';
 import {
   arrangeParams,
   cfgText,
+  combined,
+  combinedValue,
+  decodedValue,
   isEnabled,
+  luxLevels,
   setParams,
   setsPseudo,
   splitDescription,
@@ -118,6 +122,45 @@ test('pseudo parameters', () => {
   );
   expect(names).toContain('coh_elas');
   expect(names).not.toContain('bragg');
+});
+
+test('lux, shown as the parameters it sets', () => {
+  const groups = core.cfgParams();
+  const byName = new Map(
+    groups.flatMap((g) => g.params).map((p) => [p.name, p]),
+  );
+  const lux = arrangeParams(groups, false, new Map())
+    .flatMap((g) => g.params)
+    .find((p) => p.name === 'lux');
+  expect(lux?.defaultValue).toBe('3');
+  expect(luxLevels.map((l) => l.value)).toContain(lux?.defaultValue);
+  const parts = (combined.lux ?? []).flatMap((n) => byName.get(n) ?? []);
+  expect(parts.map((p) => p.name)).toEqual(['elaslux', 'vdoslux', 'knllux']);
+  const shown = (cfg: string) => combinedValue(core.decodeCfg(cfg), parts);
+  expect(shown('Al_sg225.ncmat')).toEqual({ value: '3' });
+  expect(shown('Al_sg225.ncmat;lux=5')).toEqual({ value: '5' });
+  expect(shown('Al_sg225.ncmat;lux=5;vdoslux=2')).toEqual({
+    text: 'elaslux=5;vdoslux=2;knllux=5',
+  });
+  const phases = 'phases<0.5*Al_sg225.ncmat&0.5*Cu_sg225.ncmat>';
+  expect(shown(`${phases};lux=1`)).toEqual({ value: '1' });
+  expect(shown('phases<0.5*Al_sg225.ncmat;lux=1&0.5*Cu_sg225.ncmat>')).toEqual({
+    text: 'differs between phases',
+  });
+  const vdoslux = byName.get('vdoslux');
+  if (vdoslux)
+    expect(decodedValue(core.decodeCfg('Al_sg225.ncmat;lux=5'), vdoslux)).toBe(
+      '5',
+    );
+  // (it is not normalised away, and replaces those it sets)
+  const t = core.tokeniseCfg('Al_sg225.ncmat;vdoslux=1;elaslux=2;temp=20');
+  expect(setsPseudo(core.tokeniseCfg('Al_sg225.ncmat;lux=4'), groups)).toBe(
+    false,
+  );
+  expect(cfgText(withParam(t, 'lux', '4'))).toBe(
+    'Al_sg225.ncmat;temp=20;lux=4',
+  );
+  expect(cfgText(withParam(t, 'lux', null))).toBe('Al_sg225.ncmat;temp=20');
 });
 
 test('CIF data', () => {

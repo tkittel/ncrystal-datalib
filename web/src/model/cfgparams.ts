@@ -53,13 +53,65 @@ export function withParam(
   name: string,
   value: string | null,
 ): CfgTokens {
+  // (a "pseudo" parameter shown replaces those it sets)
+  const parts = combined[name] ?? [];
   const params: Params = t.params.flatMap(([k, v]): Params => {
+    if (parts.includes(k)) return [];
     if (k !== name) return [[k, v]];
     return value === null ? [] : [[k, value]];
   });
   if (value !== null && !t.params.some(([k]) => k === name))
     params.push([name, value]);
   return { ...t, params };
+}
+
+// The "pseudo" parameters shown, which set all of the parameters named to
+// one value. Their values shown are those NCrystal decodes.
+export const combined: Record<string, string[]> = {
+  lux: ['elaslux', 'vdoslux', 'knllux'],
+};
+const sameValue = (values: (string | null | undefined)[]) =>
+  values.every((v) => v === values[0]) ? (values[0] ?? undefined) : undefined;
+
+// The levels offered for lux (the labels are provisional; 0 and 6 are not
+// meant for ordinary use).
+export const luxLevels: { value: string; label: string; special: boolean }[] = [
+  { value: '0', label: '0: tests only', special: true },
+  { value: '1', label: '1: faster', special: false },
+  { value: '2', label: '2', special: false },
+  { value: '3', label: '3: default', special: false },
+  { value: '4', label: '4', special: false },
+  { value: '5', label: '5: more precise', special: false },
+  { value: '6', label: '6: reference only', special: true },
+];
+
+// The value of a parameter as NCrystal decodes a cfg-string (for several
+// phases, if the same in all), as text, or the default value.
+export function decodedValue(
+  cfg: DecodedCfg,
+  param: CfgParam,
+): string | undefined {
+  const values = (cfg.phases.length ? cfg.phases.map((p) => p.cfg) : [cfg]).map(
+    (c) =>
+      c.params[param.name] === undefined
+        ? (param.defaultValue ?? undefined)
+        : String(c.params[param.name]),
+  );
+  return sameValue(values);
+}
+
+// The value of a "pseudo" parameter shown: the one value of those it sets,
+// or else those values (for several phases, if the same in all).
+export function combinedValue(
+  cfg: DecodedCfg,
+  parts: CfgParam[],
+): { value: string } | { text: string } {
+  const values = parts.map((p) => decodedValue(cfg, p));
+  const value = sameValue(values);
+  if (value !== undefined) return { value };
+  if (values.some((v) => v === undefined))
+    return { text: 'differs between phases' };
+  return { text: parts.map((p, i) => `${p.name}=${values[i]}`).join(';') };
 }
 
 // The parameters set (for several phases, after the phases), by name, as
@@ -71,10 +123,14 @@ const isPseudo = (p: CfgParam) => p.type === 'pseudo';
 
 // Whether "pseudo" parameters are set (after the phases, for several), as
 // those set others, which only NCrystal knows (normalising the cfg-string
-// sets those instead).
+// sets those instead). Not those shown (combined).
 export const setsPseudo = (t: CfgTokens, groups: CfgParamGroup[]): boolean => {
   const pseudo = new Set(
-    groups.flatMap((g) => g.params.filter(isPseudo).map((p) => p.name)),
+    groups.flatMap((g) =>
+      g.params
+        .filter((p) => isPseudo(p) && !combined[p.name])
+        .map((p) => p.name),
+    ),
   );
   return t.params.some(([k]) => pseudo.has(k));
 };
@@ -94,7 +150,7 @@ export interface ParamGroup {
   params: CfgParam[];
 }
 const layout: { title: string; open?: boolean; names: string[] }[] = [
-  { title: 'Common', open: true, names: ['temp', 'dcutoff'] },
+  { title: 'Common', open: true, names: ['temp', 'lux'] },
   {
     title: 'Physics components included',
     open: true,
@@ -118,7 +174,10 @@ const layout: { title: string; open?: boolean; names: string[] }[] = [
     title: 'Changing the material',
     names: ['density', 'strain', 'atomdb', 'dcutoffup'],
   },
-  { title: 'Inelastic precision/speed', names: ['vdoslux', 'knllux'] },
+  {
+    title: 'Precision/speed',
+    names: ['elaslux', 'vdoslux', 'knllux', 'dcutoff'],
+  },
   {
     title: 'For experts',
     names: ['infofactory', 'scatfactory', 'absnfactory', 'phasechoice'],
@@ -143,6 +202,15 @@ export function arrangeParams(
 ): ParamGroup[] {
   const all = groups.flatMap((g) => g.params).filter((p) => !isPseudo(p));
   const byName = new Map(all.map((p) => [p.name, p]));
+  for (const [name, parts] of Object.entries(combined)) {
+    const p = groups.flatMap((g) => g.params).find((q) => q.name === name);
+    const of = parts.map((n) => byName.get(n));
+    if (p && of.every((q) => q))
+      byName.set(name, {
+        ...p,
+        defaultValue: sameValue(of.map((q) => q?.defaultValue)) ?? null,
+      });
+  }
   const placed = new Set(layout.flatMap((g) => g.names));
   const cifParams = all.filter((p) => p.name.startsWith('cif.'));
   const result: ParamGroup[] = layout.map((g) => ({

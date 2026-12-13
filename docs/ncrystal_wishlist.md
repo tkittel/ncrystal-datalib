@@ -30,6 +30,20 @@ a text for a default which is a special value (`temp=-1` is the temperature
 of the material, `dcutoff=0` a choice made by NCrystal), and a short note
 (`coh_elas` includes Bragg diffraction).
 
+## The lux parameter
+
+`lux` is a "pseudo" parameter: it sets `elaslux`, `vdoslux` and `knllux` to
+one level, and normalising a cfg-string replaces it by those three. So a
+cfg-string with `lux` can not be shown as written once one of the three is
+set as well, and tools must know which parameters it sets (the website lists
+them itself, in [cfgparams.ts](../web/src/model/cfgparams.ts)). To be
+considered: whether one level with the three as overrides would serve better,
+e.g. with `lux` as a parameter of its own which the three default to. Also
+wished for: the levels and their names from NCrystal (e.g. in the
+documentation of the parameters), and which levels are not meant for ordinary
+use (0 and 6), so that tools need not keep their own labels (the website
+has provisional ones).
+
 ## Scattering length of helium
 
 The internal database has a coherent scattering length of 3.26548 fm for

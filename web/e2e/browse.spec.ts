@@ -349,6 +349,25 @@ test('parameters of the cfg-string can be edited', async ({ page }) => {
   await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=20C');
   await expect(temp).toHaveValue('warm');
 
+  // lux, chosen from its levels, sets elaslux, vdoslux and knllux:
+  const lux = panel.getByLabel('lux', { exact: true });
+  await expect(lux).toHaveValue('3');
+  await lux.selectOption('5');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=20C;lux=5');
+  await panel.getByText('Precision/speed').click();
+  const vdoslux = panel.getByLabel('vdoslux', { exact: true });
+  await expect(vdoslux).toHaveAttribute('placeholder', '5');
+  await vdoslux.fill('2');
+  await vdoslux.press('Enter');
+  await expect(lux.locator('option:checked')).toHaveText(
+    '"elaslux=5;vdoslux=2;knllux=5"',
+  );
+  await lux.selectOption('0');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=20C;lux=0');
+  await expect(panel.locator('.lux')).toHaveAttribute('data-special', 'true');
+  await lux.selectOption('3');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=20C');
+
   // Back to default values (the box is ticked once NCrystal has checked the
   // new cfg-string, so check() might look too early):
   await coh.click();
@@ -380,6 +399,7 @@ test('the same value typed again gives the same', async ({ page }) => {
   const cfg = page.getByTestId('cfg-input');
   const panel = page.getByTestId('cfg-params');
   await panel.locator('summary').first().click();
+  await panel.getByText('Precision/speed').click();
   const dcutoff = panel.getByLabel('dcutoff', { exact: true });
   await expect(dcutoff).toHaveAttribute('placeholder', 'automatic');
   const type = async (text: string) => {

@@ -19,12 +19,22 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { CfgParam, CfgParamGroup, CfgTokens, Engine } from '../engine/api';
+import type {
+  CfgParam,
+  CfgParamGroup,
+  CfgTokens,
+  DecodedCfg,
+  Engine,
+} from '../engine/api';
 import {
   arrangeParams,
   cfgText,
+  combined,
+  combinedValue,
+  decodedValue,
   defaultTexts,
   isEnabled,
+  luxLevels,
   paramNotes,
   setParams,
   setsPseudo,
@@ -34,6 +44,7 @@ import {
   usesCif,
   withParam,
 } from '../model/cfgparams';
+import { quoted } from '../model/materials';
 
 interface Props {
   engine: Engine;
@@ -50,6 +61,7 @@ interface Props {
 interface Shown {
   cfg: string;
   tokens: CfgTokens;
+  decoded: DecodedCfg;
   cif: boolean;
 }
 
@@ -97,7 +109,8 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
       return engine.tokeniseCfg(await engine.normaliseCfg(cfg, signal), signal);
     };
     Promise.all([tokensOf(), engine.decodeCfg(cfg, signal)]).then(
-      ([tokens, decoded]) => show({ cfg, tokens, cif: usesCif(decoded) }),
+      ([tokens, decoded]) =>
+        show({ cfg, tokens, decoded, cif: usesCif(decoded) }),
       () => show(undefined),
     );
     return () => abort.abort();
@@ -122,7 +135,12 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
         // (NCrystal checks it)
         const decoded = await engine.decodeCfg(next);
         if (cfgNow.current !== from.cfg) return;
-        latest.current = { cfg: next, tokens, cif: usesCif(decoded) };
+        latest.current = {
+          cfg: next,
+          tokens,
+          decoded,
+          cif: usesCif(decoded),
+        };
         cfgNow.current = next;
         setProblem(undefined);
         setShown(latest.current);
@@ -133,6 +151,12 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
       }
     });
   };
+
+  const arranged = arrangeParams(groups, shown.cif, params);
+  const byName = new Map(
+    groups.flatMap((g) => g.params).map((p) => [p.name, p]),
+  );
+  const combinedParts = new Set(Object.values(combined).flat());
 
   return (
     <details class="params" data-testid="cfg-params" open={open}>
@@ -146,7 +170,7 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
           : 'The parameters which can follow the name of the data in a cfg-string.'}{' '}
         Empty fields have their default values.
       </p>
-      {arrangeParams(groups, shown.cif, params).map((group) => (
+      {arranged.map((group) => (
         <details key={group.title} class="group" open={group.open}>
           <summary>{group.title}</summary>
           {group.params.map((p) => (
@@ -154,6 +178,21 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
               key={`${p.name}=${params.get(p.name)}`}
               param={p}
               value={params.get(p.name)}
+              decoded={
+                combinedParts.has(p.name)
+                  ? decodedValue(shown.decoded, p)
+                  : undefined
+              }
+              shownValue={
+                combined[p.name]
+                  ? combinedValue(
+                      shown.decoded,
+                      (combined[p.name] ?? []).flatMap(
+                        (n) => byName.get(n) ?? [],
+                      ),
+                    )
+                  : undefined
+              }
               problem={problem?.name === p.name ? problem.message : undefined}
               onChange={(value) => change(p.name, value)}
             />
@@ -168,11 +207,23 @@ interface RowProps {
   param: CfgParam;
   // The value in the cfg-string, if the parameter is set there.
   value: string | undefined;
+  // The value NCrystal decodes, for those set by others (shown when not
+  // set itself).
+  decoded?: string | undefined;
+  // For lux: the value NCrystal decodes, or the values it sets as text.
+  shownValue?: { value: string } | { text: string } | undefined;
   problem: string | undefined;
   onChange: (value: string | null) => void;
 }
 
-function ParamRow({ param, value, problem, onChange }: RowProps) {
+function ParamRow({
+  param,
+  value,
+  decoded,
+  shownValue,
+  problem,
+  onChange,
+}: RowProps) {
   const [draft, setDraft] = useState(value ?? '');
   const [first, rest] = splitDescription(param.description);
   const id = `param-${param.name}`;
@@ -188,7 +239,7 @@ function ParamRow({ param, value, problem, onChange }: RowProps) {
       autocomplete="off"
       disabled={!on}
       placeholder={
-        defaultTexts[param.name] ?? (param.defaultValue || 'not set')
+        decoded ?? defaultTexts[param.name] ?? (param.defaultValue || 'not set')
       }
       value={on ? draft : ''}
       onInput={(ev) => setDraft(ev.currentTarget.value)}
@@ -207,7 +258,14 @@ function ParamRow({ param, value, problem, onChange }: RowProps) {
           <span class="param-note"> ({paramNotes[param.name]})</span>
         )}
       </label>
-      {flag ? (
+      {shownValue ? (
+        <LuxChoice
+          id={id}
+          param={param}
+          shown={shownValue}
+          onChange={onChange}
+        />
+      ) : flag ? (
         <input
           id={id}
           type="checkbox"
@@ -253,5 +311,36 @@ function ParamRow({ param, value, problem, onChange }: RowProps) {
         {param.units && <p>Units: {param.units}.</p>}
       </div>
     </div>
+  );
+}
+
+function LuxChoice({
+  id,
+  param,
+  shown,
+  onChange,
+}: {
+  id: string;
+  param: CfgParam;
+  shown: { value: string } | { text: string };
+  onChange: (value: string | null) => void;
+}) {
+  const value = 'value' in shown ? shown.value : '';
+  const special = luxLevels.find((l) => l.value === value)?.special;
+  return (
+    <span class="lux" data-special={special}>
+      <select
+        id={id}
+        value={value}
+        onChange={(ev) => onChange(typedValue(param, ev.currentTarget.value))}
+      >
+        {'text' in shown && <option value="">{quoted(shown.text)}</option>}
+        {luxLevels.map((l) => (
+          <option key={l.value} value={l.value}>
+            {l.special ? `⚠ ${l.label}` : l.label}
+          </option>
+        ))}
+      </select>
+    </span>
   );
 }

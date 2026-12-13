@@ -27,6 +27,7 @@
   --accent: #1f5fa8;
   --selected: #e3eefb;
   --error: #b3261e;
+  --warning: #8a5300;
   /* (as in plotadapter.ts) */
   --plotarea: #f5f6f8;
   --plotframe: #8f96a0;
@@ -44,6 +45,7 @@
   --accent: #6fb0f5;
   --selected: #24364d;
   --error: #f2867f;
+  --warning: #f0b75a;
   --plotarea: #1d2127;
   --plotframe: #5d6570;
   color-scheme: dark;
@@ -914,6 +916,19 @@ ul.sources {
   padding: 0.2rem 0.3rem;
   font-family: ui-monospace, monospace;
   font-size: 0.8rem;
+}
+
+.param .lux select {
+  width: 100%;
+  padding: 0.15rem 0.2rem;
+  font-size: 0.8rem;
+}
+
+/* (levels not meant for ordinary use) */
+.param .lux[data-special="true"] select {
+  border: 2px solid var(--warning);
+  color: var(--warning);
+  font-weight: 600;
 }
 
 .param .switch {
