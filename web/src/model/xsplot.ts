@@ -180,14 +180,6 @@ export function xsPlot(
   };
 }
 
-// The cross sections which can be compared between cfg-strings.
-export const xsQuantities = [
-  { quantity: 'scatter', label: 'Scattering' },
-  { quantity: 'absorption', label: 'Absorption' },
-  { quantity: 'total', label: 'Total' },
-] as const;
-export type XsQuantity = (typeof xsQuantities)[number]['quantity'];
-
 // The parts of a cfg-string which are compared (from its parts as written,
 // best of its standard form, so that the same values are written alike):
 // the name of its data, or its phases, and its parameters.
@@ -217,21 +209,20 @@ export interface CfgXs {
   xs: CrossSections;
 }
 
-// Plot comparing a cross section between cfg-strings. What the cfg-strings
-// have in common goes in the title, so that the curves are named by their
-// differences.
+// Plot comparing the total cross section (or, without absorption, the
+// scattering one) between cfg-strings. What the cfg-strings have in common
+// goes in the title, so that the curves are named by their differences.
 export function comparisonPlot(
   curves: (CfgXs & { tokens: CfgTokens })[],
   xvar: XVar,
-  quantity: XsQuantity,
+  absorption: boolean,
 ): PlotSpec {
   const { common, rest } = splitCommon(curves.map((c) => cfgParts(c.tokens)));
-  const name = xsQuantities.find((q) => q.quantity === quantity)?.label;
-  const what = `${name} cross section`;
+  const what = absorption ? 'Total cross section' : 'Scattering cross section';
   const lines = curves.map(({ xs }, i) => ({
     label: rest[i] || 'no further parameters',
     x: xValues(xs, xvar),
-    y: quantity === 'total' ? totalXs(xs) : xs[quantity],
+    y: absorption ? totalXs(xs) : xs.scatter,
     style: 'line' as const,
   }));
   return {

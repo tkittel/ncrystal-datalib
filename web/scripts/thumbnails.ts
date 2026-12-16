@@ -90,7 +90,7 @@ if (upToDate(out, inputs)) {
           tokens: core.tokeniseCfg(core.normaliseCfg(cfg)),
         })),
         'wavelength',
-        'total',
+        true,
       ),
       width,
       height,

@@ -32,10 +32,8 @@ import {
   noAxisChoices,
   type ScatterComponent,
   withAxisChoices,
-  type XsQuantity,
   type XVar,
   xsPlot,
-  xsQuantities,
 } from '../model/xsplot';
 import { CopyButton } from './CopyButton';
 import { ekinGrid } from './crosssections';
@@ -46,9 +44,8 @@ import { useEngineCall } from './useengine';
 // How the cross sections are plotted.
 export interface XsOptions {
   xvar: XVar;
-  // The cross section shown when comparing cfg-strings.
-  quantity: XsQuantity;
-  // Whether the plot of a single cfg-string includes absorption.
+  // Whether absorption is included (when comparing, whether the total cross
+  // sections are compared rather than the scattering ones).
   absorption: boolean;
   // The scales and ranges of the axes, where chosen.
   axes: AxisChoices;
@@ -78,10 +75,9 @@ type Compared = CfgXs & { tokens: CfgTokens };
 const standardParts = async (
   engine: Engine,
   cfg: string,
-  signal: AbortSignal,
+  signal?: AbortSignal,
 ): Promise<CfgTokens> =>
   engine.tokeniseCfg(await engine.normaliseCfg(cfg, signal), signal);
-const noneFound = { others: [] as Compared[], errors: [] };
 
 // Cross sections of a cfg-string: its total, scattering and absorption
 // cross sections with the parts of the scattering, or, when curves are
@@ -91,33 +87,51 @@ export function XsSection(props: Props) {
   // Results so far, so that changes to the list cost no new calculations:
   const cache = useRef(new Map<string, CrossSections>());
   if (xs) cache.current.set(cfg, xs);
-  // (those before stay meanwhile)
-  const { value: found } = useEngineCall(
-    (signal) => {
-      const known = cache.current;
-      // (each on its own, so that one which fails hides no other)
-      return Promise.allSettled(
-        kept.map(async (k) => {
-          const [res, tokens] = await Promise.all([
-            known.get(k) ?? engine.crossSections(k, ekinGrid, signal),
-            standardParts(engine, k, signal),
-          ]);
-          known.set(k, res);
-          return { cfg: k, xs: res, tokens };
-        }),
-      ).then((res) => ({
-        others: res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
-        errors: res.flatMap((r, i) =>
-          r.status === 'rejected'
-            ? [{ cfg: kept[i] as string, message: (r.reason as Error).message }]
-            : [],
-        ),
-      }));
-    },
-    [engine, kept],
-    true,
-  );
-  const { others, errors } = found ?? noneFound;
+  // The results for the curves kept, each as soon as it is ready (one which
+  // fails hides no other), for the engine they are of:
+  const [results, setResults] = useState({
+    engine,
+    of: new Map<string, Compared | { error: string }>(),
+  });
+  const started = useRef({ engine, cfgs: new Set<string>() });
+  useEffect(() => {
+    if (started.current.engine !== engine)
+      started.current = { engine, cfgs: new Set() };
+    const { cfgs } = started.current;
+    for (const k of kept) {
+      if (cfgs.has(k)) continue;
+      cfgs.add(k);
+      const done = (r: Compared | { error: string }) =>
+        setResults((now) => {
+          const of = now.engine === engine ? now.of : new Map();
+          return { engine, of: new Map(of).set(k, r) };
+        });
+      Promise.all([
+        cache.current.get(k) ?? engine.crossSections(k, ekinGrid),
+        standardParts(engine, k),
+      ]).then(
+        ([res, tokens]) => {
+          cache.current.set(k, res);
+          done({ cfg: k, xs: res, tokens });
+        },
+        (e: Error) => done({ error: e.message }),
+      );
+    }
+  }, [engine, kept]);
+  const { others, errors } = useMemo(() => {
+    const known = results.engine === engine ? results.of : new Map();
+    const of = (k: string) => known.get(k);
+    return {
+      others: kept.flatMap((k) => {
+        const r = of(k);
+        return r && 'cfg' in r ? [r] : [];
+      }),
+      errors: kept.flatMap((k) => {
+        const r = of(k);
+        return r && 'error' in r ? [{ cfg: k, message: r.error }] : [];
+      }),
+    };
+  }, [results, engine, kept]);
 
   const { value: tokens } = useEngineCall(
     (signal) => standardParts(engine, cfg, signal),
@@ -132,7 +146,11 @@ export function XsSection(props: Props) {
       : [...ready, { cfg, xs, tokens }];
   }, [others, kept, cfg, xs, tokens]);
   const comparing = kept.some((k) => k !== cfg);
-  const { xvar, quantity, absorption, axes } = options;
+  const { xvar, absorption, axes } = options;
+  // The curves kept which are still being calculated:
+  const pending = kept.filter(
+    (k) => !others.some((o) => o.cfg === k) && !errors.some((e) => e.cfg === k),
+  );
   const [ranges, setRanges] = useState<PlotRanges>();
   const single = useMemo(
     () =>
@@ -147,9 +165,13 @@ export function XsSection(props: Props) {
   const comparison = useMemo(
     () =>
       comparing && curves.length
-        ? comparisonPlot(curves, xvar, quantity)
+        ? {
+            ...comparisonPlot(curves, xvar, absorption),
+            legendRoom: pending.length ? 2 : 1,
+            keepZoom: `compare ${xvar}`,
+          }
         : undefined,
-    [comparing, curves, xvar, quantity],
+    [comparing, curves, xvar, absorption, pending.length],
   );
   const plot = useMemo(() => {
     const p = comparing ? comparison : single;
@@ -188,6 +210,9 @@ export function XsSection(props: Props) {
               >
                 {quoted(k)}
               </button>
+              {pending.includes(k) && (
+                <span class="pending">calculating...</span>
+              )}
               <CopyButton text={k} />
               <button
                 type="button"
@@ -205,34 +230,17 @@ export function XsSection(props: Props) {
           {`Error in ${quoted(e.cfg)}: ${e.message}`}
         </p>
       ))}
-      {kept.some(
-        (k) =>
-          !others.some((o) => o.cfg === k) && !errors.some((e) => e.cfg === k),
-      ) && <p class="status">Calculating the curves kept...</p>}
-      {comparing && (
-        <fieldset class="xvar">
-          <legend>Cross section</legend>
-          {xsQuantities.map((q) => (
-            <label key={q.quantity}>
-              <input
-                type="radio"
-                name="quantity"
-                checked={options.quantity === q.quantity}
-                onChange={() =>
-                  props.onOptions({ ...options, quantity: q.quantity })
-                }
-              />
-              {q.label.toLowerCase()}
-            </label>
-          ))}
-        </fieldset>
-      )}
       <PlotView
         spec={plot}
         testid="xs-plot"
-        partial={!comparing && !props.complete}
+        partial={comparing ? pending.length > 0 : !props.complete}
         legendControls={
-          !comparing && (
+          <>
+            {comparing && pending.length > 0 && (
+              <span class="pending" data-testid="pending">
+                {`Calculating ${pending.length} more...`}
+              </span>
+            )}
             <label class="check">
               <input
                 type="checkbox"
@@ -246,7 +254,7 @@ export function XsSection(props: Props) {
               />
               Include absorption
             </label>
-          )
+          </>
         }
         onRanges={setRanges}
         changed={hasAxisChoices(axes) || xvar !== defaultXVar}

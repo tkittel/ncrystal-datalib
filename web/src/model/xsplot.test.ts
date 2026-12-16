@@ -155,7 +155,7 @@ test('plot comparing cfg-strings', () => {
   const scatter = comparisonPlot(
     curves.map((c) => ({ ...c, tokens: tokens(c.cfg) })),
     'energy',
-    'scatter',
+    false,
   );
   expect(scatter.title).toBe('Al_sg225.ncmat: scattering cross section');
   expect(scatter.y.label).toBe('Scattering cross section (barn per atom)');
@@ -169,7 +169,7 @@ test('plot comparing cfg-strings', () => {
   const total = comparisonPlot(
     curves.map((c) => ({ ...c, tokens: tokens(c.cfg) })),
     'wavelength',
-    'total',
+    true,
   );
   expect(Array.from(total.curves[0]?.y ?? [])).toEqual([2.5, 3.05]);
   expect(total.curves[0]?.x[1]).toBeCloseTo(0.28601, 5);

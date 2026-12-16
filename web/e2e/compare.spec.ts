@@ -54,11 +54,12 @@ test('curves of several cfg-strings can be compared', async ({ page }) => {
   await expect(plot).toContainText('temp=600');
   await expect(plot).toContainText('no further parameters');
   await expect(plot).toContainText(
-    'stdlib::Al_sg225.ncmat: scattering cross section',
+    'stdlib::Al_sg225.ncmat: total cross section',
   );
   await expect(plot).not.toContainText('Coherent elastic scattering');
-  await page.getByLabel('total').check();
-  await expect(plot).toContainText('total cross section');
+  await page.getByLabel('Include absorption').uncheck();
+  await expect(plot).toContainText('scattering cross section');
+  await expect(page.getByTestId('pending')).toHaveCount(0);
 
   // The curves kept are in the address:
   await keep.click();

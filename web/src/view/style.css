@@ -603,13 +603,15 @@ button.link {
 
 .compare li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem 0.5rem;
 }
 
 .compare .entry {
   width: auto;
   font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
 }
 
 .xvar {
@@ -1641,6 +1643,13 @@ ul.sources {
 
 .legendcontrols .check {
   white-space: nowrap;
+}
+
+/* Curves kept which are still being calculated (XsSection). */
+.pending {
+  white-space: nowrap;
+  color: var(--warning);
+  font-weight: 600;
 }
 
 /* The cfg-string with all that is shown of it (App). */

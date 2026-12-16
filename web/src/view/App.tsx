@@ -31,7 +31,7 @@ import type {
 import { libraryCfg, libraryName } from '../model/materials';
 import { structureSummary } from '../model/matinfo';
 import { pluginEntries, pluginsOfCfg, usablePlugins } from '../model/plugins';
-import { noAxisChoices, type XsQuantity } from '../model/xsplot';
+import { noAxisChoices } from '../model/xsplot';
 import { BuildContext } from './buildcontext';
 import { CfgForm } from './CfgForm';
 import { CfgParams } from './CfgParams';
@@ -128,16 +128,13 @@ export function App({ engine, createEngine }: Props) {
     return `#${formatHash({ ...rest, view: 'validation', ...(plot === undefined ? {} : { sources: plot }) })}`;
   };
   // (what is plotted against, and the axes, are in the address)
-  const [quantity, setQuantity] = useState<XsQuantity>('scatter');
   const [absorption, setAbsorption] = useState(true);
   const xsOptions: XsOptions = {
     xvar: url.xvar,
-    quantity,
     absorption,
     axes: url.axes,
   };
   const setXsOptions = (o: XsOptions) => {
-    setQuantity(o.quantity);
     setAbsorption(o.absorption);
     setUrl({ xvar: o.xvar, axes: o.axes });
   };
