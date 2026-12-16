@@ -82,8 +82,9 @@ Short record of what has been decided, and why. Details live in the code.
   plot then shows the total cross section (or, with absorption left out,
   the scattering one) for each of them, named by how the cfg-strings differ
   (in the parts of their standard forms). Each curve is shown as soon as it
-  is ready, and those still being calculated are marked. Those kept are
-  part of the address of the page.
+  is ready, and those still being calculated are marked. Curves can be
+  hidden for a while (each keeps its colour). Those kept are part of the
+  address of the page (not which are hidden).
 - Cross sections are plotted against energy on logarithmic axes (at first,
   as in most data and codes of neutron physics), or against wavelength on
   linear ones. A row of small controls right under the plot chooses

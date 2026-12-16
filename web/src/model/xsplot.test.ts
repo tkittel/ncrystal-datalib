@@ -175,6 +175,22 @@ test('plot comparing cfg-strings', () => {
   expect(total.curves[0]?.x[1]).toBeCloseTo(0.28601, 5);
   // The range covers all curves:
   expect(total.y.range?.[1]).toBeCloseTo(1.05 * 4.05, 12);
+
+  // Hidden curves are left out, still naming the others, which keep their
+  // colours:
+  const some = comparisonPlot(
+    curves.map((c, i) => ({
+      ...c,
+      tokens: tokens(c.cfg),
+      colour: i + 3,
+      hidden: i === 0,
+    })),
+    'energy',
+    true,
+  );
+  expect(some.curves.map((c) => [c.label, c.colour])).toEqual([
+    ['temp=100', 4],
+  ]);
 });
 
 test('axes as chosen', () => {

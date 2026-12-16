@@ -388,6 +388,8 @@ async function draw(
     font: { color: palette.text },
     // (the whole name of a curve on hovering, e.g. with its temperature)
     hoverlabel: { namelength: -1 },
+    // (a legend with controls is shown also for a single curve)
+    ...(!spec.small && spec.legendRoom && { showlegend: true }),
     ...(spec.small
       ? { showlegend: false, hovermode: 'closest' as const, dragmode: false }
       : legend === 'beside'

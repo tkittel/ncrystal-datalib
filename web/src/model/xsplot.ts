@@ -212,19 +212,28 @@ export interface CfgXs {
 // Plot comparing the total cross section (or, without absorption, the
 // scattering one) between cfg-strings. What the cfg-strings have in common
 // goes in the title, so that the curves are named by their differences.
+// Hidden curves are left out, but still count for the names. Each curve has
+// its colour, if given (so that it stays the same as others come and go).
 export function comparisonPlot(
-  curves: (CfgXs & { tokens: CfgTokens })[],
+  curves: (CfgXs & { tokens: CfgTokens; colour?: number; hidden?: boolean })[],
   xvar: XVar,
   absorption: boolean,
 ): PlotSpec {
   const { common, rest } = splitCommon(curves.map((c) => cfgParts(c.tokens)));
   const what = absorption ? 'Total cross section' : 'Scattering cross section';
-  const lines = curves.map(({ xs }, i) => ({
-    label: rest[i] || 'no further parameters',
-    x: xValues(xs, xvar),
-    y: absorption ? totalXs(xs) : xs.scatter,
-    style: 'line' as const,
-  }));
+  const lines = curves.flatMap(({ xs, colour, hidden }, i) =>
+    hidden
+      ? []
+      : [
+          {
+            label: rest[i] || 'no further parameters',
+            x: xValues(xs, xvar),
+            y: absorption ? totalXs(xs) : xs.scatter,
+            style: 'line' as const,
+            colour: colour ?? i,
+          },
+        ],
+  );
   return {
     title: common ? `${common}: ${what.toLowerCase()}` : what,
     ...xsAxes(

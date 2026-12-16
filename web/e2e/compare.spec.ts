@@ -71,6 +71,14 @@ test('curves of several cfg-strings can be compared', async ({ page }) => {
   await expect(kept).toHaveCount(2);
   await expect(plot).toContainText('temp=600');
 
+  // Curves can be hidden for a while:
+  const shown = kept.last().getByRole('checkbox');
+  await shown.uncheck();
+  await expect(plot).not.toContainText('temp=600');
+  await expect(plot).toContainText('no further parameters');
+  await shown.check();
+  await expect(plot).toContainText('temp=600');
+
   // Dropping them brings back the plot of the one cfg-string:
   await kept.first().getByRole('button', { name: 'Drop' }).click();
   await expect(kept).toHaveCount(1);

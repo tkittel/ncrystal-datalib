@@ -146,6 +146,8 @@ export function XsSection(props: Props) {
       : [...ready, { cfg, xs, tokens }];
   }, [others, kept, cfg, xs, tokens]);
   const comparing = kept.some((k) => k !== cfg);
+  // The curves kept which are hidden for now:
+  const [hidden, setHidden] = useState<string[]>([]);
   const { xvar, absorption, axes } = options;
   // The curves kept which are still being calculated:
   const pending = kept.filter(
@@ -166,12 +168,22 @@ export function XsSection(props: Props) {
     () =>
       comparing && curves.length
         ? {
-            ...comparisonPlot(curves, xvar, absorption),
+            ...comparisonPlot(
+              curves.map((c) => ({
+                ...c,
+                colour: kept.includes(c.cfg)
+                  ? kept.indexOf(c.cfg)
+                  : kept.length,
+                hidden: hidden.includes(c.cfg),
+              })),
+              xvar,
+              absorption,
+            ),
             legendRoom: pending.length ? 2 : 1,
             keepZoom: `compare ${xvar}`,
           }
         : undefined,
-    [comparing, curves, xvar, absorption, pending.length],
+    [comparing, curves, kept, hidden, xvar, absorption, pending.length],
   );
   const plot = useMemo(() => {
     const p = comparing ? comparison : single;
@@ -202,17 +214,27 @@ export function XsSection(props: Props) {
         <ul data-testid="kept">
           {kept.map((k) => (
             <li key={k}>
+              <input
+                type="checkbox"
+                aria-label={`Show the curve of ${quoted(k)}`}
+                checked={!hidden.includes(k)}
+                onChange={(e) =>
+                  setHidden(
+                    e.currentTarget.checked
+                      ? hidden.filter((h) => h !== k)
+                      : [...hidden, k],
+                  )
+                }
+              />
               <button
                 type="button"
                 class={k === cfg ? 'entry selected' : 'entry'}
+                data-pending={pending.includes(k)}
                 title="Show this cfg-string"
                 onClick={() => props.onSelect(k)}
               >
                 {quoted(k)}
               </button>
-              {pending.includes(k) && (
-                <span class="pending">calculating...</span>
-              )}
               <CopyButton text={k} />
               <button
                 type="button"
