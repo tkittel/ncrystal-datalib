@@ -116,8 +116,15 @@ test('single scatterings, sampled with the physics in use', async ({
   const angle = page.getByTestId('sampled-angle');
   await drawn(energy);
   await expect(angle).toContainText('cos θ');
-  const [e, a] = [await energy.boundingBox(), await angle.boundingBox()];
-  expect(a?.y).toBe(e?.y);
+  // (both measured at once, as the page may move meanwhile)
+  const [e, a] = await page.evaluate(() =>
+    ['sampled-energy', 'sampled-angle'].map(
+      (id) =>
+        document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect()
+          .top,
+    ),
+  );
+  expect(a).toBe(e);
   // ... each with a linear or logarithmic y-axis (not x, which has negative
   // values):
   await redrawn(angle, () => angle.locator('..').getByLabel('log y').check());
@@ -175,17 +182,18 @@ test('editing the energy of single scatterings keeps the page in place', async (
   const input = page.getByLabel('Neutron energy (meV)');
   // (the field at the top of the screen, the plots under it)
   await input.evaluate((el) => el.scrollIntoView({ block: 'start' }));
-  const top = async () => (await input.boundingBox())?.y;
+  const top = async () => (await input.boundingBox())?.y ?? Number.NaN;
   await input.click();
   const before = await top();
   await input.press('End');
   for (let i = 0; i < 5; i++) await input.press('Backspace');
   await expect(input).toHaveValue('');
   await expect(page.getByTestId('sampled')).toContainText('above zero');
-  expect(await top()).toBe(before);
+  // (within a pixel: scrolling may round)
+  expect(Math.abs((await top()) - before)).toBeLessThan(1);
   await input.pressSequentially('5');
   await expect(page.getByTestId('sampled-kernel')).toContainText(
     '5 meV neutrons',
   );
-  expect(await top()).toBe(before);
+  expect(Math.abs((await top()) - before)).toBeLessThan(1);
 });
