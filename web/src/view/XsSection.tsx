@@ -235,14 +235,16 @@ export function XsSection(props: Props) {
               >
                 {quoted(k)}
               </button>
-              <CopyButton text={k} />
-              <button
-                type="button"
-                title="Drop this curve"
-                onClick={() => props.onKept(kept.filter((o) => o !== k))}
-              >
-                Drop
-              </button>
+              <span class="keptactions">
+                <CopyButton text={k} />
+                <button
+                  type="button"
+                  title="Drop this curve"
+                  onClick={() => props.onKept(kept.filter((o) => o !== k))}
+                >
+                  Drop
+                </button>
+              </span>
             </li>
           ))}
         </ul>

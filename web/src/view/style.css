@@ -596,7 +596,7 @@ button.link {
 
 .compare ul {
   display: grid;
-  grid-template-columns: auto minmax(0, max-content) auto auto;
+  grid-template-columns: auto minmax(0, max-content) auto;
   justify-content: start;
   justify-items: start;
   gap: 0.2rem 0.5rem;
@@ -615,9 +615,30 @@ button.link {
 }
 
 .compare .entry {
+  width: auto;
   font-family: ui-monospace, monospace;
   text-align: left;
   overflow-wrap: anywhere;
+}
+
+/* (on narrow screens, the buttons go on the next line rather than the
+   cfg-string being broken) */
+@media (max-width: 40rem) {
+  .compare ul {
+    display: block;
+  }
+
+  .compare li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.5rem;
+    margin-bottom: 0.3rem;
+  }
+}
+
+.compare .keptactions {
+  display: flex;
+  gap: 0.5rem;
 }
 
 /* (still being calculated) */
