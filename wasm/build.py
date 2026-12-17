@@ -422,7 +422,7 @@ def inspect_plugin( p ):
     if not p.code and not p.files:
         p.problem = 'It has neither code nor data files'
 
-def starts( blddir, plugins, mode = None, timeout = 300 ):
+def starts( blddir, plugins, mode = None, timeout = 60 ):
     # Whether the module just built works with these plugins switched on,
     # or with a mode, whether their own test functions then pass ('test'),
     # or whether the scattering components of the data files of the last
@@ -588,7 +588,7 @@ def build_module( plugins, bld, jobs, prefix, strict = False ):
     # JavaScript, or which does not pass its own test functions (in time),
     # is left out. With strict, also one which calls functions it must not,
     # and the time for tests is shorter.
-    test_timeout = 30 if strict else 300
+    test_timeout = 30 if strict else 60
     blddir = bld / 'ncweb_bld'
     def configure( candidates, linked ):
         cmake_configure( wasmdir, blddir,
