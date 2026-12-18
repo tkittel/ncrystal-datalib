@@ -22,3 +22,6 @@ their own, never together with other changes.
 - The lux dropdown in the panel of parameters: its labels of the levels are
   provisional and need discussion, as does how NCrystal handles `lux` itself
   (see [docs/ncrystal_wishlist.md](docs/ncrystal_wishlist.md)).
+- NCrystal: `sccutoff` and `mosprec` should follow `elaslux` (as the automatic
+  `dcutoff` does), and then go under "Advanced" in the panel of parameters
+  rather than "Single crystals".
