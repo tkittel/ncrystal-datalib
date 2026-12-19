@@ -25,7 +25,7 @@ import type {
   AtomData,
   BrowsedEntry,
   BuildInfo,
-  CfgParamGroup,
+  CfgDoc,
   CfgTokens,
   CrossSections,
   CrystalStructure,
@@ -77,6 +77,22 @@ interface RawMiniMC {
 }
 // Result of the "matcfg doc" JSON query (only the fields used here).
 interface RawCfgDoc {
+  luxury_levels: {
+    intro: string;
+    general_remark: string;
+    reference_sentence: string;
+    default_level: number;
+    vars: string[];
+    levels: {
+      lvl: number;
+      precision_descr: string;
+      cost_descr: string;
+      is_generaluser: boolean;
+    }[];
+  };
+  groups: RawCfgGroup[];
+}
+interface RawCfgGroup {
   group_description: string;
   parameters: {
     name: string;
@@ -97,6 +113,7 @@ interface RawMatCfg {
   phases?: [number, RawMatCfg][];
   phasechoices: number[];
   density: DecodedCfg['density'];
+  derived?: { lux?: { value: number } } | null;
 }
 // Result of the "matcfg tokenise" JSON query.
 interface RawTokens {
@@ -626,18 +643,34 @@ export class Core implements EngineCalls {
     return this.#query(['util', 'fileextensions']) as string[];
   }
 
-  cfgParams(): CfgParamGroup[] {
-    const doc = this.#query(['matcfg', 'doc', 'json']) as RawCfgDoc[];
-    return doc.map((group) => ({
-      title: group.group_description,
-      params: group.parameters.map((p) => ({
-        name: p.name,
-        type: p.type,
-        units: p.allowed_input_units ?? null,
-        defaultValue: p.default_value_str ?? null,
-        description: p.description,
+  cfgParams(): CfgDoc {
+    const doc = this.#query(['matcfg', 'doc', 'json']) as RawCfgDoc;
+    const lux = doc.luxury_levels;
+    return {
+      groups: doc.groups.map((group) => ({
+        title: group.group_description,
+        params: group.parameters.map((p) => ({
+          name: p.name,
+          type: p.type,
+          units: p.allowed_input_units ?? null,
+          defaultValue: p.default_value_str ?? null,
+          description: p.description,
+        })),
       })),
-    }));
+      luxury: {
+        intro: lux.intro,
+        generalRemark: lux.general_remark,
+        referenceSentence: lux.reference_sentence,
+        defaultLevel: lux.default_level,
+        params: lux.vars,
+        levels: lux.levels.map((l) => ({
+          level: l.lvl,
+          precision: l.precision_descr,
+          cost: l.cost_descr,
+          forGeneralUse: l.is_generaluser,
+        })),
+      },
+    };
   }
 
   normaliseCfg(cfgstr: string): string {
@@ -758,6 +791,7 @@ function decodedCfg(raw: RawMatCfg): DecodedCfg {
     })),
     phaseChoices: raw.phasechoices,
     density: raw.density,
+    lux: raw.derived?.lux?.value ?? null,
   };
 }
 

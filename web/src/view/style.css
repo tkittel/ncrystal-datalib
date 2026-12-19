@@ -953,8 +953,13 @@ ul.sources {
   font-size: 0.8rem;
 }
 
+/* (its levels have long texts: wider, with the rest of the row below) */
+.param .lux {
+  grid-column: 2 / -1;
+}
+
 .param .lux select {
-  width: 100%;
+  max-width: 100%;
   padding: 0.15rem 0.2rem;
   font-size: 0.8rem;
 }
@@ -996,7 +1001,8 @@ ul.sources {
     padding-left: 0.5rem;
   }
 
-  .param .about {
+  .param .about,
+  .param .lux {
     grid-column: 1 / -1;
   }
 }

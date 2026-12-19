@@ -385,9 +385,9 @@ test('file extensions', () => {
 });
 
 test('parameters of cfg-strings', () => {
-  const groups = core.cfgParams();
-  expect(groups[0]?.title).toBe('Base parameters');
-  const params = groups.flatMap((g) => g.params);
+  const doc = core.cfgParams();
+  expect(doc.groups[0]?.title).toBe('Base parameters');
+  const params = doc.groups.flatMap((g) => g.params);
   const find = (name: string) => params.find((p) => p.name === name);
   expect(find('temp')).toMatchObject({
     type: 'floating point number',
@@ -403,6 +403,26 @@ test('parameters of cfg-strings', () => {
   expect(find('inelas')?.defaultValue).toBe('auto');
   expect(find('bragg')).toMatchObject({ type: 'pseudo', defaultValue: null });
   expect(find('density')?.type).toBe('special');
+  expect(find('lux')?.type).toBe('pseudo');
+  const lux = doc.luxury;
+  expect(lux.params).toEqual(['elaslux', 'vdoslux', 'knllux']);
+  expect(lux.defaultLevel).toBe(3);
+  expect(lux.levels.map((l) => l.level)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  expect(lux.levels.map((l) => l.forGeneralUse)).toEqual([
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+  ]);
+  for (const l of lux.levels) {
+    expect(l.precision).toMatch(/^[A-Z]/);
+    expect(l.cost).toMatch(/^[A-Z]/);
+  }
+  for (const text of [lux.intro, lux.generalRemark, lux.referenceSentence])
+    expect(text.length).toBeGreaterThan(10);
 });
 
 test('cfg-strings in standard form', () => {
@@ -438,8 +458,23 @@ test('cfg-strings decoded', () => {
     phases: [],
     phaseChoices: [],
     density: unset,
+    // (all parameters taking a luxury level have the same)
+    lux: 3,
   };
   expect(core.decodeCfg('Al_sg225.ncmat')).toEqual(al);
+  expect(core.decodeCfg('Al_sg225.ncmat;lux=5').lux).toBe(5);
+  expect(core.decodeCfg('Al_sg225.ncmat;lux=5;vdoslux=2').lux).toBeNull();
+  // (for several phases, that of each)
+  const phases = core.decodeCfg(
+    'phases<0.5*Al_sg225.ncmat;lux=1&0.5*Cu_sg225.ncmat>;knllux=2',
+  );
+  expect(phases.lux).toBeNull();
+  expect(phases.phases.map((p) => p.cfg.lux)).toEqual([null, null]);
+  expect(
+    core
+      .decodeCfg('phases<0.5*Al_sg225.ncmat;lux=1&0.5*Cu_sg225.ncmat>')
+      .phases.map((p) => p.cfg.lux),
+  ).toEqual([1, 3]);
   // The same data has the same id:
   const uid = (cfg: string) => core.decodeCfg(cfg).textDataUid;
   expect(uid('stdlib::Al_sg225.ncmat;temp=20')).toBe(uid('Al_sg225.ncmat'));
@@ -470,6 +505,7 @@ test('cfg-strings decoded', () => {
     },
     phaseChoices: [0],
     density: { type: 'density_gcm3', value: 2 },
+    lux: null,
   });
   expect(Object.keys(decoded.params)).toEqual([
     'coh_elas',
@@ -506,7 +542,7 @@ test('cfg-strings decoded', () => {
     phases: [
       {
         fraction: 0.7,
-        cfg: { ...al, params: { temp: 100, vdoslux: 1 } },
+        cfg: { ...al, params: { temp: 100, vdoslux: 1 }, lux: null },
       },
       {
         fraction: 0.3,
@@ -520,6 +556,7 @@ test('cfg-strings decoded', () => {
     ],
     phaseChoices: [1],
     density: { type: 'scalefactor', value: 0.9 },
+    lux: null,
   });
 
   // Composed materials, whose data NCrystal makes:

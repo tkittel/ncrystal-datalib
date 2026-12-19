@@ -293,6 +293,30 @@ export interface CfgParamGroup {
   params: CfgParam[];
 }
 
+// The "luxury" levels of NCrystal, which several parameters take (params)
+// to trade precision for computational cost, with texts explaining them.
+export interface LuxuryLevels {
+  intro: string;
+  generalRemark: string;
+  // The sentence ending the descriptions of the parameters taking them.
+  referenceSentence: string;
+  defaultLevel: number;
+  params: string[];
+  levels: {
+    level: number;
+    precision: string;
+    cost: string;
+    // Whether meant for general use (else e.g. for tests only).
+    forGeneralUse: boolean;
+  }[];
+}
+
+// Documentation of the parameters of cfg-strings.
+export interface CfgDoc {
+  groups: CfgParamGroup[];
+  luxury: LuxuryLevels;
+}
+
 // A cfg-string as NCrystal decodes it.
 export interface DecodedCfg {
   // Of a single phase (empty for several phases): the name of the data as in
@@ -317,6 +341,9 @@ export interface DecodedCfg {
     type: 'scalefactor' | 'density_gcm3' | 'numberdensity_perAa3';
     value: number;
   };
+  // Of a single phase: the luxury level, if all parameters taking one have
+  // the same (see LuxuryLevels).
+  lux: number | null;
 }
 
 // The parts of a cfg-string as written, as NCrystal splits it without
@@ -397,7 +424,7 @@ export interface EngineCalls {
   // The symbols of all elements, in order of atomic number (from 1).
   elements(): string[];
   // Documentation of the parameters of cfg-strings.
-  cfgParams(): CfgParamGroup[];
+  cfgParams(): CfgDoc;
   // The cfg-string in the standard form of NCrystal: one value for each
   // parameter set, with standard names and units, in a fixed order.
   normaliseCfg(cfgstr: string): string;

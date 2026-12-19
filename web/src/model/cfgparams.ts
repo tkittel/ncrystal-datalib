@@ -23,10 +23,12 @@
 // are written here from those parts, to be checked by NCrystal.
 
 import type {
+  CfgDoc,
   CfgParam,
   CfgParamGroup,
   CfgTokens,
   DecodedCfg,
+  LuxuryLevels,
 } from '../engine/api';
 
 type Params = CfgTokens['params'];
@@ -47,16 +49,16 @@ export function cfgText(t: CfgTokens): string {
 
 // The parts of a cfg-string with a parameter set to a value (where it was,
 // or last), or no longer set (null). For several phases, it is one of those
-// after the phases, which are those of the material as a whole.
+// after the phases, which are those of the material as a whole. Those named
+// in replaces are no longer set (for lux, those it sets).
 export function withParam(
   t: CfgTokens,
   name: string,
   value: string | null,
+  replaces: string[] = [],
 ): CfgTokens {
-  // (a "pseudo" parameter shown replaces those it sets)
-  const parts = combined[name] ?? [];
   const params: Params = t.params.flatMap(([k, v]): Params => {
-    if (parts.includes(k)) return [];
+    if (replaces.includes(k)) return [];
     if (k !== name) return [[k, v]];
     return value === null ? [] : [[k, value]];
   });
@@ -65,25 +67,18 @@ export function withParam(
   return { ...t, params };
 }
 
-// The "pseudo" parameters shown, which set all of the parameters named to
-// one value. Their values shown are those NCrystal decodes.
-export const combined: Record<string, string[]> = {
-  lux: ['elaslux', 'vdoslux', 'knllux'],
-};
-const sameValue = (values: (string | null | undefined)[]) =>
-  values.every((v) => v === values[0]) ? (values[0] ?? undefined) : undefined;
+const sameValue = <T>(values: T[]) =>
+  values.every((v) => v === values[0]) ? values[0] : undefined;
 
-// The levels offered for lux (the labels are provisional; 0 and 6 are not
-// meant for ordinary use).
-export const luxLevels: { value: string; label: string; special: boolean }[] = [
-  { value: '0', label: '0: tests only', special: true },
-  { value: '1', label: '1: faster', special: false },
-  { value: '2', label: '2', special: false },
-  { value: '3', label: '3: default', special: false },
-  { value: '4', label: '4', special: false },
-  { value: '5', label: '5: more precise', special: false },
-  { value: '6', label: '6: reference only', special: true },
-];
+// The levels offered for lux, with NCrystal's descriptions.
+export const luxOptions = (luxury: LuxuryLevels) =>
+  luxury.levels.map((l) => ({
+    value: String(l.level),
+    label:
+      `${l.level}: ${l.precision} precision (cost: ${l.cost.toLowerCase()})` +
+      (l.forGeneralUse ? '' : ' [⚠ not for general use]'),
+    special: !l.forGeneralUse,
+  }));
 
 // The value of a parameter as NCrystal decodes a cfg-string (for several
 // phases, if the same in all), as text, or the default value.
@@ -100,15 +95,17 @@ export function decodedValue(
   return sameValue(values);
 }
 
-// The value of a "pseudo" parameter shown: the one value of those it sets,
-// or else those values (for several phases, if the same in all).
-export function combinedValue(
+// The value of lux as NCrystal decodes a cfg-string (for several phases, if
+// the same in all), or else the values of those it sets as text.
+export function luxValue(
   cfg: DecodedCfg,
   parts: CfgParam[],
 ): { value: string } | { text: string } {
+  const lux = sameValue(
+    cfg.phases.length ? cfg.phases.map((p) => p.cfg.lux) : [cfg.lux],
+  );
+  if (lux !== undefined && lux !== null) return { value: String(lux) };
   const values = parts.map((p) => decodedValue(cfg, p));
-  const value = sameValue(values);
-  if (value !== undefined) return { value };
   if (values.some((v) => v === undefined))
     return { text: 'differs between phases' };
   return { text: parts.map((p, i) => `${p.name}=${values[i]}`).join(';') };
@@ -119,40 +116,38 @@ export function combinedValue(
 export const setParams = (t: CfgTokens): Map<string, string> =>
   new Map(t.params);
 
-const isPseudo = (p: CfgParam) => p.type === 'pseudo';
+const isPseudo = (p: CfgParam) => p.type === 'pseudo' && p.name !== 'lux';
 
 // Whether "pseudo" parameters are set (after the phases, for several), as
 // those set others, which only NCrystal knows (normalising the cfg-string
-// sets those instead). Not those shown (combined).
+// sets those instead). Not lux, which is shown.
 export const setsPseudo = (t: CfgTokens, groups: CfgParamGroup[]): boolean => {
   const pseudo = new Set(
-    groups.flatMap((g) =>
-      g.params
-        .filter((p) => isPseudo(p) && !combined[p.name])
-        .map((p) => p.name),
-    ),
+    groups.flatMap((g) => g.params.filter(isPseudo).map((p) => p.name)),
   );
   return t.params.some(([k]) => pseudo.has(k));
 };
 
-// Whether a decoded cfg-string uses CIF data.
-export const usesCif = (cfg: DecodedCfg): boolean =>
-  cfg.textDataType === 'cif' || cfg.phases.some((p) => usesCif(p.cfg));
+// The formats of the data of a decoded cfg-string (e.g. "cif").
+export const dataTypes = (cfg: DecodedCfg): string[] =>
+  cfg.phases.length
+    ? cfg.phases.flatMap((p) => dataTypes(p.cfg))
+    : [cfg.textDataType];
 
-// The parameters as shown: in groups by what they are for (names and
-// descriptions are NCrystal's), with a note after some names and a text for
-// some default values. Parameters not named here go in "Other", so that new
-// ones are shown too. The parameters of CIF files only for those (or when
-// one is set). Not the "pseudo" ones (other ways of setting the others).
+// The parameters as shown: in groups (the first without a title), with a
+// note after some names and a text for some default values. Names and
+// descriptions are NCrystal's. Not the "pseudo" ones (other ways of setting
+// the others) but lux. The parameters of the data of some formats only for
+// data in those formats (or when one is set).
 export interface ParamGroup {
   title: string;
   open: boolean;
   params: CfgParam[];
 }
 const layout: { title: string; open?: boolean; names: string[] }[] = [
-  { title: 'Common', open: true, names: ['temp', 'lux'] },
+  { title: '', open: true, names: ['temp', 'lux', 'density'] },
   {
-    title: 'Physics components included',
+    title: 'Physics components',
     open: true,
     names: ['coh_elas', 'incoh_elas', 'inelas', 'sans'],
   },
@@ -170,19 +165,43 @@ const layout: { title: string; open?: boolean; names: string[] }[] = [
       'lcmode',
     ],
   },
+  { title: 'Atom data', names: ['atomdb'] },
   {
-    title: 'Changing the material',
-    names: ['density', 'strain', 'atomdb', 'dcutoffup'],
-  },
-  {
-    title: 'Precision/speed',
-    names: ['elaslux', 'vdoslux', 'knllux', 'dcutoff'],
-  },
-  {
-    title: 'For experts',
-    names: ['infofactory', 'scatfactory', 'absnfactory', 'phasechoice'],
+    title: 'Advanced',
+    names: [
+      'elaslux',
+      'vdoslux',
+      'knllux',
+      'dcutoff',
+      'dcutoffup',
+      'strain',
+      'phasechoice',
+      'infofactory',
+      'scatfactory',
+      'absnfactory',
+    ],
   },
 ];
+const formats = [
+  { prefix: 'cif.', type: 'cif', title: 'CIF data' },
+  { prefix: 'nxs.', type: 'nxs', title: 'NXS data' },
+];
+// The parameters of NCrystal which are not in the layout above, and the
+// names there which are not parameters of NCrystal.
+export function unplacedParams(groups: CfgParamGroup[]): string[] {
+  const names = groups
+    .flatMap((g) => g.params)
+    .filter((p) => !isPseudo(p))
+    .map((p) => p.name);
+  const placed = layout.flatMap((g) => g.names);
+  return [
+    ...names.filter(
+      (n) =>
+        !placed.includes(n) && !formats.some((f) => n.startsWith(f.prefix)),
+    ),
+    ...placed.filter((n) => !names.includes(n)),
+  ];
+}
 export const paramNotes: Record<string, string> = {
   coh_elas: 'incl. Bragg diffraction',
 };
@@ -196,35 +215,28 @@ export const defaultTexts: Record<string, string> = {
   dcutoff: 'automatic',
 };
 export function arrangeParams(
-  groups: CfgParamGroup[],
-  cif: boolean,
+  doc: CfgDoc,
+  types: string[],
   set: Map<string, string>,
 ): ParamGroup[] {
-  const all = groups.flatMap((g) => g.params).filter((p) => !isPseudo(p));
+  const all = doc.groups.flatMap((g) => g.params).filter((p) => !isPseudo(p));
   const byName = new Map(all.map((p) => [p.name, p]));
-  for (const [name, parts] of Object.entries(combined)) {
-    const p = groups.flatMap((g) => g.params).find((q) => q.name === name);
-    const of = parts.map((n) => byName.get(n));
-    if (p && of.every((q) => q))
-      byName.set(name, {
-        ...p,
-        defaultValue: sameValue(of.map((q) => q?.defaultValue)) ?? null,
-      });
-  }
-  const placed = new Set(layout.flatMap((g) => g.names));
-  const cifParams = all.filter((p) => p.name.startsWith('cif.'));
+  const lux = byName.get('lux');
+  if (lux)
+    byName.set('lux', {
+      ...lux,
+      defaultValue: String(doc.luxury.defaultLevel),
+    });
   const result: ParamGroup[] = layout.map((g) => ({
     title: g.title,
     open: g.open ?? false,
     params: g.names.flatMap((n) => byName.get(n) ?? []),
   }));
-  if (cif || cifParams.some((p) => set.has(p.name)))
-    result.push({ title: 'CIF files', open: false, params: cifParams });
-  result.push({
-    title: 'Other',
-    open: false,
-    params: all.filter((p) => !placed.has(p.name) && !cifParams.includes(p)),
-  });
+  for (const f of formats) {
+    const params = all.filter((p) => p.name.startsWith(f.prefix));
+    if (types.includes(f.type) || params.some((p) => set.has(p.name)))
+      result.push({ title: f.title, open: false, params });
+  }
   return result.filter((g) => g.params.length > 0);
 }
 

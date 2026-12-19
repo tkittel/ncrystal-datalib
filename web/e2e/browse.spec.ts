@@ -354,13 +354,20 @@ test('parameters of the cfg-string can be edited', async ({ page }) => {
   await expect(lux).toHaveValue('3');
   await lux.selectOption('5');
   await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=20C;lux=5');
-  await panel.getByText('Precision/speed').click();
+  await panel.getByText('Advanced', { exact: true }).click();
   const vdoslux = panel.getByLabel('vdoslux', { exact: true });
   await expect(vdoslux).toHaveAttribute('placeholder', '5');
   await vdoslux.fill('2');
   await vdoslux.press('Enter');
   await expect(lux.locator('option:checked')).toHaveText(
     '"elaslux=5;vdoslux=2;knllux=5"',
+  );
+  await expect(lux.locator('option').nth(1)).toHaveText(
+    /^0: \S.* precision \(cost: [a-z].*\) \[⚠ not for general use\]$/,
+  );
+  await expect(panel.locator('.lux')).not.toHaveAttribute(
+    'data-special',
+    'true',
   );
   await lux.selectOption('0');
   await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=0;temp=20C;lux=0');
@@ -399,7 +406,7 @@ test('the same value typed again gives the same', async ({ page }) => {
   const cfg = page.getByTestId('cfg-input');
   const panel = page.getByTestId('cfg-params');
   await panel.locator('summary').first().click();
-  await panel.getByText('Precision/speed').click();
+  await panel.getByText('Advanced', { exact: true }).click();
   const dcutoff = panel.getByLabel('dcutoff', { exact: true });
   await expect(dcutoff).toHaveAttribute('placeholder', 'automatic');
   const type = async (text: string) => {
