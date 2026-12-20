@@ -106,9 +106,7 @@ def parse_args():
                     ' (no others are fetched)' )
     p.add_argument( '--only', metavar = 'FILES',
                     help = 'Only these data files of the standard data'
-                    ' library, separated by commas, and no plugins (the'
-                    f' build of NCrystal needs {always_included}, which is'
-                    ' always included)' )
+                    ' library, separated by commas, and no plugins' )
     p.add_argument( '--old', type = pathlib.Path, metavar = 'DIR',
                     help = 'With --only: show also the curves of the files'
                     ' of the same names in this directory (previous'
@@ -120,8 +118,9 @@ def parse_args():
     args.emscripten = cfg['emscripten']
     if args.only is not None:
         args.only = sorted( { n.strip().removeprefix('stdlib::')
-                              for n in args.only.split(',') if n.strip() }
-                            | { always_included } )
+                              for n in args.only.split(',') if n.strip() } )
+        if not args.only:
+            p.error( '--only needs at least one file' )
         args.no_plugins = True
     args.old_names = None
     if args.old is not None:
@@ -133,24 +132,6 @@ def parse_args():
         if not args.old_names:
             p.error( f'none of the files of --only is in {args.old}' )
     return args
-
-# The data file which NCrystal's build needs in the standard data library:
-always_included = 'Al_sg225.ncmat'
-
-def sources_with_only( src, names, target ):
-    # A copy of the sources whose data directory has only the files named.
-    if target.exists():
-        shutil.rmtree( target )
-    shutil.copytree( src, target, symlinks = True,
-                     ignore = lambda d, _names : ( [ 'data' ] if d == str(src)
-                                              else [] ) + [ '.git' ] )
-    target.joinpath('data').mkdir()
-    missing = [ n for n in names if not src.joinpath('data',n).is_file() ]
-    if missing:
-        raise SystemExit( 'ERROR: Not in the standard data library: '
-                          + ', '.join( missing ) )
-    for n in names:
-        shutil.copy( src / 'data' / n, target / 'data' / n )
 
 def write_old( names, olddir, outdir ):
     # The previous versions of files in --only, for the curves of the
@@ -830,14 +811,12 @@ def main():
         if d.exists():
             shutil.rmtree( d )
     if not quick:
-        cmakesrc = src
-        if args.only is not None:
-            cmakesrc = bld / 'ncrystal_src_only'
-            sources_with_only( src, args.only, cmakesrc )
-        cmake_configure( cmakesrc / 'ncrystal_core', bld / 'ncrystal_bld',
+        cmake_configure( src / 'ncrystal_core', bld / 'ncrystal_bld',
                          f'-DCMAKE_INSTALL_PREFIX={prefix}',
                          '-DBUILD_SHARED_LIBS=OFF',
                          '-DNCRYSTAL_ENABLE_DATA=EMBED',
+                         *( [ '-DNCRYSTAL_DATA_FILES=' + ';'.join( args.only ) ]
+                            if args.only is not None else [] ),
                          '-DCMAKE_C_FLAGS=-fwasm-exceptions',
                          '-DCMAKE_CXX_FLAGS=-fwasm-exceptions' )
         cmake_build( bld / 'ncrystal_bld', args.jobs )

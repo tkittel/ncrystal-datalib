@@ -22,7 +22,7 @@
 // cards of the landing page (see model/thumbnail.ts), by the name of each
 // card. Run by run.mjs, and only when what they are made from changed.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { covalentRadius, elementOf } from '../src/data/radii';
 import type { SearchFacts } from '../src/data/searchindex';
 import {
@@ -62,9 +62,9 @@ const inputs = [
   // (all code, as it is run)
   new URL('scripts/', web),
   new URL('src/', web),
-  validation,
-  validationCurves,
   index,
+  // (of Al, in builds with it)
+  ...[validation, validationCurves].filter((u) => existsSync(u)),
   new URL('3rdparty/wikidata/covalent_radii.json', new URL('../', web)),
 ];
 
@@ -95,10 +95,12 @@ if (upToDate(out, inputs)) {
       width,
       height,
     );
+  // (builds with only some data files may lack these, and then the
+  // pictures made of them)
   const al = 'stdlib::Al_sg225.ncmat';
-  // (Al_sg225.ncmat is in all builds, also those of only some data files)
   const corundum = 'stdlib::Al2O3_sg167_Corundum.ncmat';
-  const cell = corundum in searchIndex ? corundum : al;
+  const hasAl = al in searchIndex;
+  const cell = [corundum, al].find((n) => n in searchIndex);
 
   const thumbnails: Record<string, Thumbnail> = {};
   // The elements of the library, by the number of its materials with them
@@ -112,16 +114,18 @@ if (upToDate(out, inputs)) {
         if (n) numbers[n] = (numbers[n] ?? 0) + 1;
       }
   thumbnails.library = elementsThumbnail(numbers, width, height);
-  thumbnails.params = compare(
-    ['20K', '293.15K', '600K'].map((t) => `${al};temp=${t}`),
-  );
-  const scene = unitCellScene(core.materialInfo(cell, { maxPlanes: 0 }));
+  if (hasAl)
+    thumbnails.params = compare(
+      ['20K', '293.15K', '600K'].map((t) => `${al};temp=${t}`),
+    );
+  const scene =
+    cell && unitCellScene(core.materialInfo(cell, { maxPlanes: 0 }));
   if (scene) thumbnails.structure = cellThumbnail(scene, width, height);
   const read = <T>(u: URL) => JSON.parse(readFileSync(u, 'utf8')) as T;
-  const plot = withCurves(
-    read<SitePlots>(validation),
-    read<SiteCurves>(validationCurves),
-  ).plots[0];
+  const plot =
+    hasAl &&
+    withCurves(read<SitePlots>(validation), read<SiteCurves>(validationCurves))
+      .plots[0];
   if (plot)
     thumbnails.validation = plotThumbnail(
       validationPlotSpec(al, plot, false),
@@ -195,9 +199,9 @@ if (upToDate(out, inputs)) {
     height,
     height,
   );
-  const result = core.miniMC(al, '1e5 times', ['theta']);
-  const tally = result.tallies[0];
-  if (tally) {
+  const result = hasAl ? core.miniMC(al, '1e5 times', ['theta']) : undefined;
+  const tally = result?.tallies[0];
+  if (result && tally) {
     const spec = miniMCPlot(result, tally, true);
     // (the total as a line in the colour of text, which shows the narrow
     // peaks of Bragg diffraction on any page)
