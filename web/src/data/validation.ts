@@ -113,6 +113,10 @@ export interface ValidationPlot {
   datasets: Dataset[];
   // Of cfgs and extra_cfgs, in that order.
   curves: ValidationCurve[];
+  // In builds with previous versions of data files (wasm/build.py --old):
+  // the curves of those, for each of curves (null where it is not of the
+  // data file of the material), else empty.
+  old_curves: (ValidationCurve | null)[];
 }
 
 export interface MaterialValidation {
@@ -123,9 +127,14 @@ export interface MaterialValidation {
 // The files of a material: its plots, and their curves.
 export type SitePlots = {
   material: string;
-  plots: Omit<ValidationPlot, 'curves'>[];
+  plots: Omit<ValidationPlot, 'curves' | 'old_curves'>[];
 };
-export type SiteCurves = { plots: { curves: ValidationCurve[] }[] };
+export type SiteCurves = {
+  plots: {
+    curves: ValidationCurve[];
+    old_curves?: ValidationPlot['old_curves'];
+  }[];
+};
 
 export function withCurves(
   site: SitePlots,
@@ -136,6 +145,7 @@ export function withCurves(
     plots: site.plots.map((p, i) => ({
       ...p,
       curves: curves.plots[i]?.curves ?? [],
+      old_curves: curves.plots[i]?.old_curves ?? [],
     })),
   };
 }

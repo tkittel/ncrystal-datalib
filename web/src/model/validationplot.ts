@@ -177,8 +177,9 @@ export function cfgTemperature(cfg: DecodedCfg): number | undefined {
 
 // The plot of a comparison: a line per curve of the plot and points per
 // measured series, on logarithmic axes, without the extra ones unless all
-// are asked for. A curve of the cfg-string shown on the page (on another
-// grid), if given, is dashed. When all curves of the plot give
+// are asked for. Curves of previous versions of the data file, if asked
+// for, are grey, dashed and below the others. A curve of the cfg-string
+// shown on the page (on another grid), if given, is dashed. When all curves of the plot give
 // temperatures, measurements at a known temperature have the colour of the
 // line shown nearest to it. Colours follow the curves and series, whichever
 // are shown.
@@ -187,6 +188,7 @@ export function validationPlotSpec(
   plot: ValidationPlot,
   all: boolean,
   shown?: CfgXs,
+  old = false,
 ): PlotSpec {
   const extra = new Set(plot.extra_cfgs);
   const own = plot.curves
@@ -199,6 +201,19 @@ export function validationPlotSpec(
     style: 'line',
     colour: c.colour,
   }));
+  if (old)
+    plot.old_curves.forEach((c, i) => {
+      const cfg = plot.curves[i]?.cfg ?? '';
+      if (c && !c.error && (all || !extra.has(cfg)))
+        lines.push({
+          label: `${quoted(cfg)} (old)`,
+          x: c.ekin,
+          y: c.xs,
+          style: 'dashes',
+          colour: oldColour,
+          below: true,
+        });
+    });
   if (shown)
     lines.push({
       label: quoted(shown.cfg),
@@ -261,6 +276,13 @@ export function validationPlotSpec(
     legend: 'beside',
   };
 }
+
+// The colour of curves of previous versions of data files.
+export const oldColour = 'grey';
+
+// Whether a plot has curves of previous versions of the data file.
+export const hasOld = (plot: ValidationPlot): boolean =>
+  plot.old_curves.some((c) => c !== null);
 
 // Whether a plot has extra curves or measurements, shown on request.
 export function hasExtras(plot: ValidationPlot): boolean {

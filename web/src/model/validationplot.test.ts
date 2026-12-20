@@ -27,7 +27,9 @@ import {
   cfgTemperature,
   datasetLabel,
   hasExtras,
+  hasOld,
   logRangeY,
+  oldColour,
   seriesLabels,
   thinned,
   validationEnergies,
@@ -63,6 +65,7 @@ const plot: ValidationPlot = {
     curve('X.ncmat', null, [2.5, 3.05]),
     curve('X.ncmat;temp=100K', 100, [2, 3]),
   ],
+  old_curves: [],
   datasets: [
     {
       label: 'A.Author et al. (1960)',
@@ -156,6 +159,52 @@ test('plot with lines for cfg-strings and points for measurements', () => {
   ]);
   expect(Array.from(all.curves[2]?.y ?? [])).toEqual([2.5, 3.05]);
   expect(all.curves[4]?.yerr).toBeUndefined();
+});
+
+test('curves of the previous version of the data file', () => {
+  const withOld: ValidationPlot = {
+    ...plot,
+    old_curves: [curve('old/X', null, [2.4, 3]), curve('old/Y', 100, [1, 2])],
+  };
+  expect(hasOld(plot)).toBe(false);
+  expect(hasOld(withOld)).toBe(true);
+  expect(hasOld({ ...plot, old_curves: [null, null] })).toBe(false);
+  const shown = (all: boolean, old: boolean) =>
+    validationPlotSpec('X.ncmat', withOld, all, undefined, old).curves.map(
+      (c) => [c.label, c.style, c.colour, c.below ?? false],
+    );
+  // (labelled by the curve they are the old ones of, extra ones with them)
+  expect(shown(false, true)).toEqual([
+    ['"X.ncmat"', 'line', 0, false],
+    ['"X.ncmat" (old)', 'dashes', oldColour, true],
+    ['A.Author et al. (1960), 77.3 K, powder', 'points', 3, false],
+  ]);
+  expect(shown(true, true).map((c) => c[0])).toEqual([
+    '"X.ncmat"',
+    '"X.ncmat;temp=100K"',
+    '"X.ncmat" (old)',
+    '"X.ncmat;temp=100K" (old)',
+    'A.Author et al. (1960), 77.3 K, powder',
+    'A.Author et al. (1960), 293 K, powder',
+  ]);
+  expect(shown(true, false)).toEqual(
+    validationPlotSpec('X.ncmat', plot, true).curves.map((c) => [
+      c.label,
+      c.style,
+      c.colour,
+      false,
+    ]),
+  );
+  // (none where a curve is not of the data file of the material)
+  expect(
+    validationPlotSpec(
+      'X.ncmat',
+      { ...withOld, old_curves: [null, curve('old/Y', 100, [1, 2])] },
+      false,
+      undefined,
+      true,
+    ).curves.map((c) => c.label),
+  ).toEqual(['"X.ncmat"', 'A.Author et al. (1960), 77.3 K, powder']);
 });
 
 test('measurements have the colour of the line nearest in temperature', () => {

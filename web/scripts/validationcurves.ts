@@ -35,8 +35,11 @@ import type {
   SitePlots,
   ValidationCurve,
 } from '../src/data/validation';
+import type { BuildInfo } from '../src/engine/api';
 import type { Core } from '../src/engine/core';
 import { testCore } from '../src/engine/testcore';
+import { withDataName } from '../src/model/cfgparams';
+import { quoted } from '../src/model/materials';
 import {
   braggEdges,
   cfgTemperature,
@@ -50,6 +53,7 @@ const web = new URL('../', import.meta.url);
 const generated = new URL('src/engine/generated/', web);
 const plotsDir = new URL('public/validation/', web);
 const outDir = new URL('public/validationcurves/', web);
+const oldDir = new URL('old/', generated);
 const inputs = [
   new URL('ncrystal.wasm', generated),
   new URL('buildinfo.json', generated),
@@ -97,10 +101,50 @@ function curve(
   }
 }
 
+// The curves of the previous version of the data file of a material, for
+// those of a plot which are of that file (with its name swapped, as NCrystal
+// splits the cfg-string), else null. Any problem is an error, to be seen
+// before the build is looked at.
+function oldCurves(
+  core: Core,
+  material: string,
+  plot: SitePlots['plots'][number],
+  cfgs: string[],
+): (ValidationCurve | null)[] {
+  return cfgs.map((cfg) => {
+    const tokens = core.tokeniseCfg(cfg);
+    if (tokens.phases.length || core.decodeCfg(cfg).textDataName !== material)
+      return null;
+    const c = curve(core, plot, withDataName(tokens, `old/${material}`));
+    if (c.error)
+      fail(
+        `The previous version of ${material} fails for ${quoted(cfg)}: ${c.error}`,
+      );
+    return c;
+  });
+}
+
+// Stops the build with a message (without a trace of the code).
+function fail(message: string): never {
+  console.error(`ERROR: ${message}`);
+  process.exit(1);
+}
+
+const info = JSON.parse(
+  readFileSync(new URL('buildinfo.json', generated), 'utf8'),
+) as BuildInfo;
+const old = info.stdlib_old ?? [];
+// (previous versions of data files, in builds with them)
+if (old.length) inputs.push(oldDir);
 const { materials } = JSON.parse(
   readFileSync(new URL('index.json', plotsDir), 'utf8'),
 ) as { materials: string[] };
 const names = new Set(materials.map((m) => `${m}.json`));
+const lacking = old.filter((m) => !materials.includes(m));
+if (lacking.length)
+  fail(
+    `Previous versions given of data files without validation plots: ${lacking.join(', ')}`,
+  );
 mkdirSync(outDir, { recursive: true });
 for (const name of readdirSync(outDir))
   if (!names.has(name)) rmSync(new URL(name, outDir), { recursive: true });
@@ -113,12 +157,22 @@ for (const name of names) {
   // (NCrystal warns of some data files)
   core ??= await testCore({ print: () => {}, printErr: () => {} });
   const site = JSON.parse(readFileSync(plots, 'utf8')) as SitePlots;
+  const material = site.material;
+  if (old.includes(material))
+    core.registerData(
+      `old/${material}`,
+      readFileSync(new URL(material, oldDir), 'utf8'),
+    );
   const result: SiteCurves = {
-    plots: site.plots.map((p) => ({
-      curves: [...p.cfgs, ...p.extra_cfgs].map((c) =>
-        curve(core as Core, p, c),
-      ),
-    })),
+    plots: site.plots.map((p) => {
+      const cfgs = [...p.cfgs, ...p.extra_cfgs];
+      return {
+        curves: cfgs.map((c) => curve(core as Core, p, c)),
+        ...(old.includes(material)
+          ? { old_curves: oldCurves(core as Core, material, p, cfgs) }
+          : {}),
+      };
+    }),
   };
   writeFileSync(out, `${JSON.stringify(result)}\n`);
   made++;

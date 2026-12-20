@@ -47,7 +47,12 @@ export function Header(props: { info?: BuildInfo; onHome: () => void }) {
       <p data-testid="buildinfo">
         {info?.stdlib_only ? (
           <span class="preview-build" data-testid="preview-build">
-            Preview build with only {info.stdlib_only.join(', ')}
+            Preview build with only{' '}
+            {info.stdlib_only
+              .map((n) =>
+                info.stdlib_old?.includes(n) ? `${n} (with old curves)` : n,
+              )
+              .join(', ')}
           </span>
         ) : (
           'Early preview'

@@ -327,6 +327,7 @@ async function draw(
     const trace: Data = {
       type: 'scatter',
       name: c.label,
+      ...(c.below ? { zorder: -1 } : {}),
       x: c.x as number[],
       y: c.y as number[],
       ...(c.style === 'points'

@@ -74,6 +74,9 @@ export interface BuildInfo {
   // For a build with only some data files of the standard data library
   // (wasm/build.py --only): those, else null (also absent in older builds).
   stdlib_only?: string[] | null;
+  // Of those, the files whose previous versions give curves in the
+  // validation plots (wasm/build.py --old), else null.
+  stdlib_old?: string[] | null;
 }
 
 // A data file of a plugin.

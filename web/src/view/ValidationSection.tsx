@@ -29,6 +29,7 @@ import { quoted } from '../model/materials';
 import {
   datasetLabel,
   hasExtras,
+  hasOld,
   validationGrid,
   validationPlotSpec,
 } from '../model/validationplot';
@@ -148,7 +149,18 @@ function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
     [engine, grid, cfg],
   );
   const [all, setAll] = useState(false);
+  const [old, setOld] = useState(true);
   const checks = [
+    hasOld(plot) && (
+      <label key="old" class="check">
+        <input
+          type="checkbox"
+          checked={old}
+          onChange={(e) => setOld(e.currentTarget.checked)}
+        />
+        Show old curves
+      </label>
+    ),
     known === false && (
       <label key="current" class="check">
         <input
@@ -172,10 +184,10 @@ function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
   ].filter(Boolean);
   const spec = useMemo(
     () => ({
-      ...validationPlotSpec(material, plot, all, extra),
+      ...validationPlotSpec(material, plot, all, extra, old),
       legendRoom: checks.length,
     }),
-    [material, plot, all, extra, checks.length],
+    [material, plot, all, extra, old, checks.length],
   );
   const errors = [
     ...plot.curves.flatMap((c) =>

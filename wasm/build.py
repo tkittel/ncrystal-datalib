@@ -40,7 +40,9 @@ With --only, the module has only the data files of the standard data library
 named, and no plugins, and the website built from it (npm run build) has only
 the validation plots of those: a small build for previews of proposed data
 files (with --src, from NCrystal sources which have them). It is opened with
-a local web server (see the README.txt written to web/public/).
+a local web server (see the README.txt written to web/public/). With --old,
+the validation plots also show the curves of the previous versions of those
+files which are in the directory given (not embedded in the module).
 """
 
 import argparse
@@ -106,6 +108,10 @@ def parse_args():
                     ' library, separated by commas, and no plugins (the'
                     f' build of NCrystal needs {always_included}, which is'
                     ' always included)' )
+    p.add_argument( '--old', type = pathlib.Path, metavar = 'DIR',
+                    help = 'With --only: show also the curves of the files'
+                    ' of the same names in this directory (previous'
+                    ' versions) in the validation plots' )
     p.add_argument( '--strict', action = 'store_true',
                     help = 'Fail if any plugin is left out, and check plugins'
                     ' more closely (needs semgrep)' )
@@ -116,6 +122,15 @@ def parse_args():
                               for n in args.only.split(',') if n.strip() }
                             | { always_included } )
         args.no_plugins = True
+    args.old_names = None
+    if args.old is not None:
+        if args.only is None:
+            p.error( '--old needs --only' )
+        # (checked before the long build)
+        args.old_names = [ n for n in args.only
+                           if args.old.joinpath(n).is_file() ]
+        if not args.old_names:
+            p.error( f'none of the files of --only is in {args.old}' )
     return args
 
 # The data file which NCrystal's build needs in the standard data library:
@@ -135,6 +150,18 @@ def sources_with_only( src, names, target ):
                           + ', '.join( missing ) )
     for n in names:
         shutil.copy( src / 'data' / n, target / 'data' / n )
+
+def write_old( names, olddir, outdir ):
+    # The previous versions of files in --only, for the curves of the
+    # validation plots (the names, or None without --old).
+    if outdir.exists():
+        shutil.rmtree( outdir )
+    if names is None:
+        return None
+    outdir.mkdir( parents = True )
+    for n in names:
+        shutil.copy( olddir / n, outdir / n )
+    return names
 
 def write_readme( only, outdir ):
     # For opening a build of only some data files, e.g. from a zip file.
@@ -836,6 +863,7 @@ def main():
 
     outdir = reporoot / 'web' / 'src' / 'engine' / 'generated'
     outdir.mkdir( parents = True, exist_ok = True )
+    old = write_old( args.old_names, args.old, outdir / 'old' )
     for fn in ( 'ncrystal.mjs', 'ncrystal.wasm' ):
         shutil.copy( bld / 'ncweb_bld' / fn, outdir / fn )
     version = src.joinpath('VERSION').read_text().strip()
@@ -843,7 +871,8 @@ def main():
              'commit' : commit, 'emscripten' : emversion,
              'patches' : [ p.name for p in find_patches() ],
              'plugins' : [ p.info() for p in plugins ],
-             'stdlib_only' : args.only }
+             'stdlib_only' : args.only,
+             'stdlib_old' : old }
     outdir.joinpath('buildinfo.json').write_text( json.dumps(info, indent=2)
                                                   + '\n' )
     for p in plugins:
@@ -854,6 +883,8 @@ def main():
                    + f'{len(p.files)} data files' )
     if args.only is not None:
         print( 'Only the data files', ', '.join( args.only ) )
+    if old:
+        print( 'Old versions of', ', '.join( old ) )
     print( f'Wrote NCrystal {version} WebAssembly module to {outdir}' )
     if args.strict and any( p.problem for p in plugins ):
         raise SystemExit( '\n'.join( f'ERROR: Plugin {p.name}: {p.problem}.'

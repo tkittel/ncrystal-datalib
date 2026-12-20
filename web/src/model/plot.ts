@@ -42,6 +42,8 @@ export interface Curve {
   // A CSS colour, "ink" for that of the text, or the number of a colour in
   // the order in which curves take them by default.
   colour?: string | number;
+  // Whether drawn below the others (else in their order).
+  below?: boolean;
 }
 
 // Values on a grid of points, shown by colours behind the curves.

@@ -35,6 +35,7 @@ import {
   splitDescription,
   typedValue,
   unplacedParams,
+  withDataName,
   withParam,
 } from './cfgparams';
 
@@ -98,6 +99,13 @@ test('changing parameters', () => {
   expect(changed(phases, 'temp', '5')).toBe(`${phases};temp=5`);
   expect(changed(`${phases};temp=5`, 'temp', null)).toBe(phases);
   expect(changed(phases, 'phasechoice', '1')).toBe(`${phases};phasechoice=1`);
+  // Another name of the data, with the same parameters:
+  expect(
+    withDataName(
+      core.tokeniseCfg('stdlib::Al_sg225.ncmat;temp=77K;bragg=0'),
+      'old/Al_sg225.ncmat',
+    ),
+  ).toBe('old/Al_sg225.ncmat;temp=77K;bragg=0');
   // (NCrystal takes -1 for dcutoff, as 0, but not -2)
   const dcutoff = (v: string) =>
     core.decodeCfg(changed(cfg, 'dcutoff', v)).params.dcutoff;

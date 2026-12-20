@@ -47,6 +47,10 @@ export function cfgText(t: CfgTokens): string {
   return joined(`phases<${phases}>`, paramsText(t.params));
 }
 
+// The cfg-string of the parts of one with another name of the data.
+export const withDataName = (t: CfgTokens, dataName: string): string =>
+  cfgText({ ...t, dataName });
+
 // The parts of a cfg-string with a parameter set to a value (where it was,
 // or last), or no longer set (null). For several phases, it is one of those
 // after the phases, which are those of the material as a whole. Those named
