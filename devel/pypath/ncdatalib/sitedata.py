@@ -31,7 +31,7 @@ import json
 import shutil
 
 from .defs import sources
-from .paths import sitedata_dir
+from .paths import buildinfo_file, sitedata_dir
 
 def _rounded( values ):
     # Limited to 9 significant digits, for smaller files.
@@ -80,6 +80,16 @@ def _plot( matdef, plot ):
         'ymax' : plot.ymax,
         'datasets' : [ _dataset( d ) for d in plot.data ],
     }
+
+def of_build( matdefs, buildinfo = buildinfo_file ):
+    """The materials whose data files are in the WebAssembly module: all,
+    unless it was built with only some (wasm/build.py --only)."""
+    only = None
+    if buildinfo.is_file():
+        only = json.loads( buildinfo.read_text() ).get( 'stdlib_only' )
+    if only is None:
+        return matdefs
+    return [ m for m in matdefs if m.material in only ]
 
 def write( matdefs, outdir = sitedata_dir ):
     """Writes the files for the given materials to the output directory, and

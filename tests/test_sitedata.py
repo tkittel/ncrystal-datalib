@@ -115,3 +115,15 @@ def test_rewrite( tmp_path ):
     times = { f.name : f.stat().st_mtime for f in tmp_path.iterdir() }
     assert times.pop( 'index.json' ) > 1
     assert times == { 'Al_sg225.ncmat.json' : 1 }
+
+def test_of_build( tmp_path ):
+    # Only the materials of a build with only some data files:
+    matdefs = defs.load_all()
+    info = tmp_path / 'buildinfo.json'
+    assert sitedata.of_build( matdefs, info ) == matdefs
+    info.write_text( json.dumps( { 'stdlib_only' : None } ) )
+    assert sitedata.of_build( matdefs, info ) == matdefs
+    only = [ 'Al_sg225.ncmat', 'Be_sg194.ncmat', 'Proposed.ncmat' ]
+    info.write_text( json.dumps( { 'stdlib_only' : only } ) )
+    kept = sitedata.of_build( matdefs, info )
+    assert [ m.material for m in kept ] == only[:2]

@@ -96,7 +96,9 @@ if (upToDate(out, inputs)) {
       height,
     );
   const al = 'stdlib::Al_sg225.ncmat';
+  // (Al_sg225.ncmat is in all builds, also those of only some data files)
   const corundum = 'stdlib::Al2O3_sg167_Corundum.ncmat';
+  const cell = corundum in searchIndex ? corundum : al;
 
   const thumbnails: Record<string, Thumbnail> = {};
   // The elements of the library, by the number of its materials with them
@@ -113,7 +115,7 @@ if (upToDate(out, inputs)) {
   thumbnails.params = compare(
     ['20K', '293.15K', '600K'].map((t) => `${al};temp=${t}`),
   );
-  const scene = unitCellScene(core.materialInfo(corundum, { maxPlanes: 0 }));
+  const scene = unitCellScene(core.materialInfo(cell, { maxPlanes: 0 }));
   if (scene) thumbnails.structure = cellThumbnail(scene, width, height);
   const read = <T>(u: URL) => JSON.parse(readFileSync(u, 'utf8')) as T;
   const plot = withCurves(

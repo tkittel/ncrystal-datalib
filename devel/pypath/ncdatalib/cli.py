@@ -171,7 +171,7 @@ def main():
             problems = _check_data()
             if problems:
                 raise DataError( '\n'.join( problems ) )
-            sitedata.write( defs.load_all() )
+            sitedata.write( sitedata.of_build( defs.load_all() ) )
             print( f'Wrote {sitedata.sitedata_dir}' )
     except DataError as e:
         raise SystemExit( f'ERROR: {e}' ) from e

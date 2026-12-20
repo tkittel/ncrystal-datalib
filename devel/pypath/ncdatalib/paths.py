@@ -31,3 +31,5 @@ literature_dir = thirdparty_dir / 'literature'
 exfordict_file = thirdparty_dir / 'exfordict' / 'codes.json'
 radii_file = thirdparty_dir / 'wikidata' / 'covalent_radii.json'
 sitedata_dir = reporoot / 'web' / 'public' / 'validation'
+buildinfo_file = ( reporoot / 'web' / 'src' / 'engine' / 'generated'
+                   / 'buildinfo.json' )

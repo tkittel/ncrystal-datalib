@@ -35,6 +35,12 @@ be fetched or built is left out, and the reason is noted in buildinfo.json.
 With --strict, the build fails if any plugin is left out, with one line for
 each, and plugins are checked more closely (for the plugin database of
 NCrystal, see docs/design.md).
+
+With --only, the module has only the data files of the standard data library
+named, and no plugins, and the website built from it (npm run build) has only
+the validation plots of those: a small build for previews of proposed data
+files (with --src, from NCrystal sources which have them). It is opened with
+a local web server (see the README.txt written to web/public/).
 """
 
 import argparse
@@ -95,12 +101,53 @@ def parse_args():
     p.add_argument( '--example-plugins', action = 'store_true',
                     help = 'Only the example plugins in the NCrystal sources'
                     ' (no others are fetched)' )
+    p.add_argument( '--only', metavar = 'FILES',
+                    help = 'Only these data files of the standard data'
+                    ' library, separated by commas, and no plugins (the'
+                    f' build of NCrystal needs {always_included}, which is'
+                    ' always included)' )
     p.add_argument( '--strict', action = 'store_true',
                     help = 'Fail if any plugin is left out, and check plugins'
                     ' more closely (needs semgrep)' )
     args = p.parse_args()
     args.emscripten = cfg['emscripten']
+    if args.only is not None:
+        args.only = sorted( { n.strip().removeprefix('stdlib::')
+                              for n in args.only.split(',') if n.strip() }
+                            | { always_included } )
+        args.no_plugins = True
     return args
+
+# The data file which NCrystal's build needs in the standard data library:
+always_included = 'Al_sg225.ncmat'
+
+def sources_with_only( src, names, target ):
+    # A copy of the sources whose data directory has only the files named.
+    if target.exists():
+        shutil.rmtree( target )
+    shutil.copytree( src, target, symlinks = True,
+                     ignore = lambda d, _names : ( [ 'data' ] if d == str(src)
+                                              else [] ) + [ '.git' ] )
+    target.joinpath('data').mkdir()
+    missing = [ n for n in names if not src.joinpath('data',n).is_file() ]
+    if missing:
+        raise SystemExit( 'ERROR: Not in the standard data library: '
+                          + ', '.join( missing ) )
+    for n in names:
+        shutil.copy( src / 'data' / n, target / 'data' / n )
+
+def write_readme( only, outdir ):
+    # For opening a build of only some data files, e.g. from a zip file.
+    path = outdir / 'README.txt'
+    if only is None:
+        path.unlink( missing_ok = True )
+        return
+    outdir.mkdir( parents = True, exist_ok = True )
+    path.write_text( 'A build of the NCrystal data library website with only'
+                     ' the data files ' + ', '.join( only ) + '. To open it,'
+                     ' run "python3 -m http.server" in this directory and go'
+                     ' to http://localhost:8000/ (browsers do not run it'
+                     ' from files directly).\n' )
 
 def check_emscripten( expected ):
     if not shutil.which('emcmake'):
@@ -738,6 +785,7 @@ def main():
     stamp = json.dumps( { 'repo' : repo, 'commit' : commit,
                           'emscripten' : emversion,
                           'src' : str(src) if args.src else None,
+                          'only' : args.only,
                           'patches' : { p.name : hashlib.sha256(
                               p.read_bytes() ).hexdigest()
                                         for p in find_patches() } } )
@@ -752,7 +800,11 @@ def main():
         if d.exists():
             shutil.rmtree( d )
     if not quick:
-        cmake_configure( src / 'ncrystal_core', bld / 'ncrystal_bld',
+        cmakesrc = src
+        if args.only is not None:
+            cmakesrc = bld / 'ncrystal_src_only'
+            sources_with_only( src, args.only, cmakesrc )
+        cmake_configure( cmakesrc / 'ncrystal_core', bld / 'ncrystal_bld',
                          f'-DCMAKE_INSTALL_PREFIX={prefix}',
                          '-DBUILD_SHARED_LIBS=OFF',
                          '-DNCRYSTAL_ENABLE_DATA=EMBED',
@@ -780,6 +832,7 @@ def main():
         check_components( plugins, bld / 'ncweb_bld' )
         leave_out_unmet( plugins )
     write_plugin_data( plugins, reporoot / 'web' / 'public' / 'plugins' )
+    write_readme( args.only, reporoot / 'web' / 'public' )
 
     outdir = reporoot / 'web' / 'src' / 'engine' / 'generated'
     outdir.mkdir( parents = True, exist_ok = True )
@@ -789,7 +842,8 @@ def main():
     info = { 'version' : version, 'repo' : repo, 'ref' : ref,
              'commit' : commit, 'emscripten' : emversion,
              'patches' : [ p.name for p in find_patches() ],
-             'plugins' : [ p.info() for p in plugins ] }
+             'plugins' : [ p.info() for p in plugins ],
+             'stdlib_only' : args.only }
     outdir.joinpath('buildinfo.json').write_text( json.dumps(info, indent=2)
                                                   + '\n' )
     for p in plugins:
@@ -798,6 +852,8 @@ def main():
         else:
             print( f'Plugin {p.name}:', ( 'code and ' if p.code else '' )
                    + f'{len(p.files)} data files' )
+    if args.only is not None:
+        print( 'Only the data files', ', '.join( args.only ) )
     print( f'Wrote NCrystal {version} WebAssembly module to {outdir}' )
     if args.strict and any( p.problem for p in plugins ):
         raise SystemExit( '\n'.join( f'ERROR: Plugin {p.name}: {p.problem}.'
