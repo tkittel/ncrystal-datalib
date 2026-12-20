@@ -39,8 +39,9 @@ NCrystal, see docs/design.md).
 With --only, the module has only the data files of the standard data library
 named, and no plugins, and the website built from it (npm run build) has only
 the validation plots of those: a small build for previews of proposed data
-files (with --src, from NCrystal sources which have them). It is opened with
-a local web server (see the README.txt written to web/public/). With --old,
+files (with --src, from NCrystal sources which have them). Its zip file is
+opened with "ncdevtool previewsitezip" of NCrystal (or another local web
+server, see the README.txt written to web/public/). With --old,
 the validation plots also show the curves of the previous versions of those
 files which are in the directory given (not embedded in the module).
 """
@@ -171,10 +172,12 @@ def write_readme( only, outdir ):
         return
     outdir.mkdir( parents = True, exist_ok = True )
     path.write_text( 'A build of the NCrystal data library website with only'
-                     ' the data files ' + ', '.join( only ) + '. To open it,'
-                     ' run "python3 -m http.server" in this directory and go'
-                     ' to http://localhost:8000/ (browsers do not run it'
-                     ' from files directly).\n' )
+                     ' the data files ' + ', '.join( only ) + '. To open its'
+                     ' zip file: "ncdevtool previewsitezip <zipfile>" (in'
+                     ' the NCrystal sources). Or run "python3 -m http.server"'
+                     ' in the unzipped directory and go to'
+                     ' http://localhost:8000/ (browsers do not run it from'
+                     ' files directly).\n' )
 
 def check_emscripten( expected ):
     if not shutil.which('emcmake'):
