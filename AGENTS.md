@@ -26,6 +26,7 @@ Early development: a first version of the website is in place, and the reference
 ./wasm/build.py                  # build the WebAssembly module (needs an activated Emscripten SDK; uses ccache if installed)
 ./wasm/build.py --src <dir>      # same, from a local NCrystal source directory (with wasm/patches/ applied)
 ./wasm/build.py --quick ...      # same, but with the NCrystal library of an earlier run (after changes to wasm/ncweb_plugins.cc or for other plugins)
+./wasm/build.py --only A.ncmat,B.ncmat  # same, with only these stdlib data files and no plugins (a small build for previews; see its --help)
 cd web
 npm ci                           # install dependencies
 npm run dev                      # serve the website locally while developing
