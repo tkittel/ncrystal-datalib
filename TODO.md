@@ -19,9 +19,6 @@ their own, never together with other changes.
   ([web/scripts/validationcurves.ts](web/scripts/validationcurves.ts)). This
   needs a patch first, so that the tables can also be made for parts of the
   cross section (e.g. without absorption) and per atom.
-- The lux dropdown in the panel of parameters: its labels of the levels are
-  provisional and need discussion, as does how NCrystal handles `lux` itself
-  (see [docs/ncrystal_wishlist.md](docs/ncrystal_wishlist.md)).
 - NCrystal: `sccutoff` and `mosprec` should follow `elaslux` (as the automatic
   `dcutoff` does), and then go under "Advanced" in the panel of parameters
   rather than "Single crystals".
