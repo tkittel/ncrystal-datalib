@@ -102,6 +102,12 @@ header p {
   font-size: 0.85rem;
 }
 
+/* (builds with only some data files, not to be taken for the site) */
+header .preview-build {
+  color: var(--warning);
+  font-weight: 600;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;

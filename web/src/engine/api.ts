@@ -71,6 +71,9 @@ export interface BuildInfo {
   patches: string[];
   // The plugins in the plugin database of NCrystal.
   plugins: PluginInfo[];
+  // For a build with only some data files of the standard data library
+  // (wasm/build.py --only): those, else null (also absent in older builds).
+  stdlib_only?: string[] | null;
 }
 
 // A data file of a plugin.

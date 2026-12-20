@@ -45,7 +45,13 @@ export function Header(props: { info?: BuildInfo; onHome: () => void }) {
         </a>
       </h1>
       <p data-testid="buildinfo">
-        Early preview
+        {info?.stdlib_only ? (
+          <span class="preview-build" data-testid="preview-build">
+            Preview build with only {info.stdlib_only.join(', ')}
+          </span>
+        ) : (
+          'Early preview'
+        )}
         {commit && (
           <>
             , version{' '}
