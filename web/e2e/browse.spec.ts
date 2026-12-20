@@ -260,6 +260,10 @@ test('the cards of the landing page lead on', async ({ page }) => {
   const scroll = () =>
     page.evaluate(() => document.documentElement.scrollHeight);
   expect(await scroll()).toBe(720);
+  // (each card has its picture)
+  const cards = page.getByTestId('welcome').locator('.feature');
+  await expect(cards).toHaveCount(6);
+  await expect(cards.locator('svg.thumbnail')).toHaveCount(6);
   const card = (name: RegExp) => page.getByRole('button', { name });
   await card(/^Look closely/).click();
   await expect(page.getByRole('tab', { name: 'Structure' })).toHaveAttribute(

@@ -99,8 +99,11 @@ if (upToDate(out, inputs)) {
   // pictures made of them)
   const al = 'stdlib::Al_sg225.ncmat';
   const corundum = 'stdlib::Al2O3_sg167_Corundum.ncmat';
-  const hasAl = al in searchIndex;
-  const cell = [corundum, al].find((n) => n in searchIndex);
+  // (the search index names those of the library without "stdlib::")
+  const inBuild = (name: string) =>
+    name.replace(/^stdlib::/, '') in searchIndex;
+  const hasAl = inBuild(al);
+  const cell = [corundum, al].find(inBuild);
 
   const thumbnails: Record<string, Thumbnail> = {};
   // The elements of the library, by the number of its materials with them
