@@ -143,6 +143,10 @@ export interface ValidationCurve {
   x: number[];
   y: number[];
   debye?: (number | null)[];
+  // For densities of states: the index of the first tabulated point (those
+  // before it are of the density NCrystal takes below it, proportional to
+  // the square of the energy).
+  tabulated?: number;
 }
 
 // A phonon spectrum (measured or calculated) of the atoms of a kind

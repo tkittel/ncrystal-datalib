@@ -166,7 +166,9 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
       <h4>Reading the plot</h4>
       <p>
         Arbitrary units. A curve for each kind of atom, named in the legend, as
-        are the kinds of atom of the measurements.
+        are the kinds of atom of the measurements. Thin dashed parts: below the
+        first tabulated energy of the data file, where NCrystal takes the
+        density to grow as the square of the energy.
       </p>
     </>
   ),

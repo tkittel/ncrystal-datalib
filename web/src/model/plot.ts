@@ -57,6 +57,8 @@ export interface Curve {
   below?: boolean;
   // Whether drawn with a thinner line than the others.
   thin?: boolean;
+  // Whether left out of the legend (e.g. for a part of another curve).
+  unlisted?: boolean;
 }
 
 // Values on a grid of points, shown by colours behind the curves.

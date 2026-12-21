@@ -73,6 +73,9 @@ export function temperatureGrid(lo: number, hi: number): number[] {
     );
   });
 }
+// The number of points of densities of states below the first tabulated
+// one.
+const lowPoints = 30;
 // Apparent Debye temperatures are only given where a relative change of the
 // heat capacity changes them by at most this many times as much: near the
 // classical limit, small differences give large ones (at about half the
@@ -161,15 +164,21 @@ export function curves(
         }));
       }
       case 'vdos':
-        // (in meV, with unit area)
+        // (in meV, with unit area, with the density below the first
+        // tabulated point as NCrystal takes it, proportional to the square
+        // of the energy: see the NCMAT format)
         return core.atomVDOS(cfg).map((a) => {
-          const x = a.energy.map((e) => 1000 * e);
-          const area = areaBetween(x, a.density, -Infinity, Infinity);
+          const [e0 = 0, d0 = 0] = [a.energy[0], a.density[0]];
+          const below = linearGrid(0, e0, lowPoints).slice(0, -1);
+          const x = [...below, ...a.energy].map((e) => 1000 * e);
+          const y = [...below.map((e) => d0 * (e / e0) ** 2), ...a.density];
+          const area = areaBetween(x, y, -Infinity, Infinity);
           return {
             ...curve,
             element: a.label,
             x: x.map((e) => sig(e, 6)),
-            y: a.density.map((d) => sig(d / area, 6)),
+            y: y.map((d) => sig(d / area, 6)),
+            tabulated: below.length,
           };
         });
     }

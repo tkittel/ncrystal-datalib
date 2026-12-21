@@ -136,6 +136,15 @@ test('densities of states, with measured ones scaled to them', () => {
   if (!c) throw new Error('no curve');
   expect(c.element).toBe('Al');
   expect(areaBetween(c.x, c.y, -Infinity, Infinity)).toBeCloseTo(1, 6);
+  // (from zero, as the square of the energy below the first tabulated
+  // point, at the start of the tabulated density)
+  const n = c.tabulated ?? 0;
+  expect(n).toBeGreaterThan(10);
+  expect([c.x[0], c.y[0]]).toEqual([0, 0]);
+  const [e0, d0] = [c.x[n] as number, c.y[n] as number];
+  expect(e0).toBeCloseTo(4.85, 1);
+  const [e, d] = [c.x[n >> 1] as number, c.y[n >> 1] as number];
+  expect(d / d0).toBeCloseTo((e / e0) ** 2, 4);
   // (twice the curve, between 10 and 30 meV)
   const x = [10, 15, 20, 25, 30];
   const y = x.map((e) => {

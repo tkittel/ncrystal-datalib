@@ -464,6 +464,28 @@ test('measured densities of states are scaled', () => {
   };
   const spec = validationPlotSpec('X.ncmat', vdos, false);
   expect(spec.x.label).toBe('Phonon energy (meV)');
+  // (below the first tabulated point, thin, dashed and not in the legend)
+  const split = validationPlotSpec(
+    'X.ncmat',
+    {
+      ...vdos,
+      curves: [
+        {
+          ...curve('X.ncmat', null, [0, 1, 2]),
+          x: [1, 2, 3],
+          element: 'Al',
+          tabulated: 1,
+        },
+      ],
+    },
+    false,
+  ).curves;
+  expect(
+    split.slice(0, 2).map((c) => [Array.from(c.x), c.style, c.unlisted]),
+  ).toEqual([
+    [[2, 3], 'line', undefined],
+    [[1, 2], 'dashes', true],
+  ]);
   expect(spec.x.range).toEqual([null, null]);
   expect(Array.from(spec.curves[1]?.y ?? [])).toEqual([2, 3]);
   expect(Array.from(spec.curves[1]?.yerr ?? [])).toEqual([0.5, 0.5]);

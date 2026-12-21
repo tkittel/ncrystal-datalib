@@ -288,13 +288,30 @@ export function validationPlotSpec(
     `${quoted(cfg)}${c.element ? ` ${c.element}` : ''}`;
   const curveY = (c: ValidationCurve) =>
     debye ? withGaps(c.debye ?? []) : c.y;
-  const lines: Curve[] = own.map((c) => ({
-    label: label(c, c.cfg),
-    x: c.x,
-    y: curveY(c),
-    style: 'line',
-    colour: c.colour,
-  }));
+  // (densities of states below the first tabulated point thin and dashed)
+  const lines: Curve[] = own.flatMap((c): Curve[] => {
+    const line: Curve = {
+      label: label(c, c.cfg),
+      x: c.x,
+      y: curveY(c),
+      style: 'line',
+      colour: c.colour,
+    };
+    const n = c.tabulated;
+    if (!n) return [line];
+    const y = curveY(c);
+    return [
+      { ...line, x: c.x.slice(n), y: y.slice(n) },
+      {
+        ...line,
+        x: c.x.slice(0, n + 1),
+        y: y.slice(0, n + 1),
+        style: 'dashes',
+        thin: true,
+        unlisted: true,
+      },
+    ];
+  });
   if (old)
     plot.old_curves.forEach((c, i) => {
       const curve = plot.curves[i];

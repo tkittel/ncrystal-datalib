@@ -341,6 +341,7 @@ async function draw(
       name: c.label,
       // (curves drawn first, to be below, keep their place in the legend)
       ...(below.length ? { legendrank: i + 1 } : {}),
+      ...(c.unlisted ? { showlegend: false } : {}),
       x: c.x as number[],
       y: c.y as number[],
       ...(c.style === 'points'
