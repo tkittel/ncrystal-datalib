@@ -68,14 +68,17 @@ A `[[plot]]` table defines one plot:
   to 10 eV are shown in `"total_xs"` plots, and other axes follow the curves
   and data.
 
-Each `[[plot.data]]` table adds one measured data set, which is either of:
+Each `[[plot.data]]` table adds one data set, measured or calculated
+(e.g. from DFT, other codes or evaluations, shown as dotted lines marked
+"(calculated)"), which is either of:
 
-- `exfor`: the ID of an EXFOR subentry with measured total neutron cross
-  sections (8 characters). The sample temperature is taken from EXFOR.
-  Calculated, evaluated or derived values (EXFOR reaction codes with
-  `CALC`, `EVAL`, `DERIV` or `RECOM`) are rejected.
+- `exfor`: the ID of an EXFOR subentry with total neutron cross sections (8
+  characters). The sample temperature is taken from EXFOR. Values which are
+  not measured (EXFOR reaction codes with `CALC`, `EVAL`, `DERIV` or `RECOM`)
+  are shown as calculated, with the code.
 - `literature`: the ID of a data set from a publication, kept in
-  [`3rdparty/literature/`](../devel/pypath/ncdatalib/literature.py). Only for data
+  [`3rdparty/literature/`](../devel/pypath/ncdatalib/literature.py) (with
+  `"calculated": true` for values which are not measured). Only for data
   which is not in EXFOR, and the only source of data other than cross
   sections. Its `quantity` must be one of the plot: `total_xs`,
   `heat_capacity`, `msd` or `debye_waller_b` (converted with B = 8π²⟨u²⟩),
@@ -107,6 +110,42 @@ and can have:
 Measurements on single crystals are best compared with a `bragg=0` curve,
 and a `note` saying so.
 
+A `[[plot.from_vdos]]` table (`"heat_capacity"` and `"msd"` plots only)
+adds curves made by NCrystal from phonon spectra, measured or calculated,
+given as literature data of quantity `dos` with one series:
+
+```toml
+[[plot.from_vdos]]
+vdos = [ { literature = "author2020_mgh2_mg", element = "Mg" },
+         { literature = "author2020_mgh2_h", element = "H" } ]
+extra = true      # optional: shown on request
+```
+
+`element` is the kind of atom of the material, as named in its data file.
+`"msd"` plots get a curve for each; `"heat_capacity"` plots one, which needs
+a spectrum of each kind of atom, weighted by their fractions in the
+material (else building the website fails).
+
+A `[[datafile]]` table (at the top level of the file, not in a plot) adds
+the curves of another NCrystal data file of the material to each of its
+plots, for the entries of `cfg` and `extra_cfg` which are of the data file
+of the material (with its name replaced):
+
+```toml
+[[datafile]]
+file = "Al_sg225_dft.ncmat"   # in validation/datafiles/, ours
+label = "DFT"
+reason = "Phonons from DFT: closer to the measured heat capacity."
+extra = true                  # optional: shown on request
+```
+
+The file is either ours, in [`datafiles/`](datafiles/) under the licence of
+this repository (`file`), or from elsewhere: then `literature` instead of
+`file` names literature data holding it (see
+[`literature.py`](../devel/pypath/ncdatalib/literature.py)), with its
+provenance. Only `.ncmat` files: data in other forms (e.g. CIF files) is
+first converted and checked by whoever adds it.
+
 After adding a reference to new EXFOR data, download it to the cache in
 [`3rdparty/exfor/`](../3rdparty/exfor/) and check the result:
 
@@ -117,8 +156,9 @@ After adding a reference to new EXFOR data, download it to the cache in
 
 ## Many curves in one plot
 
-By default, a plot shows at most 6 curves and series of measured data (each
-entry of `cfg`, and each series of the data sets not shown on request only);
+By default, a plot shows at most 6 curves and series of data (each entry
+of `cfg`, each series of the data sets, each curve from phonon spectra, and
+each data file for each entry of `cfg`, of those not shown on request only);
 `ncdatalibtool check` fails otherwise. Rather than raising the limit with
 `max_shown`, consider:
 

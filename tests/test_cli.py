@@ -18,10 +18,11 @@
 ##                                                                            ##
 ################################################################################
 
+import json
 import tomllib
 
 import pytest
-from ncdatalib import cli, defs
+from ncdatalib import cli, defs, literature
 from ncdatalib.errors import DataError
 
 class Source:
@@ -63,6 +64,8 @@ def test_check_data( monkeypatch, files, needed, cached, problems ):
     monkeypatch.setattr( cli, '_check_extra_temperatures', lambda *_ : None )
     monkeypatch.setattr( cli, '_check_quantities', lambda *_ : None )
     monkeypatch.setattr( cli, '_check_shown', lambda *_ : 0 )
+    monkeypatch.setattr( cli, '_check_vdos_and_datafiles', lambda *_ : None )
+    monkeypatch.setattr( cli, '_check_datafiles_used', lambda *_ : [] )
     assert cli._check_data() == problems
 
 class Series:
@@ -101,6 +104,56 @@ def test_check_shown( monkeypatch, plot, temporary, result ):
             cli._check_shown( matdef, temporary )
     else:
         assert cli._check_shown( matdef, temporary ) == result
+
+def test_shown_more( monkeypatch ):
+    # Data files count for each entry of cfg, densities of states for each
+    # curve (one in heat capacities, one per kind of atom in MSDs):
+    monkeypatch.setattr( defs, 'sources', { 'test' : Shown() } )
+    f = defs.DataFileDef( label = 'a', reason = 'b' )
+    vdos = defs.FromVDOS( parts = [ defs.VDOSPart( 'x', 'A' ),
+                                    defs.VDOSPart( 'y', 'B' ) ] )
+    plot = defs.PlotDef( kind = 'msd', cfg = [ '', 'temp=1K' ],
+                         data = [ defs.DataRef( 'test', '1100' ) ],
+                         from_vdos = [ vdos ] )
+    assert cli._shown( plot ) == 2 + 2 + 1
+    assert cli._shown( plot, [ f, f ] ) == 3 * 2 + 2 + 1
+    f.extra = vdos.extra = True
+    assert cli._shown( plot, [ f ] ) == 2 + 1
+    vdos.extra, plot.kind = False, 'heat_capacity'
+    assert cli._shown( plot ) == 2 + 1 + 1
+
+def test_vdos_and_datafiles( tmp_path, monkeypatch ):
+    monkeypatch.setattr( literature, 'literature_dir', tmp_path )
+    monkeypatch.setattr( cli, 'datafiles_dir', tmp_path / 'own' )
+    base = { 'origin' : 'Table 1.', 'terms' : 'personal-communication',
+             'communication' : { 'by' : 'A.Author', 'year' : 2000 } }
+    def write( dataid, **kw ):
+        ( tmp_path / f'{dataid}.json' ).write_text( json.dumps(
+            base | { 'id' : dataid } | kw ) )
+    one = { 'energy_meV' : [ 1 ], 'dos' : [ 1 ] }
+    write( 'a', quantity = 'dos', series = [ one ] )
+    write( 'b', quantity = 'dos', series = [ one, one ] )
+    write( 'c', series = [ { 'energy_eV' : [ 1 ], 'xs_barn' : [ 1 ] } ] )
+    write( 'f', datafile = { 'lines' : [ 'NCMAT v7' ] } )
+    def matdef( vdos = 'a', lit = 'f', file = '' ):
+        return defs.MaterialDef( 'M.ncmat', [ defs.PlotDef(
+            kind = 'msd', cfg = [ '' ], data = [], from_vdos = [
+                defs.FromVDOS( [ defs.VDOSPart( vdos, 'A' ) ] ) ] ) ],
+            [ defs.DataFileDef( 'l', 'r', file = file,
+                                literature = '' if file else lit ) ] )
+    cli._check_vdos_and_datafiles( matdef() )
+    for m, msg in [ ( matdef( vdos = 'c' ), 'not of quantity "dos"' ),
+                    ( matdef( vdos = 'b' ), 'more than one series' ),
+                    ( matdef( lit = 'a' ), 'a has no data file' ),
+                    ( matdef( file = 'x.ncmat' ), 'no data file' ) ]:
+        with pytest.raises( DataError, match = msg ):
+            cli._check_vdos_and_datafiles( m )
+    ( tmp_path / 'own' ).mkdir()
+    ( tmp_path / 'own' / 'x.ncmat' ).write_text( 'NCMAT v7\n' )
+    ( tmp_path / 'own' / 'y.ncmat' ).write_text( 'NCMAT v7\n' )
+    cli._check_vdos_and_datafiles( matdef( file = 'x.ncmat' ) )
+    assert cli._check_datafiles_used( [ matdef( file = 'x.ncmat' ) ] ) == [
+        'not used in validation/: validation/datafiles/y.ncmat' ]
 
 def test_repository():
     assert cli._check_data() == []

@@ -67,6 +67,13 @@ underscores, e.g. first author, year and material):
   uncertainties can be left out if not known.
 - Values are kept as published, e.g. per molecule. Conversion to values per
   atom is done where the data is used ("divide_by" in validation/).
+- "calculated" (optional, false if left out): true for values which are not
+  measured (e.g. from DFT or other codes), shown as such.
+
+Instead of "quantity" and "series", a file can hold an NCrystal data file
+(.ncmat) from elsewhere, for "[[datafile]]" in validation/, as its lines:
+
+  "datafile": {"lines": ["NCMAT v7", "..."]}
 """
 
 import dataclasses
@@ -107,8 +114,19 @@ quantities = {
 }
 
 def quantity( record ):
-    """What a data set holds (a key of quantities)."""
+    """What a data set holds (a key of quantities, or None for a data
+    file)."""
+    if 'datafile' in record:
+        return None
     return record.get( 'quantity', 'total_xs' )
+
+def calculated( record ):
+    # Text noting values which are not measured, or None.
+    return 'calculated' if record.get( 'calculated' ) else None
+
+def datafile( record ):
+    # The text of the data file of a data set.
+    return ''.join( f'{line}\n' for line in record['datafile']['lines'] )
 
 def check_id( dataid ):
     if not re.fullmatch( '[a-z0-9_]+', dataid ):
@@ -187,6 +205,13 @@ def load( dataid ):
             _reference( rest.pop( 'reference' ) or {} )
         provenance.text( rest, 'origin' )
         provenance.text( rest, 'internal_note', optional = True )
+        calc = rest.pop( 'calculated', False )
+        if not isinstance( calc, bool ):
+            raise DataError( 'invalid "calculated"' )
+        if 'datafile' in rest:
+            _datafile( rest.pop( 'datafile' ), calc )
+            no_more( rest, 'file' )
+            return data
         q = quantities.get( rest.pop( 'quantity', 'total_xs' ) )
         if not q:
             raise DataError( 'invalid "quantity" (one of: '
@@ -208,9 +233,22 @@ def load( dataid ):
         raise DataError( f'{path.name}: {e}' ) from e
     return data
 
+def _datafile( d, calc ):
+    if calc:
+        raise DataError( '"calculated" with "datafile"' )
+    d = dict( d )
+    lines = d.pop( 'lines', None )
+    if not ( isinstance( lines, list ) and lines
+             and all( isinstance( x, str ) and '\n' not in x
+                      for x in lines ) ):
+        raise DataError( 'missing or invalid "lines"' )
+    no_more( d, 'datafile' )
+
 def series( record ):
-    # The measurements of a data set (a list of normalise.Series), in the
-    # units of its quantity.
+    # The values of a data set (a list of normalise.Series), in the units of
+    # its quantity (none for a data file).
+    if 'datafile' in record:
+        return []
     q = quantities[quantity( record )]
     return [ Series( temperature = s.get('temperature_K'), x = s[q.x],
                      y = s[q.y], y_err = s.get( q.y_err ) )

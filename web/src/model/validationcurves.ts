@@ -26,6 +26,7 @@
 import type {
   DataSeries,
   DebyePoints,
+  FromVDOS,
   SitePlots,
   ValidationCurve,
 } from '../data/validation';
@@ -208,9 +209,30 @@ export function madeOfData(
   );
 }
 
-// The curves of the previous version of the data file of a material, for
-// those of a plot which are of that file (with its name swapped, as NCrystal
-// splits the cfg-string), else null.
+// The curves of another data file (with the given data name) for those of
+// a plot which are of the data file of the material (with its name swapped,
+// as NCrystal splits the cfg-string), else null.
+export function swappedCurves(
+  core: Core,
+  material: string,
+  plot: SitePlot,
+  cfgs: string[],
+  made: ValidationCurve[],
+  dataName: string,
+): (ValidationCurve | null)[] {
+  const swapped = new Map<string, ValidationCurve[]>();
+  for (const cfg of cfgs) {
+    const tokens = core.tokeniseCfg(cfg);
+    if (!tokens.phases.length && core.decodeCfg(cfg).textDataName === material)
+      swapped.set(cfg, curves(core, plot, withDataName(tokens, dataName)));
+  }
+  return made.map(
+    (c) => swapped.get(c.cfg)?.find((o) => o.element === c.element) ?? null,
+  );
+}
+
+// The curves of the previous version of the data file of a material (see
+// swappedCurves).
 export function oldCurves(
   core: Core,
   material: string,
@@ -218,13 +240,59 @@ export function oldCurves(
   cfgs: string[],
   made: ValidationCurve[],
 ): (ValidationCurve | null)[] {
-  const old = new Map<string, ValidationCurve[]>();
-  for (const cfg of cfgs) {
-    const tokens = core.tokeniseCfg(cfg);
-    if (!tokens.phases.length && core.decodeCfg(cfg).textDataName === material)
-      old.set(cfg, curves(core, plot, withDataName(tokens, `old/${material}`)));
-  }
-  return made.map(
-    (c) => old.get(c.cfg)?.find((o) => o.element === c.element) ?? null,
+  return swappedCurves(core, material, plot, cfgs, made, `old/${material}`);
+}
+
+// The curves made from phonon spectra of a plot of heat capacities (one, of
+// all atoms weighted by their fractions in the material) or of mean squared
+// displacements (one for each kind of atom).
+export function vdosCurves(
+  core: Core,
+  material: string,
+  plot: SitePlot,
+  set: FromVDOS,
+): ValidationCurve[] {
+  const ts = linearGrid(plot.xmin ?? 0, plot.xmax ?? 0, temperatures);
+  const x = ts.map((t) => sig(t, 6));
+  const atoms = core.atomThermo(plot.cfgs[0] ?? '', [ts[0] ?? 1]);
+  const labels = set.parts.map((v) => v.label).join(', ');
+  const thermo = set.parts.map((v) => {
+    const atom =
+      atoms.find((a) => a.label === v.element) ??
+      fail(`${material}: phonon spectrum of ${v.element}, which it has not`);
+    try {
+      const energies = v.x.map((e) => e / 1000);
+      return { atom, ...core.vdosThermo(energies, v.y, atom.mass, ts) };
+    } catch (e) {
+      return fail(
+        `${material}: NCrystal fails for the phonon spectrum of ${v.label}: ${message(e)}`,
+      );
+    }
+  });
+  const curve = { cfg: '', temperature: null, x };
+  if (plot.kind === 'msd')
+    return thermo.map((t) => ({
+      ...curve,
+      element: t.atom.label,
+      y: t.msd.map((m) => sig(m, 6)),
+    }));
+  const lacking = atoms.filter((a) => !thermo.some((t) => t.atom === a));
+  if (lacking.length)
+    fail(
+      `${material}: no phonon spectrum of ${lacking.map((a) => a.label).join(', ')} with those of ${labels}`,
+    );
+  const cv = ts.map((_, i) =>
+    thermo.reduce((sum, t) => sum + t.atom.fraction * (t.cv[i] ?? 0), 0),
   );
+  return [
+    {
+      ...curve,
+      element: null,
+      y: cv.map((c) => sig(c, 6)),
+      debye: ts.map((t, i) => {
+        const td = debyeTemp(core, t, cv[i] as number);
+        return td === null ? null : sig(td, 6);
+      }),
+    },
+  ];
 }

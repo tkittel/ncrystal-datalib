@@ -178,3 +178,65 @@ def test_per_atom( tmp_path ):
     vdos = text.replace( 'kind = "msd"', 'kind = "vdos"' ).replace(
         'xmin = 10\nxmax = 300\n', '' )
     assert load( tmp_path, vdos ).plots[0].kind == 'vdos'
+
+def test_from_vdos( tmp_path ):
+    text = heat + """
+[[plot.from_vdos]]
+vdos = [ { literature = "author2001_al", element = "Al" } ]
+extra = true
+"""
+    f, = load( tmp_path, text ).plots[0].from_vdos
+    assert f.extra
+    assert ( f.parts[0].id, f.parts[0].element ) == ( 'author2001_al', 'Al' )
+    assert 'author2001_al' in defs.data_ids( [ load( tmp_path, text ) ],
+                                             'literature' )
+    for old, new, msg in [
+            ( 'extra = true', 'x = 1', 'unknown keys in from_vdos' ),
+            ( 'vdos = [', 'vdos = [ { literature = "a", element = "Al" },',
+              'repeated "element"' ),
+            ( ', element = "Al"', '', 'missing "element"' ),
+            ( 'vdos = [ { literature = "author2001_al", element = "Al" } ]',
+              'vdos = []', '"vdos" must be' ),
+            ( 'kind = "heat_capacity"', 'kind = "total_xs"',
+              '"from_vdos" is only for' ) ]:
+        bad = text.replace( old, new )
+        if 'total_xs' in new:
+            bad = bad.replace( 'gamma = [0.001, 0.002]\n'
+                               'gamma_reference = "10.1234/5678"\n', '' )
+        with pytest.raises( DataError, match = msg ):
+            load( tmp_path, bad )
+
+def test_datafiles( tmp_path ):
+    text = good + """
+[[datafile]]
+file = "Al_sg225_other.ncmat"
+label = "Other"
+reason = "A reason."
+
+[[datafile]]
+literature = "author2001_al"
+label = "From elsewhere"
+reason = "Another reason."
+extra = true
+"""
+    m = load( tmp_path, text )
+    ours, theirs = m.datafiles
+    assert ( ours.file, ours.label, ours.reason, ours.extra ) == (
+        'Al_sg225_other.ncmat', 'Other', 'A reason.', False )
+    assert ( theirs.literature, theirs.extra ) == ( 'author2001_al', True )
+    assert defs.datafile_names( [ m ] ) == [ 'Al_sg225_other.ncmat' ]
+    assert 'author2001_al' in defs.data_ids( [ m ], 'literature' )
+    for old, new, msg in [
+            ( 'label = "Other"\n', '', 'missing "label"' ),
+            ( 'reason = "A reason."\n', '', 'missing "reason"' ),
+            ( 'file = "Al_sg225_other.ncmat"\n', '', 'exactly one of' ),
+            ( 'file = "Al_sg225_other.ncmat"', 'file = "a/b.ncmat"',
+              'invalid name' ),
+            ( 'file = "Al_sg225_other.ncmat"', 'file = "a.cif"',
+              'invalid name' ),
+            ( 'literature = "author2001_al"', 'literature = "A b"',
+              'Invalid ID' ),
+            ( 'literature = "author2001_al"',
+              'file = "Al_sg225_other.ncmat"', 'repeated' ) ]:
+        with pytest.raises( DataError, match = msg ):
+            load( tmp_path, text.replace( old, new ) )

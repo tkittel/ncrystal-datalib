@@ -29,17 +29,18 @@ sections in barn per atom against energies in eV, heat capacities per atom
 in units of the Boltzmann constant (with the electronic contribution
 subtracted where given), and mean squared displacements along a direction
 in square angstrom. Densities of states are as given, against energies in
-meV.
+meV. Data files of the materials ([[datafile]]) are written next to them,
+for the curves made with them.
 """
 
 import json
 import math
 import shutil
 
-from . import defs
+from . import defs, literature
 from .defs import sources
 from .errors import DataError
-from .paths import buildinfo_file, sitedata_dir
+from .paths import buildinfo_file, datafiles_dir, sitedata_dir
 
 # The molar gas constant (J/(K mol)), which is the Boltzmann constant per
 # mole:
@@ -71,6 +72,8 @@ def data_quantity( kind, ref ):
     """The quantity of a data set, which must be one of a kind of plot."""
     source = sources[ref.source]
     quantity = source.quantity( source.load( ref.id ) )
+    if quantity is None:
+        raise DataError( f'{ref.id} is a data file, not data of a plot' )
     if quantity not in defs.plot_kinds[kind]:
         raise DataError( f'{ref.id} has data of "{quantity}", which is not'
                          f' shown in plots of kind "{kind}"' )
@@ -81,12 +84,6 @@ def _dataset( kind, ref ):
     record = source.load( ref.id )
     quantity = data_quantity( kind, ref )
     info = source.describe( record )
-    authors, year = info['authors'], info['year']
-    label = authors[0] if authors else f'{source.name} {ref.id}'
-    if len( authors ) > 1:
-        label += ' et al.'
-    if year:
-        label += f' ({year})'
     series = []
     for s in sorted( source.series( record ),
                      key = lambda s : s.temperature or 0.0 ):
@@ -99,7 +96,8 @@ def _dataset( kind, ref ):
             'y_err' : err and _rounded( err ),
         } )
     return {
-        'label' : label,
+        'label' : _label( source, ref.id, info ),
+        'calculated' : source.calculated( record ),
         'note' : ref.note,
         'quantity' : quantity,
         'divide_by' : ref.divide_by,
@@ -111,6 +109,45 @@ def _dataset( kind, ref ):
         'source' : info,
         'series' : series,
     }
+
+def _label( source, dataid, info ):
+    # First author and year.
+    authors, year = info['authors'], info['year']
+    label = authors[0] if authors else f'{source.name} {dataid}'
+    if len( authors ) > 1:
+        label += ' et al.'
+    if year:
+        label += f' ({year})'
+    return label
+
+def _vdos( part ):
+    # A density of states of "from_vdos" (energies in meV).
+    record = literature.load( part.id )
+    info = literature.describe( record )
+    s, = literature.series( record )
+    return { 'element' : part.element,
+             'label' : _label( literature, part.id, info ),
+             'calculated' : literature.calculated( record ),
+             'source' : info,
+             'x' : _rounded( s.x ),
+             'y' : _rounded( s.y ) }
+
+def datafile_name( d ):
+    """The data name of a [[datafile]] on the website."""
+    return ( f'datafiles/{d.file}' if d.file
+             else f'literature/{d.literature}.ncmat' )
+
+def _datafile( d ):
+    return { 'name' : datafile_name( d ),
+             'label' : d.label,
+             'reason' : d.reason,
+             'extra' : d.extra,
+             'source' : ( literature.describe( literature.load( d.literature ) )
+                          if d.literature else None ) }
+
+def _datafile_text( d ):
+    return ( ( datafiles_dir / d.file ).read_text() if d.file
+             else literature.datafile( literature.load( d.literature ) ) )
 
 def _plot( matdef, plot ):
     return {
@@ -124,6 +161,9 @@ def _plot( matdef, plot ):
         'ymin' : plot.ymin,
         'ymax' : plot.ymax,
         'datasets' : [ _dataset( plot.kind, d ) for d in plot.data ],
+        'from_vdos' : [ { 'extra' : f.extra,
+                          'parts' : [ _vdos( v ) for v in f.parts ] }
+                        for f in plot.from_vdos ],
     }
 
 def of_build( matdefs, buildinfo = buildinfo_file ):
@@ -141,19 +181,26 @@ def write( matdefs, outdir = sitedata_dir ):
     removes other files there. Files are only written if their contents
     change, so that their times of modification tell the build what
     changed."""
-    files = { f'{m.material}.json' : {
+    files = { f'{m.material}.json' : json.dumps( {
         'material' : m.material,
-        'plots' : [ _plot( m, p ) for p in m.plots ] } for m in matdefs }
-    files['index.json'] = { 'materials' : [ m.material for m in matdefs ] }
+        'datafiles' : [ _datafile( d ) for d in m.datafiles ],
+        'plots' : [ _plot( m, p ) for p in m.plots ] }, allow_nan = False )
+              for m in matdefs }
+    files['index.json'] = json.dumps(
+        { 'materials' : [ m.material for m in matdefs ] } )
+    for m in matdefs:
+        for d in m.datafiles:
+            files[datafile_name( d )] = _datafile_text( d )
     outdir.mkdir( parents = True, exist_ok = True )
-    for path in outdir.iterdir():
-        if path.name not in files:
-            if path.is_dir():
+    for path in sorted( outdir.rglob('*'), reverse = True ):
+        name = path.relative_to( outdir ).as_posix()
+        if path.is_dir():
+            if not any( f.startswith( name + '/' ) for f in files ):
                 shutil.rmtree( path )
-            else:
-                path.unlink()
-    for name, data in files.items():
+        elif name not in files:
+            path.unlink()
+    for name, text in files.items():
         path = outdir / name
-        text = json.dumps( data, allow_nan = False )
+        path.parent.mkdir( parents = True, exist_ok = True )
         if not path.is_file() or path.read_text() != text:
             path.write_text( text )

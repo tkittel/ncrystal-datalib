@@ -96,6 +96,8 @@ class Source:
         return []
     def quantity( self, _record ):
         return 'total_xs'
+    def calculated( self, _record ):
+        return None
 
 @pytest.mark.parametrize( 'authors, label', [
     ( [ 'A.Author' ], 'A.Author (1999)' ),
@@ -175,3 +177,53 @@ def test_conversions( tmp_path, monkeypatch ):
     # (but not in plots of other kinds)
     with pytest.raises( DataError, match = 'not shown in plots of kind' ):
         sitedata._dataset( 'heat_capacity', ref() )
+
+def test_calculated_vdos_datafiles( tmp_path, monkeypatch ):
+    lit, own, out = tmp_path / 'lit', tmp_path / 'own', tmp_path / 'out'
+    lit.mkdir()
+    own.mkdir()
+    monkeypatch.setattr( literature, 'literature_dir', lit )
+    monkeypatch.setattr( sitedata, 'datafiles_dir', own )
+    dos = _record( 'dos', { 'energy_meV' : [ 1, 2 ], 'dos' : [ 1, 3 ] } )
+    ( lit / 'author2000_x.json' ).write_text( json.dumps(
+        dos | { 'calculated' : True } ) )
+    other = { k : v for k, v in _record( 'dos', {} ).items()
+              if k not in ( 'quantity', 'series' ) }
+    ( lit / 'author2000_f.json' ).write_text( json.dumps(
+        other | { 'id' : 'author2000_f',
+                  'datafile' : { 'lines' : [ 'NCMAT v7' ] } } ) )
+    ( own / 'Al_other.ncmat' ).write_text( 'NCMAT v7\n# ours\n' )
+    ref = defs.DataRef( 'literature', 'author2000_x', element = 'Al' )
+    m = defs.MaterialDef( 'Al_sg225.ncmat', [ defs.PlotDef(
+        kind = 'msd', cfg = [ '' ], data = [ ref ], xmin = 1, xmax = 2,
+        from_vdos = [ defs.FromVDOS( [ defs.VDOSPart( 'author2000_x',
+                                                      'Al' ) ] ) ] ) ],
+        datafiles = [
+            defs.DataFileDef( 'Ours', 'Why.', file = 'Al_other.ncmat' ),
+            defs.DataFileDef( 'Theirs', 'Why not.', literature = 'author2000_f',
+                              extra = True ) ] )
+    with pytest.raises( DataError, match = 'not shown in plots of kind' ):
+        sitedata.write( [ m ], out )
+    m.plots[0].kind = 'vdos'
+    m.plots[0].data[0] = ref
+    sitedata.write( [ m ], out )
+    data = json.loads( ( out / 'Al_sg225.ncmat.json' ).read_text() )
+    assert data['plots'][0]['datasets'][0]['calculated'] == 'calculated'
+    f, = data['plots'][0]['from_vdos']
+    assert f['extra'] is False
+    part, = f['parts']
+    assert ( part['element'], part['calculated'], part['x'], part['y'] ) == (
+        'Al', 'calculated', [ 1, 2 ], [ 1, 3 ] )
+    assert part['label'] == 'A.Author (2000)'
+    ours, theirs = data['datafiles']
+    assert ( ours['name'], ours['label'], ours['source'] ) == (
+        'datafiles/Al_other.ncmat', 'Ours', None )
+    assert theirs['name'] == 'literature/author2000_f.ncmat'
+    assert theirs['extra'] and theirs['source']['id'] == 'author2000_f'
+    assert ( out / ours['name'] ).read_text() == 'NCMAT v7\n# ours\n'
+    assert ( out / theirs['name'] ).read_text() == 'NCMAT v7\n'
+    # (removed when no longer used)
+    m.datafiles = []
+    sitedata.write( [ m ], out )
+    assert sorted( p.name for p in out.iterdir() ) == [
+        'Al_sg225.ncmat.json', 'index.json' ]

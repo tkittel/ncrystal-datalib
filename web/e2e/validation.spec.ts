@@ -74,7 +74,7 @@ test('validation plots compare with measured data', async ({ page }) => {
   await expect(page).toHaveURL(/view=validation&sources=0$/);
   const details = page.getByTestId('plotsources');
   await expect(details.getByRole('heading', { level: 2 })).toHaveText(
-    /^Measured data in (the plot|plot 1 of \d+) of Al_sg225.ncmat$/,
+    /^Data in (the plot|plot 1 of \d+) of Al_sg225.ncmat$/,
   );
   await expect(details.getByTestId('dataset').first()).toBeVisible();
   await expect(

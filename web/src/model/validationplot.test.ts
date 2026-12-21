@@ -19,7 +19,12 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { beforeAll, expect, test } from 'vitest';
-import type { Dataset, ValidationPlot } from '../data/validation';
+import type {
+  DataFile,
+  Dataset,
+  ValidationPlot,
+  VDOSData,
+} from '../data/validation';
 import type { Core } from '../engine/core';
 import { testCore } from '../engine/testcore';
 import {
@@ -69,9 +74,13 @@ const plot: ValidationPlot = {
     curve('X.ncmat;temp=100K', 100, [2, 3]),
   ],
   old_curves: [],
+  from_vdos: [],
+  vdos_curves: [],
+  datafile_curves: [],
   datasets: [
     {
       label: 'A.Author et al. (1960)',
+      calculated: null,
       note: 'powder',
       quantity: 'total_xs',
       divide_by: 1,
@@ -457,4 +466,105 @@ test('measured densities of states are scaled', () => {
   expect(spec.x.range).toEqual([null, null]);
   expect(Array.from(spec.curves[1]?.y ?? [])).toEqual([2, 3]);
   expect(Array.from(spec.curves[1]?.yerr ?? [])).toEqual([0.5, 0.5]);
+});
+
+test('calculated data, curves of data files and from phonon spectra', () => {
+  const msd: ValidationPlot = {
+    ...plot,
+    kind: 'msd',
+    cfgs: ['X.ncmat'],
+    extra_cfgs: [],
+    curves: [
+      { ...curve('X.ncmat', null, [1, 2]), element: 'O' },
+      { ...curve('X.ncmat', null, [1, 2]), element: 'Al' },
+    ],
+    datasets: [
+      {
+        ...(plot.datasets[0] as Dataset),
+        calculated: 'calculated, EVAL',
+        quantity: 'msd',
+        element: 'Al',
+        series: [
+          { temperature: null, extra: false, x: [100], y: [1], y_err: null },
+        ],
+      },
+    ],
+    from_vdos: [
+      {
+        extra: false,
+        parts: [
+          {
+            element: 'Al',
+            label: 'B.Other (2001)',
+            calculated: 'calculated',
+          } as VDOSData,
+        ],
+      },
+    ],
+    vdos_curves: [[{ ...curve('', null, [1, 2]), element: 'Al' }]],
+    datafile_curves: [
+      [curve('datafiles/F.ncmat', null, [1, 2]), null],
+      [curve('literature/x.ncmat', null, [1, 2]), null],
+    ],
+  };
+  const files = [
+    { name: 'datafiles/F.ncmat', label: 'DFT', extra: false },
+    { name: 'literature/x.ncmat', label: 'Other', extra: true },
+  ] as DataFile[];
+  const spec = validationPlotSpec(
+    'X.ncmat',
+    msd,
+    false,
+    undefined,
+    false,
+    false,
+    files,
+  );
+  expect(spec.curves.map((c) => [c.label, c.style, c.colour])).toEqual([
+    ['"X.ncmat" O', 'line', 0],
+    ['"X.ncmat" Al', 'line', 1],
+    ['DFT (data file) "X.ncmat" O', 'dots', 'muted'],
+    // (in the colour of the curve of its kind of atom)
+    ['From VDOS of B.Other (2001) (calculated) Al', 'dashes', 1],
+    ['A.Author et al. (1960) (calculated, EVAL), Al, powder', 'dots', 1],
+  ]);
+  expect(spec.curves[2]?.below).toBe(true);
+  // (extra ones on request)
+  expect(hasExtras(msd)).toBe(false);
+  expect(hasExtras(msd, files)).toBe(true);
+  const all = validationPlotSpec(
+    'X.ncmat',
+    {
+      ...msd,
+      from_vdos: [
+        {
+          ...(msd.from_vdos[0] as ValidationPlot['from_vdos'][number]),
+          extra: true,
+        },
+      ],
+    },
+    true,
+    undefined,
+    false,
+    false,
+    files,
+  );
+  expect(all.curves.map((c) => c.label)).toContain(
+    'Other (data file) "X.ncmat" O',
+  );
+  expect(
+    validationPlotSpec(
+      'X.ncmat',
+      {
+        ...msd,
+        from_vdos: [
+          {
+            ...(msd.from_vdos[0] as ValidationPlot['from_vdos'][number]),
+            extra: true,
+          },
+        ],
+      },
+      false,
+    ).curves.some((c) => c.label.startsWith('From VDOS')),
+  ).toBe(false);
 });

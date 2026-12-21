@@ -42,10 +42,11 @@ _quantities = { 'SIG', 'SIG/TMP' }
 
 # The values of its other fields which are accepted (BA: bound atoms, AV:
 # averaged over energy intervals, TMP: at temperatures given in the data).
-# Others are errors, and SF9 (CALC, EVAL, DERIV, RECOM...) is never accepted,
-# so that only measured values are shown as measurements:
+# Others are errors. Values which are not measured (SF9) are shown as
+# calculated:
+_not_measured = { 'CALC', 'EVAL', 'DERIV', 'RECOM' }
 _accepted = { 'sf4' : { None }, 'sf5' : { None, 'BA' }, 'sf7' : { None },
-              'sf8' : { None, 'AV', 'TMP' }, 'sf9' : { None } }
+              'sf8' : { None, 'AV', 'TMP' }, 'sf9' : { None, *_not_measured } }
 
 # Columns which are not used (errors and resolutions of the energy, the
 # thickness of the sample, partial and systematic uncertainties given apart
@@ -84,8 +85,6 @@ def _is_total_xs( reaction ):
     r, = parts
     if r['process'] != _process or r['sf6'] not in _quantities:
         return False
-    if r['sf9'] in { 'CALC', 'EVAL', 'DERIV', 'RECOM' }:
-        raise DataError( f'not measured ({r["sf9"]}): {reaction["x4_code"]}' )
     if any( r[k] not in v for k, v in _accepted.items() ):
         raise DataError( f'unsupported reaction: {reaction["x4_code"]}' )
     return True
@@ -178,7 +177,7 @@ def _temperatures( cols, common, n ):
                      for v in _expanded( 'TEMP', values, n ) ]
     return [ None ] * n
 
-def _series( record ):
+def _pointer( record ):
     # Tables can hold other quantities as well (e.g. the transmission):
     reactions = record['reactions']
     pointers = [ p for p, r in reactions.items() if _is_total_xs( r ) ]
@@ -186,9 +185,13 @@ def _series( record ):
         codes = [ r['x4_code'] for r in reactions.values() ]
         raise DataError( f'not a single total neutron cross section'
                          f' (reactions: {codes})' )
-    cols = _columns( record['data'], pointers[0] )
-    common = _columns( record['entry_common'], pointers[0] )
-    common.update( _columns( record['common'], pointers[0] ) )
+    return pointers[0]
+
+def _series( record ):
+    pointer = _pointer( record )
+    cols = _columns( record['data'], pointer )
+    common = _columns( record['entry_common'], pointer )
+    common.update( _columns( record['common'], pointer ) )
     used = { 'DATA', 'TEMP', *_energy_columns, *_err_columns }
     unknown = ( set( cols ) | set( common ) ) - used - _unused_columns
     if unknown:
@@ -237,3 +240,9 @@ def exfor_series( record ):
     except ( KeyError, TypeError, ValueError, ZeroDivisionError ) as e:
         raise DataError( f'EXFOR subentry {record["subentry"]}: malformed'
                          f' data ({type(e).__name__}: {e})' ) from e
+
+def exfor_calculated( record ):
+    """The EXFOR code (e.g. "CALC") of a cached subentry whose values are not
+    measured, else None."""
+    sf9 = record['reactions'][_pointer( record )]['children'][0]['sf9']
+    return sf9 if sf9 in _not_measured else None

@@ -109,6 +109,7 @@ export function curveColour(
 ): string {
   const { text, curves } = palettes[theme];
   if (colour === 'ink') return text;
+  if (colour === 'muted') return palettes[theme].frame;
   if (typeof colour === 'string') return colour;
   return curves[(colour ?? nth) % curves.length] ?? text;
 }

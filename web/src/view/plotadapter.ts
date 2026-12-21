@@ -325,6 +325,7 @@ async function draw(
       width: fill ? 0 : c.thin ? width - 0.5 : width,
       ...(c.style === 'steps' || fill ? { shape: 'hv' as const } : {}),
       ...(c.style === 'dashes' ? { dash: 'dash' as const } : {}),
+      ...(c.style === 'dots' ? { dash: 'dot' as const } : {}),
     };
     const after = spec.curves[i - 1]?.style === 'fill';
     const trace: Data = {

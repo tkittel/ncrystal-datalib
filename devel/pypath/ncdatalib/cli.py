@@ -23,8 +23,18 @@
 
 import argparse
 
-from . import defs, exfor, exfordict, provenance, radii, repochecks, sitedata
+from . import (
+    defs,
+    exfor,
+    exfordict,
+    literature,
+    provenance,
+    radii,
+    repochecks,
+    sitedata,
+)
 from .errors import DataError
+from .paths import datafiles_dir
 
 def _series( source, dataid ):
     return source.series( source.load( dataid ) )
@@ -72,12 +82,17 @@ _temporary_max_shown = {
     ( 'V_sg229', 1 ) : 10,
 }
 
-def _shown( plot ):
-    # The number of curves and series of measured data shown by default.
-    return len( plot.cfg ) + sum(
-        not ( d.extra or d.is_extra_temperature( s.temperature ) )
-        for d in plot.data
-        for s in _series( defs.sources[d.source], d.id ) )
+def _shown( plot, datafiles = () ):
+    # The number of curves and series of data shown by default: also those of
+    # the data files of the material (counted for each entry of cfg), and of
+    # densities of states.
+    per_set = plot.kind == 'heat_capacity'
+    return ( len( plot.cfg ) * ( 1 + sum( not d.extra for d in datafiles ) )
+             + sum( 1 if per_set else len( f.parts )
+                    for f in plot.from_vdos if not f.extra )
+             + sum( not ( d.extra or d.is_extra_temperature( s.temperature ) )
+                    for d in plot.data
+                    for s in _series( defs.sources[d.source], d.id ) ) )
 
 def _check_shown( matdef, temporary = None ):
     # Plots show at most their limit by default. Returns the number of plots
@@ -86,7 +101,8 @@ def _check_shown( matdef, temporary = None ):
     name = matdef.material.removesuffix( '.ncmat' )
     count = 0
     for i, plot in enumerate( matdef.plots, 1 ):
-        n, where = _shown( plot ), f'{matdef.material}, plot {i}'
+        n = _shown( plot, matdef.datafiles )
+        where = f'{matdef.material}, plot {i}'
         limit = temporary.get( ( name, i ) )
         if limit is not None:
             count += 1
@@ -102,6 +118,36 @@ def _check_shown( matdef, temporary = None ):
                 f' default, more than {limit}: see "Many curves in one plot"'
                 f' in validation/README.md' )
     return count
+
+def _check_vdos_and_datafiles( matdef ):
+    # The densities of states of "from_vdos" are literature data of them with
+    # one series, and the data files of "[[datafile]]" are there.
+    for plot in matdef.plots:
+        for f in plot.from_vdos:
+            for v in f.parts:
+                record = literature.load( v.id )
+                if literature.quantity( record ) != 'dos':
+                    raise DataError( f'{matdef.material}: {v.id} in'
+                                     f' "from_vdos" is not of quantity "dos"' )
+                if len( literature.series( record ) ) != 1:
+                    raise DataError( f'{matdef.material}: {v.id} in'
+                                     f' "from_vdos" has more than one series' )
+    for d in matdef.datafiles:
+        if d.literature and literature.quantity(
+                literature.load( d.literature ) ) is not None:
+            raise DataError( f'{matdef.material}: {d.literature} has no data'
+                             f' file' )
+        if d.file and not ( datafiles_dir / d.file ).is_file():
+            raise DataError( f'{matdef.material}: no data file'
+                             f' validation/datafiles/{d.file}' )
+
+def _check_datafiles_used( matdefs ):
+    # Only the data files referred to are in validation/datafiles/.
+    used = set( defs.datafile_names( matdefs ) )
+    found = ( { p.name for p in datafiles_dir.iterdir() }
+              if datafiles_dir.is_dir() else set() )
+    return [ f'not used in validation/: validation/datafiles/{n}'
+             for n in sorted( found - used ) ]
 
 def _check_data():
     # Checks which need no network: definitions are valid, and the cache
@@ -135,6 +181,9 @@ def _check_data():
         attempt( _check_extra_temperatures, m )
         attempt( _check_quantities, m )
         temporary += attempt( _check_shown, m ) or 0
+        attempt( _check_vdos_and_datafiles, m )
+    if all_loaded:
+        problems += _check_datafiles_used( matdefs )
     records = [ attempt( exfor.load, i ) for i in exfor.cached_ids() ]
     if None not in records:
         problems += attempt( exfordict.check, records ) or []

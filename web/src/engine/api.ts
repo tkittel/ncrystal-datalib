@@ -227,6 +227,8 @@ export interface AtomThermo {
   label: string;
   // Of all atoms of the material.
   fraction: number;
+  // (u)
+  mass: number;
   msd: number[];
   cv: number[];
 }

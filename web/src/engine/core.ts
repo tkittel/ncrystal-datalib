@@ -650,6 +650,7 @@ export class Core implements EngineCalls {
         return {
           label: d.label,
           fraction: d.fraction,
+          mass: d.mass,
           msd: results.map((r) => r.msd),
           cv: results.map((r) => r.cv),
         };
@@ -678,6 +679,25 @@ export class Core implements EngineCalls {
         };
       });
     });
+  }
+
+  // The mean squared displacements and heat capacities (as atomThermo) of
+  // atoms of a mass (u) with a phonon spectrum (densities at energies in eV,
+  // as for the "vdos" entries of data files) at temperatures (K).
+  vdosThermo(
+    energy: number[],
+    density: number[],
+    mass: number,
+    temperatures: number[],
+  ): { msd: number[]; cv: number[] } {
+    const results = temperatures.map(
+      (t) =>
+        this.#nc.query(
+          ['vdos', 'analyse', String(mass), String(t)],
+          [Float64Array.from(energy), Float64Array.from(density)],
+        ) as { msd: number; cv: number },
+    );
+    return { msd: results.map((r) => r.msd), cv: results.map((r) => r.cv) };
   }
 
   // The Debye temperature (K) of the Debye model with the given heat

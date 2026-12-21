@@ -181,3 +181,32 @@ def test_quantities( datadir ):
     write( datadir, good )
     record = literature.load( 'author2000_al' )
     assert literature.quantity( record ) == 'total_xs'
+
+def test_calculated( datadir ):
+    write( datadir, good )
+    assert literature.calculated( literature.load( 'author2000_al' ) ) is None
+    write( datadir, changed( calculated = True ) )
+    record = literature.load( 'author2000_al' )
+    assert literature.calculated( record ) == 'calculated'
+    write( datadir, changed( calculated = 1 ) )
+    with pytest.raises( DataError, match = 'invalid "calculated"' ):
+        literature.load( 'author2000_al' )
+
+def test_datafile( datadir ):
+    data = without( 'series', datafile = { 'lines' : [ 'NCMAT v7', '' ] } )
+    write( datadir, data )
+    record = literature.load( 'author2000_al' )
+    assert literature.quantity( record ) is None
+    assert literature.series( record ) == []
+    assert literature.datafile( record ) == 'NCMAT v7\n\n'
+    for bad, msg in [
+            ( data | { 'quantity' : 'dos' }, 'unknown keys in file' ),
+            ( data | { 'calculated' : True }, '"calculated" with' ),
+            ( data | { 'datafile' : { 'lines' : [] } }, 'invalid "lines"' ),
+            ( data | { 'datafile' : { 'lines' : [ 'a\nb' ] } },
+              'invalid "lines"' ),
+            ( data | { 'datafile' : { 'lines' : [ 'a' ], 'x' : 1 } },
+              'unknown keys in datafile' ) ]:
+        write( datadir, bad )
+        with pytest.raises( DataError, match = msg ):
+            literature.load( 'author2000_al' )

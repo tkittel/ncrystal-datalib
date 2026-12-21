@@ -21,6 +21,7 @@
 // Validation plots: NCrystal cross sections compared with measurements.
 
 import type {
+  DataFile,
   Dataset,
   PlotKind,
   ValidationCurve,
@@ -127,9 +128,18 @@ export function datasetTemperatures(dataset: Dataset): string {
 // The label of a data set as a whole, e.g. "A.Author et al. (1960), 77 and
 // 300 K".
 export function datasetLabel(dataset: Dataset): string {
-  return [dataset.label, datasetTemperatures(dataset), dataset.note]
+  return [withCalculated(dataset), datasetTemperatures(dataset), dataset.note]
     .filter(Boolean)
     .join(', ');
+}
+
+// The label of data, noting values which are not measured, e.g. "A.Author
+// (1960) (calculated)".
+export function withCalculated(d: {
+  label: string;
+  calculated: string | null;
+}): string {
+  return d.calculated ? `${d.label} (${d.calculated})` : d.label;
 }
 
 // Labels of the series of a data set, e.g. "A.Author et al. (1960), 300 K",
@@ -138,7 +148,7 @@ export function datasetLabel(dataset: Dataset): string {
 export function seriesLabels(dataset: Dataset): string[] {
   return dataset.series.map((s) =>
     [
-      dataset.label,
+      withCalculated(dataset),
       dataset.element ?? '',
       s.temperature === null ? '' : temperatureLabel(s.temperature),
       dataset.note,
@@ -260,6 +270,7 @@ export function validationPlotSpec(
   shown?: CfgXs,
   old = false,
   debye = false,
+  datafiles: DataFile[] = [],
 ): PlotSpec {
   const extra = new Set(plot.extra_cfgs);
   const own = plot.curves
@@ -290,6 +301,41 @@ export function validationPlotSpec(
           thin: true,
         });
     });
+  // Of other data files, and from phonon spectra:
+  const oneCurve = own.length === 1;
+  plot.datafile_curves.forEach((made, j) => {
+    const file = datafiles[j];
+    if (!file || (!all && file.extra)) return;
+    made.forEach((c, i) => {
+      const curve = plot.curves[i];
+      if (c && curve && (all || !extra.has(curve.cfg)))
+        lines.push({
+          label: `${file.label} (data file)${oneCurve ? '' : ` ${label(curve, curve.cfg)}`}`,
+          x: c.x,
+          y: curveY(c),
+          style: 'dots',
+          colour: 'muted',
+          below: true,
+          thin: true,
+        });
+    });
+  });
+  let next = plot.curves.length + 1;
+  plot.vdos_curves.forEach((made, j) => {
+    const set = plot.from_vdos[j];
+    if (!set || (!all && set.extra)) return;
+    const names = [...new Set(set.parts.map(withCalculated))].join(', ');
+    for (const c of made)
+      lines.push({
+        label: `From VDOS of ${names}${c.element ? ` ${c.element}` : ''}`,
+        x: c.x,
+        y: curveY(c),
+        style: 'dashes',
+        colour:
+          own.find((o) => c.element !== null && o.element === c.element)
+            ?.colour ?? next++,
+      });
+  });
   if (shown)
     lines.push({
       label: quoted(shown.cfg),
@@ -318,7 +364,6 @@ export function validationPlotSpec(
     element === null
       ? undefined
       : own.find((c) => c.element === element)?.colour;
-  let next = plot.curves.length + 1;
   const points: Curve[] = plot.datasets.flatMap((dataset) => {
     const labels = seriesLabels(dataset);
     return dataset.series.flatMap((s, i) => {
@@ -329,7 +374,10 @@ export function validationPlotSpec(
       next++;
       if (!all && (dataset.extra || s.extra)) return [];
       const name = labels[i] ?? dataset.label;
-      const style = 'points' as const;
+      // (values which are not measured as lines)
+      const style = dataset.calculated
+        ? ('dots' as const)
+        : ('points' as const);
       if (debye) {
         const d = s.debye ?? { y: [], low: [], high: [] };
         const y = withGaps(d.y);
@@ -433,10 +481,16 @@ export function plotSummary(plot: ValidationPlot): string {
 export const hasOld = (plot: ValidationPlot): boolean =>
   plot.old_curves.some((c) => c !== null);
 
-// Whether a plot has extra curves or measurements, shown on request.
-export function hasExtras(plot: ValidationPlot): boolean {
+// Whether a plot has extra curves or data, shown on request (also of the
+// data files of the material).
+export function hasExtras(
+  plot: ValidationPlot,
+  datafiles: DataFile[] = [],
+): boolean {
   return (
     plot.extra_cfgs.length > 0 ||
-    plot.datasets.some((d) => d.extra || d.series.some((s) => s.extra))
+    plot.datasets.some((d) => d.extra || d.series.some((s) => s.extra)) ||
+    plot.from_vdos.some((f) => f.extra) ||
+    datafiles.some((d) => d.extra)
   );
 }

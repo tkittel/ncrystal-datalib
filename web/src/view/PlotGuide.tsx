@@ -176,6 +176,13 @@ export function PlotGuide({ kind }: { kind: ValidationPlot['kind'] }) {
     <details class="guide" data-testid="plot-guide">
       <summary>Guide</summary>
       {guides[kind]}
+      <p>
+        Dotted lines marked "(calculated)" are values which are not measured
+        (e.g. from other codes or evaluations). Grey dotted lines: NCrystal with
+        another data file of the material, named below the plot.
+        {(kind === 'heat_capacity' || kind === 'msd') &&
+          ' Dashed lines "From VDOS of": NCrystal with the measured or calculated phonon spectrum named.'}
+      </p>
     </details>
   );
 }

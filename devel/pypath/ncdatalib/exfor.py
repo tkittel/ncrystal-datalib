@@ -174,6 +174,10 @@ def series( record ):
     # The measurements of a cached subentry (a list of normalise.Series).
     return normalise.exfor_series( record )
 
+def calculated( record ):
+    # The EXFOR code of values which are not measured (e.g. "CALC"), or None.
+    return normalise.exfor_calculated( record )
+
 def quantity( _record ):
     # (only total cross sections are taken from EXFOR)
     return 'total_xs'

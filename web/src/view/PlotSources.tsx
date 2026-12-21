@@ -18,38 +18,92 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-// The measured data of a validation plot in detail: where each data set
-// comes from, and the terms under which it is shown here.
+// The data of a validation plot in detail: where each data set (measured
+// or not, phonon spectra from which curves are made, and data files from
+// elsewhere) comes from, and the terms under which it is shown here.
 
 import type { ComponentChildren } from 'preact';
-import type { Dataset, Quantity, Terms } from '../data/validation';
-import { datasetTemperatures } from '../model/validationplot';
+import type {
+  DataFile,
+  DataSource,
+  Dataset,
+  Quantity,
+  Terms,
+  VDOSData,
+} from '../data/validation';
+import { datasetTemperatures, withCalculated } from '../model/validationplot';
 
 interface Props {
   material: string;
-  // The plot (counted from 0), of how many, and its data sets.
+  // The plot (counted from 0), of how many, its data sets, phonon spectra,
+  // and the data files of the material from elsewhere.
   index: number;
   count: number;
   datasets: Dataset[];
+  vdos?: VDOSData[];
+  datafiles?: DataFile[];
   // The address of the plots.
   back: string;
 }
 
 const issues = 'https://github.com/mctools/ncrystal/issues';
 
-export function PlotSources({ material, index, count, datasets, back }: Props) {
+export function PlotSources({
+  material,
+  index,
+  count,
+  datasets,
+  vdos = [],
+  datafiles = [],
+  back,
+}: Props) {
   return (
     <section class="plotsources" data-testid="plotsources">
       <p>
         <a href={back}>Back to the plots</a>
       </p>
       <h2>
-        Measured data in{' '}
-        {count > 1 ? `plot ${index + 1} of ${count}` : 'the plot'} of {material}
+        Data in {count > 1 ? `plot ${index + 1} of ${count}` : 'the plot'} of{' '}
+        {material}
       </h2>
       {datasets.map((d) => (
         <Details key={`${d.source.library}-${d.source.id}`} dataset={d} />
       ))}
+      {vdos.map((v) => (
+        <Entry
+          key={`vdos-${v.source.id}-${v.element}`}
+          title={withCalculated(v)}
+          src={v.source}
+          calculated={v.calculated}
+        >
+          {row(
+            'Use',
+            `Phonon spectrum of ${v.element}, from which curves are made.`,
+          )}
+        </Entry>
+      ))}
+      {datafiles.map(
+        (f) =>
+          f.source && (
+            <Entry
+              key={`file-${f.name}`}
+              title={`${f.label} (data file)`}
+              src={f.source}
+              calculated={null}
+            >
+              {row(
+                'Use',
+                <>
+                  {link(
+                    `${import.meta.env.BASE_URL}validation/${f.name}`,
+                    'Data file',
+                  )}{' '}
+                  whose curves are shown: {f.reason}
+                </>,
+              )}
+            </Entry>
+          ),
+      )}
       <div class="smallprint">
         <h3>Terms of use</h3>
         <p>
@@ -90,25 +144,31 @@ function link(url: string, text: string) {
   );
 }
 
-function Details({ dataset }: { dataset: Dataset }) {
-  const src = dataset.source;
-  const temps = datasetTemperatures(dataset);
-  const row = (label: string, content: ComponentChildren) => (
-    <>
-      <dt>{label}</dt>
-      <dd>{content}</dd>
-    </>
-  );
+const row = (label: string, content: ComponentChildren) => (
+  <>
+    <dt>{label}</dt>
+    <dd>{content}</dd>
+  </>
+);
+
+// Where data comes from (with the rows given), and its terms.
+function Entry({
+  title,
+  src,
+  calculated,
+  children,
+}: {
+  title: string;
+  src: DataSource;
+  calculated: string | null;
+  children?: ComponentChildren;
+}) {
   return (
     <div class="dataset" data-testid="dataset">
-      <h3>{dataset.label}</h3>
+      <h3>{title}</h3>
       <dl>
-        {dataset.note && row('Note', dataset.note)}
-        {temps &&
-          row(
-            dataset.series.length > 1 ? 'Temperatures' : 'Temperature',
-            temps,
-          )}
+        {calculated && row('Calculated', 'Values which are not measured.')}
+        {children}
         {row(
           'Authors',
           <>
@@ -140,19 +200,34 @@ function Details({ dataset }: { dataset: Dataset }) {
             </>,
           )}
         {src.origin && row('Origin', src.origin)}
-        {dataset.divide_by !== 1 &&
-          row(
-            'Per atom',
-            `Published values divided by ${dataset.divide_by} to get values per atom.`,
-          )}
-        {dataset.element && row('Atoms', dataset.element)}
-        {conversions[dataset.quantity] &&
-          row('Converted', conversions[dataset.quantity])}
-        {dataset.quantity === 'heat_capacity' &&
-          row('Electronic contribution', <Gamma dataset={dataset} />)}
         {row('Terms', <TermsText terms={src.terms} />)}
       </dl>
     </div>
+  );
+}
+
+function Details({ dataset }: { dataset: Dataset }) {
+  const temps = datasetTemperatures(dataset);
+  return (
+    <Entry
+      title={withCalculated(dataset)}
+      src={dataset.source}
+      calculated={dataset.calculated}
+    >
+      {dataset.note && row('Note', dataset.note)}
+      {temps &&
+        row(dataset.series.length > 1 ? 'Temperatures' : 'Temperature', temps)}
+      {dataset.divide_by !== 1 &&
+        row(
+          'Per atom',
+          `Published values divided by ${dataset.divide_by} to get values per atom.`,
+        )}
+      {dataset.element && row('Atoms', dataset.element)}
+      {conversions[dataset.quantity] &&
+        row('Converted', conversions[dataset.quantity])}
+      {dataset.quantity === 'heat_capacity' &&
+        row('Electronic contribution', <Gamma dataset={dataset} />)}
+    </Entry>
   );
 }
 

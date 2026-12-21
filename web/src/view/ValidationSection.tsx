@@ -20,7 +20,8 @@
 
 import { useMemo, useState } from 'preact/hooks';
 import {
-  type Dataset,
+  type DataFile,
+  type DataSource,
   loadValidation,
   type ValidationPlot,
 } from '../data/validation';
@@ -33,6 +34,7 @@ import {
   plotSummary,
   validationGrid,
   validationPlotSpec,
+  withCalculated,
   withoutDebye,
 } from '../model/validationplot';
 import { PlotGuide } from './PlotGuide';
@@ -74,6 +76,8 @@ export function ValidationSection({
         index={sources}
         count={data.plots.length}
         datasets={detailed.datasets}
+        vdos={detailed.from_vdos.flatMap((f) => f.parts)}
+        datafiles={data.datafiles}
         back={href()}
       />
     );
@@ -107,6 +111,7 @@ export function ValidationSection({
           engine={engine}
           material={data.material}
           plot={plot}
+          datafiles={data.datafiles}
           cfg={cfg}
           details={href(i)}
         />
@@ -123,8 +128,10 @@ interface PlotProps {
   engine: Engine;
   material: string;
   plot: ValidationPlot;
+  // (of the material)
+  datafiles: DataFile[];
   cfg: string;
-  // The address of the measured data of the plot in detail.
+  // The address of the data of the plot in detail.
   details: string;
 }
 
@@ -137,6 +144,7 @@ function ComparisonPlot({
   engine,
   material,
   plot,
+  datafiles,
   cfg,
   details,
 }: PlotProps) {
@@ -200,7 +208,7 @@ function ComparisonPlot({
         Show current cfg-string
       </label>
     ),
-    hasExtras(plot) && (
+    hasExtras(plot, datafiles) && (
       <label key="all" class="check">
         <input
           type="checkbox"
@@ -213,12 +221,38 @@ function ComparisonPlot({
   ].filter(Boolean);
   const spec = useMemo(
     () => ({
-      ...validationPlotSpec(material, plot, all, extra, old, debye),
+      ...validationPlotSpec(material, plot, all, extra, old, debye, datafiles),
       legendRoom: checks.length,
     }),
-    [material, plot, all, extra, old, debye, checks.length],
+    [material, plot, all, extra, old, debye, datafiles, checks.length],
   );
   const leftOut = debye ? withoutDebye(plot, all) : 0;
+  const sources: SourceProps[] = [
+    ...plot.datasets.map((d) => ({
+      key: `${d.source.library}-${d.source.id}`,
+      label: datasetLabel(d),
+      src: d.source,
+      divideBy: d.divide_by,
+    })),
+    ...plot.from_vdos
+      .flatMap((f) => f.parts)
+      .map((v) => ({
+        key: `vdos-${v.source.id}-${v.element}`,
+        label: `${withCalculated(v)}, phonon spectrum of ${v.element}`,
+        src: v.source,
+      })),
+    ...datafiles.flatMap((f) =>
+      f.source
+        ? [
+            {
+              key: `file-${f.name}`,
+              label: `${f.label} (data file)`,
+              src: f.source,
+            },
+          ]
+        : [],
+    ),
+  ];
   return (
     <div class="comparison" id={id} data-testid="comparison">
       {current && extraError && (
@@ -247,12 +281,24 @@ function ComparisonPlot({
         </p>
       )}
       {plot.comment && <p class="comment">Note: {plot.comment}</p>}
+      {datafiles.length > 0 && (
+        <ul class="datafiles" data-testid="plot-datafiles">
+          {datafiles.map((f) => (
+            <li key={f.name}>
+              <a href={`${import.meta.env.BASE_URL}validation/${f.name}`}>
+                {f.label} (data file)
+              </a>
+              : {f.reason}
+            </li>
+          ))}
+        </ul>
+      )}
       <details class="sources" data-testid="plot-sources">
-        <summary>Data sources ({plot.datasets.length})</summary>
+        <summary>Data sources ({sources.length})</summary>
         <ul class="sources">
-          {plot.datasets.map((dataset) => (
-            <li key={`${dataset.source.library}-${dataset.source.id}`}>
-              <Source dataset={dataset} />
+          {sources.map((item) => (
+            <li key={item.key}>
+              <Source {...item} />
             </li>
           ))}
         </ul>
@@ -265,9 +311,15 @@ function ComparisonPlot({
   );
 }
 
-// Where a data set comes from.
-function Source({ dataset }: { dataset: Dataset }) {
-  const src = dataset.source;
+interface SourceProps {
+  key: string;
+  label: string;
+  src: DataSource;
+  divideBy?: number;
+}
+
+// Where data comes from.
+function Source({ label, src, divideBy = 1 }: SourceProps) {
   const doi = src.publications[0]?.doi;
   const link =
     src.library === 'EXFOR'
@@ -277,7 +329,7 @@ function Source({ dataset }: { dataset: Dataset }) {
         : 'publication';
   return (
     <>
-      <strong>{datasetLabel(dataset)}</strong>: {src.authors.join(', ')}
+      <strong>{label}</strong>: {src.authors.join(', ')}
       {src.title && `, "${src.title}"`}
       {src.publications[0] && ` (${src.publications[0].text})`}.{' '}
       {src.url && (
@@ -287,8 +339,8 @@ function Source({ dataset }: { dataset: Dataset }) {
       )}
       {src.updated && ` (entry last updated ${src.updated})`}
       {src.url && '.'}
-      {dataset.divide_by !== 1 &&
-        ` Values were divided by ${dataset.divide_by} to get cross sections per atom.`}
+      {divideBy !== 1 &&
+        ` Values were divided by ${divideBy} to get values per atom.`}
     </>
   );
 }

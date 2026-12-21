@@ -21,7 +21,9 @@
 // Writes public/validationcurves/: the NCrystal curves of the validation
 // plots in public/validation/, a file per material (see data/validation.ts),
 // with what is made from the measured data with NCrystal (the scales of
-// densities of states, and apparent Debye temperatures). Run by run.mjs,
+// densities of states, apparent Debye temperatures, and curves from phonon
+// spectra), and the curves of other data files of the materials (written
+// to public/validation/ as well). Run by run.mjs,
 // and for each material only when the module, the code or its plots changed
 // since. Any failure of NCrystal stops the build.
 
@@ -36,7 +38,13 @@ import type { SiteCurves, SitePlots } from '../src/data/validation';
 import type { BuildInfo } from '../src/engine/api';
 import type { Core } from '../src/engine/core';
 import { testCore } from '../src/engine/testcore';
-import { curves, madeOfData, oldCurves } from '../src/model/validationcurves';
+import {
+  curves,
+  madeOfData,
+  oldCurves,
+  swappedCurves,
+  vdosCurves,
+} from '../src/model/validationcurves';
 import { upToDate } from './uptodate';
 
 // Stops the build with a message (without a trace of the code).
@@ -79,16 +87,24 @@ mkdirSync(outDir, { recursive: true });
 for (const name of readdirSync(outDir))
   if (!names.has(name)) rmSync(new URL(name, outDir), { recursive: true });
 let core: Core | undefined;
+const registered = new Set<string>();
 let made = 0;
 for (const name of names) {
   const plots = new URL(name, plotsDir);
   const out = new URL(name, outDir);
-  if (upToDate(out, [...inputs, plots])) continue;
+  const site = JSON.parse(readFileSync(plots, 'utf8')) as SitePlots;
+  const datafiles = site.datafiles.map((d) => new URL(d.name, plotsDir));
+  if (upToDate(out, [...inputs, plots, ...datafiles])) continue;
   // (NCrystal warns of some data files)
   core ??= await testCore({ print: () => {}, printErr: () => {} });
   const c = core;
-  const site = JSON.parse(readFileSync(plots, 'utf8')) as SitePlots;
   const material = site.material;
+  // (a data file can be of several materials)
+  site.datafiles.forEach((d, i) => {
+    if (registered.has(d.name)) return;
+    c.registerData(d.name, readFileSync(datafiles[i] as URL, 'utf8'));
+    registered.add(d.name);
+  });
   if (old.includes(material))
     c.registerData(
       `old/${material}`,
@@ -103,6 +119,20 @@ for (const name of names) {
         curves: all,
         ...(old.includes(material)
           ? { old_curves: oldCurves(c, material, p, cfgs, all) }
+          : {}),
+        ...(p.from_vdos.length
+          ? {
+              vdos_curves: p.from_vdos.map((f) =>
+                vdosCurves(c, material, p, f),
+              ),
+            }
+          : {}),
+        ...(site.datafiles.length
+          ? {
+              datafile_curves: site.datafiles.map((d) =>
+                swappedCurves(c, material, p, cfgs, all, d.name),
+              ),
+            }
           : {}),
         ...(data.some((d) => d.some((s) => Object.keys(s).length))
           ? { datasets: data }

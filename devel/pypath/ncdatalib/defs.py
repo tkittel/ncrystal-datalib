@@ -27,6 +27,7 @@ ending in .toml rather than .ncmat. See validation/README.md for the format.
 
 import dataclasses
 import math
+import re
 import tomllib
 
 from . import exfor, literature
@@ -82,6 +83,32 @@ class DataRef:
             abs( t - temperature ) < 1 for t in self.extra_temperatures )
 
 @dataclasses.dataclass
+class VDOSPart:
+    """A phonon density of states (literature data of quantity "dos" with
+    one series) of the atoms of a kind ("element")."""
+    id : str
+    element : str
+
+@dataclasses.dataclass
+class FromVDOS:
+    """Curves of a "heat_capacity" or "msd" plot made by NCrystal from
+    measured or calculated densities of states (for heat capacities, one of
+    each kind of atom of the material)."""
+    parts : list
+    extra : bool = False
+
+@dataclasses.dataclass
+class DataFileDef:
+    """An NCrystal data file of the material, whose curves are shown as
+    well: ours, in validation/datafiles/ ("file"), or from elsewhere, in
+    literature data ("literature")."""
+    label : str
+    reason : str
+    file : str = ''
+    literature : str = ''
+    extra : bool = False
+
+@dataclasses.dataclass
 class PlotDef:
     kind : str
     cfg : list
@@ -97,12 +124,14 @@ class PlotDef:
     # A higher limit than default_max_shown, and why:
     max_shown : int | None = None
     max_shown_reason : str = ''
+    from_vdos : list = dataclasses.field( default_factory = list )
 
 @dataclasses.dataclass
 class MaterialDef:
     """The plots of a material (the name of an NCrystal data file)."""
     material : str
     plots : list
+    datafiles : list = dataclasses.field( default_factory = list )
 
     def cfgstr( self, cfg ):
         # The full cfg-string of an entry in the cfg list of a plot: either
@@ -205,6 +234,42 @@ def _dataref( table ):
         raise DataError( '"divide_by" must be positive' )
     return ref
 
+def _from_vdos( table ):
+    parts = _take( table, 'vdos', list, required = True )
+    if not parts or not all( isinstance( d, dict ) for d in parts ):
+        raise DataError( '"vdos" must be a list of tables' )
+    def part( d ):
+        v = VDOSPart( id = _take( d, 'literature', str, required = True ),
+                      element = _take( d, 'element', str, required = True ) )
+        no_more( d, 'vdos' )
+        literature.check_id( v.id )
+        return v
+    f = FromVDOS( parts = [ part( dict( d ) ) for d in parts ],
+                  extra = _take( table, 'extra', bool, False ) )
+    no_more( table, 'from_vdos' )
+    elements = [ p.element for p in f.parts ]
+    if len( set( elements ) ) != len( elements ):
+        raise DataError( 'repeated "element" in "vdos"' )
+    return f
+
+def _datafile( table ):
+    d = DataFileDef( label = _take( table, 'label', str, required = True ),
+                     reason = _take( table, 'reason', str, required = True ),
+                     file = _take( table, 'file', str, '' ),
+                     literature = _take( table, 'literature', str, '' ),
+                     extra = _take( table, 'extra', bool, False ) )
+    no_more( table, 'datafile' )
+    if bool( d.file ) == bool( d.literature ):
+        raise DataError( 'a data file needs exactly one of "file" and'
+                         ' "literature"' )
+    if d.file:
+        if not re.fullmatch( r'[A-Za-z0-9_\-]+\.ncmat', d.file ):
+            raise DataError( f'invalid name of a data file: "{d.file}" (only'
+                             ' letters, digits, "_" and "-", and ".ncmat")' )
+    else:
+        literature.check_id( d.literature )
+    return d
+
 def _plotdef( table ):
     xmin, xmax = _limits( table, 'x' )
     ymin, ymax = _limits( table, 'y' )
@@ -217,7 +282,8 @@ def _plotdef( table ):
                     extra_cfg = _take( table, 'extra_cfg', list, [] ),
                     max_shown = _take( table, 'max_shown', int ),
                     max_shown_reason = _take( table, 'max_shown_reason',
-                                              str, '' ) )
+                                              str, '' ),
+                    from_vdos = _take( table, 'from_vdos', list, [] ) )
     no_more( table, 'plot' )
     if plot.max_shown is not None and not ( default_max_shown < plot.max_shown
                                             <= highest_max_shown ):
@@ -240,6 +306,12 @@ def _plotdef( table ):
         raise DataError( '"xmin" and "xmax" (K) are needed: the range of'
                          ' temperatures' )
     plot.data = [ _dataref( d ) for d in plot.data ]
+    if not all( isinstance( f, dict ) for f in plot.from_vdos ):
+        raise DataError( '"from_vdos" must be a list of tables' )
+    plot.from_vdos = [ _from_vdos( f ) for f in plot.from_vdos ]
+    if plot.from_vdos and plot.kind not in against_temperature:
+        raise DataError( '"from_vdos" is only for plots of the kinds '
+                         + ', '.join( against_temperature ) )
     for ref in plot.data:
         _check_kind( plot.kind, ref )
     return plot
@@ -249,11 +321,19 @@ def load_file( path ):
     try:
         table = tomllib.loads( path.read_text() )
         plots = _take( table, 'plot', list, required = True )
+        datafiles = _take( table, 'datafile', list, [] )
         no_more( table, 'file' )
         if not plots or not all( isinstance( p, dict ) for p in plots ):
             raise DataError( 'at least one [[plot]] table is needed' )
-        return MaterialDef( material = path.stem + '.ncmat',
-                            plots = [ _plotdef( p ) for p in plots ] )
+        if not all( isinstance( d, dict ) for d in datafiles ):
+            raise DataError( '"datafile" must be a list of tables' )
+        m = MaterialDef( material = path.stem + '.ncmat',
+                         plots = [ _plotdef( p ) for p in plots ],
+                         datafiles = [ _datafile( d ) for d in datafiles ] )
+        names = [ d.file or d.literature for d in m.datafiles ]
+        if len( set( names ) ) != len( names ):
+            raise DataError( 'repeated [[datafile]]' )
+        return m
     except ( DataError, tomllib.TOMLDecodeError ) as e:
         raise DataError( f'{path.name}: {e}' ) from e
 
@@ -267,5 +347,17 @@ def load_all():
 
 def data_ids( matdefs, source ):
     """IDs of all data sets of a source which are referred to."""
-    return sorted( { d.id for m in matdefs for p in m.plots
-                     for d in p.data if d.source == source } )
+    ids = { d.id for m in matdefs for p in m.plots
+            for d in p.data if d.source == source }
+    if source == 'literature':
+        ids |= { v.id for m in matdefs for p in m.plots
+                 for f in p.from_vdos for v in f.parts }
+        ids |= { d.literature for m in matdefs for d in m.datafiles
+                 if d.literature }
+    return sorted( ids )
+
+def datafile_names( matdefs ):
+    """Names of the files in validation/datafiles/ which are referred
+    to."""
+    return sorted( { d.file for m in matdefs for d in m.datafiles
+                     if d.file } )

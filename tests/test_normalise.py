@@ -20,7 +20,7 @@
 
 import pytest
 from ncdatalib.errors import DataError
-from ncdatalib.normalise import exfor_series
+from ncdatalib.normalise import exfor_calculated, exfor_series
 
 def parsed( code ):
     # A reaction as in the cache, of a code of the form "(T(P),SF5,...)".
@@ -160,13 +160,6 @@ def test_energy_forms():
         'reaction' : '(13-AL-27(N,EL),,SIG)' }, 'not a single total' ),
     ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
         'data' : [ [ 1.0 ], [ 2.0 ] ],
-        'reaction' : '(13-AL-27(N,TOT),,SIG,,,CALC)' },
-      r'not measured \(CALC\)' ),
-    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
-        'data' : [ [ 1.0 ], [ 2.0 ] ],
-        'reaction' : '(13-AL-27(N,TOT),,SIG,,,EVAL)' }, 'not measured' ),
-    ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
-        'data' : [ [ 1.0 ], [ 2.0 ] ],
         'reaction' : '(13-AL-27(N,TOT),PAR,SIG)' }, 'unsupported reaction' ),
     ( { 'heads' : [ 'EN', 'DATA' ], 'units' : [ 'EV', 'B' ],
         'data' : [ [ 1.0 ], [ 2.0 ] ],
@@ -226,3 +219,14 @@ def test_reaction_codes():
     rec['reactions']['0']['math_expression'] = 'A/B'
     with pytest.raises( DataError, match = 'not a single total' ):
         exfor_series( rec )
+
+@pytest.mark.parametrize( 'reaction, code', [
+    ( '(13-AL-27(N,TOT),,SIG)', None ),
+    ( '(13-AL-27(N,TOT),,SIG,,,CALC)', 'CALC' ),
+    ( '(13-AL-27(N,TOT),,SIG,,,EVAL)', 'EVAL' ),
+] )
+def test_calculated( reaction, code ):
+    r = record( [ 'EN', 'DATA' ], [ 'EV', 'B' ], [ [ 1.0 ], [ 2.0 ] ],
+                reaction = reaction )
+    assert exfor_series( r )[0].y == [ 2.0 ]
+    assert exfor_calculated( r ) == code

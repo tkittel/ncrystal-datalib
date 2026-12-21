@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { beforeAll, expect, test } from 'vitest';
-import type { Dataset } from '../data/validation';
+import type { Dataset, VDOSData } from '../data/validation';
 import type { Core } from '../engine/core';
 import { testCore } from '../engine/testcore';
 import {
@@ -28,6 +28,8 @@ import {
   madeOfData,
   oldCurves,
   type SitePlot,
+  swappedCurves,
+  vdosCurves,
 } from './validationcurves';
 import { areaBetween } from './validationplot';
 
@@ -48,6 +50,7 @@ const dataset = (
   y_err: number[] | null = null,
 ): Dataset => ({
   label: 'A.Author (2000)',
+  calculated: null,
   note: '',
   quantity: 'total_xs',
   divide_by: 1,
@@ -75,6 +78,7 @@ const plot = (
   ymin: null,
   ymax: null,
   datasets,
+  from_vdos: [],
 });
 
 test('apparent Debye temperatures, where meaningful', () => {
@@ -162,4 +166,63 @@ test('old curves go with the curves of their kind of atom', () => {
   );
   expect(old.map((c) => c?.element)).toEqual(['O', 'Al']);
   expect(old[0]?.y).toEqual(made[0]?.y);
+}, 30000);
+
+test('curves from phonon spectra given as data', () => {
+  // (that of the data file, in meV, gives the same curves)
+  const [a] = core.atomVDOS(al);
+  if (!a) throw new Error('no VDOS');
+  const part: VDOSData = {
+    element: 'Al',
+    label: 'A.Author (2000)',
+    calculated: 'calculated',
+    source: {} as VDOSData['source'],
+    x: a.energy.map((e) => 1000 * e),
+    y: a.density,
+  };
+  const set = { extra: false, parts: [part] };
+  for (const kind of ['msd', 'heat_capacity'] as const) {
+    const p = plot(kind, [al]);
+    const [c, ...rest] = vdosCurves(core, 'Al_sg225.ncmat', p, set);
+    const [own] = curves(core, p, al);
+    expect(rest).toEqual([]);
+    expect(c?.cfg).toBe('');
+    expect(c?.element).toBe(kind === 'msd' ? 'Al' : null);
+    expect(c?.x).toEqual(own?.x);
+    c?.y.forEach((y, i) => {
+      expect(y).toBeCloseTo(own?.y[i] as number, 3);
+    });
+  }
+  // A heat capacity needs those of all atoms, of the material:
+  const p = plot('heat_capacity', [corundum]);
+  const ofAl = { extra: false, parts: [part] };
+  expect(() => vdosCurves(core, 'X', p, ofAl)).toThrow(
+    /X: no phonon spectrum of O with those of A.Author/,
+  );
+  const ofFe = { extra: false, parts: [{ ...part, element: 'Fe' }] };
+  expect(() => vdosCurves(core, 'X', p, ofFe)).toThrow(
+    /X: phonon spectrum of Fe, which it has not/,
+  );
+  const bad = { extra: false, parts: [{ ...part, x: [-1, 2], y: [1, 1] }] };
+  expect(() => vdosCurves(core, 'X', plot('msd', [al]), bad)).toThrow(
+    /X: NCrystal fails for the phonon spectrum of A.Author/,
+  );
+}, 30000);
+
+test('curves of other data files, for those of the material', () => {
+  core.registerData('datafiles/Al_other.ncmat', core.dataText(al));
+  const other = 'stdlib::Si_sg227.ncmat';
+  const p = plot('total_xs', [al, other]);
+  const made = [...curves(core, p, al), ...curves(core, p, other)];
+  const [ofAl, ofSi] = swappedCurves(
+    core,
+    'Al_sg225.ncmat',
+    p,
+    [al, other],
+    made,
+    'datafiles/Al_other.ncmat',
+  );
+  expect(ofAl?.y).toEqual(made[0]?.y);
+  expect(ofAl?.cfg).toBe('datafiles/Al_other.ncmat');
+  expect(ofSi).toBeNull();
 }, 30000);

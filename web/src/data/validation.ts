@@ -112,6 +112,9 @@ export interface DataSeries {
 
 export interface Dataset {
   label: string;
+  // For values which are not measured: e.g. "calculated", or with the code
+  // of EXFOR ("calculated, EVAL").
+  calculated: string | null;
   note: string;
   quantity: Quantity;
   // What the published values were divided by, to get values per atom.
@@ -142,6 +145,36 @@ export interface ValidationCurve {
   debye?: (number | null)[];
 }
 
+// A phonon spectrum (measured or calculated) of the atoms of a kind
+// (element), at energies x (meV).
+export interface VDOSData {
+  element: string;
+  label: string;
+  calculated: string | null;
+  source: DataSource;
+  x: number[];
+  y: number[];
+}
+
+// Phonon spectra from which NCrystal makes curves in a plot of heat
+// capacities (one of each kind of atom, for one curve) or of mean squared
+// displacements (a curve for each).
+export interface FromVDOS {
+  extra: boolean;
+  parts: VDOSData[];
+}
+
+// A data file of the material whose curves are shown in its plots: its data
+// name on the site (also the path of the file in public/validation/), and
+// where it comes from if not from us.
+export interface DataFile {
+  name: string;
+  label: string;
+  reason: string;
+  extra: boolean;
+  source: DataSource | null;
+}
+
 // Comparison of NCrystal curves for some cfg-strings with measurements. The
 // limits are those of the axes at first, in the units of the plot, where
 // given (required in plots against temperatures, whose curves cover that
@@ -165,25 +198,33 @@ export interface ValidationPlot {
   // the curves of those, for each of curves (null where it is not of the
   // data file of the material), else empty.
   old_curves: (ValidationCurve | null)[];
+  from_vdos: FromVDOS[];
+  // For each of from_vdos (with cfg "").
+  vdos_curves: ValidationCurve[][];
+  // For each data file of the material, as old_curves.
+  datafile_curves: (ValidationCurve | null)[][];
 }
 
 export interface MaterialValidation {
   material: string;
+  datafiles: DataFile[];
   plots: ValidationPlot[];
 }
+
+type Made = 'curves' | 'old_curves' | 'vdos_curves' | 'datafile_curves';
 
 // The files of a material: its plots, and their curves.
 export type SitePlots = {
   material: string;
-  plots: Omit<ValidationPlot, 'curves' | 'old_curves'>[];
+  datafiles: DataFile[];
+  plots: Omit<ValidationPlot, Made>[];
 };
 // (with what is made for each series of each data set, see DataSeries)
 export type SiteCurves = {
-  plots: {
+  plots: ({
     curves: ValidationCurve[];
-    old_curves?: ValidationPlot['old_curves'];
     datasets?: Pick<DataSeries, 'scale' | 'debye'>[][];
-  }[];
+  } & Partial<Pick<ValidationPlot, Exclude<Made, 'curves'>>>)[];
 };
 
 export function withCurves(
@@ -192,6 +233,7 @@ export function withCurves(
 ): MaterialValidation {
   return {
     material: site.material,
+    datafiles: site.datafiles,
     plots: site.plots.map((p, i) => {
       const made = curves.plots[i];
       return {
@@ -205,6 +247,8 @@ export function withCurves(
         })),
         curves: made?.curves ?? [],
         old_curves: made?.old_curves ?? [],
+        vdos_curves: made?.vdos_curves ?? [],
+        datafile_curves: made?.datafile_curves ?? [],
       };
     }),
   };
