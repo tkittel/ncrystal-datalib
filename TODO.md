@@ -22,5 +22,9 @@ their own, never together with other changes.
 - NCrystal: `sccutoff` and `mosprec` should follow `elaslux` (as the automatic
   `dcutoff` does), and then go under "Advanced" in the panel of parameters
   rather than "Single crystals".
+- Validation: 18 plots show more than 6 curves and series of measured data
+  by default, allowed only by `_temporary_max_shown` in
+  [devel/pypath/ncdatalib/cli.py](devel/pypath/ncdatalib/cli.py) (`ncdatalibtool
+  check` reports how many are left). Have them reworked and remove the list.
 - Validation: decide whether `ncdatalibtool check` should require a `title`
   for each plot of materials with more than one plot (eight materials now).
