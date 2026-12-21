@@ -22,6 +22,9 @@ their own, never together with other changes.
 - NCrystal: `sccutoff` and `mosprec` should follow `elaslux` (as the automatic
   `dcutoff` does), and then go under "Advanced" in the panel of parameters
   rather than "Single crystals".
+- Validation: once real measured phonon spectra are on the site, decide
+  whether to draw them as points (now) or as a line with a band for the
+  uncertainties.
 - Validation: 18 plots show more than 6 curves and series of measured data
   by default, allowed only by `_temporary_max_shown` in
   [devel/pypath/ncdatalib/cli.py](devel/pypath/ncdatalib/cli.py) (`ncdatalibtool
