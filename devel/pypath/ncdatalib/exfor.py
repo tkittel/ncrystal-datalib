@@ -174,6 +174,10 @@ def series( record ):
     # The measurements of a cached subentry (a list of normalise.Series).
     return normalise.exfor_series( record )
 
+def quantity( _record ):
+    # (only total cross sections are taken from EXFOR)
+    return 'total_xs'
+
 def _publication( ref, names ):
     # A reference of an EXFOR entry: its code written out with the names of
     # the EXFOR dictionary, with the DOI, which is a field or a line

@@ -33,7 +33,18 @@ from . import exfor, literature
 from .errors import DataError, no_more
 from .paths import validation_dir
 
-plot_kinds = ( 'total_xs', )
+# The kinds of plots, with the quantities of the data they show (see
+# literature.quantities):
+plot_kinds = { 'total_xs' : ( 'total_xs', ),
+               'heat_capacity' : ( 'heat_capacity', ),
+               'msd' : ( 'msd', 'debye_waller_b' ),
+               'vdos' : ( 'dos', ) }
+
+# Kinds of plots against the temperature (xmin and xmax are needed, as the
+# range of the curves), and those of each kind of atom (with data of one of
+# them, its "element"):
+against_temperature = ( 'heat_capacity', 'msd' )
+per_atom = ( 'msd', 'vdos' )
 
 # The modules handling the sources of measured data in 3rdparty/, by the key
 # used to refer to them:
@@ -51,6 +62,14 @@ class DataRef:
     # temperatures (K):
     extra : bool = False
     extra_temperatures : tuple = ()
+    # The kind of atom which the data is of (in plots per_atom):
+    element : str = ''
+    # Heat capacities: the range (low, high) of the electronic coefficient
+    # (J/(K^2 mol), as the data), where its contribution is subtracted, and
+    # where it comes from, or why it is not given:
+    gamma : tuple | None = None
+    gamma_reference : str = ''
+    gamma_reason : str = ''
 
     def is_extra_temperature( self, temperature ):
         # Whether series at a temperature (K, or None) are shown on request.
@@ -123,6 +142,39 @@ def _temperatures( table, key ):
         raise DataError( f'repeated value in "{key}"' )
     return tuple( float( t ) for t in temps )
 
+def _gamma( table ):
+    g = _take( table, 'gamma', list )
+    if g is None:
+        return None
+    if not ( len( g ) == 2 and all( isinstance( v, int | float )
+                                    and not isinstance( v, bool )
+                                    and math.isfinite( v ) for v in g )
+             and 0 <= g[0] <= g[1] ):
+        raise DataError( '"gamma" must be [low, high], with 0 <= low <= high' )
+    return ( float( g[0] ), float( g[1] ) )
+
+def _check_kind( kind, ref ):
+    # The fields of a data set which only some kinds of plots have.
+    if ( kind in per_atom ) != bool( ref.element ):
+        raise DataError( '"element" is needed in plots of the kinds '
+                         + ', '.join( per_atom ) + ', and only there' )
+    if kind not in ( 'total_xs', 'heat_capacity' ) and ref.divide_by != 1:
+        raise DataError( f'"divide_by" in a plot of kind "{kind}"' )
+    if kind in against_temperature and ref.extra_temperatures:
+        raise DataError( '"extra_temperatures" in a plot against the'
+                         ' temperature' )
+    gamma = ( ref.gamma, ref.gamma_reference, ref.gamma_reason )
+    if kind != 'heat_capacity':
+        if any( gamma ):
+            raise DataError( '"gamma" and its fields are only for heat'
+                             ' capacities' )
+        return
+    if ref.gamma is None and not ref.gamma_reason:
+        raise DataError( 'without "gamma", "gamma_reason" must say why' )
+    if ref.gamma not in ( None, ( 0.0, 0.0 ) ) and not (
+            ref.gamma_reference or ref.gamma_reason ):
+        raise DataError( '"gamma" needs "gamma_reference" or "gamma_reason"' )
+
 def _dataref( table ):
     used = [ s for s in sources if s in table ]
     if len( used ) != 1:
@@ -134,7 +186,11 @@ def _dataref( table ):
                    note = _take( table, 'note', str, '' ),
                    extra = _take( table, 'extra', bool, False ),
                    extra_temperatures = _temperatures( table,
-                                                       'extra_temperatures' ) )
+                                                       'extra_temperatures' ),
+                   element = _take( table, 'element', str, '' ),
+                   gamma = _gamma( table ),
+                   gamma_reference = _take( table, 'gamma_reference', str, '' ),
+                   gamma_reason = _take( table, 'gamma_reason', str, '' ) )
     no_more( table, 'data' )
     sources[ref.source].check_id( ref.id )
     if not ref.divide_by > 0:
@@ -163,7 +219,12 @@ def _plotdef( table ):
         raise DataError( 'repeated entries in "cfg" and "extra_cfg"' )
     if not plot.data or not all( isinstance( d, dict ) for d in plot.data ):
         raise DataError( 'a plot needs at least one [[plot.data]] table' )
+    if plot.kind in against_temperature and None in ( plot.xmin, plot.xmax ):
+        raise DataError( '"xmin" and "xmax" (K) are needed: the range of'
+                         ' temperatures' )
     plot.data = [ _dataref( d ) for d in plot.data ]
+    for ref in plot.data:
+        _check_kind( plot.kind, ref )
     return plot
 
 def load_file( path ):

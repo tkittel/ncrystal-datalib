@@ -41,6 +41,12 @@ def _check_extra_temperatures( matdef ):
                     raise DataError( f'{matdef.material}: no series of {d.id}'
                                      f' at the extra temperature {t:g} K' )
 
+def _check_quantities( matdef ):
+    # The data of each plot is of a quantity it shows.
+    for plot in matdef.plots:
+        for d in plot.data:
+            sitedata.data_quantity( plot.kind, d )
+
 def _check_data():
     # Checks which need no network: definitions are valid, and the cache
     # holds exactly the data they refer to, in a form which can be used.
@@ -70,6 +76,7 @@ def _check_data():
         counts.append( f'{len(needed)} data sets from {source.name}' )
     for m in matdefs:
         attempt( _check_extra_temperatures, m )
+        attempt( _check_quantities, m )
     records = [ attempt( exfor.load, i ) for i in exfor.cached_ids() ]
     if None not in records:
         problems += attempt( exfordict.check, records ) or []

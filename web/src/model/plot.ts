@@ -33,8 +33,10 @@ export interface Curve {
   label: string;
   x: ArrayLike<number>;
   y: ArrayLike<number>;
-  // Uncertainties of the y values (for points).
+  // Uncertainties of the y values (for points): above them, and below them
+  // where different.
   yerr?: ArrayLike<number>;
+  yerrBelow?: ArrayLike<number>;
   // With steps, each y value holds from its x value to the next one, and a
   // fill is steps with the area down to the curve before it (or to zero, for
   // the first) filled. Values which are not numbers (NaN) interrupt a line.

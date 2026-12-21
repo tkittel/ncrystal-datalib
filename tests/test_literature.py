@@ -55,10 +55,10 @@ def test_load( datadir ):
     record = literature.load( 'author2000_al' )
     cold, unknown = literature.series( record )
     assert cold.temperature == 77.0
-    assert cold.ekin == [ 0.001, 0.002 ]
-    assert cold.xs_err == [ 0.1, 0.2 ]
+    assert cold.x == [ 0.001, 0.002 ]
+    assert cold.y_err == [ 0.1, 0.2 ]
     assert unknown.temperature is None
-    assert unknown.xs_err is None
+    assert unknown.y_err is None
     info = literature.describe( record )
     assert info['year'] == '2000'
     assert info['url'] == 'https://doi.org/10.1234/5678'
@@ -147,8 +147,37 @@ def test_internal_note( datadir ):
     ( series( xs_err_barn = [ 0.1, False ] ), '"xs_err_barn"' ),
     ( reference( year = True ), '"year"' ),
     ( series( unit = 'b' ), 'unknown keys in series' ),
+    ( changed( quantity = 'xs' ), 'invalid "quantity"' ),
+    # (the values of another quantity)
+    ( changed( quantity = 'msd' ), '"temperatures_K"' ),
 ] )
 def test_invalid( datadir, data, msg ):
     write( datadir, data )
     with pytest.raises( DataError, match = f'author2000_al.json.*{msg}' ):
         literature.load( 'author2000_al' )
+
+def test_quantities( datadir ):
+    # Values against temperatures, in the units of their quantity:
+    write( datadir, changed( quantity = 'heat_capacity', series = [
+        { 'temperatures_K' : [ 10, 20 ], 'cp_J_per_K_mol' : [ 0.1, 0.8 ],
+          'cp_err_J_per_K_mol' : [ 0.01, 0.02 ] } ] ) )
+    record = literature.load( 'author2000_al' )
+    assert literature.quantity( record ) == 'heat_capacity'
+    s, = literature.series( record )
+    assert ( s.temperature, s.x, s.y, s.y_err ) == (
+        None, [ 10, 20 ], [ 0.1, 0.8 ], [ 0.01, 0.02 ] )
+    # (no temperature of the sample, which is the variable)
+    write( datadir, changed( quantity = 'msd', series = [
+        { 'temperature_K' : 300, 'temperatures_K' : [ 10 ],
+          'msd_AA2' : [ 0.01 ] } ] ) )
+    with pytest.raises( DataError, match = 'unknown keys in series' ):
+        literature.load( 'author2000_al' )
+    write( datadir, changed( quantity = 'dos', series = [
+        { 'temperature_K' : 300, 'energy_meV' : [ 1, 2 ],
+          'dos' : [ 0, 1 ] } ] ) )
+    s, = literature.series( literature.load( 'author2000_al' ) )
+    assert ( s.temperature, s.x ) == ( 300, [ 1, 2 ] )
+    # (cross sections, where not given)
+    write( datadir, good )
+    record = literature.load( 'author2000_al' )
+    assert literature.quantity( record ) == 'total_xs'

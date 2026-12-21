@@ -218,6 +218,28 @@ export interface MaterialInfoOptions {
   maxPlanes: number;
 }
 
+// Thermal properties of a kind of atom in a material, from its phonon
+// spectrum (that of the data, or that of the Debye model), at temperatures
+// (K) asked for: the mean squared displacement along a direction (square
+// angstrom), and the heat capacity at constant volume (per atom, in units
+// of the Boltzmann constant).
+export interface AtomThermo {
+  label: string;
+  // Of all atoms of the material.
+  fraction: number;
+  msd: number[];
+  cv: number[];
+}
+
+// The phonon spectrum (VDOS) of a kind of atom in a material, as NCrystal
+// uses it: the density (arbitrary units) at energies (eV).
+export interface AtomVDOS {
+  label: string;
+  fraction: number;
+  energy: number[];
+  density: number[];
+}
+
 // Properties of a material.
 export interface MaterialInfo {
   state: 'solid' | 'liquid' | 'gas' | 'unknown';

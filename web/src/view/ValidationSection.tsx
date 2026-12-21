@@ -33,6 +33,7 @@ import {
   plotSummary,
   validationGrid,
   validationPlotSpec,
+  withoutDebye,
 } from '../model/validationplot';
 import { PlotGuide } from './PlotGuide';
 import { PlotSources } from './PlotSources';
@@ -141,16 +142,17 @@ function ComparisonPlot({
 }: PlotProps) {
   // Whether the cfg-string shown is of the same material as one of the
   // plot, as NCrystal makes the same material object for both (unknown at
-  // first):
+  // first). (only cross sections are calculated on the page)
   const { value: known } = useEngineCall(
-    async (signal) => {
-      const id = (c: string) =>
-        engine.materialId(c, signal).catch(() => undefined);
-      const [shown, ...ids] = await Promise.all(
-        [cfg, ...plot.cfgs, ...plot.extra_cfgs].map(id),
-      );
-      return shown !== undefined && ids.includes(shown);
-    },
+    plot.kind === 'total_xs' &&
+      (async (signal) => {
+        const id = (c: string) =>
+          engine.materialId(c, signal).catch(() => undefined);
+        const [shown, ...ids] = await Promise.all(
+          [cfg, ...plot.cfgs, ...plot.extra_cfgs].map(id),
+        );
+        return shown !== undefined && ids.includes(shown);
+      }),
     [engine, plot, cfg],
   );
   const [current, setCurrent] = useState(false);
@@ -166,7 +168,18 @@ function ComparisonPlot({
   );
   const [all, setAll] = useState(false);
   const [old, setOld] = useState(true);
+  const [debye, setDebye] = useState(false);
   const checks = [
+    plot.kind === 'heat_capacity' && (
+      <label key="debye" class="check">
+        <input
+          type="checkbox"
+          checked={debye}
+          onChange={(e) => setDebye(e.currentTarget.checked)}
+        />
+        Show apparent Debye temperature
+      </label>
+    ),
     hasOld(plot) && (
       <label key="old" class="check">
         <input
@@ -200,11 +213,12 @@ function ComparisonPlot({
   ].filter(Boolean);
   const spec = useMemo(
     () => ({
-      ...validationPlotSpec(material, plot, all, extra, old),
+      ...validationPlotSpec(material, plot, all, extra, old, debye),
       legendRoom: checks.length,
     }),
-    [material, plot, all, extra, old, checks.length],
+    [material, plot, all, extra, old, debye, checks.length],
   );
+  const leftOut = debye ? withoutDebye(plot, all) : 0;
   return (
     <div class="comparison" id={id} data-testid="comparison">
       {current && extraError && (
@@ -217,6 +231,21 @@ function ComparisonPlot({
         testid="validation-plot"
         legendControls={checks.length > 0 && checks}
       />
+      {plot.kind === 'heat_capacity' && (
+        <p class="comment" data-testid="heat-capacity-note">
+          Curves: harmonic C<sub>V</sub> from the VDOS. Points: measured C
+          <sub>P</sub>. Expected to match from where electronic (and magnetic)
+          contributions are negligible up to about the Debye temperature; above
+          it, C<sub>P</sub> exceeds C<sub>V</sub>.
+        </p>
+      )}
+      {leftOut > 0 && (
+        <p class="comment" data-testid="debye-left-out">
+          {leftOut} measured point{leftOut > 1 ? 's' : ''} without a meaningful
+          apparent Debye temperature {leftOut > 1 ? 'are' : 'is'} not shown (see
+          the guide).
+        </p>
+      )}
       {plot.comment && <p class="comment">Note: {plot.comment}</p>}
       <details class="sources" data-testid="plot-sources">
         <summary>Data sources ({plot.datasets.length})</summary>

@@ -48,22 +48,22 @@ def test_units():
     s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'MILLI-EV', 'MB' ],
                                [ [ 1.0, 25.0 ], [ 1500.0, 2000.0 ] ] ) )
     assert s.temperature is None
-    assert s.ekin == pytest.approx( [ 0.001, 0.025 ] )
-    assert s.xs == pytest.approx( [ 1.5, 2.0 ] )
-    assert s.xs_err is None
+    assert s.x == pytest.approx( [ 0.001, 0.025 ] )
+    assert s.y == pytest.approx( [ 1.5, 2.0 ] )
+    assert s.y_err is None
     s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'MICRO-EV', 'B' ],
                                [ [ 2.0 ], [ 3.0 ] ] ) )
-    assert s.ekin == pytest.approx( [ 2e-6 ] )
+    assert s.x == pytest.approx( [ 2e-6 ] )
 
 def test_wavelength():
     s, = exfor_series( record( [ 'WVE-LN', 'DATA' ], [ 'ANGSTROM', 'B' ],
                                [ [ 1.8 ], [ 3.0 ] ] ) )
     # 1.8 angstrom is the wavelength of a 25.25 meV neutron:
-    assert s.ekin == pytest.approx( [ 0.02525 ], rel = 1e-3 )
+    assert s.x == pytest.approx( [ 0.02525 ], rel = 1e-3 )
     # Wavelengths are also found in the energy column:
     s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'ANGSTROM', 'B' ],
                                [ [ 1.8 ], [ 3.0 ] ] ) )
-    assert s.ekin == pytest.approx( [ 0.02525 ], rel = 1e-3 )
+    assert s.x == pytest.approx( [ 0.02525 ], rel = 1e-3 )
 
 def test_errors():
     heads, units = [ 'EN', 'DATA', 'ERR-S', 'ERR-T' ], [ 'EV', 'B', 'B', 'B' ]
@@ -71,22 +71,22 @@ def test_errors():
     s, = exfor_series( record( heads, units, data ) )
     # The total uncertainty is preferred, and the statistical one used where
     # it is missing:
-    assert s.xs_err == [ 0.5, 0.2 ]
+    assert s.y_err == [ 0.5, 0.2 ]
     # (and 0 where none is given)
     data[2][1] = None
     s, = exfor_series( record( heads, units, data ) )
-    assert s.xs_err == [ 0.5, 0.0 ]
+    assert s.y_err == [ 0.5, 0.0 ]
     # A common total uncertainty is preferred to a statistical one per point:
     s, = exfor_series( record( heads[:3], units[:3], data[:3],
                                common = ( [ 'DATA-ERR' ], [ 'PER-CENT' ],
                                           [ [ 10.0 ] ] ) ) )
-    assert s.xs_err == pytest.approx( [ 1.0, 2.0 ] )
+    assert s.y_err == pytest.approx( [ 1.0, 2.0 ] )
     # A common uncertainty in percent:
     s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'EV', 'B' ],
                                [ [ 1.0, 2.0 ], [ 10.0, 20.0 ] ],
                                common = ( [ 'DATA-ERR' ], [ 'PER-CENT' ],
                                           [ [ 5.0 ] ] ) ) )
-    assert s.xs_err == pytest.approx( [ 0.5, 1.0 ] )
+    assert s.y_err == pytest.approx( [ 0.5, 1.0 ] )
 
 def test_unused_columns():
     # Columns which are not needed for the comparison are ignored:
@@ -94,7 +94,7 @@ def test_unused_columns():
     units = [ 'EV', 'EV', 'B', 'B', 'NO-DIM' ]
     data = [ [ 1.0 ], [ 0.1 ], [ 5.0 ], [ 0.2 ], [ 1.0 ] ]
     s, = exfor_series( record( heads, units, data ) )
-    assert ( s.ekin, s.xs, s.xs_err ) == ( [ 1.0 ], [ 5.0 ], None )
+    assert ( s.x, s.y, s.y_err ) == ( [ 1.0 ], [ 5.0 ], None )
 
 def test_several_quantities():
     # Of a table which also has another quantity, the columns of the cross
@@ -105,7 +105,7 @@ def test_several_quantities():
     units = [ 'EV', 'NO-DIM', 'NO-DIM', 'B', 'B' ]
     data = [ [ 1.0 ], [ 0.9 ], [ 0.01 ], [ 5.0 ], [ 0.2 ] ]
     s, = exfor_series( record( heads, units, data, reactions = reactions ) )
-    assert ( s.ekin, s.xs, s.xs_err ) == ( [ 1.0 ], [ 5.0 ], [ 0.2 ] )
+    assert ( s.x, s.y, s.y_err ) == ( [ 1.0 ], [ 5.0 ], [ 0.2 ] )
     # It is not known which to use of several cross sections:
     reactions['1'] = reactions['2']
     with pytest.raises( DataError, match = 'not a single total' ):
@@ -119,8 +119,8 @@ def test_temperatures():
                                      [ 1.0, 1.0, 2.0, 3.0 ],
                                      [ 5.0, 6.0, 7.0, None ] ] ) )
     assert [ s.temperature for s in series ] == [ 293.15, 773.15 ]
-    assert series[0].ekin == [ 1.0, 2.0 ]
-    assert series[1].xs == [ 6.0 ]
+    assert series[0].x == [ 1.0, 2.0 ]
+    assert series[1].y == [ 6.0 ]
     # A temperature common to the entry:
     s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'EV', 'B' ],
                                [ [ 1.0 ], [ 5.0 ] ],
@@ -135,13 +135,13 @@ def test_energy_forms():
                                [ [ 1.0, 2.0 ], [ 5.0, 6.0 ] ],
                                common = ( [ 'EN' ], [ 'MILLI-EV' ],
                                           [ [ 2.0 ] ] ) ) )
-    assert s.ekin == [ 0.002, 0.002 ]
-    assert s.xs == [ 5.0, 6.0 ]
+    assert s.x == [ 0.002, 0.002 ]
+    assert s.y == [ 5.0, 6.0 ]
     # Averages over energy intervals:
     s, = exfor_series( record( [ 'EN-MIN', 'EN-MAX', 'DATA' ],
                                [ 'EV', 'EV', 'B' ],
                                [ [ 1.0, 2.0 ], [ 2.0, 4.0 ], [ 5.0, 6.0 ] ] ) )
-    assert s.ekin == [ 1.5, 3.0 ]
+    assert s.x == [ 1.5, 3.0 ]
 
 @pytest.mark.parametrize( 'kwargs,msg', [
     ( { 'heads' : [ 'EN', 'DATA', 'POL-BM' ],
@@ -203,11 +203,11 @@ def test_units_in_the_cache():
                                [ [ 2.0 ], [ 3.0 ] ],
                                common = ( [ 'TEMP' ], [ 'DEG-K' ],
                                           [ [ 300.0 ] ] ) ) )
-    assert s.ekin == pytest.approx( [ 2e6 ] )
+    assert s.x == pytest.approx( [ 2e6 ] )
     assert s.temperature == 300.0
     s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'KEV', 'B' ],
                                [ [ 2.0 ], [ 3.0 ] ] ) )
-    assert s.ekin == pytest.approx( [ 2e3 ] )
+    assert s.x == pytest.approx( [ 2e3 ] )
 
 def test_reaction_codes():
     # The kinds of total cross sections in the cache:
@@ -215,7 +215,7 @@ def test_reaction_codes():
                   '(1-H-PLE(N,TOT),,SIG,,AV)', '(14-SI-0(N,TOT),,SIG,,TMP)' ):
         s, = exfor_series( record( [ 'EN', 'DATA' ], [ 'EV', 'B' ],
                                    [ [ 1.0 ], [ 5.0 ] ], reaction = code ) )
-        assert s.xs == [ 5.0 ]
+        assert s.y == [ 5.0 ]
     # Matched on the parsed fields, not on the text of the code:
     rec = record( [ 'EN', 'DATA' ], [ 'EV', 'B' ], [ [ 1.0 ], [ 5.0 ] ] )
     rec['reactions']['0']['children'][0]['sf6'] = 'TRN'

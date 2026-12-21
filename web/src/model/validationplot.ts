@@ -20,7 +20,12 @@
 
 // Validation plots: NCrystal cross sections compared with measurements.
 
-import type { Dataset, ValidationPlot } from '../data/validation';
+import type {
+  Dataset,
+  PlotKind,
+  ValidationCurve,
+  ValidationPlot,
+} from '../data/validation';
 import type { DecodedCfg, MaterialInfo } from '../engine/api';
 import { quoted } from './materials';
 import type { Curve, PlotSpec } from './plot';
@@ -127,17 +132,46 @@ export function datasetLabel(dataset: Dataset): string {
     .join(', ');
 }
 
-// Labels of the series of a data set, e.g. "A.Author et al. (1960), 300 K".
+// Labels of the series of a data set, e.g. "A.Author et al. (1960), 300 K",
+// with the kind of atom where given, and whether an electronic contribution
+// was subtracted.
 export function seriesLabels(dataset: Dataset): string[] {
   return dataset.series.map((s) =>
     [
       dataset.label,
+      dataset.element ?? '',
       s.temperature === null ? '' : temperatureLabel(s.temperature),
       dataset.note,
+      dataset.gamma?.[1] ? 'electronic γT subtracted' : '',
     ]
       .filter(Boolean)
       .join(', '),
   );
+}
+
+// n temperatures (or other values) evenly from lo to hi.
+export function linearGrid(lo: number, hi: number, n: number): number[] {
+  return Array.from({ length: n }, (_, i) => lo + ((hi - lo) * i) / (n - 1));
+}
+
+// The area below a curve (straight lines between its points, increasing in
+// x) from x = lo to x = hi.
+export function areaBetween(
+  x: ArrayLike<number>,
+  y: ArrayLike<number>,
+  lo: number,
+  hi: number,
+): number {
+  let area = 0;
+  for (let i = 0; i + 1 < x.length; i++) {
+    const [x0, x1] = [x[i] as number, x[i + 1] as number];
+    const [y0, y1] = [y[i] as number, y[i + 1] as number];
+    const [a, b] = [Math.max(x0, lo), Math.min(x1, hi)];
+    if (!(b > a)) continue;
+    const at = (v: number) => y0 + ((y1 - y0) * (v - x0)) / (x1 - x0);
+    area += 0.5 * (at(a) + at(b)) * (b - a);
+  }
+  return area;
 }
 
 // Range of a logarithmic y-axis showing the values of all curves at
@@ -175,41 +209,81 @@ export function cfgTemperature(cfg: DecodedCfg): number | undefined {
     : undefined;
 }
 
+// The axes of the kinds of plots.
+const kindAxes: Record<
+  PlotKind,
+  { x: string; y: string; scale: 'log' | 'linear' }
+> = {
+  total_xs: {
+    x: 'Neutron energy (eV)',
+    y: 'Total cross section (barn per atom)',
+    scale: 'log',
+  },
+  heat_capacity: {
+    x: 'Temperature (K)',
+    y: 'Heat capacity per atom (k<sub>B</sub>)',
+    scale: 'linear',
+  },
+  msd: {
+    x: 'Temperature (K)',
+    y: 'Mean squared displacement (Å²)',
+    scale: 'linear',
+  },
+  vdos: {
+    x: 'Phonon energy (meV)',
+    y: 'Density of states (arbitrary units)',
+    scale: 'linear',
+  },
+};
+
+// (of the apparent Debye temperatures of heat capacity plots)
+const debyeAxis = 'Apparent Debye temperature (K)';
+
+// The values of an array, with NaN for null (which interrupts a line).
+const withGaps = (values: (number | null)[]) =>
+  values.map((v) => v ?? Number.NaN);
+
 // The plot of a comparison: a line per curve of the plot and points per
-// measured series, on logarithmic axes, without the extra ones unless all
-// are asked for. Curves of previous versions of the data file, if asked
-// for, have the colours of their curves, but are dashed, thinner and below
-// the others. A curve of the cfg-string shown on the page (on another
-// grid), if given, is dashed. When all curves of the plot give
-// temperatures, measurements at a known temperature have the colour of the
-// line shown nearest to it. Colours follow the curves and series, whichever
-// are shown.
+// measured series, without the extra ones unless all are asked for. Curves
+// of previous versions of the data file, if asked for, have the colours of
+// their curves, but are dashed, thinner and below the others. A curve of the
+// cfg-string shown on the page (on another grid), if given, is dashed. When
+// all curves of the plot give temperatures, measurements at a known
+// temperature have the colour of the line shown nearest to it, and in plots
+// of each kind of atom, that of the (first) curve of their kind. Colours
+// follow the curves and series, whichever are shown. Heat capacities can be
+// shown as apparent Debye temperatures (where these are meaningful).
 export function validationPlotSpec(
   material: string,
   plot: ValidationPlot,
   all: boolean,
   shown?: CfgXs,
   old = false,
+  debye = false,
 ): PlotSpec {
   const extra = new Set(plot.extra_cfgs);
   const own = plot.curves
     .map((c, i) => ({ ...c, colour: i }))
     .filter((c) => all || !extra.has(c.cfg));
+  const label = (c: ValidationCurve, cfg: string) =>
+    `${quoted(cfg)}${c.element ? ` ${c.element}` : ''}`;
+  const curveY = (c: ValidationCurve) =>
+    debye ? withGaps(c.debye ?? []) : c.y;
   const lines: Curve[] = own.map((c) => ({
-    label: quoted(c.cfg),
-    x: c.ekin,
-    y: c.xs,
+    label: label(c, c.cfg),
+    x: c.x,
+    y: curveY(c),
     style: 'line',
     colour: c.colour,
   }));
   if (old)
     plot.old_curves.forEach((c, i) => {
-      const cfg = plot.curves[i]?.cfg ?? '';
-      if (c && (all || !extra.has(cfg)))
+      const curve = plot.curves[i];
+      if (c && curve && (all || !extra.has(curve.cfg)))
         lines.push({
-          label: `${quoted(cfg)} (old)`,
-          x: c.ekin,
-          y: c.xs,
+          label: `${label(curve, curve.cfg)} (old)`,
+          x: c.x,
+          y: curveY(c),
           style: 'dashes',
           colour: i,
           below: true,
@@ -225,7 +299,9 @@ export function validationPlotSpec(
       colour: plot.curves.length,
     });
   const byTemperature =
-    plot.curves.length > 1 && plot.curves.every((c) => c.temperature !== null);
+    plot.kind === 'total_xs' &&
+    plot.curves.length > 1 &&
+    plot.curves.every((c) => c.temperature !== null);
   const nearest = (t: number) => {
     let best: (typeof own)[number] | undefined;
     for (const c of own)
@@ -238,6 +314,10 @@ export function validationPlotSpec(
         best = c;
     return best?.colour;
   };
+  const ofAtom = (element: string | null) =>
+    element === null
+      ? undefined
+      : own.find((c) => c.element === element)?.colour;
   let next = plot.curves.length + 1;
   const points: Curve[] = plot.datasets.flatMap((dataset) => {
     const labels = seriesLabels(dataset);
@@ -245,43 +325,87 @@ export function validationPlotSpec(
       const colour =
         (byTemperature && s.temperature !== null
           ? nearest(s.temperature)
-          : undefined) ?? next;
+          : ofAtom(dataset.element)) ?? next;
       next++;
       if (!all && (dataset.extra || s.extra)) return [];
+      const name = labels[i] ?? dataset.label;
+      const style = 'points' as const;
+      if (debye) {
+        const d = s.debye ?? { y: [], low: [], high: [] };
+        const y = withGaps(d.y);
+        return [
+          {
+            label: name,
+            x: s.x,
+            y,
+            ...(s.y_err
+              ? {
+                  yerr: y.map((v, j) => (d.high[j] ?? v) - v),
+                  yerrBelow: y.map((v, j) => v - (d.low[j] ?? v)),
+                }
+              : {}),
+            style,
+            colour,
+          },
+        ];
+      }
+      const scale = s.scale ?? 1;
       return [
         {
-          label: labels[i] ?? dataset.label,
-          x: s.ekin,
-          y: s.xs,
-          ...(s.xs_err ? { yerr: s.xs_err } : {}),
-          style: 'points' as const,
+          label: name,
+          x: s.x,
+          y: scale === 1 ? s.y : s.y.map((v) => v * scale),
+          ...(s.y_err
+            ? { yerr: scale === 1 ? s.y_err : s.y_err.map((v) => v * scale) }
+            : {}),
+          style,
           colour,
         },
       ];
     });
   });
   const curves = [...lines, ...points];
-  const xrange: [number, number] = [
-    plot.xmin ?? defaultRange[0],
-    plot.xmax ?? defaultRange[1],
-  ];
-  const yrange = logRangeY(curves, xrange);
+  const axes = kindAxes[plot.kind];
+  const xrange: [number | null, number | null] =
+    axes.scale === 'log'
+      ? [plot.xmin ?? defaultRange[0], plot.xmax ?? defaultRange[1]]
+      : [plot.xmin, plot.xmax];
+  const yrange =
+    axes.scale === 'log'
+      ? logRangeY(curves, xrange as [number, number])
+      : [null, null];
   return {
     title: `${material}: ${plot.title || `${kindLabels[plot.kind].toLowerCase()} compared with measurements`}`,
-    x: { label: 'Neutron energy (eV)', scale: 'log', range: xrange },
+    x: { label: axes.x, scale: axes.scale, range: xrange },
     y: {
-      label: 'Total cross section (barn per atom)',
-      scale: 'log',
-      range: [plot.ymin ?? yrange[0], plot.ymax ?? yrange[1]],
+      label: debye ? debyeAxis : axes.y,
+      scale: axes.scale,
+      range: debye
+        ? [null, null]
+        : [plot.ymin ?? yrange[0], plot.ymax ?? yrange[1]],
     },
     curves,
     legend: 'beside',
   };
 }
 
+// The number of measured points of a heat capacity plot (those shown, or
+// all) without a meaningful apparent Debye temperature.
+export function withoutDebye(plot: ValidationPlot, all: boolean): number {
+  return plot.datasets
+    .flatMap((d) => d.series.filter((s) => all || !(d.extra || s.extra)))
+    .reduce(
+      (n, s) => n + (s.debye?.y ?? []).filter((v) => v === null).length,
+      0,
+    );
+}
+
 // The kinds of plots, as named on the site.
-export const kindLabels: Record<ValidationPlot['kind'], string> = {
+export const kindLabels: Record<PlotKind, string> = {
   total_xs: 'Total cross section',
+  heat_capacity: 'Heat capacity',
+  msd: 'Mean squared displacement',
+  vdos: 'Phonon density of states',
 };
 
 // "A", "A and B" or "A, B and C".

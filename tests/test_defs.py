@@ -117,3 +117,58 @@ def test_invalid( tmp_path, old, new, msg ):
         load( tmp_path, good.replace( old, new ) )
     assert 'Al_sg225.toml' in str( e.value )
 
+
+heat = """
+[[plot]]
+kind = "heat_capacity"
+cfg = [""]
+xmin = 10
+xmax = 300
+
+[[plot.data]]
+literature = "author2000_al"
+gamma = [0.001, 0.002]
+gamma_reference = "10.1234/5678"
+"""
+
+def test_heat_capacity( tmp_path ):
+    plot, = load( tmp_path, heat ).plots
+    ref, = plot.data
+    assert ref.gamma == ( 0.001, 0.002 )
+    assert ref.gamma_reference == '10.1234/5678'
+    # (without gamma, the reason why)
+    text = heat.replace( 'gamma = [0.001, 0.002]\n'
+                         'gamma_reference = "10.1234/5678"',
+                         'gamma_reason = "An insulator."' )
+    ref, = load( tmp_path, text ).plots[0].data
+    assert ( ref.gamma, ref.gamma_reason ) == ( None, 'An insulator.' )
+
+@pytest.mark.parametrize( 'old,new,msg', [
+    ( 'xmax = 300', '', '"xmin" and "xmax"' ),
+    ( 'gamma = [0.001, 0.002]', 'gamma = [0.002, 0.001]', 'low <= high' ),
+    ( 'gamma = [0.001, 0.002]', 'gamma = [-1, 0.001]', 'low <= high' ),
+    ( 'gamma = [0.001, 0.002]', 'gamma = [0.001]', 'low <= high' ),
+    ( 'gamma = [0.001, 0.002]\n', '', '"gamma_reason" must say why' ),
+    ( 'gamma_reference = "10.1234/5678"', '', '"gamma_reference" or' ),
+    ( 'kind = "heat_capacity"', 'kind = "msd"', '"element" is needed' ),
+    ( 'kind = "heat_capacity"', 'kind = "total_xs"', 'only for heat' ),
+    ( 'literature = "author2000_al"',
+      'literature = "author2000_al"\nelement = "Al"', '"element" is needed' ),
+] )
+def test_invalid_kinds( tmp_path, old, new, msg ):
+    assert old in heat
+    with pytest.raises( DataError, match = msg ):
+        load( tmp_path, heat.replace( old, new ) )
+
+def test_per_atom( tmp_path ):
+    text = heat.replace( 'kind = "heat_capacity"', 'kind = "msd"' ).replace(
+        'gamma = [0.001, 0.002]\ngamma_reference = "10.1234/5678"',
+        'element = "Al"' )
+    ref, = load( tmp_path, text ).plots[0].data
+    assert ref.element == 'Al'
+    with pytest.raises( DataError, match = '"divide_by" in a plot' ):
+        load( tmp_path, text.replace( 'element', 'divide_by = 2\nelement' ) )
+    # (no range of temperatures for densities of states)
+    vdos = text.replace( 'kind = "msd"', 'kind = "vdos"' ).replace(
+        'xmin = 10\nxmax = 300\n', '' )
+    assert load( tmp_path, vdos ).plots[0].kind == 'vdos'

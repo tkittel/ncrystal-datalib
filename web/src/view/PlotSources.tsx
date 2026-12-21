@@ -22,7 +22,7 @@
 // comes from, and the terms under which it is shown here.
 
 import type { ComponentChildren } from 'preact';
-import type { Dataset, Terms } from '../data/validation';
+import type { Dataset, Quantity, Terms } from '../data/validation';
 import { datasetTemperatures } from '../model/validationplot';
 
 interface Props {
@@ -66,7 +66,7 @@ export function PlotSources({ material, index, count, datasets, back }: Props) {
           The data are provided as is, without warranty of any kind. Values may
           have been digitised or processed from the original publications, and
           may contain errors introduced in that process. All values were
-          reformatted, and converted to eV and barn per atom. Refer to the
+          reformatted, and converted to the units of the plot. Refer to the
           original sources for authoritative values.
         </p>
         <p>
@@ -145,9 +145,45 @@ function Details({ dataset }: { dataset: Dataset }) {
             'Per atom',
             `Published values divided by ${dataset.divide_by} to get values per atom.`,
           )}
+        {dataset.element && row('Atoms', dataset.element)}
+        {conversions[dataset.quantity] &&
+          row('Converted', conversions[dataset.quantity])}
+        {dataset.quantity === 'heat_capacity' &&
+          row('Electronic contribution', <Gamma dataset={dataset} />)}
         {row('Terms', <TermsText terms={src.terms} />)}
       </dl>
     </div>
+  );
+}
+
+// How measured values were converted to those of the plots (besides values
+// per atom).
+const conversions: Partial<Record<Quantity, string>> = {
+  heat_capacity:
+    'Divided by the gas constant R, to get heat capacities per atom in units of the Boltzmann constant.',
+  debye_waller_b:
+    'Debye–Waller factors B converted to mean squared displacements along a direction, with B = 8π²⟨u²⟩.',
+  dos: 'Scaled to the area of the curve of NCrystal over the energies measured.',
+};
+
+function Gamma({ dataset }: { dataset: Dataset }) {
+  const { gamma, gamma_reference: ref, gamma_reason: reason } = dataset;
+  const why = reason && ` ${reason}`;
+  const source = ref && (
+    <>
+      {' '}
+      (γ from{' '}
+      {link(ref.startsWith('http') ? ref : `https://doi.org/${ref}`, ref)})
+    </>
+  );
+  if (!gamma) return <>Not subtracted.{why}</>;
+  const [lo, hi] = gamma;
+  if (!hi) return <>None (γ = 0).{why}</>;
+  return (
+    <>
+      γT subtracted, with γ from {lo} to {hi} J/(K² mol) (half the range in the
+      uncertainties){source}.{why}
+    </>
   );
 }
 

@@ -64,43 +64,90 @@ export interface DataSource {
   terms: Terms;
 }
 
-// Measured total cross sections (barn per atom) at neutron energies (eV),
-// for a sample at the given temperature (K), if known. Extra ones are
-// shown on request.
+// The kinds of plots, by what they show against what, as NCrystal gives it:
+// - total_xs: total cross sections (barn per atom) against neutron energies
+//   (eV);
+// - heat_capacity: heat capacities at constant volume (per atom, in units of
+//   the Boltzmann constant) against temperatures (K), compared with measured
+//   ones at constant pressure;
+// - msd: mean squared displacements of each kind of atom along a direction
+//   (square angstrom) against temperatures (K);
+// - vdos: the phonon spectrum of each kind of atom (arbitrary units)
+//   against energies (meV).
+export type PlotKind = 'total_xs' | 'heat_capacity' | 'msd' | 'vdos';
+
+// The measured data of the quantities of plots (see
+// devel/pypath/ncdatalib/literature.py).
+export type Quantity =
+  | 'total_xs'
+  | 'heat_capacity'
+  | 'msd'
+  | 'debye_waller_b'
+  | 'dos';
+
+// The apparent Debye temperatures (K) of measured heat capacities: of the
+// value and of the ends of its uncertainty (null where there is none which
+// is meaningful, see scripts/validationcurves.ts).
+export interface DebyePoints {
+  y: (number | null)[];
+  low: (number | null)[];
+  high: (number | null)[];
+}
+
+// Measured values (y, with uncertainties if known) at points x, in the units
+// of the plot (converted from those published), for a sample at the given
+// temperature (K), if known and not the variable. Extra ones are shown on
+// request. Made when the site is built, if the plot needs them: the factor
+// by which a density of states is scaled to the area of that of NCrystal,
+// and the apparent Debye temperatures of heat capacities.
 export interface DataSeries {
   temperature: number | null;
   extra: boolean;
-  ekin: number[];
-  xs: number[];
-  xs_err: number[] | null;
+  x: number[];
+  y: number[];
+  y_err: number[] | null;
+  scale?: number;
+  debye?: DebyePoints;
 }
 
 export interface Dataset {
   label: string;
   note: string;
+  quantity: Quantity;
   // What the published values were divided by, to get values per atom.
   divide_by: number;
+  // The kind of atom whose data it is, in plots of each kind of atom.
+  element: string | null;
+  // Heat capacities: the range of the electronic coefficient (J/(K^2 mol),
+  // as published) whose contribution was subtracted (half the range in the
+  // uncertainties), with where it comes from, or why it was not given.
+  gamma: [number, number] | null;
+  gamma_reference: string;
+  gamma_reason: string;
   extra: boolean;
   source: DataSource;
   series: DataSeries[];
 }
 
-// The total cross section (barn per atom) of a cfg-string at neutron
-// energies (eV), with its temperature (K) if it sets one (see
-// cfgTemperature).
+// A curve of NCrystal for a cfg-string (and for one kind of atom, in plots
+// of each), in the units of the plot, with the temperature (K) set in the
+// cfg-string, if it sets one (see cfgTemperature). For heat capacities, the
+// apparent Debye temperatures (K), where meaningful.
 export interface ValidationCurve {
   cfg: string;
+  element: string | null;
   temperature: number | null;
-  ekin: number[];
-  xs: number[];
+  x: number[];
+  y: number[];
+  debye?: (number | null)[];
 }
 
-// Comparison of NCrystal cross sections for some cfg-strings with
-// measurements. The limits are those of the axes at first (energy in eV,
-// cross section in barn), where given. Extra curves (of extra_cfgs) and data
-// sets are shown on request.
+// Comparison of NCrystal curves for some cfg-strings with measurements. The
+// limits are those of the axes at first, in the units of the plot, where
+// given (required in plots against temperatures, whose curves cover that
+// range). Extra curves (of extra_cfgs) and data sets are shown on request.
 export interface ValidationPlot {
-  kind: 'total_xs';
+  kind: PlotKind;
   // ("" if none)
   title: string;
   cfgs: string[];
@@ -111,7 +158,8 @@ export interface ValidationPlot {
   ymin: number | null;
   ymax: number | null;
   datasets: Dataset[];
-  // Of cfgs and extra_cfgs, in that order.
+  // Of cfgs and extra_cfgs, in that order (in plots of each kind of atom,
+  // for each kind in turn).
   curves: ValidationCurve[];
   // In builds with previous versions of data files (wasm/build.py --old):
   // the curves of those, for each of curves (null where it is not of the
@@ -129,10 +177,12 @@ export type SitePlots = {
   material: string;
   plots: Omit<ValidationPlot, 'curves' | 'old_curves'>[];
 };
+// (with what is made for each series of each data set, see DataSeries)
 export type SiteCurves = {
   plots: {
     curves: ValidationCurve[];
     old_curves?: ValidationPlot['old_curves'];
+    datasets?: Pick<DataSeries, 'scale' | 'debye'>[][];
   }[];
 };
 
@@ -142,11 +192,21 @@ export function withCurves(
 ): MaterialValidation {
   return {
     material: site.material,
-    plots: site.plots.map((p, i) => ({
-      ...p,
-      curves: curves.plots[i]?.curves ?? [],
-      old_curves: curves.plots[i]?.old_curves ?? [],
-    })),
+    plots: site.plots.map((p, i) => {
+      const made = curves.plots[i];
+      return {
+        ...p,
+        datasets: p.datasets.map((d, j) => ({
+          ...d,
+          series: d.series.map((s, k) => ({
+            ...s,
+            ...made?.datasets?.[j]?.[k],
+          })),
+        })),
+        curves: made?.curves ?? [],
+        old_curves: made?.old_curves ?? [],
+      };
+    }),
   };
 }
 

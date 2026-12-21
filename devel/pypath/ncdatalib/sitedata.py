@@ -22,24 +22,64 @@
 """Writes the validation data in the form used by the website.
 
 The result is a JSON file per material with its plots, including the
-measured data converted to energies in eV and cross sections in barn per
-atom, with where each data set comes from and the terms under which it is
-shown (see terms.py), and index.json with the list of materials.
+measured data, with where each data set comes from and the terms under which
+it is shown (see terms.py), and index.json with the list of materials. The
+values are converted to those of the curves of NCrystal: total cross
+sections in barn per atom against energies in eV, heat capacities per atom
+in units of the Boltzmann constant (with the electronic contribution
+subtracted where given), and mean squared displacements along a direction
+in square angstrom. Densities of states are as given, against energies in
+meV.
 """
 
 import json
+import math
 import shutil
 
+from . import defs
 from .defs import sources
+from .errors import DataError
 from .paths import buildinfo_file, sitedata_dir
+
+# The molar gas constant (J/(K mol)), which is the Boltzmann constant per
+# mole:
+_gas_constant = 8.31446261815324
 
 def _rounded( values ):
     # Limited to 9 significant digits, for smaller files.
     return [ float( f'{v:.9g}' ) for v in values ]
 
-def _dataset( ref ):
+def _values( quantity, ref, s ):
+    # The values and uncertainties of a series (see the top of the file).
+    y, err = s.y, s.y_err
+    if quantity == 'heat_capacity':
+        # Half the range of gamma is taken as its uncertainty:
+        lo, hi = ref.gamma or ( 0.0, 0.0 )
+        y = [ v - 0.5 * ( lo + hi ) * t
+              for v, t in zip( y, s.x, strict = True ) ]
+        if err or hi > lo:
+            err = [ math.hypot( e, 0.5 * ( hi - lo ) * t ) for e, t
+                    in zip( err or [ 0.0 ] * len( y ), s.x, strict = True ) ]
+    scale = { 'total_xs' : 1.0 / ref.divide_by,
+              'heat_capacity' : 1.0 / ( ref.divide_by * _gas_constant ),
+              'debye_waller_b' : 1.0 / ( 8 * math.pi**2 ) }.get( quantity,
+                                                                 1.0 )
+    return ( [ v * scale for v in y ],
+             err and [ v * scale for v in err ] )
+
+def data_quantity( kind, ref ):
+    """The quantity of a data set, which must be one of a kind of plot."""
+    source = sources[ref.source]
+    quantity = source.quantity( source.load( ref.id ) )
+    if quantity not in defs.plot_kinds[kind]:
+        raise DataError( f'{ref.id} has data of "{quantity}", which is not'
+                         f' shown in plots of kind "{kind}"' )
+    return quantity
+
+def _dataset( kind, ref ):
     source = sources[ref.source]
     record = source.load( ref.id )
+    quantity = data_quantity( kind, ref )
     info = source.describe( record )
     authors, year = info['authors'], info['year']
     label = authors[0] if authors else f'{source.name} {ref.id}'
@@ -50,18 +90,23 @@ def _dataset( ref ):
     series = []
     for s in sorted( source.series( record ),
                      key = lambda s : s.temperature or 0.0 ):
-        scale = 1.0 / ref.divide_by
+        y, err = _values( quantity, ref, s )
         series.append( {
             'temperature' : s.temperature,
             'extra' : ref.extra or ref.is_extra_temperature( s.temperature ),
-            'ekin' : _rounded( s.ekin ),
-            'xs' : _rounded( x * scale for x in s.xs ),
-            'xs_err' : s.xs_err and _rounded( x * scale for x in s.xs_err ),
+            'x' : _rounded( s.x ),
+            'y' : _rounded( y ),
+            'y_err' : err and _rounded( err ),
         } )
     return {
         'label' : label,
         'note' : ref.note,
+        'quantity' : quantity,
         'divide_by' : ref.divide_by,
+        'element' : ref.element or None,
+        'gamma' : ref.gamma and list( ref.gamma ),
+        'gamma_reference' : ref.gamma_reference,
+        'gamma_reason' : ref.gamma_reason,
         'extra' : ref.extra,
         'source' : info,
         'series' : series,
@@ -78,7 +123,7 @@ def _plot( matdef, plot ):
         'xmax' : plot.xmax,
         'ymin' : plot.ymin,
         'ymax' : plot.ymax,
-        'datasets' : [ _dataset( d ) for d in plot.data ],
+        'datasets' : [ _dataset( plot.kind, d ) for d in plot.data ],
     }
 
 def of_build( matdefs, buildinfo = buildinfo_file ):

@@ -21,10 +21,12 @@
 """Tests using the definitions and the cached data of the repository."""
 
 import json
+import math
 import os
 
 import pytest
 from ncdatalib import defs, exfor, literature, sitedata
+from ncdatalib.errors import DataError
 
 def test_write( tmp_path ):
     matdefs = [ m for m in defs.load_all()
@@ -52,8 +54,8 @@ def test_write( tmp_path ):
     assert dataset['label'] == 'J.R.Granada et al. (2021)'
     assert [ s['temperature'] for s in dataset['series'] ] == [ 20.0, 293.0 ]
     raw = literature.series( literature.load( src['id'] ) )
-    assert dataset['series'][0]['xs'] == pytest.approx(
-        [ x / 3 for x in raw[0].xs ] )
+    assert dataset['series'][0]['y'] == pytest.approx(
+        [ x / 3 for x in raw[0].y ] )
 
     # Values are divided by the number of atoms per formula unit:
     data = json.loads( ( outdir / f'{matdefs[1].material}.json' ).read_text() )
@@ -73,13 +75,13 @@ def test_write( tmp_path ):
     assert dataset['label'].startswith( src['authors'][0] )
     raw = exfor.series( exfor.load( src['id'] ) )
     assert len( raw ) == len( dataset['series'] ) == 1
-    assert dataset['series'][0]['xs'] == pytest.approx(
-        [ x / 3 for x in raw[0].xs ] )
-    assert dataset['series'][0]['ekin'] == pytest.approx( raw[0].ekin )
+    assert dataset['series'][0]['y'] == pytest.approx(
+        [ x / 3 for x in raw[0].y ] )
+    assert dataset['series'][0]['x'] == pytest.approx( raw[0].x )
     # (so are the uncertainties)
-    assert raw[0].xs_err
-    assert dataset['series'][0]['xs_err'] == pytest.approx(
-        [ x / 3 for x in raw[0].xs_err ] )
+    assert raw[0].y_err
+    assert dataset['series'][0]['y_err'] == pytest.approx(
+        [ x / 3 for x in raw[0].y_err ] )
 
 class Source:
     # A source of data with the given authors.
@@ -92,6 +94,8 @@ class Source:
         return { 'authors' : self.authors, 'year' : '1999' }
     def series( self, _record ):
         return []
+    def quantity( self, _record ):
+        return 'total_xs'
 
 @pytest.mark.parametrize( 'authors, label', [
     ( [ 'A.Author' ], 'A.Author (1999)' ),
@@ -100,7 +104,8 @@ class Source:
 ] )
 def test_labels( monkeypatch, authors, label ):
     monkeypatch.setitem( sitedata.sources, 'test', Source( authors ) )
-    dataset = sitedata._dataset( defs.DataRef( source = 'test', id = 'x' ) )
+    dataset = sitedata._dataset( 'total_xs',
+                                 defs.DataRef( source = 'test', id = 'x' ) )
     assert dataset['label'] == label
 
 def test_rewrite( tmp_path ):
@@ -128,3 +133,45 @@ def test_of_build( tmp_path ):
     info.write_text( json.dumps( { 'stdlib_only' : only } ) )
     kept = sitedata.of_build( matdefs, info )
     assert [ m.material for m in kept ] == only[:2]
+
+def _record( quantity, series ):
+    # Literature data (made up for the tests).
+    return { 'id' : 'author2000_x', 'origin' : 'Table 1.',
+             'terms' : 'personal-communication',
+             'communication' : { 'by' : 'A.Author', 'year' : 2000 },
+             'quantity' : quantity, 'series' : [ series ] }
+
+def test_conversions( tmp_path, monkeypatch ):
+    monkeypatch.setattr( literature, 'literature_dir', tmp_path )
+    path = tmp_path / 'author2000_x.json'
+    def ref( **kw ):
+        return defs.DataRef( 'literature', 'author2000_x', **kw )
+    r = 8.31446261815324
+    # Heat capacities: per atom, in units of the Boltzmann constant, with
+    # gamma*T subtracted, half the range of gamma in the uncertainties:
+    path.write_text( json.dumps( _record( 'heat_capacity', {
+        'temperatures_K' : [ 10, 100 ], 'cp_J_per_K_mol' : [ 0.2, 40 ],
+        'cp_err_J_per_K_mol' : [ 0, 0.3 ] } ) ) )
+    d = sitedata._dataset( 'heat_capacity',
+                           ref( divide_by = 2, gamma = ( 0.01, 0.03 ) ) )
+    assert d['quantity'] == 'heat_capacity'
+    assert d['gamma'] == [ 0.01, 0.03 ]
+    s, = d['series']
+    assert s['x'] == [ 10, 100 ]
+    assert s['y'] == pytest.approx( [ 0, 38 / ( 2 * r ) ] )
+    assert s['y_err'] == pytest.approx( [ 0.1 / ( 2 * r ),
+                                          ( 0.3**2 + 1 ) ** 0.5 / ( 2 * r ) ] )
+    # (without gamma, nor uncertainties, as given)
+    path.write_text( json.dumps( _record( 'heat_capacity', {
+        'temperatures_K' : [ 10 ], 'cp_J_per_K_mol' : [ r ] } ) ) )
+    s, = sitedata._dataset( 'heat_capacity', ref() )['series']
+    assert ( s['y'], s['y_err'] ) == ( [ 1 ], None )
+    # Debye-Waller factors as mean squared displacements:
+    path.write_text( json.dumps( _record( 'debye_waller_b', {
+        'temperatures_K' : [ 300 ], 'b_AA2' : [ 0.8 ] } ) ) )
+    d = sitedata._dataset( 'msd', ref( element = 'Al' ) )
+    assert d['element'] == 'Al'
+    assert d['series'][0]['y'] == pytest.approx( [ 0.8 / ( 8 * math.pi**2 ) ] )
+    # (but not in plots of other kinds)
+    with pytest.raises( DataError, match = 'not shown in plots of kind' ):
+        sitedata._dataset( 'heat_capacity', ref() )

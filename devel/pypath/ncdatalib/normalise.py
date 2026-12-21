@@ -65,13 +65,15 @@ _err_columns = ( 'DATA-ERR', 'ERR-T', 'ERR-S' )
 
 @dataclasses.dataclass
 class Series:
-    """Measured total cross sections (barn) at neutron energies (eV), and
-    their uncertainties (0 where not given, None if none are given). The
-    temperature (K) of the sample is None if not known."""
+    """Measured values y at points x, and their uncertainties (0 where not
+    given, None if none are given), in the units of the quantity (see
+    literature.quantities): e.g. total cross sections (barn) at neutron
+    energies (eV). The temperature (K) of the sample is None if not known,
+    or if x is the temperature."""
     temperature : float | None
-    ekin : list
-    xs : list
-    xs_err : list | None
+    x : list
+    y : list
+    y_err : list | None
 
 def _is_total_xs( reaction ):
     # Whether a reaction of the cache is a total cross section, which must
@@ -217,10 +219,10 @@ def _series( record ):
         if err and not ( math.isfinite( err[i] ) and err[i] >= 0 ):
             raise DataError( f'uncertainty {err[i]} barn at {e} eV' )
         s = series.setdefault( t, Series( t, [], [], err and [] ) )
-        s.ekin.append( e )
-        s.xs.append( x )
+        s.x.append( e )
+        s.y.append( x )
         if err:
-            s.xs_err.append( err[i] )
+            s.y_err.append( err[i] )
     if not series:
         raise DataError( 'no data points' )
     return list( series.values() )

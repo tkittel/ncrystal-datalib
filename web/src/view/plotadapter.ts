@@ -351,6 +351,9 @@ async function draw(
             error_y: {
               type: 'data' as const,
               array: c.yerr as number[],
+              ...(c.yerrBelow
+                ? { symmetric: false, arrayminus: c.yerrBelow as number[] }
+                : {}),
               thickness: 0.8,
               width: 0,
             },

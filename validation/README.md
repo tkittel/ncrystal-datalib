@@ -29,8 +29,23 @@ extra = true
 
 A `[[plot]]` table defines one plot:
 
-- `kind`: `"total_xs"` is the only kind for now. It compares total cross
-  sections per atom with measurements, as a function of neutron energy.
+- `kind`: what is compared with measurements (a guide to each kind is shown
+  with its plots on the website):
+  - `"total_xs"`: total cross sections per atom, against the neutron
+    energy.
+  - `"heat_capacity"`: heat capacities per atom, against the temperature:
+    the harmonic heat capacity at constant volume from the phonon spectra
+    (VDOS) of the material, compared with measured heat capacities at
+    constant pressure. The plot can also show apparent Debye temperatures.
+  - `"msd"`: mean squared displacements (along a direction) of each kind of
+    atom, against the temperature, from the phonon spectra.
+  - `"vdos"`: the phonon spectrum of each kind of atom, as NCrystal uses it,
+    against the phonon energy.
+
+  All atoms of the materials of `"heat_capacity"` and `"msd"` plots must
+  have a phonon spectrum (that of the data file, or of the Debye model), and
+  those of `"vdos"` plots one given in the data file: else building the
+  website fails.
 - `cfg`: the NCrystal curves to show. Each entry is either cfg-string
   parameters (`name=value`, separated by `;`) for the material of the file
   (`""` for none), which is taken from the standard data library
@@ -43,9 +58,12 @@ A `[[plot]]` table defines one plot:
   top of the page. Without one, the overview tells the kind of plot, its
   number of curves and its data sets.
 - `comment` (optional): text shown below the plot.
-- `xmin`, `xmax` (eV), `ymin`, `ymax` (barn), all optional: limits of the
-  axes. Without them, energies from 1e-5 to 10 eV are shown, and the cross
-  section axis follows the curves and data.
+- `xmin`, `xmax`, `ymin`, `ymax`: limits of the axes, in the units of the
+  plot (eV and barn, K and Boltzmann constants per atom, K and square
+  angstrom, meV), all optional, except `xmin` and `xmax` in plots against
+  the temperature: the range of the curves. Without them, energies from 1e-5
+  to 10 eV are shown in `"total_xs"` plots, and other axes follow the curves
+  and data.
 
 Each `[[plot.data]]` table adds one measured data set, which is either of:
 
@@ -55,7 +73,11 @@ Each `[[plot.data]]` table adds one measured data set, which is either of:
   `CALC`, `EVAL`, `DERIV` or `RECOM`) are rejected.
 - `literature`: the ID of a data set from a publication, kept in
   [`3rdparty/literature/`](../devel/pypath/ncdatalib/literature.py). Only for data
-  which is not in EXFOR.
+  which is not in EXFOR, and the only source of data other than cross
+  sections. Its `quantity` must be one of the plot: `total_xs`,
+  `heat_capacity`, `msd` or `debye_waller_b` (converted with B = 8π²⟨u²⟩),
+  or `dos` (scaled to the area of the curve of its kind of atom, over the
+  energies measured).
 
 and can have:
 
@@ -65,6 +87,19 @@ and can have:
 - `extra` (optional): `true` for data shown on request.
 - `extra_temperatures` (optional): temperatures (K) of the series of the data
   set shown on request, e.g. `[573, 673]`. Each must be that of a series.
+  Not in plots against the temperature.
+- `element` (`"msd"` and `"vdos"` plots only, and needed there): the kind of
+  atom of the material whose data it is, as named in the data file (e.g.
+  `"Al"`).
+- `gamma` (`"heat_capacity"` plots only, optional): the range `[low, high]`
+  of the Sommerfeld coefficient γ of the electronic heat capacity, in
+  J/(K² mol) like the data (before `divide_by`): γT is subtracted from the
+  measured values, with half the range of γ in their uncertainties. `[0, 0]`
+  for insulators. Unless it is `[0, 0]`, `gamma_reference` (the DOI or URL
+  of where γ comes from) or `gamma_reason` (where the range comes from) is
+  needed.
+- `gamma_reason` (`"heat_capacity"` plots only): without `gamma`, a sentence
+  on why none is given (needed then).
 
 Measurements on single crystals are best compared with a `bragg=0` curve,
 and a `note` saying so.

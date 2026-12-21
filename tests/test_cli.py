@@ -59,6 +59,7 @@ def test_check_data( monkeypatch, files, needed, cached, problems ):
     monkeypatch.setattr( defs, 'sources', { 'test' : Source( cached ) } )
     monkeypatch.setattr( defs, 'data_ids', lambda *_ : needed )
     monkeypatch.setattr( cli, '_check_extra_temperatures', lambda *_ : None )
+    monkeypatch.setattr( cli, '_check_quantities', lambda *_ : None )
     assert cli._check_data() == problems
 
 def test_repository():

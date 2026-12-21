@@ -69,13 +69,14 @@ test('materials and curves are valid', () => {
     expect(curves.plots.length).toBe(data.plots.length);
     data.plots.forEach((plot, i) => {
       const made = curves.plots[i]?.curves ?? [];
-      expect(made.map((c) => c.cfg)).toEqual([
+      // (in plots of each kind of atom, a curve for each)
+      expect([...new Set(made.map((c) => c.cfg))]).toEqual([
         ...plot.cfgs,
         ...plot.extra_cfgs,
       ]);
       for (const c of made) {
-        expect(c.xs.length, c.cfg).toBe(c.ekin.length);
-        expect(c.xs.length, c.cfg).toBeGreaterThan(10);
+        expect(c.y.length, c.cfg).toBe(c.x.length);
+        expect(c.y.length, c.cfg).toBeGreaterThan(10);
       }
     });
   }

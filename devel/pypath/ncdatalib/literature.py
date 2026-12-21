@@ -40,6 +40,7 @@ underscores, e.g. first author, year and material):
    "licence_stated_at": "https://example.org/",
    "communication": {"by": "A.Author", "year": 2026},
    "internal_note": "Notes for developers, never shown on the website.",
+   "quantity": "total_xs",
    "series": [
     {
      "temperature_K": 293.0,
@@ -56,12 +57,19 @@ underscores, e.g. first author, year and material):
   provenance.py).
 - "communication" notes that an author gave the values for use here. It is
   needed with the terms "personal-communication", and optional otherwise.
-- "series" has one item per sample temperature. "temperature_K" and
-  "xs_err_barn" can be left out if not known.
+- "quantity" (optional, "total_xs" if left out) is what was measured, which
+  decides the names and units of the values of the series (see quantities
+  below), e.g. for "heat_capacity":
+    {"temperatures_K": [10, 20], "cp_J_per_K_mol": [0.01, 0.1],
+     "cp_err_J_per_K_mol": [0.001, 0.01]}
+- "series" has one item per sample temperature (or, for quantities measured
+  against the temperature, usually just one). "temperature_K" and the
+  uncertainties can be left out if not known.
 - Values are kept as published, e.g. per molecule. Conversion to values per
   atom is done where the data is used ("divide_by" in validation/).
 """
 
+import dataclasses
 import json
 import math
 import re
@@ -72,6 +80,35 @@ from .normalise import Series
 from .paths import literature_dir
 
 name = 'literature'
+
+# What can be measured: the names of the values in a series (points,
+# values, uncertainties), all in fixed units, and whether the points are
+# temperatures (else a series can have the temperature of its sample).
+@dataclasses.dataclass( frozen = True )
+class Quantity:
+    x : str
+    y : str
+    y_err : str
+    against_temperature : bool = False
+
+quantities = {
+    # Total cross section (barn) against neutron energy (eV):
+    'total_xs' : Quantity( 'energy_eV', 'xs_barn', 'xs_err_barn' ),
+    # Heat capacity at constant pressure (J/(K mol)):
+    'heat_capacity' : Quantity( 'temperatures_K', 'cp_J_per_K_mol',
+                                'cp_err_J_per_K_mol', True ),
+    # Mean squared displacement along a direction (square angstrom):
+    'msd' : Quantity( 'temperatures_K', 'msd_AA2', 'msd_err_AA2', True ),
+    # Debye-Waller factor B = 8 pi^2 msd (square angstrom):
+    'debye_waller_b' : Quantity( 'temperatures_K', 'b_AA2', 'b_err_AA2',
+                                 True ),
+    # Phonon density of states (arbitrary units) against energy (meV):
+    'dos' : Quantity( 'energy_meV', 'dos', 'dos_err' ),
+}
+
+def quantity( record ):
+    """What a data set holds (a key of quantities)."""
+    return record.get( 'quantity', 'total_xs' )
 
 def check_id( dataid ):
     if not re.fullmatch( '[a-z0-9_]+', dataid ):
@@ -150,16 +187,21 @@ def load( dataid ):
             _reference( rest.pop( 'reference' ) or {} )
         provenance.text( rest, 'origin' )
         provenance.text( rest, 'internal_note', optional = True )
+        q = quantities.get( rest.pop( 'quantity', 'total_xs' ) )
+        if not q:
+            raise DataError( 'invalid "quantity" (one of: '
+                             + ', '.join( quantities ) + ')' )
         series = rest.pop( 'series', None )
         if not isinstance( series, list ) or not series:
             raise DataError( 'missing or invalid "series"' )
         for s in map( dict, series ):
-            t = s.pop( 'temperature_K', None )
-            if not ( t is None or _is_number( t, positive = True ) ):
-                raise DataError( 'invalid "temperature_K"' )
-            n = len( _numbers( s, 'energy_eV', positive = True ) )
-            _numbers( s, 'xs_barn', n )
-            _numbers( s, 'xs_err_barn', n, optional = True )
+            if not q.against_temperature:
+                t = s.pop( 'temperature_K', None )
+                if not ( t is None or _is_number( t, positive = True ) ):
+                    raise DataError( 'invalid "temperature_K"' )
+            n = len( _numbers( s, q.x, positive = True ) )
+            _numbers( s, q.y, n )
+            _numbers( s, q.y_err, n, optional = True )
             no_more( s, 'series' )
         no_more( rest, 'file' )
     except ( DataError, ValueError, TypeError, AttributeError ) as e:
@@ -167,10 +209,11 @@ def load( dataid ):
     return data
 
 def series( record ):
-    # The measurements of a data set (a list of normalise.Series).
-    return [ Series( temperature = s.get('temperature_K'),
-                     ekin = s['energy_eV'], xs = s['xs_barn'],
-                     xs_err = s.get('xs_err_barn') )
+    # The measurements of a data set (a list of normalise.Series), in the
+    # units of its quantity.
+    q = quantities[quantity( record )]
+    return [ Series( temperature = s.get('temperature_K'), x = s[q.x],
+                     y = s[q.y], y_err = s.get( q.y_err ) )
              for s in record['series'] ]
 
 def describe( record ):

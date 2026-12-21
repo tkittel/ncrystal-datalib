@@ -63,6 +63,112 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
       </p>
     </>
   ),
+  heat_capacity: (
+    <>
+      <h4>What is shown</h4>
+      <p>
+        The heat capacity per atom against temperature, in units of the
+        Boltzmann constant k<sub>B</sub> (3 is the classical limit). Lines:
+        NCrystal, the heat capacity at constant volume (C<sub>V</sub>) of
+        harmonic phonons, from the phonon density of states (VDOS) of each kind
+        of atom, weighted by its fraction. Points: measured heat capacities at
+        constant pressure (C<sub>P</sub>), divided by the gas constant R to get
+        values per atom.
+      </p>
+      <h4>What it tests</h4>
+      <p>
+        The phonon spectra of the data file, which also decide the inelastic
+        scattering and how cross sections change with temperature. Low
+        temperatures test the phonons of the lowest energies, higher ones all
+        phonons.
+      </p>
+      <h4>Where curves and data should agree</h4>
+      <p>
+        From where electronic and magnetic contributions are negligible up to
+        about the Debye temperature. In metals, the conduction electrons add γT
+        at low temperatures (γ: the Sommerfeld coefficient). Where γ is given,
+        γT was subtracted from the measured values, with the uncertainty of γ in
+        the error bars. Magnetic ordering adds peaks. Above about the Debye
+        temperature, C<sub>P</sub> exceeds C<sub>V</sub> (by thermal expansion),
+        and anharmonic effects, which the curves leave out, grow. The phonon
+        spectrum of a data file is often that at one temperature.
+      </p>
+      <h4>Apparent Debye temperature</h4>
+      <p>
+        The Debye temperature for which the Debye model gives the same heat
+        capacity at that temperature. A material as in the Debye model would
+        give a horizontal line: the view shows how a spectrum differs from that
+        model, and differences which the heat capacities compress. It is only
+        shown where a 1% change of the heat capacity changes it by at most 3%
+        (up to about half the Debye temperature): towards the classical limit,
+        small differences give large ones. Measured points without an apparent
+        Debye temperature over all of their error bar are left out.
+      </p>
+      <h4>Reading the plot</h4>
+      <p>Both axes are linear.</p>
+    </>
+  ),
+  msd: (
+    <>
+      <h4>What is shown</h4>
+      <p>
+        The mean squared displacement of each kind of atom along a direction (⟨u
+        <sub>x</sub>
+        <sup>2</sup>⟩) against temperature. Lines: NCrystal, from the phonon
+        density of states (VDOS) of each kind of atom. Points: measured values,
+        where given as Debye–Waller factors converted with B = 8π
+        <sup>2</sup>⟨u<sub>x</sub>
+        <sup>2</sup>⟩.
+      </p>
+      <h4>What it tests</h4>
+      <p>
+        The phonon spectra of the data file, and in particular the phonons of
+        the lowest energies, which move atoms the most. The displacements decide
+        how Bragg diffraction weakens with temperature (the Debye–Waller
+        factor), and the balance of elastic and inelastic scattering.
+      </p>
+      <h4>Where curves and data should agree</h4>
+      <p>
+        Where the motion of the atoms is harmonic: anharmonic effects increase
+        the displacements at high temperatures. Values from diffraction can
+        include static disorder of the sample and errors of the structure
+        refinement, and are often uncertain by 10% or more. At the lowest
+        temperatures, the displacements approach those of the zero-point motion,
+        not zero.
+      </p>
+      <h4>Reading the plot</h4>
+      <p>
+        A curve for each kind of atom. Measurements have the colour of the curve
+        of their kind of atom.
+      </p>
+    </>
+  ),
+  vdos: (
+    <>
+      <h4>What is shown</h4>
+      <p>
+        The phonon density of states (VDOS) of each kind of atom, as NCrystal
+        uses it, with unit area. Points: measured densities of states, scaled to
+        the same area as the curve of their kind of atom over the energies
+        measured.
+      </p>
+      <h4>What it tests</h4>
+      <p>Directly the input of the inelastic scattering of the data file.</p>
+      <h4>Where curves and data should agree</h4>
+      <p>
+        Measured spectra are often generalised densities of states: the kinds of
+        atoms weighted by their scattering cross sections over their masses,
+        with contributions of several phonons and the resolution of the
+        instrument. Then only materials with one kind of atom compare directly.
+        Only the shapes are compared.
+      </p>
+      <h4>Reading the plot</h4>
+      <p>
+        Arbitrary units. A curve for each kind of atom, and measurements in the
+        colour of the curve of their kind of atom.
+      </p>
+    </>
+  ),
 };
 
 export function PlotGuide({ kind }: { kind: ValidationPlot['kind'] }) {

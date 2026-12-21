@@ -19,9 +19,11 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 // Writes public/validationcurves/: the NCrystal curves of the validation
-// plots in public/validation/, a file per material (see data/validation.ts).
-// Run by run.mjs, and for each material only when the module, the code or
-// its plots changed since. Any failure of NCrystal stops the build.
+// plots in public/validation/, a file per material (see data/validation.ts),
+// with what is made from the measured data with NCrystal (the scales of
+// densities of states, and apparent Debye temperatures). Run by run.mjs,
+// and for each material only when the module, the code or its plots changed
+// since. Any failure of NCrystal stops the build.
 
 import {
   mkdirSync,
@@ -30,24 +32,18 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import type {
-  SiteCurves,
-  SitePlots,
-  ValidationCurve,
-} from '../src/data/validation';
+import type { SiteCurves, SitePlots } from '../src/data/validation';
 import type { BuildInfo } from '../src/engine/api';
 import type { Core } from '../src/engine/core';
 import { testCore } from '../src/engine/testcore';
-import { withDataName } from '../src/model/cfgparams';
-import { quoted } from '../src/model/materials';
-import {
-  braggEdges,
-  cfgTemperature,
-  thinned,
-  validationEnergies,
-} from '../src/model/validationplot';
-import { totalXs } from '../src/model/xsplot';
+import { curves, madeOfData, oldCurves } from '../src/model/validationcurves';
 import { upToDate } from './uptodate';
+
+// Stops the build with a message (without a trace of the code).
+function fail(message: string): never {
+  console.error(`ERROR: ${message}`);
+  process.exit(1);
+}
 
 const web = new URL('../', import.meta.url);
 const generated = new URL('src/engine/generated/', web);
@@ -63,61 +59,6 @@ const inputs = [
   new URL('src/engine/', web),
   new URL('src/model/', web),
 ];
-
-// Points just below and above the first Bragg edges are added to the grid,
-// and points dropped where lines between the others are within a relative
-// tolerance.
-const edges = 50;
-const tolerance = 1e-3;
-
-const sig = (v: number, digits: number) => +v.toPrecision(digits);
-
-function curve(
-  core: Core,
-  plot: SitePlots['plots'][number],
-  cfg: string,
-): ValidationCurve {
-  try {
-    const info = core.materialInfo(cfg, { maxPlanes: edges });
-    const ekin = validationEnergies(plot, braggEdges(info, edges));
-    const xs = totalXs(core.crossSections(cfg, ekin));
-    const keep = thinned(ekin, xs, tolerance);
-    return {
-      cfg,
-      temperature: cfgTemperature(core.decodeCfg(cfg)) ?? null,
-      // (enough digits to keep the points at Bragg edges apart)
-      ekin: keep.map((i) => sig(ekin[i] as number, 10)),
-      xs: keep.map((i) => sig(xs[i] as number, 6)),
-    };
-  } catch (e) {
-    return fail(
-      `NCrystal fails for ${quoted(cfg)}: ${e instanceof Error ? e.message : String(e)}`,
-    );
-  }
-}
-
-// The curves of the previous version of the data file of a material, for
-// those of a plot which are of that file (with its name swapped, as NCrystal
-// splits the cfg-string), else null.
-function oldCurves(
-  core: Core,
-  material: string,
-  plot: SitePlots['plots'][number],
-  cfgs: string[],
-): (ValidationCurve | null)[] {
-  return cfgs.map((cfg) => {
-    const tokens = core.tokeniseCfg(cfg);
-    if (tokens.phases.length || core.decodeCfg(cfg).textDataName !== material)
-      return null;
-    return curve(core, plot, withDataName(tokens, `old/${material}`));
-  });
-}
-
-// Stops the build with a message (without a trace of the code).
-function fail(message: string): never {
-  console.error(`ERROR: ${message}`);
-  process.exit(1);
-}
 
 const info = JSON.parse(
   readFileSync(new URL('buildinfo.json', generated), 'utf8'),
@@ -145,24 +86,36 @@ for (const name of names) {
   if (upToDate(out, [...inputs, plots])) continue;
   // (NCrystal warns of some data files)
   core ??= await testCore({ print: () => {}, printErr: () => {} });
+  const c = core;
   const site = JSON.parse(readFileSync(plots, 'utf8')) as SitePlots;
   const material = site.material;
   if (old.includes(material))
-    core.registerData(
+    c.registerData(
       `old/${material}`,
       readFileSync(new URL(material, oldDir), 'utf8'),
     );
-  const result: SiteCurves = {
+  const make = (): SiteCurves => ({
     plots: site.plots.map((p) => {
       const cfgs = [...p.cfgs, ...p.extra_cfgs];
+      const all = cfgs.flatMap((cfg) => curves(c, p, cfg));
+      const data = madeOfData(c, material, p, all);
       return {
-        curves: cfgs.map((c) => curve(core as Core, p, c)),
+        curves: all,
         ...(old.includes(material)
-          ? { old_curves: oldCurves(core as Core, material, p, cfgs) }
+          ? { old_curves: oldCurves(c, material, p, cfgs, all) }
+          : {}),
+        ...(data.some((d) => d.some((s) => Object.keys(s).length))
+          ? { datasets: data }
           : {}),
       };
     }),
-  };
+  });
+  let result: SiteCurves;
+  try {
+    result = make();
+  } catch (e) {
+    fail(e instanceof Error ? e.message : String(e));
+  }
   writeFileSync(out, `${JSON.stringify(result)}\n`);
   made++;
 }

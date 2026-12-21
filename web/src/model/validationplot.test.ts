@@ -23,11 +23,13 @@ import type { Dataset, ValidationPlot } from '../data/validation';
 import type { Core } from '../engine/core';
 import { testCore } from '../engine/testcore';
 import {
+  areaBetween,
   braggEdges,
   cfgTemperature,
   datasetLabel,
   hasExtras,
   hasOld,
+  linearGrid,
   logRangeY,
   plotSummary,
   seriesLabels,
@@ -35,6 +37,7 @@ import {
   validationEnergies,
   validationGrid,
   validationPlotSpec,
+  withoutDebye,
 } from './validationplot';
 
 let core: Core;
@@ -45,9 +48,10 @@ beforeAll(async () => {
 
 const curve = (cfg: string, temperature: number | null, xs: number[]) => ({
   cfg,
+  element: null,
   temperature,
-  ekin: [0.01, 1],
-  xs,
+  x: [0.01, 1],
+  y: xs,
 });
 
 const plot: ValidationPlot = {
@@ -69,7 +73,12 @@ const plot: ValidationPlot = {
     {
       label: 'A.Author et al. (1960)',
       note: 'powder',
+      quantity: 'total_xs',
       divide_by: 1,
+      element: null,
+      gamma: null,
+      gamma_reference: '',
+      gamma_reason: '',
       extra: false,
       source: {
         library: 'EXFOR',
@@ -94,16 +103,16 @@ const plot: ValidationPlot = {
         {
           temperature: 77.35,
           extra: false,
-          ekin: [0.01],
-          xs: [2],
-          xs_err: [0.1],
+          x: [0.01],
+          y: [2],
+          y_err: [0.1],
         },
         {
           temperature: 293.15,
           extra: true,
-          ekin: [0.02],
-          xs: [3],
-          xs_err: null,
+          x: [0.02],
+          y: [3],
+          y_err: null,
         },
       ],
     },
@@ -307,4 +316,145 @@ test('temperatures of cfg-strings', () => {
     `phases<0.5*${al};temp=50&0.5*Cu_sg225.ncmat>`,
   ])
     expect(t(none)).toBeUndefined();
+});
+
+test('grids and areas', () => {
+  expect(linearGrid(10, 20, 3)).toEqual([10, 15, 20]);
+  // (straight lines between the points, also in part)
+  expect(areaBetween([0, 1, 2], [0, 2, 2], -1, 5)).toBe(3);
+  expect(areaBetween([0, 1, 2], [0, 2, 2], 0.5, 1.5)).toBe(1.75);
+});
+
+// A heat capacity plot (with made-up values).
+const heat: ValidationPlot = {
+  ...plot,
+  kind: 'heat_capacity',
+  cfgs: ['X.ncmat'],
+  extra_cfgs: [],
+  xmin: 10,
+  xmax: 300,
+  ymax: null,
+  curves: [
+    {
+      ...curve('X.ncmat', null, [1, 2.5]),
+      x: [100, 300],
+      debye: [400, null],
+    },
+  ],
+  datasets: [
+    {
+      ...(plot.datasets[0] as Dataset),
+      quantity: 'heat_capacity',
+      gamma: [0.001, 0.002],
+      series: [
+        {
+          temperature: null,
+          extra: false,
+          x: [100, 290],
+          y: [1.1, 2.9],
+          y_err: [0.1, 0.1],
+          debye: { y: [390, null], low: [380, null], high: [410, null] },
+        },
+      ],
+    },
+  ],
+};
+
+test('heat capacities, and apparent Debye temperatures', () => {
+  const spec = validationPlotSpec('X.ncmat', heat, false);
+  expect(spec.title).toBe('X.ncmat: heat capacity compared with measurements');
+  expect(spec.x).toEqual({
+    label: 'Temperature (K)',
+    scale: 'linear',
+    range: [10, 300],
+  });
+  expect(spec.y.scale).toBe('linear');
+  expect(spec.curves.map((c) => c.label)).toEqual([
+    '"X.ncmat"',
+    'A.Author et al. (1960), powder, electronic γT subtracted',
+  ]);
+  expect(Array.from(spec.curves[1]?.y ?? [])).toEqual([1.1, 2.9]);
+
+  const debye = validationPlotSpec(
+    'X.ncmat',
+    heat,
+    false,
+    undefined,
+    false,
+    true,
+  );
+  expect(debye.y.label).toBe('Apparent Debye temperature (K)');
+  const [line, points] = debye.curves;
+  // (gaps where there is none)
+  expect(Array.from(line?.y ?? [])).toEqual([400, Number.NaN]);
+  expect(Array.from(points?.y ?? [])).toEqual([390, Number.NaN]);
+  expect(Array.from(points?.yerr ?? [])).toEqual([20, Number.NaN]);
+  expect(Array.from(points?.yerrBelow ?? [])).toEqual([10, Number.NaN]);
+  expect(withoutDebye(heat, false)).toBe(1);
+});
+
+test('curves and measurements of each kind of atom', () => {
+  const msd: ValidationPlot = {
+    ...plot,
+    kind: 'msd',
+    cfgs: ['X.ncmat'],
+    extra_cfgs: [],
+    curves: [
+      { ...curve('X.ncmat', null, [1, 2]), element: 'O' },
+      { ...curve('X.ncmat', null, [1, 2]), element: 'Al' },
+    ],
+    datasets: [
+      {
+        ...(plot.datasets[0] as Dataset),
+        quantity: 'debye_waller_b',
+        element: 'Al',
+        series: [
+          { temperature: null, extra: false, x: [100], y: [1], y_err: null },
+        ],
+      },
+    ],
+  };
+  const spec = validationPlotSpec('X.ncmat', msd, false);
+  expect(spec.curves.map((c) => [c.label, c.colour])).toEqual([
+    ['"X.ncmat" O', 0],
+    ['"X.ncmat" Al', 1],
+    // (in the colour of the curve of its kind of atom)
+    ['A.Author et al. (1960), Al, powder', 1],
+  ]);
+  expect(spec.y.label).toBe('Mean squared displacement (Å²)');
+});
+
+test('measured densities of states are scaled', () => {
+  const vdos: ValidationPlot = {
+    ...plot,
+    kind: 'vdos',
+    cfgs: ['X.ncmat'],
+    extra_cfgs: [],
+    xmin: null,
+    xmax: null,
+    ymax: null,
+    curves: [{ ...curve('X.ncmat', null, [1, 2]), element: 'Al' }],
+    datasets: [
+      {
+        ...(plot.datasets[0] as Dataset),
+        quantity: 'dos',
+        element: 'Al',
+        series: [
+          {
+            temperature: null,
+            extra: false,
+            x: [10, 20],
+            y: [4, 6],
+            y_err: [1, 1],
+            scale: 0.5,
+          },
+        ],
+      },
+    ],
+  };
+  const spec = validationPlotSpec('X.ncmat', vdos, false);
+  expect(spec.x.label).toBe('Phonon energy (meV)');
+  expect(spec.x.range).toEqual([null, null]);
+  expect(Array.from(spec.curves[1]?.y ?? [])).toEqual([2, 3]);
+  expect(Array.from(spec.curves[1]?.yerr ?? [])).toEqual([0.5, 0.5]);
 });

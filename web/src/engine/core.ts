@@ -23,6 +23,8 @@
 
 import type {
   AtomData,
+  AtomThermo,
+  AtomVDOS,
   BrowsedEntry,
   BuildInfo,
   CfgDoc,
@@ -631,6 +633,63 @@ export class Core implements EngineCalls {
         sab: raw.sab,
       };
     });
+  }
+
+  // (for the validation plots, made when the site is built)
+  // Fails if the motion of an atom is not modelled by a phonon spectrum.
+  atomThermo(cfgstr: string, temperatures: number[]): AtomThermo[] {
+    return this.#nc.withHandles((scope) => {
+      const info = this.#info(scope, cfgstr);
+      const atoms = this.#materialInfo(scope, info, { maxPlanes: 1 }, false);
+      const temps = temperatures.map(String);
+      return atoms.dynamics.map((d, i) => {
+        const results = info.query('vdos', String(i), 'analyse', ...temps) as {
+          msd: number;
+          cv: number;
+        }[];
+        return {
+          label: d.label,
+          fraction: d.fraction,
+          msd: results.map((r) => r.msd),
+          cv: results.map((r) => r.cv),
+        };
+      });
+    });
+  }
+
+  // (as atomThermo) Fails for atoms without a phonon spectrum given in the
+  // data.
+  atomVDOS(cfgstr: string): AtomVDOS[] {
+    return this.#nc.withHandles((scope) => {
+      const info = this.#info(scope, cfgstr);
+      const atoms = this.#materialInfo(scope, info, { maxPlanes: 1 }, false);
+      return atoms.dynamics.map((d, i) => {
+        const raw = info.query('vdos', String(i), 'regularised') as RawVDOS;
+        const [e0 = 0, e1 = 0] = raw.egrid;
+        const n = raw.density.length;
+        return {
+          label: d.label,
+          fraction: d.fraction,
+          energy: Array.from(
+            raw.density,
+            (_, j) => e0 + ((e1 - e0) * j) / Math.max(n - 1, 1),
+          ),
+          density: Array.from(raw.density),
+        };
+      });
+    });
+  }
+
+  // The Debye temperature (K) of the Debye model with the given heat
+  // capacity at constant volume (per atom, in units of the Boltzmann
+  // constant, between 0 and 3) at a temperature (K).
+  debyeTempFromCv(temperature: number, cv: number): number {
+    return this.#query([
+      'vdos',
+      'debyetfromcv',
+      String(temperature),
+      String(cv),
+    ]) as number;
   }
 
   elements(): string[] {

@@ -1,0 +1,230 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                                                            //
+//  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   //
+//                                                                            //
+//  Copyright 2015-2026 NCrystal developers                                   //
+//                                                                            //
+//  Licensed under the Apache License, Version 2.0 (the "License");           //
+//  you may not use this file except in compliance with the License.          //
+//  You may obtain a copy of the License at                                   //
+//                                                                            //
+//      http://www.apache.org/licenses/LICENSE-2.0                            //
+//                                                                            //
+//  Unless required by applicable law or agreed to in writing, software       //
+//  distributed under the License is distributed on an "AS IS" BASIS,         //
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  //
+//  See the License for the specific language governing permissions and       //
+//  limitations under the License.                                            //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+
+// The curves of NCrystal in the validation plots, and what is made from the
+// measured data with NCrystal (the scales of densities of states, and
+// apparent Debye temperatures), when the site is built (see
+// scripts/validationcurves.ts). Any failure is an error.
+
+import type {
+  DataSeries,
+  DebyePoints,
+  SitePlots,
+  ValidationCurve,
+} from '../data/validation';
+import type { Core } from '../engine/core';
+import { withDataName } from './cfgparams';
+import { quoted } from './materials';
+import {
+  areaBetween,
+  braggEdges,
+  cfgTemperature,
+  linearGrid,
+  thinned,
+  validationEnergies,
+} from './validationplot';
+import { totalXs } from './xsplot';
+
+export type SitePlot = SitePlots['plots'][number];
+
+// Points just below and above the first Bragg edges are added to the grid,
+// and points dropped where lines between the others are within a relative
+// tolerance.
+const edges = 50;
+const tolerance = 1e-3;
+// The number of temperatures of curves against the temperature (enough for
+// smooth curves, as NCrystal takes some time for each).
+const temperatures = 60;
+// Apparent Debye temperatures are only given where a relative change of the
+// heat capacity changes them by at most this many times as much: near the
+// classical limit, small differences give large ones (at about half the
+// Debye temperature, a 1% change of the heat capacity changes it by 3%).
+const debyeSensitivity = 3;
+
+const sig = (v: number, digits: number) => +v.toPrecision(digits);
+
+function fail(message: string): never {
+  throw new Error(message);
+}
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+// The apparent Debye temperature of a heat capacity (per atom, in units of
+// the Boltzmann constant) at a temperature (K), or null if there is none.
+// With sensitive, also null where it is too sensitive to the heat capacity
+// (see debyeSensitivity).
+export function debyeTemp(
+  core: Core,
+  t: number,
+  cv: number,
+  sensitive = true,
+): number | null {
+  const step = 1.01;
+  if (!(cv > 0 && cv * (sensitive ? step : 1) < 3)) return null;
+  const td = core.debyeTempFromCv(t, cv);
+  if (!sensitive) return td;
+  const changed = core.debyeTempFromCv(t, cv * step);
+  return Math.abs(Math.log(td / changed)) <= debyeSensitivity * Math.log(step)
+    ? td
+    : null;
+}
+
+// The curves of a cfg-string in a plot (one for each kind of atom in plots
+// of each).
+export function curves(
+  core: Core,
+  plot: SitePlot,
+  cfg: string,
+): ValidationCurve[] {
+  try {
+    const temperature = cfgTemperature(core.decodeCfg(cfg)) ?? null;
+    const curve = { cfg, element: null, temperature };
+    const temps = () =>
+      linearGrid(plot.xmin ?? 0, plot.xmax ?? 0, temperatures);
+    switch (plot.kind) {
+      case 'total_xs': {
+        const info = core.materialInfo(cfg, { maxPlanes: edges });
+        const ekin = validationEnergies(plot, braggEdges(info, edges));
+        const xs = totalXs(core.crossSections(cfg, ekin));
+        const keep = thinned(ekin, xs, tolerance);
+        // (enough digits to keep the points at Bragg edges apart)
+        return [
+          {
+            ...curve,
+            x: keep.map((i) => sig(ekin[i] as number, 10)),
+            y: keep.map((i) => sig(xs[i] as number, 6)),
+          },
+        ];
+      }
+      case 'heat_capacity': {
+        const ts = temps();
+        const atoms = core.atomThermo(cfg, ts);
+        const cv = ts.map((_, i) =>
+          atoms.reduce((sum, a) => sum + a.fraction * (a.cv[i] ?? 0), 0),
+        );
+        return [
+          {
+            ...curve,
+            x: ts.map((t) => sig(t, 6)),
+            y: cv.map((c) => sig(c, 6)),
+            debye: ts.map((t, i) => {
+              const td = debyeTemp(core, t, cv[i] as number);
+              return td === null ? null : sig(td, 6);
+            }),
+          },
+        ];
+      }
+      case 'msd': {
+        const ts = temps();
+        return core.atomThermo(cfg, ts).map((a) => ({
+          ...curve,
+          element: a.label,
+          x: ts.map((t) => sig(t, 6)),
+          y: a.msd.map((m) => sig(m, 6)),
+        }));
+      }
+      case 'vdos':
+        // (in meV, with unit area)
+        return core.atomVDOS(cfg).map((a) => {
+          const x = a.energy.map((e) => 1000 * e);
+          const area = areaBetween(x, a.density, -Infinity, Infinity);
+          return {
+            ...curve,
+            element: a.label,
+            x: x.map((e) => sig(e, 6)),
+            y: a.density.map((d) => sig(d / area, 6)),
+          };
+        });
+    }
+  } catch (e) {
+    return fail(`NCrystal fails for ${quoted(cfg)}: ${message(e)}`);
+  }
+}
+
+// What is made from the measured data of a plot (see DataSeries), given its
+// curves.
+export function madeOfData(
+  core: Core,
+  material: string,
+  plot: SitePlot,
+  made: ValidationCurve[],
+): Pick<DataSeries, 'scale' | 'debye'>[][] {
+  const first = plot.cfgs[0];
+  const atomCurve = (element: string | null) =>
+    made.find((c) => c.cfg === first && c.element === element) ??
+    fail(
+      `${material}: data of ${element}, which is not in ${quoted(first ?? '')}`,
+    );
+  return plot.datasets.map((d) =>
+    d.series.map((s) => {
+      switch (plot.kind) {
+        case 'msd':
+          atomCurve(d.element);
+          return {};
+        case 'vdos': {
+          const c = atomCurve(d.element);
+          const [lo, hi] = [s.x[0] ?? 0, s.x.at(-1) ?? 0];
+          const area = areaBetween(s.x, s.y, lo, hi);
+          if (!(area > 0))
+            fail(`${material}: no positive area of the data of ${d.label}`);
+          return { scale: sig(areaBetween(c.x, c.y, lo, hi) / area, 6) };
+        }
+        case 'heat_capacity': {
+          const debye: DebyePoints = { y: [], low: [], high: [] };
+          s.x.forEach((t, i) => {
+            const [cv, err] = [s.y[i] as number, s.y_err?.[i] ?? 0];
+            const td = debyeTemp(core, t, cv);
+            // (a larger heat capacity has a lower Debye temperature)
+            const low = debyeTemp(core, t, cv + err, false);
+            const high = debyeTemp(core, t, cv - err, false);
+            const ok = td !== null && low !== null && high !== null;
+            debye.y.push(ok ? sig(td, 6) : null);
+            debye.low.push(ok ? sig(low, 6) : null);
+            debye.high.push(ok ? sig(high, 6) : null);
+          });
+          return { debye };
+        }
+        default:
+          return {};
+      }
+    }),
+  );
+}
+
+// The curves of the previous version of the data file of a material, for
+// those of a plot which are of that file (with its name swapped, as NCrystal
+// splits the cfg-string), else null.
+export function oldCurves(
+  core: Core,
+  material: string,
+  plot: SitePlot,
+  cfgs: string[],
+  made: ValidationCurve[],
+): (ValidationCurve | null)[] {
+  const old = new Map<string, ValidationCurve[]>();
+  for (const cfg of cfgs) {
+    const tokens = core.tokeniseCfg(cfg);
+    if (!tokens.phases.length && core.decodeCfg(cfg).textDataName === material)
+      old.set(cfg, curves(core, plot, withDataName(tokens, `old/${material}`)));
+  }
+  return made.map(
+    (c) => old.get(c.cfg)?.find((o) => o.element === c.element) ?? null,
+  );
+}
