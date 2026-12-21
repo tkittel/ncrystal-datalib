@@ -22,3 +22,5 @@ their own, never together with other changes.
 - NCrystal: `sccutoff` and `mosprec` should follow `elaslux` (as the automatic
   `dcutoff` does), and then go under "Advanced" in the panel of parameters
   rather than "Single crystals".
+- Validation: decide whether `ncdatalibtool check` should require a `title`
+  for each plot of materials with more than one plot (eight materials now).
