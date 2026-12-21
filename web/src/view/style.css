@@ -90,8 +90,12 @@ header h1 img {
   vertical-align: -0.166em;
 }
 
-header select {
+header .about-link {
   margin-left: auto;
+  font-size: 0.85rem;
+}
+
+header select {
   font: inherit;
   font-size: 0.85rem;
 }
@@ -261,6 +265,7 @@ button.link {
 
 .welcome,
 .recipes,
+.about,
 .plotsources {
   max-width: 64rem;
   line-height: 1.45;
@@ -268,6 +273,7 @@ button.link {
 
 .welcome h2,
 .recipes h2,
+.about h2,
 .plotsources h2 {
   margin: 0.6rem 0 0.3rem;
   font-size: 1.5rem;
@@ -275,13 +281,15 @@ button.link {
 }
 
 .welcome .lead,
-.recipes .lead {
+.recipes .lead,
+.about .lead {
   margin: 0;
   font-size: 1.05rem;
 }
 
 .welcome h3,
-.recipes h3 {
+.recipes h3,
+.about h3 {
   margin: 0.9rem 0 0.4rem;
   font-size: 0.95rem;
   text-transform: uppercase;
@@ -1708,4 +1716,27 @@ ul.sources {
   .cfgbox {
     padding: 0.4rem;
   }
+}
+
+.about .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.about .licences {
+  padding-left: 1.2rem;
+}
+
+.about .licences li {
+  margin: 0.2rem 0;
+}
+
+.about details pre {
+  max-height: 20rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 0.75rem;
 }

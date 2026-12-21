@@ -32,6 +32,7 @@ import { libraryCfg, libraryName } from '../model/materials';
 import { structureSummary } from '../model/matinfo';
 import { pluginEntries, pluginsOfCfg, usablePlugins } from '../model/plugins';
 import { noAxisChoices } from '../model/xsplot';
+import { About } from './About';
 import { BuildContext } from './buildcontext';
 import { CfgForm } from './CfgForm';
 import { CfgParams } from './CfgParams';
@@ -55,7 +56,13 @@ import { Recipes } from './Recipes';
 import { SampledSection } from './SampledSection';
 import { panelProps, Tabs, tabId } from './Tabs';
 import { UserFiles } from './UserFiles';
-import { defaultView, formatHash, useUrlState, type View } from './urlstate';
+import {
+  defaultView,
+  formatHash,
+  pages,
+  useUrlState,
+  type View,
+} from './urlstate';
 import { useEngineCall } from './useengine';
 import { type UserFile, useUserFiles } from './userfiles';
 import { ValidationSection } from './ValidationSection';
@@ -115,10 +122,10 @@ export function App({ engine, createEngine }: Props) {
   // (no cfg-string at first: the page then shows how to use it)
   const [url, setUrl] = useUrlState();
   const { cfg, view, kept, plugins, phases, phaseParams, phasesByMass } = url;
-  // (the recipes page is left for the material chosen)
+  // (a page such as the recipes is left for the material chosen)
   const setCfg = (c: string | undefined) =>
     setUrl(
-      view === 'recipes'
+      pages.includes(view)
         ? { cfg: c, view: defaultView }
         : { cfg: c, sources: undefined },
     );
@@ -339,7 +346,8 @@ export function App({ engine, createEngine }: Props) {
           )}
           {pluginError && <PluginFailure error={pluginError} />}
           {!cfg && view === 'recipes' && <Recipes onSelect={setCfg} />}
-          {!cfg && view !== 'recipes' && (
+          {!cfg && view === 'about' && <About info={info} />}
+          {!cfg && !pages.includes(view) && (
             <Welcome
               version={info?.version}
               onSelect={(c) => {

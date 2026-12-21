@@ -19,6 +19,8 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 // The commit of this repository which the site is built from, and where it
@@ -42,10 +44,34 @@ const commit = siteCommit();
 // and the plugins are fetched anew):
 const build = crypto.randomUUID();
 
+// Fails the build for a bundled package whose licence is not listed on the
+// About page (see scripts/licences.ts).
+function licencesListed(): Plugin {
+  return {
+    name: 'licences',
+    apply: 'build',
+    generateBundle() {
+      const listed = new Set(
+        JSON.parse(
+          readFileSync('src/engine/generated/licences.json', 'utf8'),
+        ).map((l: { name: string }) => l.name),
+      );
+      for (const id of this.getModuleIds()) {
+        const name = id.match(/node_modules\/((?:@[^/]+\/)?[^/]+)\//)?.[1];
+        if (name && !listed.has(name))
+          this.error(
+            `The package ${name} is bundled, but its licence is not listed (see scripts/licences.ts).`,
+          );
+      }
+    },
+  };
+}
+
 export default defineConfig({
   // Relative paths, so the site works at any address:
   base: './',
   plugins: [
+    licencesListed(),
     {
       // The build published, for pages loaded before it (see
       // src/view/sitebuild.ts):
@@ -60,7 +86,7 @@ export default defineConfig({
       },
     },
   ],
-  worker: { format: 'es' },
+  worker: { format: 'es', plugins: () => [licencesListed()] },
   define: {
     __SITE_COMMIT__: JSON.stringify(commit),
     __SITE_BUILD__: JSON.stringify(build),

@@ -24,7 +24,8 @@ import type { BuildInfo } from '../engine/api';
 import { setThemeChoice, type ThemeChoice, useTheme } from './theme';
 
 // The top of the page: the name of the site (which leads back to the
-// start), the versions of the site and of NCrystal, and the colours.
+// start), the versions of the site and of NCrystal, the About page and the
+// colours.
 export function Header(props: { info?: BuildInfo; onHome: () => void }) {
   const { info } = props;
   const { theme, choice } = useTheme();
@@ -78,6 +79,9 @@ export function Header(props: { info?: BuildInfo; onHome: () => void }) {
           ? ', with additions for this site not yet in NCrystal'
           : ''}
       </p>
+      <a class="about-link" href="#view=about" data-testid="about-link">
+        About
+      </a>
       <select
         aria-label="Colours of the page"
         value={choice}

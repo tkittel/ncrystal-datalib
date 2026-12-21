@@ -769,6 +769,16 @@ def write_plugin_data( plugins, outdir ):
         shutil.copy( p.dir / 'LICENSE', d / 'LICENSE' )
         p.licence = True
 
+def write_licences( src, outdir ):
+    if outdir.exists():
+        shutil.rmtree( outdir )
+    outdir.mkdir( parents = True )
+    emroot = pathlib.Path( capture( 'em-config', 'EMSCRIPTEN_ROOT' ) )
+    for name, d, files in ( ( 'NCrystal', src, ( 'LICENSE', 'NOTICE' ) ),
+                            ( 'Emscripten', emroot, ( 'LICENSE', ) ) ):
+        text = '\n\n'.join( d.joinpath(f).read_text().strip() for f in files )
+        outdir.joinpath( name ).write_text( text + '\n' )
+
 def main():
     args = parse_args()
     emversion = check_emscripten( args.emscripten )
@@ -848,6 +858,9 @@ def main():
     old = write_old( args.old_names, args.old, outdir / 'old' )
     for fn in ( 'ncrystal.mjs', 'ncrystal.wasm' ):
         shutil.copy( bld / 'ncweb_bld' / fn, outdir / fn )
+    # The licences of what the module is made of, which the website passes on
+    # (on its About page):
+    write_licences( src, outdir / 'licences' )
     version = src.joinpath('VERSION').read_text().strip()
     info = { 'version' : version, 'repo' : repo, 'ref' : ref,
              'commit' : commit, 'emscripten' : emversion,
