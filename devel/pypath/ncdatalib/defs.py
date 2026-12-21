@@ -125,6 +125,8 @@ class PlotDef:
     max_shown : int | None = None
     max_shown_reason : str = ''
     from_vdos : list = dataclasses.field( default_factory = list )
+    # Why there is no data (only "vdos" plots can have none):
+    no_data_reason : str = ''
 
 @dataclasses.dataclass
 class MaterialDef:
@@ -275,7 +277,7 @@ def _plotdef( table ):
     ymin, ymax = _limits( table, 'y' )
     plot = PlotDef( kind = _take( table, 'kind', str, required = True ),
                     cfg = _take( table, 'cfg', list, required = True ),
-                    data = _take( table, 'data', list, required = True ),
+                    data = _take( table, 'data', list, [] ),
                     title = _take( table, 'title', str, '' ),
                     comment = _take( table, 'comment', str, '' ),
                     xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
@@ -283,7 +285,8 @@ def _plotdef( table ):
                     max_shown = _take( table, 'max_shown', int ),
                     max_shown_reason = _take( table, 'max_shown_reason',
                                               str, '' ),
-                    from_vdos = _take( table, 'from_vdos', list, [] ) )
+                    from_vdos = _take( table, 'from_vdos', list, [] ),
+                    no_data_reason = _take( table, 'no_data_reason', str, '' ) )
     no_more( table, 'plot' )
     if plot.max_shown is not None and not ( default_max_shown < plot.max_shown
                                             <= highest_max_shown ):
@@ -300,8 +303,14 @@ def _plotdef( table ):
     cfgs = plot.cfg + plot.extra_cfg
     if len( set( cfgs ) ) != len( cfgs ):
         raise DataError( 'repeated entries in "cfg" and "extra_cfg"' )
-    if not plot.data or not all( isinstance( d, dict ) for d in plot.data ):
-        raise DataError( 'a plot needs at least one [[plot.data]] table' )
+    if not all( isinstance( d, dict ) for d in plot.data ):
+        raise DataError( '"data" must be a list of tables' )
+    if not plot.data and plot.kind != 'vdos':
+        raise DataError( 'a plot needs at least one [[plot.data]] table'
+                         ' (only "vdos" plots can have none)' )
+    if bool( plot.data ) == bool( plot.no_data_reason ):
+        raise DataError( 'a plot without [[plot.data]] needs'
+                         ' "no_data_reason", and only then' )
     if plot.kind in against_temperature and None in ( plot.xmin, plot.xmax ):
         raise DataError( '"xmin" and "xmax" (K) are needed: the range of'
                          ' temperatures' )

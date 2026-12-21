@@ -280,6 +280,11 @@ function ComparisonPlot({
           the guide).
         </p>
       )}
+      {plot.no_data_reason && (
+        <p class="comment" data-testid="no-data">
+          No measured data: {plot.no_data_reason}
+        </p>
+      )}
       {plot.comment && <p class="comment">Note: {plot.comment}</p>}
       {datafiles.length > 0 && (
         <ul class="datafiles" data-testid="plot-datafiles">
@@ -293,19 +298,21 @@ function ComparisonPlot({
           ))}
         </ul>
       )}
-      <details class="sources" data-testid="plot-sources">
-        <summary>Data sources ({sources.length})</summary>
-        <ul class="sources">
-          {sources.map((item) => (
-            <li key={item.key}>
-              <Source {...item} />
-            </li>
-          ))}
-        </ul>
-        <p class="sources">
-          <a href={details}>More details about the data sources.</a>
-        </p>
-      </details>
+      {sources.length > 0 && (
+        <details class="sources" data-testid="plot-sources">
+          <summary>Data sources ({sources.length})</summary>
+          <ul class="sources">
+            {sources.map((item) => (
+              <li key={item.key}>
+                <Source {...item} />
+              </li>
+            ))}
+          </ul>
+          <p class="sources">
+            <a href={details}>More details about the data sources.</a>
+          </p>
+        </details>
+      )}
       <PlotGuide kind={plot.kind} />
     </div>
   );

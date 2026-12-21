@@ -191,6 +191,8 @@ export interface ValidationPlot {
   ymin: number | null;
   ymax: number | null;
   datasets: Dataset[];
+  // Why there are no data sets (only in "vdos" plots, else "").
+  no_data_reason: string;
   // Of cfgs and extra_cfgs, in that order (in plots of each kind of atom,
   // for each kind in turn).
   curves: ValidationCurve[];

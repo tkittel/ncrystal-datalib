@@ -75,6 +75,7 @@ const plot: ValidationPlot = {
   ],
   old_curves: [],
   from_vdos: [],
+  no_data_reason: '',
   vdos_curves: [],
   datafile_curves: [],
   datasets: [
@@ -567,4 +568,18 @@ test('calculated data, curves of data files and from phonon spectra', () => {
       false,
     ).curves.some((c) => c.label.startsWith('From VDOS')),
   ).toBe(false);
+});
+
+test('phonon spectra without measured data', () => {
+  const spec = validationPlotSpec(
+    'X.ncmat',
+    {
+      ...plot,
+      kind: 'vdos',
+      datasets: [],
+      no_data_reason: 'None tabulated.',
+    },
+    false,
+  );
+  expect(spec.title).toBe('X.ncmat: phonon density of states');
 });

@@ -161,6 +161,7 @@ def _plot( matdef, plot ):
         'ymin' : plot.ymin,
         'ymax' : plot.ymax,
         'datasets' : [ _dataset( plot.kind, d ) for d in plot.data ],
+        'no_data_reason' : plot.no_data_reason,
         'from_vdos' : [ { 'extra' : f.extra,
                           'parts' : [ _vdos( v ) for v in f.parts ] }
                         for f in plot.from_vdos ],

@@ -240,3 +240,22 @@ extra = true
               'file = "Al_sg225_other.ncmat"', 'repeated' ) ]:
         with pytest.raises( DataError, match = msg ):
             load( tmp_path, text.replace( old, new ) )
+
+def test_no_data( tmp_path ):
+    # Only phonon spectra can be shown without data, and then why:
+    text = """
+[[plot]]
+kind = "vdos"
+cfg = [""]
+no_data_reason = "None tabulated."
+"""
+    plot, = load( tmp_path, text ).plots
+    assert ( plot.data, plot.no_data_reason ) == ( [], 'None tabulated.' )
+    with pytest.raises( DataError, match = 'needs "no_data_reason"' ):
+        load( tmp_path, text.replace( 'no_data_reason = "None tabulated."',
+                                      '' ) )
+    with pytest.raises( DataError, match = 'only "vdos" plots' ):
+        load( tmp_path, text.replace( '"vdos"', '"total_xs"' ) )
+    with pytest.raises( DataError, match = 'and only then' ):
+        load( tmp_path, text + '[[plot.data]]\nliterature = "a"\n'
+              'element = "Al"\n' )

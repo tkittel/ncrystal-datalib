@@ -423,7 +423,7 @@ export function validationPlotSpec(
       ? logRangeY(curves, xrange as [number, number])
       : [null, null];
   return {
-    title: `${material}: ${plot.title || `${kindLabels[plot.kind].toLowerCase()} compared with measurements`}`,
+    title: `${material}: ${plot.title || `${kindLabels[plot.kind].toLowerCase()}${plot.datasets.length ? ' compared with measurements' : ''}`}`,
     x: { label: axes.x, scale: axes.scale, range: xrange },
     y: {
       label: debye ? debyeAxis : axes.y,

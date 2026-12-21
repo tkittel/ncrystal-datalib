@@ -79,6 +79,7 @@ const plot = (
   ymax: null,
   datasets,
   from_vdos: [],
+  no_data_reason: '',
 });
 
 test('apparent Debye temperatures, where meaningful', () => {

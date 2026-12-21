@@ -58,6 +58,9 @@ A `[[plot]]` table defines one plot:
   top of the page. Without one, the overview tells the kind of plot, its
   number of curves and its data sets.
 - `comment` (optional): text shown below the plot.
+- `no_data_reason` (`"vdos"` plots only): without `[[plot.data]]`, a
+  sentence on why there is no measured data, shown below the plot (needed
+  then). Plots of other kinds need at least one data set.
 - `max_shown` and `max_shown_reason` (optional, together): a higher limit
   (at most 15) of the curves and series of measured data shown by default,
   and why (see [Many curves in one plot](#many-curves-in-one-plot)).
