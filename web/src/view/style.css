@@ -265,7 +265,7 @@ button.link {
 
 .welcome,
 .recipes,
-.about,
+.about-page,
 .plotsources {
   max-width: 64rem;
   line-height: 1.45;
@@ -273,7 +273,7 @@ button.link {
 
 .welcome h2,
 .recipes h2,
-.about h2,
+.about-page h2,
 .plotsources h2 {
   margin: 0.6rem 0 0.3rem;
   font-size: 1.5rem;
@@ -282,14 +282,14 @@ button.link {
 
 .welcome .lead,
 .recipes .lead,
-.about .lead {
+.about-page .lead {
   margin: 0;
   font-size: 1.05rem;
 }
 
 .welcome h3,
 .recipes h3,
-.about h3 {
+.about-page h3 {
   margin: 0.9rem 0 0.4rem;
   font-size: 0.95rem;
   text-transform: uppercase;
@@ -825,6 +825,36 @@ pre {
 
 ul.sources {
   padding-left: 1.2rem;
+}
+
+.validation .overview {
+  margin: 0.3rem 0 1rem;
+  padding-left: 1.5rem;
+  font-size: 0.9rem;
+}
+
+.validation .overview button.link {
+  text-align: left;
+}
+
+/* (the data sources and guide under a plot, one line each when folded) */
+.comparison details {
+  margin-top: 0.2rem;
+}
+
+.comparison .guide {
+  max-width: 50rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.comparison .guide h4 {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.85rem;
+}
+
+.comparison .guide p {
+  margin: 0 0 0.4rem;
 }
 
 .sources strong {
@@ -1718,7 +1748,7 @@ ul.sources {
   }
 }
 
-.about .links {
+.about-page .links {
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem 1.2rem;
@@ -1726,15 +1756,15 @@ ul.sources {
   list-style: none;
 }
 
-.about .licences {
+.about-page .licences {
   padding-left: 1.2rem;
 }
 
-.about .licences li {
+.about-page .licences li {
   margin: 0.2rem 0;
 }
 
-.about details pre {
+.about-page details pre {
   max-height: 20rem;
   overflow: auto;
   white-space: pre-wrap;

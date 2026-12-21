@@ -70,7 +70,6 @@ def _dataset( ref ):
 def _plot( matdef, plot ):
     return {
         'kind' : plot.kind,
-        'extra' : plot.extra,
         'cfgs' : [ matdef.cfgstr( c ) for c in plot.cfg ],
         'extra_cfgs' : [ matdef.cfgstr( c ) for c in plot.extra_cfg ],
         'comment' : plot.comment,

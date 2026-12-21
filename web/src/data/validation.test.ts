@@ -74,7 +74,6 @@ test('materials and curves are valid', () => {
         ...plot.extra_cfgs,
       ]);
       for (const c of made) {
-        expect(c.error, c.cfg).toBeNull();
         expect(c.xs.length, c.cfg).toBe(c.ekin.length);
         expect(c.xs.length, c.cfg).toBeGreaterThan(10);
       }

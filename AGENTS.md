@@ -45,6 +45,7 @@ python3 -m pytest tests          # test the Python code
 
 - The module must be built before anything in `web/` works. Generated files (in `web/src/engine/generated/` and `web/public/`) are written by the build and the npm scripts, and not committed.
 - The browser tests need a Chromium for Playwright (`npx playwright install chromium`), or the path of an installed one in `NCDATALIB_CHROMIUM`.
+- Problems known when the site is built (e.g. NCrystal failing for a cfg-string of a validation plot) stop the build with a clear error message: they are never shown on the site, so they are caught before anyone looks at a build. The one exception is plugins, which are less under our control: one which fails is left out, with the reason noted.
 - Run the checks and tests before committing.
 
 ## Relation to NCrystal

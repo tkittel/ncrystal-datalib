@@ -178,8 +178,9 @@ export function cfgTemperature(cfg: DecodedCfg): number | undefined {
 // The plot of a comparison: a line per curve of the plot and points per
 // measured series, on logarithmic axes, without the extra ones unless all
 // are asked for. Curves of previous versions of the data file, if asked
-// for, are grey, dashed and below the others. A curve of the cfg-string
-// shown on the page (on another grid), if given, is dashed. When all curves of the plot give
+// for, have the colours of their curves, but are dashed, thinner and below
+// the others. A curve of the cfg-string shown on the page (on another
+// grid), if given, is dashed. When all curves of the plot give
 // temperatures, measurements at a known temperature have the colour of the
 // line shown nearest to it. Colours follow the curves and series, whichever
 // are shown.
@@ -193,7 +194,7 @@ export function validationPlotSpec(
   const extra = new Set(plot.extra_cfgs);
   const own = plot.curves
     .map((c, i) => ({ ...c, colour: i }))
-    .filter((c) => !c.error && (all || !extra.has(c.cfg)));
+    .filter((c) => all || !extra.has(c.cfg));
   const lines: Curve[] = own.map((c) => ({
     label: quoted(c.cfg),
     x: c.ekin,
@@ -204,14 +205,15 @@ export function validationPlotSpec(
   if (old)
     plot.old_curves.forEach((c, i) => {
       const cfg = plot.curves[i]?.cfg ?? '';
-      if (c && !c.error && (all || !extra.has(cfg)))
+      if (c && (all || !extra.has(cfg)))
         lines.push({
           label: `${quoted(cfg)} (old)`,
           x: c.ekin,
           y: c.xs,
           style: 'dashes',
-          colour: oldColour,
+          colour: i,
           below: true,
+          thin: true,
         });
     });
   if (shown)
@@ -265,7 +267,7 @@ export function validationPlotSpec(
   ];
   const yrange = logRangeY(curves, xrange);
   return {
-    title: `${material}: total cross section compared with measurements`,
+    title: `${material}: ${kindLabels[plot.kind].toLowerCase()} compared with measurements`,
     x: { label: 'Neutron energy (eV)', scale: 'log', range: xrange },
     y: {
       label: 'Total cross section (barn per atom)',
@@ -277,8 +279,30 @@ export function validationPlotSpec(
   };
 }
 
-// The colour of curves of previous versions of data files.
-export const oldColour = 'grey';
+// The kinds of plots, as named on the site.
+export const kindLabels: Record<ValidationPlot['kind'], string> = {
+  total_xs: 'Total cross section',
+};
+
+// "A", "A and B" or "A, B and C".
+function listed(items: string[]): string {
+  const last = items.at(-1) ?? '';
+  return items.length > 1
+    ? `${items.slice(0, -1).join(', ')} and ${last}`
+    : last;
+}
+
+// One line telling a plot apart from the others of a material: its kind,
+// and the curves and measured data shown at first.
+export function plotSummary(plot: ValidationPlot): string {
+  const n = plot.cfgs.length;
+  const sets = [
+    ...new Set(plot.datasets.filter((d) => !d.extra).map((d) => d.label)),
+  ];
+  const named =
+    sets.length > 3 ? [...sets.slice(0, 2), `${sets.length - 2} more`] : sets;
+  return `${kindLabels[plot.kind]}: ${n} curve${n > 1 ? 's' : ''}${named.length ? `, data of ${listed(named)}` : ''}`;
+}
 
 // Whether a plot has curves of previous versions of the data file.
 export const hasOld = (plot: ValidationPlot): boolean =>

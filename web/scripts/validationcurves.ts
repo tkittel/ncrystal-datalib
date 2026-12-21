@@ -21,7 +21,7 @@
 // Writes public/validationcurves/: the NCrystal curves of the validation
 // plots in public/validation/, a file per material (see data/validation.ts).
 // Run by run.mjs, and for each material only when the module, the code or
-// its plots changed since.
+// its plots changed since. Any failure of NCrystal stops the build.
 
 import {
   mkdirSync,
@@ -84,27 +84,21 @@ function curve(
     const keep = thinned(ekin, xs, tolerance);
     return {
       cfg,
-      error: null,
       temperature: cfgTemperature(core.decodeCfg(cfg)) ?? null,
       // (enough digits to keep the points at Bragg edges apart)
       ekin: keep.map((i) => sig(ekin[i] as number, 10)),
       xs: keep.map((i) => sig(xs[i] as number, 6)),
     };
   } catch (e) {
-    return {
-      cfg,
-      error: e instanceof Error ? e.message : String(e),
-      temperature: null,
-      ekin: [],
-      xs: [],
-    };
+    return fail(
+      `NCrystal fails for ${quoted(cfg)}: ${e instanceof Error ? e.message : String(e)}`,
+    );
   }
 }
 
 // The curves of the previous version of the data file of a material, for
 // those of a plot which are of that file (with its name swapped, as NCrystal
-// splits the cfg-string), else null. Any problem is an error, to be seen
-// before the build is looked at.
+// splits the cfg-string), else null.
 function oldCurves(
   core: Core,
   material: string,
@@ -115,12 +109,7 @@ function oldCurves(
     const tokens = core.tokeniseCfg(cfg);
     if (tokens.phases.length || core.decodeCfg(cfg).textDataName !== material)
       return null;
-    const c = curve(core, plot, withDataName(tokens, `old/${material}`));
-    if (c.error)
-      fail(
-        `The previous version of ${material} fails for ${quoted(cfg)}: ${c.error}`,
-      );
-    return c;
+    return curve(core, plot, withDataName(tokens, `old/${material}`));
   });
 }
 

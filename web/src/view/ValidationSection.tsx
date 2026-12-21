@@ -30,9 +30,11 @@ import {
   datasetLabel,
   hasExtras,
   hasOld,
+  plotSummary,
   validationGrid,
   validationPlotSpec,
 } from '../model/validationplot';
+import { PlotGuide } from './PlotGuide';
 import { PlotSources } from './PlotSources';
 import { PlotView } from './PlotView';
 import { useEngineCall } from './useengine';
@@ -62,7 +64,6 @@ export function ValidationSection({
     () => loadValidation(material),
     [material],
   );
-  const [morePlots, setMorePlots] = useState(false);
 
   const detailed = sources === undefined ? undefined : data?.plots[sources];
   if (data && detailed && sources !== undefined)
@@ -78,39 +79,46 @@ export function ValidationSection({
   return (
     <section class="validation" data-testid="validation">
       <h2>Validation against measurements</h2>
-      <p class="hint">
-        Each plot compares the total cross sections of NCrystal (lines) with
-        measurements (points).
-      </p>
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
-      {data?.plots.map(
-        (plot, i) =>
-          (morePlots || !plot.extra) && (
-            <ComparisonPlot
-              key={`${data.material}-${i}`}
-              engine={engine}
-              material={data.material}
-              plot={plot}
-              cfg={cfg}
-              details={href(i)}
-            />
-          ),
+      {data && data.plots.length > 1 && (
+        <ol class="overview" data-testid="validation-overview">
+          {data.plots.map((plot, i) => (
+            <li key={`${data.material}-${i}`}>
+              <button
+                type="button"
+                class="link"
+                onClick={() =>
+                  document
+                    .getElementById(plotId(i))
+                    ?.scrollIntoView({ block: 'start' })
+                }
+              >
+                {plotSummary(plot)}
+              </button>
+            </li>
+          ))}
+        </ol>
       )}
-      {data?.plots.some((p) => p.extra) && (
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={morePlots}
-            onChange={(e) => setMorePlots(e.currentTarget.checked)}
-          />
-          Show more plots
-        </label>
-      )}
+      {data?.plots.map((plot, i) => (
+        <ComparisonPlot
+          key={`${data.material}-${i}`}
+          id={plotId(i)}
+          engine={engine}
+          material={data.material}
+          plot={plot}
+          cfg={cfg}
+          details={href(i)}
+        />
+      ))}
     </section>
   );
 }
 
+// (the element of a plot, for the overview)
+const plotId = (i: number) => `validation-plot-${i + 1}`;
+
 interface PlotProps {
+  id: string;
   engine: Engine;
   material: string;
   plot: ValidationPlot;
@@ -119,10 +127,18 @@ interface PlotProps {
   details: string;
 }
 
-// One comparison plot, with the list of its data sources. On request, the
-// cfg-string currently shown on the page is included where it is not one of
-// the plot, so that the effect of changing it can be seen.
-function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
+// One comparison plot, with the list of its data sources and the guide to
+// its kind, both folded. On request, the cfg-string currently shown on the
+// page is included where it is not one of the plot, so that the effect of
+// changing it can be seen.
+function ComparisonPlot({
+  id,
+  engine,
+  material,
+  plot,
+  cfg,
+  details,
+}: PlotProps) {
   // Whether the cfg-string shown is of the same material as one of the
   // plot, as NCrystal makes the same material object for both (unknown at
   // first):
@@ -189,38 +205,33 @@ function ComparisonPlot({ engine, material, plot, cfg, details }: PlotProps) {
     }),
     [material, plot, all, extra, old, checks.length],
   );
-  const errors = [
-    ...plot.curves.flatMap((c) =>
-      c.error ? [`Error in ${quoted(c.cfg)}: ${c.error}`] : [],
-    ),
-    ...(current && extraError
-      ? [`Error in ${quoted(cfg)}: ${extraError}`]
-      : []),
-  ];
-
   return (
-    <div class="comparison" data-testid="comparison">
-      {errors.map((e) => (
-        <p key={e} class="status" data-state="error">
-          {e}
+    <div class="comparison" id={id} data-testid="comparison">
+      {current && extraError && (
+        <p class="status" data-state="error">
+          {`Error in ${quoted(cfg)}: ${extraError}`}
         </p>
-      ))}
+      )}
       <PlotView
         spec={spec}
         testid="validation-plot"
         legendControls={checks.length > 0 && checks}
       />
       {plot.comment && <p class="comment">Note: {plot.comment}</p>}
-      <ul class="sources">
-        {plot.datasets.map((dataset) => (
-          <li key={`${dataset.source.library}-${dataset.source.id}`}>
-            <Source dataset={dataset} />
-          </li>
-        ))}
-      </ul>
-      <p class="sources">
-        <a href={details}>More details about the data sources.</a>
-      </p>
+      <details class="sources" data-testid="plot-sources">
+        <summary>Data sources ({plot.datasets.length})</summary>
+        <ul class="sources">
+          {plot.datasets.map((dataset) => (
+            <li key={`${dataset.source.library}-${dataset.source.id}`}>
+              <Source dataset={dataset} />
+            </li>
+          ))}
+        </ul>
+        <p class="sources">
+          <a href={details}>More details about the data sources.</a>
+        </p>
+      </details>
+      <PlotGuide kind={plot.kind} />
     </div>
   );
 }

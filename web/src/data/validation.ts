@@ -87,10 +87,9 @@ export interface Dataset {
 
 // The total cross section (barn per atom) of a cfg-string at neutron
 // energies (eV), with its temperature (K) if it sets one (see
-// cfgTemperature). If NCrystal failed, only the error.
+// cfgTemperature).
 export interface ValidationCurve {
   cfg: string;
-  error: string | null;
   temperature: number | null;
   ekin: number[];
   xs: number[];
@@ -98,11 +97,10 @@ export interface ValidationCurve {
 
 // Comparison of NCrystal cross sections for some cfg-strings with
 // measurements. The limits are those of the axes at first (energy in eV,
-// cross section in barn), where given. Extra plots, curves (of extra_cfgs)
-// and data sets are shown on request.
+// cross section in barn), where given. Extra curves (of extra_cfgs) and data
+// sets are shown on request.
 export interface ValidationPlot {
   kind: 'total_xs';
-  extra: boolean;
   cfgs: string[];
   extra_cfgs: string[];
   comment: string;

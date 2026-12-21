@@ -42,8 +42,29 @@ test('validation plots compare with measured data', async ({ page }) => {
   await section.getByLabel('Show current cfg-string').first().check();
   await expect(plot).toContainText('Al_sg225.ncmat;temp=250K');
 
-  const source = section.getByRole('link', { name: /^EXFOR \d{8}$/ }).first();
+  // An overview, of all plots, with a line each which leads to its plot:
+  const overview = section.getByTestId('validation-overview');
+  const comparisons = section.getByTestId('comparison');
+  await expect(overview.getByRole('listitem')).toHaveCount(
+    await comparisons.count(),
+  );
+  await expect(overview.getByRole('listitem').first()).toHaveText(
+    /^Total cross section: \d+ curves?, data of /,
+  );
+  await overview.getByRole('button').last().click();
+  await expect(comparisons.last()).toBeInViewport();
+
+  // The data sources and the guide, folded:
+  const sources = section.getByTestId('plot-sources').first();
+  const source = sources.getByRole('link', { name: /^EXFOR \d{8}$/ }).first();
+  await expect(sources.locator('summary')).toHaveText(/^Data sources \(\d+\)$/);
+  await expect(source).toBeHidden();
+  await sources.locator('summary').click();
   await expect(source).toHaveAttribute('href', /exfor_json/);
+  const guide = section.getByTestId('plot-guide').first();
+  await expect(guide.getByText('What it tests')).toBeHidden();
+  await guide.getByText('Guide').click();
+  await expect(guide.getByText('What it tests')).toBeVisible();
 
   // The data of a plot in detail, with the terms of their use:
   await section

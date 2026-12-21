@@ -29,7 +29,6 @@ cfg = ["", "temp=77K", "Al_sg225.ncmat;bragg=0"]
 comment = "A comment."
 xmin = 1e-4
 ymax = 50
-extra = true
 extra_cfg = ["temp=600K"]
 
 [[plot.data]]
@@ -57,7 +56,6 @@ def test_load( tmp_path ):
         'Al_sg225.ncmat;bragg=0' ]
     assert ( plot.xmin, plot.xmax ) == ( 1e-4, None )
     assert ( plot.ymin, plot.ymax ) == ( None, 50.0 )
-    assert plot.extra
     assert plot.extra_cfg == [ 'temp=600K' ]
     assert plot.data == [
         defs.DataRef( 'exfor', '11782004', 3.0, 'A note.',
@@ -101,7 +99,7 @@ def test_cfgstr( cfg, full ):
     ( '[293, 77.5]', '[293, 0]', 'invalid value of "extra_temperatures"' ),
     ( '[293, 77.5]', '[293, "7"]', 'invalid value of "extra_temperatures"' ),
     ( '[293, 77.5]', '[293, 293]', 'repeated value in "extra_temperatures"' ),
-    ( 'extra = true\nextra_cfg', 'extra = 1\nextra_cfg',
+    ( 'author2000_al"\nextra = true', 'author2000_al"\nextra = 1',
       'invalid value of "extra"' ),
     ( '["temp=600K"]', '["temp=77K"]', 'repeated' ),
     ( '["temp=600K"]', '[1]', '"extra_cfg" must be' ),

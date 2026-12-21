@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { beforeAll, expect, test } from 'vitest';
-import type { ValidationPlot } from '../data/validation';
+import type { Dataset, ValidationPlot } from '../data/validation';
 import type { Core } from '../engine/core';
 import { testCore } from '../engine/testcore';
 import {
@@ -29,7 +29,7 @@ import {
   hasExtras,
   hasOld,
   logRangeY,
-  oldColour,
+  plotSummary,
   seriesLabels,
   thinned,
   validationEnergies,
@@ -45,7 +45,6 @@ beforeAll(async () => {
 
 const curve = (cfg: string, temperature: number | null, xs: number[]) => ({
   cfg,
-  error: null,
   temperature,
   ekin: [0.01, 1],
   xs,
@@ -53,7 +52,6 @@ const curve = (cfg: string, temperature: number | null, xs: number[]) => ({
 
 const plot: ValidationPlot = {
   kind: 'total_xs',
-  extra: false,
   cfgs: ['X.ncmat'],
   extra_cfgs: ['X.ncmat;temp=100K'],
   comment: '',
@@ -127,6 +125,27 @@ test('labels of series', () => {
   );
 });
 
+test('one line per plot', () => {
+  expect(plotSummary(plot)).toBe(
+    'Total cross section: 1 curve, data of A.Author et al. (1960)',
+  );
+  const set = plot.datasets[0] as Dataset;
+  const many: ValidationPlot = {
+    ...plot,
+    cfgs: ['A', 'B'],
+    datasets: ['A (1)', 'B (2)', 'B (2)', 'C (3)', 'D (4)', 'E (5)'].map(
+      (label, i) => ({ ...set, label, extra: i === 5 }),
+    ),
+  };
+  // (the same label once, and extra data sets left out)
+  expect(plotSummary(many)).toBe(
+    'Total cross section: 2 curves, data of A (1), B (2) and 2 more',
+  );
+  expect(plotSummary({ ...plot, datasets: [] })).toBe(
+    'Total cross section: 1 curve',
+  );
+});
+
 test('plot with lines for cfg-strings and points for measurements', () => {
   const spec = validationPlotSpec('X.ncmat', plot, false);
   expect(spec.x.range).toEqual([1e-7, 1]);
@@ -171,13 +190,14 @@ test('curves of the previous version of the data file', () => {
   expect(hasOld({ ...plot, old_curves: [null, null] })).toBe(false);
   const shown = (all: boolean, old: boolean) =>
     validationPlotSpec('X.ncmat', withOld, all, undefined, old).curves.map(
-      (c) => [c.label, c.style, c.colour, c.below ?? false],
+      (c) => [c.label, c.style, c.colour, c.below ?? false, c.thin ?? false],
     );
-  // (labelled by the curve they are the old ones of, extra ones with them)
+  // (labelled by the curve they are the old ones of, in its colour, and
+  // extra ones with them)
   expect(shown(false, true)).toEqual([
-    ['"X.ncmat"', 'line', 0, false],
-    ['"X.ncmat" (old)', 'dashes', oldColour, true],
-    ['A.Author et al. (1960), 77.3 K, powder', 'points', 3, false],
+    ['"X.ncmat"', 'line', 0, false, false],
+    ['"X.ncmat" (old)', 'dashes', 0, true, true],
+    ['A.Author et al. (1960), 77.3 K, powder', 'points', 3, false, false],
   ]);
   expect(shown(true, true).map((c) => c[0])).toEqual([
     '"X.ncmat"',
@@ -192,6 +212,7 @@ test('curves of the previous version of the data file', () => {
       c.label,
       c.style,
       c.colour,
+      false,
       false,
     ]),
   );

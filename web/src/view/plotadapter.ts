@@ -322,7 +322,7 @@ async function draw(
     const colour = curveColour(c.colour, i, theme);
     const fill = c.style === 'fill';
     const line = {
-      width: fill ? 0 : width,
+      width: fill ? 0 : c.thin ? width - 0.5 : width,
       ...(c.style === 'steps' || fill ? { shape: 'hv' as const } : {}),
       ...(c.style === 'dashes' ? { dash: 'dash' as const } : {}),
     };

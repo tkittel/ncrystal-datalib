@@ -3,7 +3,7 @@
 One TOML file per material, named like its NCrystal data file but ending in
 `.toml` (so `Al_sg225.toml` is about `Al_sg225.ncmat`). The website shows the
 plots defined here, with the NCrystal curves calculated when it is built.
-What is shown at first is chosen by hand for each plot: plots, curves and
+What is shown at first is chosen by hand for each plot: curves and
 measurements marked "extra" are shown on request.
 
 ```toml
@@ -37,7 +37,6 @@ A `[[plot]]` table defines one plot:
   (e.g. `"Al_sg225.ncmat;bragg=0"` or `"gasmix::He/1bar"`). Entries whose
   text before the first `;` has no `=` are complete cfg-strings.
 - `extra_cfg` (optional): more curves like those of `cfg`, shown on request.
-- `extra` (optional): `true` for a plot shown on request.
 - `comment` (optional): text shown below the plot.
 - `xmin`, `xmax` (eV), `ymin`, `ymax` (barn), all optional: limits of the
   axes. Without them, energies from 1e-5 to 10 eV are shown, and the cross

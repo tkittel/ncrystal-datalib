@@ -35,7 +35,7 @@ const links = [
 export function About({ info }: { info?: BuildInfo }) {
   const plugins = (info?.plugins ?? []).filter((p) => !p.problem);
   return (
-    <section class="about" data-testid="about">
+    <section class="about-page" data-testid="about">
       <h2>About</h2>
       <p class="lead">
         NCrystal is a library for thermal neutron transport in crystals and

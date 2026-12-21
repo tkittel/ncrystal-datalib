@@ -67,8 +67,7 @@ class PlotDef:
     xmax : float | None = None
     ymin : float | None = None
     ymax : float | None = None
-    # Shown on request only: the whole plot, and the curves of extra_cfg.
-    extra : bool = False
+    # Shown on request only:
     extra_cfg : list = dataclasses.field( default_factory = list )
 
 @dataclasses.dataclass
@@ -149,7 +148,6 @@ def _plotdef( table ):
                     data = _take( table, 'data', list, required = True ),
                     comment = _take( table, 'comment', str, '' ),
                     xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
-                    extra = _take( table, 'extra', bool, False ),
                     extra_cfg = _take( table, 'extra_cfg', list, [] ) )
     no_more( table, 'plot' )
     if plot.kind not in plot_kinds:

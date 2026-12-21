@@ -44,6 +44,8 @@ export interface Curve {
   colour?: string | number;
   // Whether drawn below the others (else in their order).
   below?: boolean;
+  // Whether drawn with a thinner line than the others.
+  thin?: boolean;
 }
 
 // Values on a grid of points, shown by colours behind the curves.
