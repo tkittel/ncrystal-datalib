@@ -47,6 +47,62 @@ def _check_quantities( matdef ):
         for d in plot.data:
             sitedata.data_quantity( plot.kind, d )
 
+# Temporary: higher limits than defs.default_max_shown for plots which
+# already showed more before there was a limit, by file and number of the
+# [[plot]] in it (from 1). Each is to be lowered and removed as the plot is
+# changed (see "Many curves in one plot" in validation/README.md).
+_temporary_max_shown = {
+    ( 'Au_sg225', 1 ) : 15,
+    ( 'Be_sg194', 1 ) : 9,
+    ( 'Be_sg194', 2 ) : 12,
+    ( 'Bi_sg166', 1 ) : 10,
+    ( 'C_sg194_pyrolytic_graphite', 1 ) : 8,
+    ( 'C_sg194_pyrolytic_graphite', 3 ) : 10,
+    ( 'Cu_sg225', 1 ) : 10,
+    ( 'Fe_sg229_Iron-alpha', 1 ) : 7,
+    ( 'Fe_sg229_Iron-alpha', 3 ) : 7,
+    ( 'Ge_sg227', 1 ) : 9,
+    ( 'Mg_sg194', 1 ) : 7,
+    ( 'Mo_sg229', 1 ) : 8,
+    ( 'Nb_sg229', 1 ) : 12,
+    ( 'Pb_sg225', 1 ) : 9,
+    ( 'Si_sg227', 1 ) : 7,
+    ( 'Si_sg227', 2 ) : 10,
+    ( 'Sn_sg141', 1 ) : 7,
+    ( 'V_sg229', 1 ) : 10,
+}
+
+def _shown( plot ):
+    # The number of curves and series of measured data shown by default.
+    return len( plot.cfg ) + sum(
+        not ( d.extra or d.is_extra_temperature( s.temperature ) )
+        for d in plot.data
+        for s in _series( defs.sources[d.source], d.id ) )
+
+def _check_shown( matdef, temporary = None ):
+    # Plots show at most their limit by default. Returns the number of plots
+    # with a temporary limit.
+    temporary = _temporary_max_shown if temporary is None else temporary
+    name = matdef.material.removesuffix( '.ncmat' )
+    count = 0
+    for i, plot in enumerate( matdef.plots, 1 ):
+        n, where = _shown( plot ), f'{matdef.material}, plot {i}'
+        limit = temporary.get( ( name, i ) )
+        if limit is not None:
+            count += 1
+            if plot.max_shown is not None or n < limit:
+                raise DataError(
+                    f'{where}: lower its temporary limit to {n} in'
+                    f' _temporary_max_shown (cli.py), or remove it there if'
+                    f' {n} <= {defs.default_max_shown} or with "max_shown"' )
+        limit = limit or plot.max_shown or defs.default_max_shown
+        if n > limit:
+            raise DataError(
+                f'{where}: {n} curves and series of measured data shown by'
+                f' default, more than {limit}: see "Many curves in one plot"'
+                f' in validation/README.md' )
+    return count
+
 def _check_data():
     # Checks which need no network: definitions are valid, and the cache
     # holds exactly the data they refer to, in a form which can be used.
@@ -74,9 +130,11 @@ def _check_data():
         for dataid in sorted( needed & cached ):
             attempt( _series, source, dataid )
         counts.append( f'{len(needed)} data sets from {source.name}' )
+    temporary = 0
     for m in matdefs:
         attempt( _check_extra_temperatures, m )
         attempt( _check_quantities, m )
+        temporary += attempt( _check_shown, m ) or 0
     records = [ attempt( exfor.load, i ) for i in exfor.cached_ids() ]
     if None not in records:
         problems += attempt( exfordict.check, records ) or []
@@ -84,6 +142,10 @@ def _check_data():
     problems += provenance.check()
     print( f'Checked {len(matdefs)} materials using '
            + ' and '.join( counts ) )
+    if temporary:
+        print( f'Still {temporary} plots showing more than'
+               f' {defs.default_max_shown} by default, by temporary limits in'
+               f' _temporary_max_shown (cli.py)' )
     if radii_data:
         print( f'Checked the radii of {len(radii_data["radii"])} elements' )
     return problems

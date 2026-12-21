@@ -110,6 +110,12 @@ def test_cfgstr( cfg, full ):
     ( 'ymax = 50', 'ymax = inf', 'invalid value of "ymax"' ),
     ( '"temp=77K"', '""', 'repeated' ),
     ( 'cfg = [', 'cfg = [[', 'line 5' ),
+    ( 'ymax = 50', 'max_shown = 6\nmax_shown_reason = "r"', 'above 6' ),
+    ( 'ymax = 50', 'max_shown = 16\nmax_shown_reason = "r"', 'at most 15' ),
+    ( 'ymax = 50', 'max_shown = 8', 'go together' ),
+    ( 'ymax = 50', 'max_shown_reason = "r"', 'go together' ),
+    ( 'ymax = 50', 'max_shown = 7.5\nmax_shown_reason = "r"',
+      'invalid value of "max_shown"' ),
 ] )
 def test_invalid( tmp_path, old, new, msg ):
     assert old in good

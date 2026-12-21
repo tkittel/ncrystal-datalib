@@ -18,6 +18,8 @@
 ##                                                                            ##
 ################################################################################
 
+import tomllib
+
 import pytest
 from ncdatalib import cli, defs
 from ncdatalib.errors import DataError
@@ -60,7 +62,45 @@ def test_check_data( monkeypatch, files, needed, cached, problems ):
     monkeypatch.setattr( defs, 'data_ids', lambda *_ : needed )
     monkeypatch.setattr( cli, '_check_extra_temperatures', lambda *_ : None )
     monkeypatch.setattr( cli, '_check_quantities', lambda *_ : None )
+    monkeypatch.setattr( cli, '_check_shown', lambda *_ : 0 )
     assert cli._check_data() == problems
+
+class Series:
+    def __init__( self, temperature ):
+        self.temperature = temperature
+
+class Shown:
+    # A source of data sets "nT", with n series at temperatures T, T+100, ...
+    def load( self, dataid ):
+        return dataid
+    def series( self, record ):
+        n, t = int( record[0] ), float( record[1:] )
+        return [ Series( t + 100 * i ) for i in range( n ) ]
+
+@pytest.mark.parametrize( 'plot, temporary, result', [
+    ( 'cfg=["",""]\ndata=[{id="3100"}]', {}, 0 ),
+    ( 'cfg=["",""]\ndata=[{id="5100"}]', {}, 'more than 6' ),
+    ( 'cfg=["",""]\ndata=[{id="5100", extra=true}]', {}, 0 ),
+    ( 'cfg=["",""]\ndata=[{id="5100", extra_temperatures=[200]}]', {}, 0 ),
+    ( 'cfg=["",""]\ndata=[{id="5100"}]\nmax_shown=7', {}, 0 ),
+    ( 'cfg=["",""]\ndata=[{id="5100"}]', { ( 'M', 1 ) : 7 }, 1 ),
+    ( 'cfg=["",""]\ndata=[{id="5100"}]', { ( 'M', 1 ) : 8 }, 'lower' ),
+    ( 'cfg=["",""]\ndata=[{id="5100"}]\nmax_shown=7', { ( 'M', 1 ) : 7 },
+      'lower' ),
+] )
+def test_check_shown( monkeypatch, plot, temporary, result ):
+    p = tomllib.loads( plot )
+    data = [ defs.DataRef( source = 'test', **d ) for d in p.pop( 'data' ) ]
+    for d in data:
+        d.extra_temperatures = tuple( d.extra_temperatures )
+    matdef = defs.MaterialDef( 'M.ncmat', [ defs.PlotDef(
+        kind = 'total_xs', data = data, **p ) ] )
+    monkeypatch.setattr( defs, 'sources', { 'test' : Shown() } )
+    if isinstance( result, str ):
+        with pytest.raises( DataError, match = result ):
+            cli._check_shown( matdef, temporary )
+    else:
+        assert cli._check_shown( matdef, temporary ) == result
 
 def test_repository():
     assert cli._check_data() == []

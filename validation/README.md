@@ -58,6 +58,9 @@ A `[[plot]]` table defines one plot:
   top of the page. Without one, the overview tells the kind of plot, its
   number of curves and its data sets.
 - `comment` (optional): text shown below the plot.
+- `max_shown` and `max_shown_reason` (optional, together): a higher limit
+  (at most 15) of the curves and series of measured data shown by default,
+  and why (see [Many curves in one plot](#many-curves-in-one-plot)).
 - `xmin`, `xmax`, `ymin`, `ymax`: limits of the axes, in the units of the
   plot (eV and barn, K and Boltzmann constants per atom, K and square
   angstrom, meV), all optional, except `xmin` and `xmax` in plots against
@@ -111,3 +114,17 @@ After adding a reference to new EXFOR data, download it to the cache in
 ./devel/bin/ncdatalibtool fetch
 ./devel/bin/ncdatalibtool check
 ```
+
+## Many curves in one plot
+
+By default, a plot shows at most 6 curves and series of measured data (each
+entry of `cfg`, and each series of the data sets not shown on request only);
+`ncdatalibtool check` fails otherwise. Rather than raising the limit with
+`max_shown`, consider:
+
+- marking data sets or series `extra`, or entries `extra_cfg`: the default
+  view should show where curves and data are expected to agree;
+- making more plots (with a `title` each), e.g. by temperature.
+
+Raise the limit only as a conscious decision, so as not to hide obviously
+important data.

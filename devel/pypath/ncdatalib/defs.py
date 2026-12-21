@@ -46,6 +46,11 @@ plot_kinds = { 'total_xs' : ( 'total_xs', ),
 against_temperature = ( 'heat_capacity', 'msd' )
 per_atom = ( 'msd', 'vdos' )
 
+# The most curves and series of measured data shown by default in a plot,
+# and the most a plot can raise it to (with "max_shown"):
+default_max_shown = 6
+highest_max_shown = 15
+
 # The modules handling the sources of measured data in 3rdparty/, by the key
 # used to refer to them:
 sources = { 'exfor' : exfor, 'literature' : literature }
@@ -89,6 +94,9 @@ class PlotDef:
     ymax : float | None = None
     # Shown on request only:
     extra_cfg : list = dataclasses.field( default_factory = list )
+    # A higher limit than default_max_shown, and why:
+    max_shown : int | None = None
+    max_shown_reason : str = ''
 
 @dataclasses.dataclass
 class MaterialDef:
@@ -206,8 +214,17 @@ def _plotdef( table ):
                     title = _take( table, 'title', str, '' ),
                     comment = _take( table, 'comment', str, '' ),
                     xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
-                    extra_cfg = _take( table, 'extra_cfg', list, [] ) )
+                    extra_cfg = _take( table, 'extra_cfg', list, [] ),
+                    max_shown = _take( table, 'max_shown', int ),
+                    max_shown_reason = _take( table, 'max_shown_reason',
+                                              str, '' ) )
     no_more( table, 'plot' )
+    if plot.max_shown is not None and not ( default_max_shown < plot.max_shown
+                                            <= highest_max_shown ):
+        raise DataError( f'"max_shown" must be above {default_max_shown} and'
+                         f' at most {highest_max_shown}' )
+    if ( plot.max_shown is None ) != ( not plot.max_shown_reason ):
+        raise DataError( '"max_shown" and "max_shown_reason" go together' )
     if plot.kind not in plot_kinds:
         raise DataError( f'unknown kind of plot: "{plot.kind}"' )
     if not plot.cfg or not all( isinstance( c, str ) for c in plot.cfg ):
