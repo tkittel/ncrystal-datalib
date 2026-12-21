@@ -143,7 +143,7 @@ export function plotThumbnail(
     const raw = Array.from({ length: n }, (_, k) =>
       at(c.x[k] ?? Number.NaN, c.y[k] ?? Number.NaN),
     );
-    if (c.style === 'points') {
+    if (c.style === 'points' || c.style === 'openpoints') {
       const shown = raw.filter((p): p is Point => !!p && inside(p));
       // (one dot per spot)
       const seen = new Set<string>();

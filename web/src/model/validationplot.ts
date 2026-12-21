@@ -378,10 +378,13 @@ export function validationPlotSpec(
       const colour = next++;
       if (!all && (dataset.extra || s.extra)) return [];
       const name = labels[i] ?? dataset.label;
-      // (values which are not measured as lines)
-      const style = dataset.calculated
-        ? ('dots' as const)
-        : ('points' as const);
+      // (values which are not measured as open points, or as lines where
+      // marked so)
+      const style: Curve['style'] = dataset.calculated
+        ? dataset.line
+          ? 'dots'
+          : 'openpoints'
+        : 'points';
       if (debye) {
         const d = s.debye ?? { y: [], low: [], high: [] };
         const y = withGaps(d.y);

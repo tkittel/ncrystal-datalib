@@ -52,6 +52,8 @@ const dataset = (
 ): Dataset => ({
   label: 'A.Author (2000)',
   calculated: null,
+  line: false,
+  line_reason: '',
   note: '',
   quantity: 'total_xs',
   divide_by: 1,

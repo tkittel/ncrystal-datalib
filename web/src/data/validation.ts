@@ -115,6 +115,10 @@ export interface Dataset {
   // For values which are not measured: e.g. "calculated", or with the code
   // of EXFOR ("calculated, EVAL").
   calculated: string | null;
+  // Whether calculated values are drawn as a line (else as points), and
+  // why.
+  line: boolean;
+  line_reason: string;
   note: string;
   quantity: Quantity;
   // What the published values were divided by, to get values per atom.

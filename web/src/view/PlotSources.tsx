@@ -224,6 +224,7 @@ function Details({ dataset }: { dataset: Dataset }) {
       calculated={dataset.calculated}
     >
       {dataset.note && row('Note', dataset.note)}
+      {dataset.line && row('Drawn as a line', dataset.line_reason)}
       {temps &&
         row(dataset.series.length > 1 ? 'Temperatures' : 'Temperature', temps)}
       {dataset.divide_by !== 1 &&

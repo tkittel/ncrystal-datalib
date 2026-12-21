@@ -72,7 +72,7 @@ A `[[plot]]` table defines one plot:
   and data.
 
 Each `[[plot.data]]` table adds one data set, measured or calculated
-(e.g. from DFT, other codes or evaluations, shown as dotted lines marked
+(e.g. from DFT, other codes or evaluations, shown as open circles marked
 "(calculated)"), which is either of:
 
 - `exfor`: the ID of an EXFOR subentry with total neutron cross sections (8
@@ -109,6 +109,10 @@ and can have:
   needed.
 - `gamma_reason` (`"heat_capacity"` plots only): without `gamma`, a sentence
   on why none is given (needed then).
+- `line` and `line_reason` (calculated values only, optional, together):
+  `line = true` draws the values as a dotted line rather than as points,
+  after checking that they are dense and without noise (sparse tables give
+  misleading corners), with a sentence on that check.
 
 Measurements on single crystals are best compared with a `bragg=0` curve,
 and a `note` saying so.

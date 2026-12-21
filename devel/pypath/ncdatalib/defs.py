@@ -76,6 +76,10 @@ class DataRef:
     gamma : tuple | None = None
     gamma_reference : str = ''
     gamma_reason : str = ''
+    # Calculated values only: drawn as a line rather than as points (when
+    # dense and without noise), and why:
+    line : bool = False
+    line_reason : str = ''
 
     def is_extra_temperature( self, temperature ):
         # Whether series at a temperature (K, or None) are shown on request.
@@ -229,8 +233,12 @@ def _dataref( table ):
                    element = _take( table, 'element', str, '' ),
                    gamma = _gamma( table ),
                    gamma_reference = _take( table, 'gamma_reference', str, '' ),
-                   gamma_reason = _take( table, 'gamma_reason', str, '' ) )
+                   gamma_reason = _take( table, 'gamma_reason', str, '' ),
+                   line = _take( table, 'line', bool, False ),
+                   line_reason = _take( table, 'line_reason', str, '' ) )
     no_more( table, 'data' )
+    if ref.line != bool( ref.line_reason ):
+        raise DataError( '"line" and "line_reason" go together' )
     sources[ref.source].check_id( ref.id )
     if not ref.divide_by > 0:
         raise DataError( '"divide_by" must be positive' )

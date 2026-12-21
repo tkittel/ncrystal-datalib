@@ -180,10 +180,11 @@ export function PlotGuide({ kind }: { kind: ValidationPlot['kind'] }) {
       <summary>Guide</summary>
       {guides[kind]}
       <p>
-        Dotted lines marked "(calculated)" are values which are not measured
-        (e.g. from other codes or evaluations). Thin lines in other dash styles:
-        NCrystal with other data files of the material (see "Data sources"), a
-        style for each, in the colours of the curves they go with.
+        Open circles marked "(calculated)" are values which are not measured
+        (e.g. from other codes or evaluations), or dotted lines where they are
+        dense and without noise. Thin lines in other dash styles: NCrystal with
+        other data files of the material (see "Data sources"), a style for each,
+        in the colours of the curves they go with.
         {(kind === 'heat_capacity' || kind === 'msd') &&
           ' Dashed lines "From VDOS of": NCrystal with the measured or calculated phonon spectrum named.'}
       </p>

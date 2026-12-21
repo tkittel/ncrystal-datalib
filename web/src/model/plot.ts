@@ -48,6 +48,7 @@ export interface Curve {
     | 'longdashes'
     | 'longdashdots'
     | 'points'
+    | 'openpoints'
     | 'steps'
     | 'fill';
   // A CSS colour, "ink" for that of the text, "muted" for a grey, or the

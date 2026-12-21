@@ -344,10 +344,13 @@ async function draw(
       ...(c.unlisted ? { showlegend: false } : {}),
       x: c.x as number[],
       y: c.y as number[],
-      ...(c.style === 'points'
+      ...(c.style === 'points' || c.style === 'openpoints'
         ? {
             mode: 'markers',
-            marker: { color: colour, size: 5, opacity: 0.6 },
+            marker:
+              c.style === 'points'
+                ? { color: colour, size: 5, opacity: 0.6 }
+                : { color: colour, size: 7, symbol: 'circle-open' },
           }
         : { mode: 'lines', line: { ...line, color: colour } }),
       ...(spec.small
@@ -370,7 +373,8 @@ async function draw(
           }
         : {}),
     };
-    if (!spec.field || c.style === 'points') return [trace];
+    if (!spec.field || c.style === 'points' || c.style === 'openpoints')
+      return [trace];
     // The outline is the same line again, wider and below:
     const outline: Data = {
       type: 'scatter',

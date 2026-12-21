@@ -82,6 +82,8 @@ const plot: ValidationPlot = {
     {
       label: 'A.Author et al. (1960)',
       calculated: null,
+      line: false,
+      line_reason: '',
       note: 'powder',
       quantity: 'total_xs',
       divide_by: 1,
@@ -550,8 +552,9 @@ test('calculated data, curves of data files and from phonon spectra', () => {
     ['DFT (data file) "X.ncmat" O', 'dots', 0],
     // (in the colour of the curve of its kind of atom)
     ['From VDOS of B.Other (2001) (calculated) Al', 'dashes', 1],
-    // (data in colours apart from those of curves)
-    ['A.Author et al. (1960) (calculated, EVAL), Al, powder', 'dots', 3],
+    // (data in colours apart from those of curves; values which are not
+    // measured as open points)
+    ['A.Author et al. (1960) (calculated, EVAL), Al, powder', 'openpoints', 3],
   ]);
   expect(spec.curves[2]?.below).toBe(true);
   // (extra ones on request)
@@ -607,4 +610,24 @@ test('phonon spectra without measured data', () => {
     false,
   );
   expect(spec.title).toBe('X.ncmat: phonon density of states');
+});
+
+test('calculated values as a line where marked so', () => {
+  const style = (line: boolean) =>
+    validationPlotSpec(
+      'X',
+      {
+        ...plot,
+        datasets: [
+          {
+            ...(plot.datasets[0] as Dataset),
+            calculated: 'calculated',
+            line,
+          },
+        ],
+      },
+      false,
+    ).curves.at(-1)?.style;
+  expect(style(false)).toBe('openpoints');
+  expect(style(true)).toBe('dots');
 });

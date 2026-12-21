@@ -205,10 +205,21 @@ def test_calculated_vdos_datafiles( tmp_path, monkeypatch ):
     with pytest.raises( DataError, match = 'not shown in plots of kind' ):
         sitedata.write( [ m ], out )
     m.plots[0].kind = 'vdos'
-    m.plots[0].data[0] = ref
+    m.plots[0].data[0] = defs.DataRef( 'literature', 'author2000_x',
+                                       element = 'Al', line = True,
+                                       line_reason = 'Dense.' )
     sitedata.write( [ m ], out )
     data = json.loads( ( out / 'Al_sg225.ncmat.json' ).read_text() )
-    assert data['plots'][0]['datasets'][0]['calculated'] == 'calculated'
+    d = data['plots'][0]['datasets'][0]
+    assert ( d['calculated'], d['line'] ) == ( 'calculated', True )
+    # (a line only for calculated values)
+    ( lit / 'author2000_x.json' ).write_text( json.dumps( dos ) )
+    with pytest.raises( DataError, match = '"line" is only for calculated' ):
+        sitedata.write( [ m ], out )
+    m.plots[0].data[0] = ref
+    ( lit / 'author2000_x.json' ).write_text( json.dumps(
+        dos | { 'calculated' : True } ) )
+    sitedata.write( [ m ], out )
     f, = data['plots'][0]['from_vdos']
     assert f['extra'] is False
     part, = f['parts']

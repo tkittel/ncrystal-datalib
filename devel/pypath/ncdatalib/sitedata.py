@@ -69,9 +69,13 @@ def _values( quantity, ref, s ):
              err and [ v * scale for v in err ] )
 
 def data_quantity( kind, ref ):
-    """The quantity of a data set, which must be one of a kind of plot."""
+    """The quantity of a data set, which must be one of a kind of plot (and
+    be calculated, to be drawn as a line)."""
     source = sources[ref.source]
-    quantity = source.quantity( source.load( ref.id ) )
+    record = source.load( ref.id )
+    if ref.line and not source.calculated( record ):
+        raise DataError( f'{ref.id}: "line" is only for calculated values' )
+    quantity = source.quantity( record )
     if quantity is None:
         raise DataError( f'{ref.id} is a data file, not data of a plot' )
     if quantity not in defs.plot_kinds[kind]:
@@ -98,6 +102,8 @@ def _dataset( kind, ref ):
     return {
         'label' : _label( source, ref.id, info ),
         'calculated' : source.calculated( record ),
+        'line' : ref.line,
+        'line_reason' : ref.line_reason,
         'note' : ref.note,
         'quantity' : quantity,
         'divide_by' : ref.divide_by,
