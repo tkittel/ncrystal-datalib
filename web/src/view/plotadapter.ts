@@ -315,7 +315,10 @@ async function draw(
 ): Promise<void> {
   const palette = palettes[theme];
   const width = spec.field ? 2 : 1.5;
-  const traces: Data[] = spec.curves.flatMap((c, i): Data[] => {
+  // Curves below the others are drawn first. (not with zorder, with which
+  // a second zoom by dragging goes elsewhere than dragged)
+  const below = spec.curves.flatMap((c, i) => (c.below ? [i] : []));
+  const perCurve = spec.curves.map((c, i): Data[] => {
     const colour = curveColour(c.colour, i, theme);
     const fill = c.style === 'fill';
     const line = {
@@ -327,7 +330,8 @@ async function draw(
     const trace: Data = {
       type: 'scatter',
       name: c.label,
-      ...(c.below ? { zorder: -1 } : {}),
+      // (curves drawn first, to be below, keep their place in the legend)
+      ...(below.length ? { legendrank: i + 1 } : {}),
       x: c.x as number[],
       y: c.y as number[],
       ...(c.style === 'points'
@@ -366,6 +370,10 @@ async function draw(
     };
     return [outline, trace];
   });
+  const traces: Data[] = [
+    ...below.flatMap((i) => perCurve[i] ?? []),
+    ...perCurve.filter((_, i) => !below.includes(i)).flat(),
+  ];
   if (spec.field) traces.push(colourScale(spec.field, theme));
   const legend =
     spec.legend === 'beside' && el.clientWidth < besideMinWidth
