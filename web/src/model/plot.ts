@@ -40,7 +40,16 @@ export interface Curve {
   // With steps, each y value holds from its x value to the next one, and a
   // fill is steps with the area down to the curve before it (or to zero, for
   // the first) filled. Values which are not numbers (NaN) interrupt a line.
-  style: 'line' | 'dashes' | 'dots' | 'points' | 'steps' | 'fill';
+  style:
+    | 'line'
+    | 'dashes'
+    | 'dots'
+    | 'dashdots'
+    | 'longdashes'
+    | 'longdashdots'
+    | 'points'
+    | 'steps'
+    | 'fill';
   // A CSS colour, "ink" for that of the text, "muted" for a grey, or the
   // number of a colour in the order in which curves take them by default.
   colour?: string | number;

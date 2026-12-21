@@ -50,9 +50,29 @@ export type SitePlot = SitePlots['plots'][number];
 // tolerance.
 const edges = 50;
 const tolerance = 1e-3;
-// The number of temperatures of curves against the temperature (enough for
-// smooth curves, as NCrystal takes some time for each).
-const temperatures = 60;
+// The temperatures of curves against the temperature: as many evenly on a
+// logarithmic and on a linear scale, merged, so that the curves are smooth
+// on both (and not more, as NCrystal takes some time for each).
+const temperatures = 40;
+export function temperatureGrid(lo: number, hi: number): number[] {
+  const log = linearGrid(Math.log(lo), Math.log(hi), temperatures).map(
+    Math.exp,
+  );
+  const all = [...log, ...linearGrid(lo, hi, temperatures)].sort(
+    (a, b) => a - b,
+  );
+  // (without points closer to the one before than a tenth of both steps)
+  const steps = temperatures - 1;
+  const [linStep, logStep] = [(hi - lo) / steps, Math.log(hi / lo) / steps];
+  return all.filter((t, i) => {
+    const before = all[i - 1];
+    return (
+      before === undefined ||
+      t - before > linStep / 10 ||
+      Math.log(t / before) > logStep / 10
+    );
+  });
+}
 // Apparent Debye temperatures are only given where a relative change of the
 // heat capacity changes them by at most this many times as much: near the
 // classical limit, small differences give large ones (at about half the
@@ -97,8 +117,7 @@ export function curves(
   try {
     const temperature = cfgTemperature(core.decodeCfg(cfg)) ?? null;
     const curve = { cfg, element: null, temperature };
-    const temps = () =>
-      linearGrid(plot.xmin ?? 0, plot.xmax ?? 0, temperatures);
+    const temps = () => temperatureGrid(plot.xmin ?? 0, plot.xmax ?? 0);
     switch (plot.kind) {
       case 'total_xs': {
         const info = core.materialInfo(cfg, { maxPlanes: edges });
@@ -252,7 +271,7 @@ export function vdosCurves(
   plot: SitePlot,
   set: FromVDOS,
 ): ValidationCurve[] {
-  const ts = linearGrid(plot.xmin ?? 0, plot.xmax ?? 0, temperatures);
+  const ts = temperatureGrid(plot.xmin ?? 0, plot.xmax ?? 0);
   const x = ts.map((t) => sig(t, 6));
   const atoms = core.atomThermo(plot.cfgs[0] ?? '', [ts[0] ?? 1]);
   const labels = set.parts.map((v) => v.label).join(', ');

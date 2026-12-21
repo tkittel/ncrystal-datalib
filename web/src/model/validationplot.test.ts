@@ -254,7 +254,7 @@ test('curves of the previous version of the data file', () => {
   ).toEqual(['"X.ncmat"', 'A.Author et al. (1960), 77.3 K, powder']);
 });
 
-test('measurements have the colour of the line nearest in temperature', () => {
+test('measurements have colours apart from those of the curves', () => {
   const temps: ValidationPlot = {
     ...plot,
     curves: [curve('A', 300, [1, 1]), curve('B', 100, [1, 1])],
@@ -264,8 +264,8 @@ test('measurements have the colour of the line nearest in temperature', () => {
     validationPlotSpec('X', temps, all)
       .curves.filter((c) => c.style === 'points')
       .map((c) => c.colour);
-  expect(colours(true)).toEqual([1, 0]);
-  expect(colours(false)).toEqual([0]);
+  expect(colours(true)).toEqual([3, 4]);
+  expect(colours(false)).toEqual([3]);
 });
 
 test('energies with points at Bragg edges', () => {
@@ -375,10 +375,10 @@ test('heat capacities, and apparent Debye temperatures', () => {
   expect(spec.title).toBe('X.ncmat: heat capacity compared with measurements');
   expect(spec.x).toEqual({
     label: 'Temperature (K)',
-    scale: 'linear',
+    scale: 'log',
     range: [10, 300],
   });
-  expect(spec.y.scale).toBe('linear');
+  expect(spec.y.scale).toBe('log');
   expect(spec.curves.map((c) => c.label)).toEqual([
     '"X.ncmat"',
     'A.Author et al. (1960), powder, electronic γT subtracted',
@@ -394,6 +394,7 @@ test('heat capacities, and apparent Debye temperatures', () => {
     true,
   );
   expect(debye.y.label).toBe('Apparent Debye temperature (K)');
+  expect(debye.y.scale).toBe('linear');
   const [line, points] = debye.curves;
   // (gaps where there is none)
   expect(Array.from(line?.y ?? [])).toEqual([400, Number.NaN]);
@@ -428,8 +429,7 @@ test('curves and measurements of each kind of atom', () => {
   expect(spec.curves.map((c) => [c.label, c.colour])).toEqual([
     ['"X.ncmat" O', 0],
     ['"X.ncmat" Al', 1],
-    // (in the colour of the curve of its kind of atom)
-    ['A.Author et al. (1960), Al, powder', 1],
+    ['A.Author et al. (1960), Al, powder', 3],
   ]);
   expect(spec.y.label).toBe('Mean squared displacement (Å²)');
 });
@@ -524,10 +524,12 @@ test('calculated data, curves of data files and from phonon spectra', () => {
   expect(spec.curves.map((c) => [c.label, c.style, c.colour])).toEqual([
     ['"X.ncmat" O', 'line', 0],
     ['"X.ncmat" Al', 'line', 1],
-    ['DFT (data file) "X.ncmat" O', 'dots', 'muted'],
+    // (in the colour of the curve it goes with)
+    ['DFT (data file) "X.ncmat" O', 'dots', 0],
     // (in the colour of the curve of its kind of atom)
     ['From VDOS of B.Other (2001) (calculated) Al', 'dashes', 1],
-    ['A.Author et al. (1960) (calculated, EVAL), Al, powder', 'dots', 1],
+    // (data in colours apart from those of curves)
+    ['A.Author et al. (1960) (calculated, EVAL), Al, powder', 'dots', 3],
   ]);
   expect(spec.curves[2]?.below).toBe(true);
   // (extra ones on request)
@@ -550,9 +552,10 @@ test('calculated data, curves of data files and from phonon spectra', () => {
     false,
     files,
   );
-  expect(all.curves.map((c) => c.label)).toContain(
-    'Other (data file) "X.ncmat" O',
-  );
+  // (each data file in a style of its own)
+  expect(
+    all.curves.find((c) => c.label === 'Other (data file) "X.ncmat" O')?.style,
+  ).toBe('dashdots');
   expect(
     validationPlotSpec(
       'X.ncmat',

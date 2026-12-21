@@ -29,6 +29,7 @@ import {
   oldCurves,
   type SitePlot,
   swappedCurves,
+  temperatureGrid,
   vdosCurves,
 } from './validationcurves';
 import { areaBetween } from './validationplot';
@@ -227,3 +228,20 @@ test('curves of other data files, for those of the material', () => {
   expect(ofAl?.cfg).toBe('datafiles/Al_other.ncmat');
   expect(ofSi).toBeNull();
 }, 30000);
+
+test('temperatures dense enough on linear and logarithmic axes', () => {
+  const ts = temperatureGrid(10, 400);
+  expect(ts[0]).toBe(10);
+  expect(ts.at(-1)).toBeCloseTo(400, 6);
+  const steps = ts.slice(1).map((t, i) => t - (ts[i] as number));
+  // (increasing, by about at most a linear step and a logarithmic one,
+  // where close points were merged)
+  expect(Math.min(...steps)).toBeGreaterThan(0);
+  expect(Math.max(...steps)).toBeLessThanOrEqual(1.1 * (390 / 39));
+  ts.slice(1).forEach((t, i) => {
+    expect(Math.log(t / (ts[i] as number))).toBeLessThanOrEqual(
+      1.1 * (Math.log(40) / 39),
+    );
+  });
+  expect(ts.length).toBeLessThan(80);
+});

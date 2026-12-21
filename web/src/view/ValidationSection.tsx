@@ -241,17 +241,12 @@ function ComparisonPlot({
         label: `${withCalculated(v)}, phonon spectrum of ${v.element}`,
         src: v.source,
       })),
-    ...datafiles.flatMap((f) =>
-      f.source
-        ? [
-            {
-              key: `file-${f.name}`,
-              label: `${f.label} (data file)`,
-              src: f.source,
-            },
-          ]
-        : [],
-    ),
+    ...datafiles.map((f) => ({
+      key: `file-${f.name}`,
+      label: `${f.label} (data file)`,
+      src: f.source,
+      file: f,
+    })),
   ];
   return (
     <div class="comparison" id={id} data-testid="comparison">
@@ -286,18 +281,6 @@ function ComparisonPlot({
         </p>
       )}
       {plot.comment && <p class="comment">Note: {plot.comment}</p>}
-      {datafiles.length > 0 && (
-        <ul class="datafiles" data-testid="plot-datafiles">
-          {datafiles.map((f) => (
-            <li key={f.name}>
-              <a href={`${import.meta.env.BASE_URL}validation/${f.name}`}>
-                {f.label} (data file)
-              </a>
-              : {f.reason}
-            </li>
-          ))}
-        </ul>
-      )}
       {sources.length > 0 && (
         <details class="sources" data-testid="plot-sources">
           <summary>Data sources ({sources.length})</summary>
@@ -321,12 +304,30 @@ function ComparisonPlot({
 interface SourceProps {
   key: string;
   label: string;
-  src: DataSource;
+  // (null for data files of this repository)
+  src: DataSource | null;
   divideBy?: number;
+  file?: DataFile;
 }
 
 // Where data comes from.
-function Source({ label, src, divideBy = 1 }: SourceProps) {
+function Source({ label, src, divideBy = 1, file }: SourceProps) {
+  const reason = file && (
+    <>
+      {' '}
+      {file.reason}{' '}
+      <a href={`${import.meta.env.BASE_URL}validation/${file.name}`}>
+        Data file
+      </a>
+      {src ? '.' : ' of this repository.'}
+    </>
+  );
+  if (!src)
+    return (
+      <>
+        <strong>{label}</strong>:{reason}
+      </>
+    );
   const doi = src.publications[0]?.doi;
   const link =
     src.library === 'EXFOR'
@@ -348,6 +349,7 @@ function Source({ label, src, divideBy = 1 }: SourceProps) {
       {src.url && '.'}
       {divideBy !== 1 &&
         ` Values were divided by ${divideBy} to get values per atom.`}
+      {reason}
     </>
   );
 }

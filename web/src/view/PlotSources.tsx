@@ -82,28 +82,37 @@ export function PlotSources({
           )}
         </Entry>
       ))}
-      {datafiles.map(
-        (f) =>
-          f.source && (
-            <Entry
-              key={`file-${f.name}`}
-              title={`${f.label} (data file)`}
-              src={f.source}
-              calculated={null}
-            >
-              {row(
-                'Use',
-                <>
-                  {link(
-                    `${import.meta.env.BASE_URL}validation/${f.name}`,
-                    'Data file',
-                  )}{' '}
-                  whose curves are shown: {f.reason}
-                </>,
-              )}
-            </Entry>
-          ),
-      )}
+      {datafiles.map((f) => {
+        const use = row(
+          'Use',
+          <>
+            {link(
+              `${import.meta.env.BASE_URL}validation/${f.name}`,
+              'Data file',
+            )}{' '}
+            whose curves are shown: {f.reason}
+          </>,
+        );
+        const title = `${f.label} (data file)`;
+        return f.source ? (
+          <Entry
+            key={`file-${f.name}`}
+            title={title}
+            src={f.source}
+            calculated={null}
+          >
+            {use}
+          </Entry>
+        ) : (
+          <div key={`file-${f.name}`} class="dataset" data-testid="dataset">
+            <h3>{title}</h3>
+            <dl>
+              {use}
+              {row('Origin', 'This repository, under its licence.')}
+            </dl>
+          </div>
+        );
+      })}
       <div class="smallprint">
         <h3>Terms of use</h3>
         <p>

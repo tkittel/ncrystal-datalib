@@ -232,7 +232,7 @@ const kindAxes: Record<
   heat_capacity: {
     x: 'Temperature (K)',
     y: 'Heat capacity per atom (k<sub>B</sub>)',
-    scale: 'linear',
+    scale: 'log',
   },
   msd: {
     x: 'Temperature (K)',
@@ -245,6 +245,14 @@ const kindAxes: Record<
     scale: 'linear',
   },
 };
+
+// The styles of the curves of other data files, in turn.
+const datafileStyles: Curve['style'][] = [
+  'dots',
+  'dashdots',
+  'longdashes',
+  'longdashdots',
+];
 
 // (of the apparent Debye temperatures of heat capacity plots)
 const debyeAxis = 'Apparent Debye temperature (K)';
@@ -303,6 +311,8 @@ export function validationPlotSpec(
     });
   // Of other data files, and from phonon spectra:
   const oneCurve = own.length === 1;
+  // (each data file in a style of its own, its curves in the colours of
+  // those of the material they go with)
   plot.datafile_curves.forEach((made, j) => {
     const file = datafiles[j];
     if (!file || (!all && file.extra)) return;
@@ -313,8 +323,8 @@ export function validationPlotSpec(
           label: `${file.label} (data file)${oneCurve ? '' : ` ${label(curve, curve.cfg)}`}`,
           x: c.x,
           y: curveY(c),
-          style: 'dots',
-          colour: 'muted',
+          style: datafileStyles[j % datafileStyles.length] ?? 'dots',
+          colour: i,
           below: true,
           thin: true,
         });
@@ -344,34 +354,11 @@ export function validationPlotSpec(
       style: 'dashes',
       colour: plot.curves.length,
     });
-  const byTemperature =
-    plot.kind === 'total_xs' &&
-    plot.curves.length > 1 &&
-    plot.curves.every((c) => c.temperature !== null);
-  const nearest = (t: number) => {
-    let best: (typeof own)[number] | undefined;
-    for (const c of own)
-      if (
-        c.temperature !== null &&
-        (!best ||
-          Math.abs(c.temperature - t) <
-            Math.abs((best.temperature as number) - t))
-      )
-        best = c;
-    return best?.colour;
-  };
-  const ofAtom = (element: string | null) =>
-    element === null
-      ? undefined
-      : own.find((c) => c.element === element)?.colour;
   const points: Curve[] = plot.datasets.flatMap((dataset) => {
     const labels = seriesLabels(dataset);
     return dataset.series.flatMap((s, i) => {
-      const colour =
-        (byTemperature && s.temperature !== null
-          ? nearest(s.temperature)
-          : ofAtom(dataset.element)) ?? next;
-      next++;
+      // (data in colours apart from those of curves)
+      const colour = next++;
       if (!all && (dataset.extra || s.extra)) return [];
       const name = labels[i] ?? dataset.label;
       // (values which are not measured as lines)
@@ -427,7 +414,7 @@ export function validationPlotSpec(
     x: { label: axes.x, scale: axes.scale, range: xrange },
     y: {
       label: debye ? debyeAxis : axes.y,
-      scale: axes.scale,
+      scale: debye ? 'linear' : axes.scale,
       range: debye
         ? [null, null]
         : [plot.ymin ?? yrange[0], plot.ymax ?? yrange[1]],

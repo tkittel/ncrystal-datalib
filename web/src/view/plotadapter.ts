@@ -21,10 +21,10 @@
 // Draws plot descriptions with the Plotly library. This is the only file
 // using Plotly, so that it can be replaced by another plot library here.
 
-import type { Config, Data, Layout, LayoutAxis } from 'plotly.js';
+import type { Config, Dash, Data, Layout, LayoutAxis } from 'plotly.js';
 import { colourPosition } from '../model/colourscale';
 import { fieldColours, fieldImage } from '../model/fieldimage';
-import type { Axis, Field, PlotSpec } from '../model/plot';
+import type { Axis, Curve, Field, PlotSpec } from '../model/plot';
 import { curveColour, palettes } from './plotcolours';
 import type { Theme } from './theme';
 
@@ -307,6 +307,15 @@ export function drawPlot(
   return done;
 }
 
+// The dashes of lines of the styles which have them.
+const dashes: Partial<Record<Curve['style'], Dash>> = {
+  dashes: 'dash',
+  dots: 'dot',
+  dashdots: 'dashdot',
+  longdashes: 'longdash',
+  longdashdots: 'longdashdot',
+};
+
 async function draw(
   el: HTMLElement,
   spec: PlotSpec,
@@ -324,8 +333,7 @@ async function draw(
     const line = {
       width: fill ? 0 : c.thin ? width - 0.5 : width,
       ...(c.style === 'steps' || fill ? { shape: 'hv' as const } : {}),
-      ...(c.style === 'dashes' ? { dash: 'dash' as const } : {}),
-      ...(c.style === 'dots' ? { dash: 'dot' as const } : {}),
+      ...(dashes[c.style] ? { dash: dashes[c.style] } : {}),
     };
     const after = spec.curves[i - 1]?.style === 'fill';
     const trace: Data = {

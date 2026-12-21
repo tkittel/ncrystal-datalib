@@ -56,10 +56,8 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
       </p>
       <h4>Reading the plot</h4>
       <p>
-        Both axes are logarithmic. Measurements have the colour of the curve
-        nearest to them in temperature, where the curves differ in temperature.
-        Data sets and curves marked as extra are shown with "Show more data
-        sets".
+        Both axes are logarithmic. Data sets and curves marked as extra are
+        shown with "Show more data sets".
       </p>
     </>
   ),
@@ -105,7 +103,10 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
         Debye temperature over all of their error bar are left out.
       </p>
       <h4>Reading the plot</h4>
-      <p>Both axes are linear.</p>
+      <p>
+        Both axes are logarithmic at first, as the heat capacity changes over
+        orders of magnitude at low temperatures.
+      </p>
     </>
   ),
   msd: (
@@ -138,8 +139,8 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
       </p>
       <h4>Reading the plot</h4>
       <p>
-        A curve for each kind of atom. Measurements have the colour of the curve
-        of their kind of atom.
+        A curve for each kind of atom, named in the legend, as are the kinds of
+        atom of the measurements.
       </p>
     </>
   ),
@@ -164,8 +165,8 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
       </p>
       <h4>Reading the plot</h4>
       <p>
-        Arbitrary units. A curve for each kind of atom, and measurements in the
-        colour of the curve of their kind of atom.
+        Arbitrary units. A curve for each kind of atom, named in the legend, as
+        are the kinds of atom of the measurements.
       </p>
     </>
   ),
@@ -178,8 +179,9 @@ export function PlotGuide({ kind }: { kind: ValidationPlot['kind'] }) {
       {guides[kind]}
       <p>
         Dotted lines marked "(calculated)" are values which are not measured
-        (e.g. from other codes or evaluations). Grey dotted lines: NCrystal with
-        another data file of the material, named below the plot.
+        (e.g. from other codes or evaluations). Thin lines in other dash styles:
+        NCrystal with other data files of the material (see "Data sources"), a
+        style for each, in the colours of the curves they go with.
         {(kind === 'heat_capacity' || kind === 'msd') &&
           ' Dashed lines "From VDOS of": NCrystal with the measured or calculated phonon spectrum named.'}
       </p>
