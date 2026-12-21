@@ -62,6 +62,7 @@ class PlotDef:
     kind : str
     cfg : list
     data : list
+    title : str = ''
     comment : str = ''
     xmin : float | None = None
     xmax : float | None = None
@@ -146,6 +147,7 @@ def _plotdef( table ):
     plot = PlotDef( kind = _take( table, 'kind', str, required = True ),
                     cfg = _take( table, 'cfg', list, required = True ),
                     data = _take( table, 'data', list, required = True ),
+                    title = _take( table, 'title', str, '' ),
                     comment = _take( table, 'comment', str, '' ),
                     xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
                     extra_cfg = _take( table, 'extra_cfg', list, [] ) )

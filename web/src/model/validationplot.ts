@@ -267,7 +267,7 @@ export function validationPlotSpec(
   ];
   const yrange = logRangeY(curves, xrange);
   return {
-    title: `${material}: ${kindLabels[plot.kind].toLowerCase()} compared with measurements`,
+    title: `${material}: ${plot.title || `${kindLabels[plot.kind].toLowerCase()} compared with measurements`}`,
     x: { label: 'Neutron energy (eV)', scale: 'log', range: xrange },
     y: {
       label: 'Total cross section (barn per atom)',
@@ -292,9 +292,10 @@ function listed(items: string[]): string {
     : last;
 }
 
-// One line telling a plot apart from the others of a material: its kind,
-// and the curves and measured data shown at first.
+// One line telling a plot apart from the others of a material: its kind
+// and title, or without a title, its curves and measured data shown at first.
 export function plotSummary(plot: ValidationPlot): string {
+  if (plot.title) return `${kindLabels[plot.kind]}: ${plot.title}`;
   const n = plot.cfgs.length;
   const sets = [
     ...new Set(plot.datasets.filter((d) => !d.extra).map((d) => d.label)),

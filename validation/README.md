@@ -9,6 +9,7 @@ measurements marked "extra" are shown on request.
 ```toml
 [[plot]]
 kind = "total_xs"
+title = "Powders at low temperatures"
 cfg = ["", "temp=77K"]
 extra_cfg = ["temp=600K"]
 comment = "Shown below the plot."
@@ -37,6 +38,10 @@ A `[[plot]]` table defines one plot:
   (e.g. `"Al_sg225.ncmat;bragg=0"` or `"gasmix::He/1bar"`). Entries whose
   text before the first `;` has no `=` are complete cfg-strings.
 - `extra_cfg` (optional): more curves like those of `cfg`, shown on request.
+- `title` (optional): a few words telling the plot apart from the others of
+  the material, shown in the title of the plot and in the overview at the
+  top of the page. Without one, the overview tells the kind of plot, its
+  number of curves and its data sets.
 - `comment` (optional): text shown below the plot.
 - `xmin`, `xmax` (eV), `ymin`, `ymax` (barn), all optional: limits of the
   axes. Without them, energies from 1e-5 to 10 eV are shown, and the cross

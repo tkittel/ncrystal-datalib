@@ -52,6 +52,7 @@ const curve = (cfg: string, temperature: number | null, xs: number[]) => ({
 
 const plot: ValidationPlot = {
   kind: 'total_xs',
+  title: '',
   cfgs: ['X.ncmat'],
   extra_cfgs: ['X.ncmat;temp=100K'],
   comment: '',
@@ -144,6 +145,12 @@ test('one line per plot', () => {
   expect(plotSummary({ ...plot, datasets: [] })).toBe(
     'Total cross section: 1 curve',
   );
+  expect(plotSummary({ ...plot, title: 'Powders' })).toBe(
+    'Total cross section: Powders',
+  );
+  expect(
+    validationPlotSpec('X.ncmat', { ...plot, title: 'Powders' }, false).title,
+  ).toBe('X.ncmat: Powders');
 });
 
 test('plot with lines for cfg-strings and points for measurements', () => {

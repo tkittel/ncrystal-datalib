@@ -101,6 +101,8 @@ export interface ValidationCurve {
 // sets are shown on request.
 export interface ValidationPlot {
   kind: 'total_xs';
+  // ("" if none)
+  title: string;
   cfgs: string[];
   extra_cfgs: string[];
   comment: string;
