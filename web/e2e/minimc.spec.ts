@@ -212,3 +212,18 @@ test('long titles are wrapped on phones', async ({ page }) => {
   const [t, p] = await Promise.all([title.boundingBox(), plot.boundingBox()]);
   expect(t && p && t.x >= p.x && t.x + t.width <= p.x + p.width).toBe(true);
 });
+
+test('long legend entries are wrapped on phones', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('./#cfg=Al_sg225.ncmat&view=sim');
+  const plot = page.getByTestId('minimc').getByTestId('minimc-plot');
+  await drawn(plot);
+  const entry = plot
+    .locator('.legendtext')
+    .filter({ hasText: 'Scattered several times, not' });
+  await expect(entry).toHaveCount(1);
+  // (in lines, all of them inside the plot)
+  expect(await entry.locator('tspan.line').count()).toBeGreaterThan(1);
+  const [t, p] = await Promise.all([entry.boundingBox(), plot.boundingBox()]);
+  expect(t && p && t.x + t.width <= p.x + p.width).toBe(true);
+});

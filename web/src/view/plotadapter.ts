@@ -160,6 +160,7 @@ const fieldStates = new WeakMap<HTMLElement, FieldState>();
 
 type PlotElement = HTMLElement & {
   layout: Partial<Layout>;
+  data?: Data[];
   on(
     event: 'plotly_relayout',
     handler: (change: Record<string, unknown>) => void,
@@ -315,32 +316,53 @@ const legendRoomFont = 16;
 // Narrower plots (px) have a legend asked for beside them below them.
 const besideMinWidth = 600;
 
-// The font of titles (Plotly's), and its size (px) in plots and small ones.
-const titleFont = '"Open Sans", verdana, arial, sans-serif';
+// The font of texts (Plotly's), and the sizes (px) of titles, in plots and
+// small ones, and of legends.
+const textFont = '"Open Sans", verdana, arial, sans-serif';
 const titleSize = { plot: 17, small: 13 };
+const legendSize = 12;
 
-// The titles of the plots in elements, and whether small, for wrapping them
-// again when resized.
-const titles = new WeakMap<HTMLElement, { text: string; small: boolean }>();
+// Room (px) beside the entries of a legend below a plot: the left margin
+// of the plot, and the symbols and gaps of the entries.
+const legendSpare = 80 + 50;
+
+// The texts of the plots in elements, for wrapping them again when resized:
+// the title, whether small, and the names of the curves (of the traces, in
+// their order) if in a legend below the plot.
+const texts = new WeakMap<
+  HTMLElement,
+  { title: string; small: boolean; names?: (string | undefined)[] }
+>();
 
 let measuring: CanvasRenderingContext2D | null | undefined;
+
+// A text in lines of at most a width (px), in a font size (px).
+function wrapped(text: string, width: number, size: number): string[] {
+  measuring ??= document.createElement('canvas').getContext('2d');
+  const ctx = measuring;
+  if (!ctx) return [text];
+  ctx.font = `${size}px ${textFont}`;
+  return wrapText(text, width, (t) => ctx.measureText(t).width);
+}
+
+// The names of curves in a legend below a plot, in lines which fit it.
+function legendNames(
+  el: HTMLElement,
+  names: (string | undefined)[],
+): (string | undefined)[] {
+  return names.map((n) =>
+    n === undefined
+      ? n
+      : wrapped(n, el.clientWidth - legendSpare, legendSize).join('<br>'),
+  );
+}
 
 // The title of a plot in lines which fit its width, and the margin above
 // the plot for them.
 function titleLayout(el: HTMLElement): Partial<Layout> {
-  const { text, small } = titles.get(el) ?? { text: '', small: false };
+  const { title: text, small } = texts.get(el) ?? { title: '', small: false };
   const size = small ? titleSize.small : titleSize.plot;
-  measuring ??= document.createElement('canvas').getContext('2d');
-  const ctx = measuring;
-  let lines = [text];
-  if (ctx) {
-    ctx.font = `${size}px ${titleFont}`;
-    lines = wrapText(
-      text,
-      el.clientWidth - 20,
-      (t) => ctx.measureText(t).width,
-    );
-  }
+  const lines = wrapped(text, el.clientWidth - 20, size);
   const more = Math.max(0, lines.length - 1) * Math.ceil(1.3 * size);
   return {
     title: { text: lines.join('<br>'), font: { size } },
@@ -463,7 +485,13 @@ async function draw(
         font: { size: legendRoomFont },
       }
     : undefined;
-  titles.set(el, { text: spec.title, small: !!spec.small });
+  const names = legend === 'below' ? traces.map((t) => t.name) : undefined;
+  texts.set(el, { title: spec.title, small: !!spec.small, names });
+  if (names)
+    legendNames(el, names).forEach((n, i) => {
+      const t = traces[i];
+      if (t && n !== undefined) t.name = n;
+    });
   const layout: Partial<Layout> = {
     ...titleLayout(el),
     xaxis: { ...axisLayout(spec.x, theme), fixedrange: !!spec.small },
@@ -586,6 +614,20 @@ export async function resizePlot(el: HTMLElement): Promise<void> {
     const title = titleLayout(el);
     if (title.title?.text !== (el as PlotElement).layout.title?.text)
       await lib.relayout(el, title as never);
+    const names = texts.get(el)?.names;
+    const data = (el as PlotElement).data;
+    if (names && data) {
+      const now = legendNames(el, names);
+      const changed = now.flatMap((n, i) =>
+        n !== undefined && n !== data[i]?.name ? [i] : [],
+      );
+      if (changed.length)
+        await lib.restyle(
+          el,
+          { name: changed.map((i) => now[i]) } as never,
+          changed,
+        );
+    }
     await lib.Plots.resize(el);
     await legendUnderAxis(el);
   }
