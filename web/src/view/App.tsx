@@ -20,7 +20,7 @@
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { fileExtensions } from '../data/fileextensions';
-import { loadValidationIndex } from '../data/validation';
+import { type DataFileSummary, loadValidationIndex } from '../data/validation';
 import type {
   BuildInfo,
   DecodedCfg,
@@ -41,6 +41,7 @@ import { useCrossSections } from './crosssections';
 import { Header } from './Header';
 import { type InfoPart, InfoSection } from './InfoSection';
 import { MaterialList } from './MaterialList';
+import { MaterialSummary } from './MaterialSummary';
 import { MiniMCSection } from './MiniMCSection';
 import { ObjectsSection } from './ObjectsSection';
 import { OverviewSection } from './OverviewSection';
@@ -119,6 +120,9 @@ export function App({ engine, createEngine }: Props) {
   const [info, setInfo] = useState<BuildInfo>();
   const [materials, setMaterials] = useState<MaterialEntry[]>([]);
   const [validated, setValidated] = useState(new Set<string>());
+  const [summaries, setSummaries] = useState<Record<string, DataFileSummary>>(
+    {},
+  );
   // (no cfg-string at first: the page then shows how to use it)
   const [url, setUrl] = useUrlState();
   const { cfg, view, kept, plugins, phases, phaseParams, phasesByMass } = url;
@@ -188,10 +192,10 @@ export function App({ engine, createEngine }: Props) {
   useEffect(() => {
     engine.listMaterials().then(setMaterials, failed('the list of materials'));
     engine.buildInfo().then(setInfo, failed('the version of NCrystal'));
-    loadValidationIndex().then(
-      (names) => setValidated(new Set(names)),
-      failed('the validation plots'),
-    );
+    loadValidationIndex().then((index) => {
+      setValidated(new Set(index.materials));
+      setSummaries(index.summaries);
+    }, failed('the validation plots'));
   }, [engine]);
 
   // (the data files of plugins are listed with the plugins instead, and
@@ -214,6 +218,7 @@ export function App({ engine, createEngine }: Props) {
   // The views on offer, of which the first is shown if the one asked for
   // is not among them:
   const hasValidation = validated.has(material);
+  const summary = summaries[material];
   // (offered until known)
   const { value: matInfo } = useEngineCall(
     !!cfg && ((signal) => engine.materialInfo(cfg, { maxPlanes: 0 }, signal)),
@@ -396,6 +401,7 @@ export function App({ engine, createEngine }: Props) {
               open={paramsOpen}
             />
           )}
+          {active && summary && <MaterialSummary summary={summary} />}
           {active && (
             <Tabs
               prefix="view"

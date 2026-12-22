@@ -303,9 +303,22 @@ async function load<T>(name: string, folder = 'validation'): Promise<T> {
   return response.json();
 }
 
-// Names of the materials which have validation plots.
-export async function loadValidationIndex(): Promise<string[]> {
-  return (await load<{ materials: string[] }>('index')).materials;
+// A short summary of a data file (its paragraphs), with the NCrystal
+// release it was written for.
+export interface DataFileSummary {
+  paragraphs: string[];
+  ncrystal: string;
+}
+
+// Names of the materials which have validation plots, and the summaries of
+// those which have one.
+export interface ValidationIndex {
+  materials: string[];
+  summaries: Record<string, DataFileSummary>;
+}
+
+export async function loadValidationIndex(): Promise<ValidationIndex> {
+  return load<ValidationIndex>('index');
 }
 
 export async function loadValidation(

@@ -241,7 +241,10 @@ def write( matdefs, outdir = sitedata_dir ):
         'plots' : [ _plot( m, p ) for p in m.plots ] }, allow_nan = False )
               for m in matdefs }
     files['index.json'] = json.dumps(
-        { 'materials' : [ m.material for m in matdefs ] } )
+        { 'materials' : [ m.material for m in matdefs ],
+          'summaries' : { m.material : { 'paragraphs' : m.summary,
+                                         'ncrystal' : m.summary_ncrystal }
+                          for m in matdefs if m.summary } } )
     for m in matdefs:
         for d in m.datafiles:
             files[datafile_name( d )] = _datafile_text( d )

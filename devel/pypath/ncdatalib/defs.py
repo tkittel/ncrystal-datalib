@@ -157,6 +157,10 @@ class MaterialDef:
     material : str
     plots : list
     datafiles : list = dataclasses.field( default_factory = list )
+    # A short summary of the data file (its paragraphs), and the NCrystal
+    # release it was written for:
+    summary : list = dataclasses.field( default_factory = list )
+    summary_ncrystal : str = ''
 
     def cfgstr( self, cfg ):
         # The full cfg-string of an entry in the cfg list of a plot: either
@@ -377,12 +381,38 @@ def _plotdef( table ):
         _check_kind( plot.kind, ref )
     return plot
 
+summary_max_chars = 1000
+summary_max_paragraphs = 2
+
+def _summary( table ):
+    # The paragraphs of the summary (lines joined, blank lines between
+    # paragraphs), and the NCrystal release it was written for.
+    text = _take( table, 'summary', str, '' ).strip()
+    version = _take( table, 'summary_ncrystal', str, '' )
+    if not text:
+        if version:
+            raise DataError( '"summary_ncrystal" without "summary"' )
+        return [], ''
+    if not re.fullmatch( r'\d+\.\d+\.\d+', version ):
+        raise DataError( '"summary" needs "summary_ncrystal", the NCrystal'
+                         ' release it was written for (e.g. "4.4.7")' )
+    paragraphs = [ ' '.join( p.split() )
+                   for p in re.split( r'\n\s*\n', text ) ]
+    if len( paragraphs ) > summary_max_paragraphs:
+        raise DataError( f'"summary" has more than {summary_max_paragraphs}'
+                         ' paragraphs' )
+    if sum( map( len, paragraphs ) ) > summary_max_chars:
+        raise DataError( f'"summary" is longer than {summary_max_chars}'
+                         ' characters' )
+    return paragraphs, version
+
 def load_file( path ):
     """Loads the definitions of one material. Raises DataError if invalid."""
     try:
         table = tomllib.loads( path.read_text() )
         plots = _take( table, 'plot', list, required = True )
         datafiles = _take( table, 'datafile', list, [] )
+        summary, summary_ncrystal = _summary( table )
         no_more( table, 'file' )
         if not plots or not all( isinstance( p, dict ) for p in plots ):
             raise DataError( 'at least one [[plot]] table is needed' )
@@ -390,7 +420,9 @@ def load_file( path ):
             raise DataError( '"datafile" must be a list of tables' )
         m = MaterialDef( material = path.stem + '.ncmat',
                          plots = [ _plotdef( p ) for p in plots ],
-                         datafiles = [ _datafile( d ) for d in datafiles ] )
+                         datafiles = [ _datafile( d ) for d in datafiles ],
+                         summary = summary,
+                         summary_ncrystal = summary_ncrystal )
         names = [ d.file or d.literature for d in m.datafiles ]
         if len( set( names ) ) != len( names ):
             raise DataError( 'repeated [[datafile]]' )

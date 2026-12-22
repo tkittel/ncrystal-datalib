@@ -27,6 +27,19 @@ literature = "granada2021_mgh2"
 extra = true
 ```
 
+A file can also start with a short summary of the data file, shown at the
+top of its page on the website: the main ideas and decisions behind it, what
+it suits and its main limits, as plain text in one or two paragraphs
+(separated by a blank line) of at most 1000 characters in all, with the
+NCrystal release it was written for:
+
+```toml
+summary = """
+Aluminium in its fcc structure ...
+"""
+summary_ncrystal = "4.4.7"
+```
+
 A `[[plot]]` table defines one plot:
 
 - `kind`: what is compared with measurements (a guide to each kind is shown

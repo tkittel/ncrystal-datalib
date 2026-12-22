@@ -244,3 +244,29 @@ test('phonon dispersions highlight branches', async ({ page }) => {
   await click(true);
   await expect.poll(opacities).toEqual(all);
 });
+
+test('summaries of data files, where given', async ({ page }) => {
+  // (none in the data yet: one is added for Al_sg225)
+  await page.route('**/validation/index.json', async (route) => {
+    const index = await (await route.fetch()).json();
+    index.summaries['Al_sg225.ncmat'] = {
+      paragraphs: ['First paragraph.', 'Second paragraph.'],
+      ncrystal: '4.4.7',
+    };
+    await route.fulfill({ json: index });
+  });
+  await page.goto('./#cfg=Al_sg225.ncmat%3Btemp%3D250K');
+  const summary = page.getByTestId('material-summary');
+  await expect(summary.locator('p')).toHaveText([
+    'First paragraph.',
+    'Second paragraph.',
+    'Summary for NCrystal 4.4.7',
+  ]);
+  // (above the tabs, and only on the pages of that data file)
+  const tabs = page.locator('.tabs.views');
+  const [s, t] = [await summary.boundingBox(), await tabs.boundingBox()];
+  expect((s?.y ?? 0) + (s?.height ?? 0)).toBeLessThanOrEqual(t?.y ?? 0);
+  await page.goto('./#cfg=Si_sg227.ncmat');
+  await expect(page.getByRole('tab', { name: 'Overview' })).toBeVisible();
+  await expect(summary).toHaveCount(0);
+});

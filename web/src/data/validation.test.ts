@@ -26,7 +26,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, expect, test } from 'vitest';
 import type { Core } from '../engine/core';
 import { testCore } from '../engine/testcore';
-import type { SiteCurves, SitePlots } from './validation';
+import type { SiteCurves, SitePlots, ValidationIndex } from './validation';
 
 const datadir = new URL('../../public/validation/', import.meta.url);
 const curvesdir = new URL('../../public/validationcurves/', import.meta.url);
@@ -40,9 +40,16 @@ beforeAll(async () => {
 
 test('index lists the files', () => {
   const files = readdirSync(datadir).filter((f) => f !== 'index.json');
-  const index: string[] = readJson('index.json').materials;
+  const { materials: index, summaries }: ValidationIndex =
+    readJson('index.json');
   expect(index.length).toBeGreaterThan(0);
   expect(files.sort()).toEqual(index.map((m) => `${m}.json`).sort());
+  // (summaries only of those, with text, and the release written for)
+  for (const [name, s] of Object.entries(summaries)) {
+    expect(index).toContain(name);
+    expect(s.paragraphs.length).toBeGreaterThan(0);
+    expect(s.ncrystal).toMatch(/^\d+\.\d+\.\d+$/);
+  }
 });
 
 test('each data set has its source and terms', () => {

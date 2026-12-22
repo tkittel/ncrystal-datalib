@@ -33,10 +33,16 @@ def test_write( tmp_path ):
                 if m.material in ( 'MgH2_sg136_MagnesiumHydride.ncmat',
                                    'ThO2_sg225_ThoriumDioxide.ncmat' ) ]
     assert len( matdefs ) == 2
+    matdefs[1].summary = [ 'One.', 'Two.' ]
+    matdefs[1].summary_ncrystal = '4.4.7'
     outdir = tmp_path / 'out'
     sitedata.write( matdefs, outdir )
     index = json.loads( ( outdir / 'index.json' ).read_text() )
-    assert index == { 'materials' : [ m.material for m in matdefs ] }
+    # (summaries of those which have one)
+    assert index == { 'materials' : [ m.material for m in matdefs ],
+                      'summaries' : { matdefs[1].material : {
+                          'paragraphs' : [ 'One.', 'Two.' ],
+                          'ncrystal' : '4.4.7' } } }
     assert len( list( outdir.iterdir() ) ) == 3
 
     # Data from a publication, with a series per temperature:

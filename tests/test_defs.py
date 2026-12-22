@@ -320,3 +320,27 @@ def test_dispersion( tmp_path ):
         'line_reason = "Dense."', 'line_reason = "Dense."\n'
         'branch_reason = "Checked."' ) ).plots
     assert p.data[1].branch_reason == 'Checked.'
+
+def test_summary( tmp_path ):
+    text = """summary = '''
+A first
+paragraph.
+
+A second one.
+'''
+summary_ncrystal = "4.4.7"
+""" + good
+    m = load( tmp_path, text )
+    assert m.summary == [ 'A first paragraph.', 'A second one.' ]
+    assert m.summary_ncrystal == '4.4.7'
+    assert load( tmp_path, good ).summary == []
+    for old, new, msg in [
+            ( 'summary_ncrystal = "4.4.7"', '', 'needs "summary_ncrystal"' ),
+            ( '"4.4.7"', '"4.4"', 'needs "summary_ncrystal"' ),
+            ( 'A second one.', 'Two.\n\nThree.', 'more than 2 paragraphs' ),
+            ( 'A second one.', 'x' * 1000, 'longer than 1000 characters' ),
+            ( 'A first\nparagraph.\n\nA second one.\n', '',
+              '"summary_ncrystal" without "summary"' ) ]:
+        assert old in text
+        with pytest.raises( DataError, match = msg ):
+            load( tmp_path, text.replace( old, new ) )
