@@ -66,7 +66,7 @@ python3 -m pytest tests          # test the Python code
 - No prose on the website: labels and the shortest notes only. Its users are physicists, not NCrystal developers: explain what is particular to NCrystal, never general physics.
 - Use the standard technical term where there is one (e.g. "file extension", "kinematic limit", "energy transfer"), never a paraphrase of it, in texts on the website, code, comments and docs.
 - Cfg-strings shown in texts, titles and legends are in double quotes (`quoted` in `web/src/model/materials.ts`), which tell users that they are strings to be pasted elsewhere. Input fields and what copy buttons copy have no quotes.
-- The website must work on touch screens and phones: nothing may be reachable only by hovering, and pages must not scroll sideways. Check new layouts at phone width too.
+- Most use is on desktops. On touch screens and phones, everything shown and every control must be reachable (never only by hovering), and pages must not scroll sideways. Conveniences on top of that, such as highlighting on hovering, may be missing or simpler there. Check new layouts at phone width too.
 - Prefer British English spellings in code, comments and docs.
 - Every source file carries the licence banner, identical to the one used in the NCrystal repository (not configuration files such as JSON, TOML and YAML files).
 - TypeScript: strict mode, formatted by Biome. Python: Python 3.11, linted by ruff.
