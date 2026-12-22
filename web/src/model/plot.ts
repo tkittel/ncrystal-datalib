@@ -106,3 +106,38 @@ export interface PlotSpec {
   // zoomed to, if any, and the steps of zooming back.
   keepZoom?: string;
 }
+
+// A text in lines of at most the given width (as measured), for titles:
+// broken at spaces, words still too long also after ";", "/", "_", ":" and
+// "." (not in numbers), and parts of them still too long anywhere.
+export function wrapText(
+  text: string,
+  width: number,
+  measure: (text: string) => number,
+): string[] {
+  const lines: string[] = [];
+  let line = '';
+  const put = (unit: string, sep: string) => {
+    const joined = line ? `${line}${sep}${unit}` : unit;
+    if (!line || measure(joined) <= width) line = joined;
+    else {
+      lines.push(line);
+      line = unit;
+    }
+  };
+  const fits = (t: string) => measure(t) <= width;
+  for (const word of text.split(' ')) {
+    if (fits(word)) {
+      put(word, ' ');
+      continue;
+    }
+    let sep = ' ';
+    for (const part of word.split(/(?<=[;/_:]|\.(?!\d))/))
+      for (const unit of fits(part) ? [part] : [...part]) {
+        put(unit, sep);
+        sep = '';
+      }
+  }
+  if (line) lines.push(line);
+  return lines;
+}

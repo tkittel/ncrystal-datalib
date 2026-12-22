@@ -197,3 +197,18 @@ test('editing the energy of single scatterings keeps the page in place', async (
   );
   expect(Math.abs((await top()) - before)).toBeLessThan(1);
 });
+
+test('long titles are wrapped on phones', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(
+    './#cfg=Al_sg225.ncmat%3Btemp%3D77K%3Bdcutoff%3D0.4%3Bvdoslux%3D2&view=sim',
+  );
+  const plot = page.getByTestId('minimc').getByTestId('minimc-plot');
+  await drawn(plot);
+  const title = plot.locator('.gtitle');
+  await expect(title).toContainText('vdoslux=2');
+  // (in lines, all of them inside the plot)
+  expect(await title.locator('tspan.line').count()).toBeGreaterThan(1);
+  const [t, p] = await Promise.all([title.boundingBox(), plot.boundingBox()]);
+  expect(t && p && t.x >= p.x && t.x + t.width <= p.x + p.width).toBe(true);
+});

@@ -24,7 +24,13 @@
 import type { Config, Dash, Data, Layout, LayoutAxis, Shape } from 'plotly.js';
 import { colourPosition } from '../model/colourscale';
 import { fieldColours, fieldImage } from '../model/fieldimage';
-import type { Axis, Curve, Field, PlotSpec } from '../model/plot';
+import {
+  type Axis,
+  type Curve,
+  type Field,
+  type PlotSpec,
+  wrapText,
+} from '../model/plot';
 import { curveColour, palettes } from './plotcolours';
 import type { Theme } from './theme';
 
@@ -309,6 +315,41 @@ const legendRoomFont = 16;
 // Narrower plots (px) have a legend asked for beside them below them.
 const besideMinWidth = 600;
 
+// The font of titles (Plotly's), and its size (px) in plots and small ones.
+const titleFont = '"Open Sans", verdana, arial, sans-serif';
+const titleSize = { plot: 17, small: 13 };
+
+// The titles of the plots in elements, and whether small, for wrapping them
+// again when resized.
+const titles = new WeakMap<HTMLElement, { text: string; small: boolean }>();
+
+let measuring: CanvasRenderingContext2D | null | undefined;
+
+// The title of a plot in lines which fit its width, and the margin above
+// the plot for them.
+function titleLayout(el: HTMLElement): Partial<Layout> {
+  const { text, small } = titles.get(el) ?? { text: '', small: false };
+  const size = small ? titleSize.small : titleSize.plot;
+  measuring ??= document.createElement('canvas').getContext('2d');
+  const ctx = measuring;
+  let lines = [text];
+  if (ctx) {
+    ctx.font = `${size}px ${titleFont}`;
+    lines = wrapText(
+      text,
+      el.clientWidth - 20,
+      (t) => ctx.measureText(t).width,
+    );
+  }
+  const more = Math.max(0, lines.length - 1) * Math.ceil(1.3 * size);
+  return {
+    title: { text: lines.join('<br>'), font: { size } },
+    margin: small
+      ? { t: 30 + more, r: 10, l: 60, b: 45 }
+      : { t: 50 + more, r: 20 },
+  };
+}
+
 // Draws the plot in the element, replacing any earlier plot there.
 // onZoom is told how many steps back to earlier views there are (see
 // zoomBack), and the ranges shown, when drawn and whenever they change.
@@ -422,12 +463,12 @@ async function draw(
         font: { size: legendRoomFont },
       }
     : undefined;
+  titles.set(el, { text: spec.title, small: !!spec.small });
   const layout: Partial<Layout> = {
-    title: { text: spec.title, ...(spec.small && { font: { size: 13 } }) },
+    ...titleLayout(el),
     xaxis: { ...axisLayout(spec.x, theme), fixedrange: !!spec.small },
     yaxis: { ...axisLayout(spec.y, theme), fixedrange: !!spec.small },
     shapes: markLines(spec.x, palette.frame),
-    margin: spec.small ? { t: 30, r: 10, l: 60, b: 45 } : { t: 50, r: 20 },
     // (the page shows through around the axes)
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: palette.area,
@@ -542,6 +583,9 @@ async function legendUnderAxis(el: HTMLElement): Promise<void> {
 export async function resizePlot(el: HTMLElement): Promise<void> {
   const lib = await loadPlotly();
   if (el.offsetWidth > 0 && el.classList.contains('js-plotly-plot')) {
+    const title = titleLayout(el);
+    if (title.title?.text !== (el as PlotElement).layout.title?.text)
+      await lib.relayout(el, title as never);
     await lib.Plots.resize(el);
     await legendUnderAxis(el);
   }
