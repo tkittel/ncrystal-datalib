@@ -22,6 +22,7 @@ import { useMemo, useState } from 'preact/hooks';
 import {
   type DataFile,
   type DataSource,
+  isThermoKind,
   loadValidation,
   type ValidationPlot,
 } from '../data/validation';
@@ -178,7 +179,7 @@ function ComparisonPlot({
   const [old, setOld] = useState(true);
   const [debye, setDebye] = useState(false);
   const checks = [
-    plot.kind === 'heat_capacity' && (
+    isThermoKind(plot.kind) && (
       <label key="debye" class="check">
         <input
           type="checkbox"

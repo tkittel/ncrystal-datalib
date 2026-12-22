@@ -23,7 +23,7 @@
 // once per kind, for any plot of it.
 
 import type { ComponentChildren } from 'preact';
-import type { ValidationPlot } from '../data/validation';
+import { isThermoKind, type ValidationPlot } from '../data/validation';
 
 const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
   total_xs: (
@@ -106,6 +106,44 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
       <p>
         Both axes are logarithmic at first, as the heat capacity changes over
         orders of magnitude at low temperatures.
+      </p>
+    </>
+  ),
+  entropy: (
+    <>
+      <h4>What is shown</h4>
+      <p>
+        The entropy per atom against temperature, in units of the Boltzmann
+        constant k<sub>B</sub>. Lines: NCrystal, the entropy of harmonic
+        phonons, from the phonon density of states (VDOS) of each kind of atom,
+        weighted by its fraction. Points: measured entropies, divided by the gas
+        constant R to get values per atom.
+      </p>
+      <h4>What it tests</h4>
+      <p>
+        The phonon spectra of the data file, as the heat capacity does, but also
+        at temperatures where the heat capacity is near its classical limit and
+        no longer tells spectra apart.
+      </p>
+      <h4>Where curves and data should agree</h4>
+      <p>
+        Where electronic and magnetic contributions are negligible. Where γ is
+        given, γT (the electronic entropy) was subtracted from the measured
+        values, with the uncertainty of γ in the error bars. The phonon spectrum
+        of a data file is often that at one temperature, and best compared with
+        entropies at that temperature.
+      </p>
+      <h4>Apparent Debye temperature</h4>
+      <p>
+        The Debye temperature for which the Debye model gives the same entropy
+        at that temperature. It is only shown where a 1% change of the entropy
+        changes it by at most 3%. Measured points without an apparent Debye
+        temperature over all of their error bar are left out.
+      </p>
+      <h4>Reading the plot</h4>
+      <p>
+        Both axes are logarithmic at first, as the entropy changes over orders
+        of magnitude at low temperatures.
       </p>
     </>
   ),
@@ -211,7 +249,7 @@ export function PlotGuide({ kind }: { kind: ValidationPlot['kind'] }) {
         dense and without noise. Thin lines in other dash styles: NCrystal with
         other data files of the material (see "Data sources"), a style for each,
         in the colours of the curves they go with.
-        {(kind === 'heat_capacity' || kind === 'msd') &&
+        {(isThermoKind(kind) || kind === 'msd') &&
           ' Dashed lines "From VDOS of": NCrystal with the measured or calculated phonon spectrum named.'}
       </p>
     </details>

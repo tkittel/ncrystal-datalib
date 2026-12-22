@@ -238,6 +238,11 @@ const kindAxes: Record<
     y: 'Heat capacity per atom (k<sub>B</sub>)',
     scale: 'log',
   },
+  entropy: {
+    x: 'Temperature (K)',
+    y: 'Entropy per atom (k<sub>B</sub>)',
+    scale: 'log',
+  },
   msd: {
     x: 'Temperature (K)',
     y: 'Mean squared displacement (Å²)',
@@ -290,7 +295,7 @@ const datafileStyles: Curve['style'][] = [
   'longdashdots',
 ];
 
-// (of the apparent Debye temperatures of heat capacity plots)
+// (of the apparent Debye temperatures of heat capacity and entropy plots)
 const debyeAxis = 'Apparent Debye temperature (K)';
 
 // The values of an array, with NaN for null (which interrupts a line).
@@ -534,7 +539,8 @@ export function validationPlotSpec(
   };
 }
 
-// The number of measured points of a heat capacity plot (those shown, or
+// The number of measured points of a heat capacity or entropy plot (those
+// shown, or
 // all) without a meaningful apparent Debye temperature.
 export function withoutDebye(plot: ValidationPlot, all: boolean): number {
   return plot.datasets
@@ -549,6 +555,7 @@ export function withoutDebye(plot: ValidationPlot, all: boolean): number {
 export const kindLabels: Record<PlotKind, string> = {
   total_xs: 'Total cross section',
   heat_capacity: 'Heat capacity',
+  entropy: 'Entropy',
   msd: 'Mean squared displacement',
   vdos: 'Phonon density of states',
   dispersion: 'Phonon dispersion',

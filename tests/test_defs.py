@@ -150,6 +150,10 @@ def test_heat_capacity( tmp_path ):
                          'gamma_reason = "An insulator."' )
     ref, = load( tmp_path, text ).plots[0].data
     assert ( ref.gamma, ref.gamma_reason ) == ( None, 'An insulator.' )
+    # (entropies alike)
+    plot, = load( tmp_path, heat.replace( 'kind = "heat_capacity"',
+                                          'kind = "entropy"' ) ).plots
+    assert ( plot.kind, plot.data[0].gamma ) == ( 'entropy', ( 0.001, 0.002 ) )
 
 @pytest.mark.parametrize( 'old,new,msg', [
     ( 'xmax = 300', '', '"xmin" and "xmax"' ),

@@ -243,7 +243,8 @@ function Details({ dataset }: { dataset: Dataset }) {
       {dataset.element && row('Atoms', dataset.element)}
       {conversions[dataset.quantity] &&
         row('Converted', conversions[dataset.quantity])}
-      {dataset.quantity === 'heat_capacity' &&
+      {(dataset.quantity === 'heat_capacity' ||
+        dataset.quantity === 'entropy') &&
         row('Electronic contribution', <Gamma dataset={dataset} />)}
     </Entry>
   );
@@ -254,6 +255,8 @@ function Details({ dataset }: { dataset: Dataset }) {
 const conversions: Partial<Record<Quantity, string>> = {
   heat_capacity:
     'Divided by the gas constant R, to get heat capacities per atom in units of the Boltzmann constant.',
+  entropy:
+    'Divided by the gas constant R, to get entropies per atom in units of the Boltzmann constant.',
   debye_waller_b:
     'Debye–Waller factors B converted to mean squared displacements along a direction, with B = 8π²⟨u²⟩.',
   dos: 'Scaled to the area of the curve of NCrystal over the energies measured.',

@@ -221,8 +221,8 @@ export interface MaterialInfoOptions {
 // Thermal properties of a kind of atom in a material, from its phonon
 // spectrum (that of the data, or that of the Debye model), at temperatures
 // (K) asked for: the mean squared displacement along a direction (square
-// angstrom), and the heat capacity at constant volume (per atom, in units
-// of the Boltzmann constant).
+// angstrom), the heat capacity at constant volume and the harmonic entropy
+// (both per atom, in units of the Boltzmann constant).
 export interface AtomThermo {
   label: string;
   // Of all atoms of the material.
@@ -231,6 +231,7 @@ export interface AtomThermo {
   mass: number;
   msd: number[];
   cv: number[];
+  entropy: number[];
 }
 
 // The phonon spectrum (VDOS) of a kind of atom in a material, as NCrystal

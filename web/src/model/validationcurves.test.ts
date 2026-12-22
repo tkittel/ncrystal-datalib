@@ -88,8 +88,14 @@ const plot = (
   cfgs,
   extra_cfgs: [],
   comment: '',
-  xmin: kind === 'heat_capacity' || kind === 'msd' ? 10 : null,
-  xmax: kind === 'heat_capacity' || kind === 'msd' ? 400 : null,
+  xmin:
+    kind === 'heat_capacity' || kind === 'entropy' || kind === 'msd'
+      ? 10
+      : null,
+  xmax:
+    kind === 'heat_capacity' || kind === 'entropy' || kind === 'msd'
+      ? 400
+      : null,
   ymin: null,
   ymax: null,
   datasets,
@@ -100,13 +106,25 @@ const plot = (
 
 test('apparent Debye temperatures, where meaningful', () => {
   // (the Debye model with 338 K gives 1.8 kB at 100 K)
-  expect(debyeTemp(core, 100, 1.8)).toBeCloseTo(338.06, 1);
+  const cv = 'heat_capacity';
+  expect(debyeTemp(core, cv, 100, 1.8)).toBeCloseTo(338.06, 1);
   // Near the classical limit only without the check of sensitivity, and
   // never beyond it:
-  expect(debyeTemp(core, 400, 2.9)).toBeNull();
-  expect(debyeTemp(core, 400, 2.9, false)).toBeGreaterThan(0);
-  expect(debyeTemp(core, 400, 3.1, false)).toBeNull();
-  expect(debyeTemp(core, 400, 0, false)).toBeNull();
+  expect(debyeTemp(core, cv, 400, 2.9)).toBeNull();
+  expect(debyeTemp(core, cv, 400, 2.9, false)).toBeGreaterThan(0);
+  expect(debyeTemp(core, cv, 400, 3.1, false)).toBeNull();
+  expect(debyeTemp(core, cv, 400, 0, false)).toBeNull();
+  // Entropies: those above 0, and not far above the Debye temperature
+  // (where it changes by about a third of the entropy per relative change
+  // of the entropy):
+  const s = 'entropy';
+  const td = debyeTemp(core, s, 300, 3.4);
+  expect(td).toBeGreaterThan(300);
+  expect(td).toBeLessThan(500);
+  expect(debyeTemp(core, s, 300, 10)).toBeNull();
+  expect(debyeTemp(core, s, 300, 10, false)).toBeGreaterThan(0);
+  expect(debyeTemp(core, s, 300, 0, false)).toBeNull();
+  expect(debyeTemp(core, s, 300, -1, false)).toBeNull();
 });
 
 test('heat capacity curves, with Debye temperatures of the data', () => {
@@ -132,6 +150,26 @@ test('heat capacity curves, with Debye temperatures of the data', () => {
   expect(d?.low[0]).toBeLessThan(d?.y[0] as number);
   expect(d?.high[0]).toBeGreaterThan(d?.y[0] as number);
   expect(d?.y[2]).toBeNull();
+}, 30000);
+
+test('entropy curves, with Debye temperatures of the data', () => {
+  const p = plot('entropy', [al], [dataset(null, [298.15], [3.4], [0.1])]);
+  const [c, ...rest] = curves(core, p, al);
+  expect(rest).toEqual([]);
+  expect(c?.element).toBeNull();
+  const at = (t: number) => c?.y[c.x.findIndex((x) => x >= t)] ?? 0;
+  expect(at(300)).toBeGreaterThan(3.2);
+  expect(at(300)).toBeLessThan(3.6);
+  // (of the same atoms as the heat capacity, with Debye temperatures all
+  // the way)
+  const [h] = curves(core, plot('heat_capacity', [al]), al);
+  expect(c?.x).toEqual(h?.x);
+  expect(c?.debye?.every((d) => d !== null && d > 0)).toBe(true);
+  const made = madeOfData(core, 'Al_sg225.ncmat', p, [c as never])[0]?.[0];
+  const d = made?.debye;
+  expect(d?.y[0]).toBeGreaterThan(300);
+  expect(d?.low[0]).toBeLessThan(d?.y[0] as number);
+  expect(d?.high[0]).toBeGreaterThan(d?.y[0] as number);
 }, 30000);
 
 test('curves for each kind of atom', () => {
@@ -207,7 +245,7 @@ test('curves from phonon spectra given as data', () => {
     y: a.density,
   };
   const set = { extra: false, parts: [part] };
-  for (const kind of ['msd', 'heat_capacity'] as const) {
+  for (const kind of ['msd', 'heat_capacity', 'entropy'] as const) {
     const p = plot(kind, [al]);
     const [c, ...rest] = vdosCurves(core, 'Al_sg225.ncmat', p, set);
     const [own] = curves(core, p, al);
@@ -233,7 +271,7 @@ test('curves from phonon spectra given as data', () => {
   expect(() => vdosCurves(core, 'X', plot('msd', [al]), bad)).toThrow(
     /X: NCrystal fails for the phonon spectrum of A.Author/,
   );
-}, 30000);
+}, 90000);
 
 test('curves of other data files, for those of the material', () => {
   core.registerData('datafiles/Al_other.ncmat', core.dataText(al));

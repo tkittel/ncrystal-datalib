@@ -25,13 +25,13 @@ The result is a JSON file per material with its plots, including the
 measured data, with where each data set comes from and the terms under which
 it is shown (see terms.py), and index.json with the list of materials. The
 values are converted to those of the curves of NCrystal: total cross
-sections in barn per atom against energies in eV, heat capacities per atom
-in units of the Boltzmann constant (with the electronic contribution
-subtracted where given), and mean squared displacements along a direction
-in square angstrom. Densities of states are as given, against energies in
-meV, and phonon dispersions are energies in meV against the reduced wave
-vector. Data files of the materials ([[datafile]]) are written next to them,
-for the curves made with them.
+sections in barn per atom against energies in eV, heat capacities and
+entropies per atom in units of the Boltzmann constant (with the electronic
+contribution subtracted where given), and mean squared displacements along
+a direction in square angstrom. Densities of states are as given, against
+energies in meV, and phonon dispersions are energies in meV against the
+reduced wave vector. Data files of the materials ([[datafile]]) are written
+next to them, for the curves made with them.
 """
 
 import json
@@ -54,7 +54,8 @@ def _rounded( values ):
 def _values( quantity, ref, s ):
     # The values and uncertainties of a series (see the top of the file).
     y, err = s.y, s.y_err
-    if quantity == 'heat_capacity':
+    # (gamma T is the electronic heat capacity, and also the entropy)
+    if quantity in defs.thermodynamic:
         # Half the range of gamma is taken as its uncertainty:
         lo, hi = ref.gamma or ( 0.0, 0.0 )
         y = [ v - 0.5 * ( lo + hi ) * t
@@ -64,6 +65,7 @@ def _values( quantity, ref, s ):
                     in zip( err or [ 0.0 ] * len( y ), s.x, strict = True ) ]
     scale = { 'total_xs' : 1.0 / ref.divide_by,
               'heat_capacity' : 1.0 / ( ref.divide_by * _gas_constant ),
+              'entropy' : 1.0 / ( ref.divide_by * _gas_constant ),
               'debye_waller_b' : 1.0 / ( 8 * math.pi**2 ) }.get( quantity,
                                                                  1.0 )
     return ( [ v * scale for v in y ],

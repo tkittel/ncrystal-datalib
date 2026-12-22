@@ -38,6 +38,7 @@ from .paths import validation_dir
 # literature.quantities):
 plot_kinds = { 'total_xs' : ( 'total_xs', ),
                'heat_capacity' : ( 'heat_capacity', ),
+               'entropy' : ( 'entropy', ),
                'msd' : ( 'msd', 'debye_waller_b' ),
                'vdos' : ( 'dos', ),
                'dispersion' : ( 'dispersion', ) }
@@ -45,8 +46,11 @@ plot_kinds = { 'total_xs' : ( 'total_xs', ),
 # Kinds of plots against the temperature (xmin and xmax are needed, as the
 # range of the curves), and those of each kind of atom (with data of one of
 # them, its "element"):
-against_temperature = ( 'heat_capacity', 'msd' )
+against_temperature = ( 'heat_capacity', 'entropy', 'msd' )
 per_atom = ( 'msd', 'vdos' )
+# Kinds of plots of thermodynamic quantities per atom, from measurements per
+# formula unit in J/(K mol), with an electronic contribution gamma T:
+thermodynamic = ( 'heat_capacity', 'entropy' )
 
 # Kinds of plots with data only (no curves of NCrystal, and so no "cfg"):
 data_only = ( 'dispersion', )
@@ -107,9 +111,9 @@ class VDOSPart:
 
 @dataclasses.dataclass
 class FromVDOS:
-    """Curves of a "heat_capacity" or "msd" plot made by NCrystal from
-    measured or calculated densities of states (for heat capacities, one of
-    each kind of atom of the material)."""
+    """Curves of a plot against the temperature made by NCrystal from
+    measured or calculated densities of states (for heat capacities and
+    entropies, one of each kind of atom of the material)."""
     parts : list
     extra : bool = False
 
@@ -216,7 +220,7 @@ def _check_kind( kind, ref ):
     if ( kind in per_atom ) != bool( ref.element ):
         raise DataError( '"element" is needed in plots of the kinds '
                          + ', '.join( per_atom ) + ', and only there' )
-    if kind not in ( 'total_xs', 'heat_capacity' ) and ref.divide_by != 1:
+    if kind not in ( 'total_xs', *thermodynamic ) and ref.divide_by != 1:
         raise DataError( f'"divide_by" in a plot of kind "{kind}"' )
     if kind in against_temperature and ref.extra_temperatures:
         raise DataError( '"extra_temperatures" in a plot against the'
@@ -227,10 +231,10 @@ def _check_kind( kind, ref ):
                                   or ref.branch_reason ):
         raise DataError( '"vdos_of_cfg", "vdos_of_datafile" and'
                          ' "branch_reason" are only for phonon dispersions' )
-    if kind != 'heat_capacity':
+    if kind not in thermodynamic:
         if any( gamma ):
             raise DataError( '"gamma" and its fields are only for heat'
-                             ' capacities' )
+                             ' capacities and entropies' )
         return
     if ref.gamma is None and not ref.gamma_reason:
         raise DataError( 'without "gamma", "gamma_reason" must say why' )

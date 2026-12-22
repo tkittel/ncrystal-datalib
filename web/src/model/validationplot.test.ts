@@ -415,6 +415,31 @@ test('heat capacities, and apparent Debye temperatures', () => {
   expect(withoutDebye(heat, false)).toBe(1);
 });
 
+test('entropies, as heat capacities', () => {
+  const entropy: ValidationPlot = {
+    ...heat,
+    kind: 'entropy',
+    datasets: heat.datasets.map((d) => ({ ...d, quantity: 'entropy' })),
+  };
+  const spec = validationPlotSpec('X.ncmat', entropy, false);
+  expect(spec.title).toBe('X.ncmat: entropy compared with measurements');
+  expect(spec.y).toMatchObject({
+    label: 'Entropy per atom (k<sub>B</sub>)',
+    scale: 'log',
+  });
+  expect(spec.curves[1]?.label).toMatch(/electronic γT subtracted$/);
+  const debye = validationPlotSpec(
+    'X.ncmat',
+    entropy,
+    false,
+    undefined,
+    false,
+    true,
+  );
+  expect(debye.y.label).toBe('Apparent Debye temperature (K)');
+  expect(Array.from(debye.curves[1]?.y ?? [])).toEqual([390, Number.NaN]);
+});
+
 test('curves and measurements of each kind of atom', () => {
   const msd: ValidationPlot = {
     ...plot,

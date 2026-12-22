@@ -168,6 +168,14 @@ def test_conversions( tmp_path, monkeypatch ):
         'temperatures_K' : [ 10 ], 'cp_J_per_K_mol' : [ r ] } ) ) )
     s, = sitedata._dataset( 'heat_capacity', ref() )['series']
     assert ( s['y'], s['y_err'] ) == ( [ 1 ], None )
+    # Entropies alike:
+    path.write_text( json.dumps( _record( 'entropy', {
+        'temperatures_K' : [ 100 ], 's_J_per_K_mol' : [ 20 ] } ) ) )
+    d = sitedata._dataset( 'entropy',
+                           ref( divide_by = 2, gamma = ( 0.01, 0.03 ) ) )
+    s, = d['series']
+    assert s['y'] == pytest.approx( [ 18 / ( 2 * r ) ] )
+    assert s['y_err'] == pytest.approx( [ 1 / ( 2 * r ) ] )
     # Debye-Waller factors as mean squared displacements:
     path.write_text( json.dumps( _record( 'debye_waller_b', {
         'temperatures_K' : [ 300 ], 'b_AA2' : [ 0.8 ] } ) ) )

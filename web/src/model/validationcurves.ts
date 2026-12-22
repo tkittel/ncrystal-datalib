@@ -23,13 +23,16 @@
 // apparent Debye temperatures), when the site is built (see
 // scripts/validationcurves.ts). Any failure is an error.
 
-import type {
-  DataSeries,
-  DebyePoints,
-  FromVDOS,
-  SitePlots,
-  ValidationCurve,
+import {
+  type DataSeries,
+  type DebyePoints,
+  type FromVDOS,
+  isThermoKind,
+  type SitePlots,
+  type ThermoKind,
+  type ValidationCurve,
 } from '../data/validation';
+import type { AtomThermo } from '../engine/api';
 import type { Core } from '../engine/core';
 import { withDataName } from './cfgparams';
 import { quoted } from './materials';
@@ -90,24 +93,55 @@ function fail(message: string): never {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-// The apparent Debye temperature of a heat capacity (per atom, in units of
-// the Boltzmann constant) at a temperature (K), or null if there is none.
-// With sensitive, also null where it is too sensitive to the heat capacity
-// (see debyeSensitivity).
+// The apparent Debye temperature of a heat capacity or entropy (per atom,
+// in units of the Boltzmann constant) at a temperature (K), or null if there
+// is none (heat capacities are below 3, and entropies above 0). With
+// sensitive, also null where it is too sensitive to the value (see
+// debyeSensitivity).
 export function debyeTemp(
   core: Core,
+  kind: ThermoKind,
   t: number,
-  cv: number,
+  value: number,
   sensitive = true,
 ): number | null {
   const step = 1.01;
-  if (!(cv > 0 && cv * (sensitive ? step : 1) < 3)) return null;
-  const td = core.debyeTempFromCv(t, cv);
+  const top = kind === 'heat_capacity' ? 3 : Infinity;
+  if (!(value > 0 && value * (sensitive ? step : 1) < top)) return null;
+  const of = (v: number) =>
+    kind === 'heat_capacity'
+      ? core.debyeTempFromCv(t, v)
+      : core.debyeTempFromEntropy(t, v);
+  const td = of(value);
   if (!sensitive) return td;
-  const changed = core.debyeTempFromCv(t, cv * step);
+  const changed = of(value * step);
   return Math.abs(Math.log(td / changed)) <= debyeSensitivity * Math.log(step)
     ? td
     : null;
+}
+
+// The values of a heat capacity or entropy plot of a kind of atom.
+const thermoValues = (
+  kind: ThermoKind,
+  a: Pick<AtomThermo, 'cv' | 'entropy'>,
+) => (kind === 'heat_capacity' ? a.cv : a.entropy);
+
+// A curve of a heat capacity or entropy plot, of values per atom of the
+// material at temperatures.
+function thermoCurve(
+  core: Core,
+  kind: ThermoKind,
+  ts: number[],
+  values: number[],
+): Pick<ValidationCurve, 'x' | 'y' | 'debye'> {
+  return {
+    x: ts.map((t) => sig(t, 6)),
+    y: values.map((v) => sig(v, 6)),
+    debye: ts.map((t, i) => {
+      const td = debyeTemp(core, kind, t, values[i] as number);
+      return td === null ? null : sig(td, 6);
+    }),
+  };
 }
 
 // The curves of a cfg-string in a plot (one for each kind of atom in plots
@@ -136,23 +170,18 @@ export function curves(
           },
         ];
       }
-      case 'heat_capacity': {
+      case 'heat_capacity':
+      case 'entropy': {
+        const kind = plot.kind;
         const ts = temps();
         const atoms = core.atomThermo(cfg, ts);
-        const cv = ts.map((_, i) =>
-          atoms.reduce((sum, a) => sum + a.fraction * (a.cv[i] ?? 0), 0),
+        const values = ts.map((_, i) =>
+          atoms.reduce(
+            (sum, a) => sum + a.fraction * (thermoValues(kind, a)[i] ?? 0),
+            0,
+          ),
         );
-        return [
-          {
-            ...curve,
-            x: ts.map((t) => sig(t, 6)),
-            y: cv.map((c) => sig(c, 6)),
-            debye: ts.map((t, i) => {
-              const td = debyeTemp(core, t, cv[i] as number);
-              return td === null ? null : sig(td, 6);
-            }),
-          },
-        ];
+        return [{ ...curve, ...thermoCurve(core, kind, ts, values) }];
       }
       case 'msd': {
         const ts = temps();
@@ -234,14 +263,16 @@ export function madeOfData(
             fail(`${material}: no positive area of the data of ${d.label}`);
           return { scale: sig(areaBetween(c.x, c.y, lo, hi) / area, 6) };
         }
-        case 'heat_capacity': {
+        case 'heat_capacity':
+        case 'entropy': {
+          const kind = plot.kind;
           const debye: DebyePoints = { y: [], low: [], high: [] };
           s.x.forEach((t, i) => {
-            const [cv, err] = [s.y[i] as number, s.y_err?.[i] ?? 0];
-            const td = debyeTemp(core, t, cv);
-            // (a larger heat capacity has a lower Debye temperature)
-            const low = debyeTemp(core, t, cv + err, false);
-            const high = debyeTemp(core, t, cv - err, false);
+            const [v, err] = [s.y[i] as number, s.y_err?.[i] ?? 0];
+            const td = debyeTemp(core, kind, t, v);
+            // (a larger value has a lower Debye temperature)
+            const low = debyeTemp(core, kind, t, v + err, false);
+            const high = debyeTemp(core, kind, t, v - err, false);
             const ok = td !== null && low !== null && high !== null;
             debye.y.push(ok ? sig(td, 6) : null);
             debye.low.push(ok ? sig(low, 6) : null);
@@ -290,9 +321,9 @@ export function oldCurves(
   return swappedCurves(core, material, plot, cfgs, made, `old/${material}`);
 }
 
-// The curves made from phonon spectra of a plot of heat capacities (one, of
-// all atoms weighted by their fractions in the material) or of mean squared
-// displacements (one for each kind of atom).
+// The curves made from phonon spectra of a plot of heat capacities or
+// entropies (one, of all atoms weighted by their fractions in the material)
+// or of mean squared displacements (one for each kind of atom).
 export function vdosCurves(
   core: Core,
   material: string,
@@ -317,7 +348,8 @@ export function vdosCurves(
     }
   });
   const curve = { cfg: '', temperature: null, x };
-  if (plot.kind === 'msd')
+  const kind = plot.kind;
+  if (!isThermoKind(kind))
     return thermo.map((t) => ({
       ...curve,
       element: t.atom.label,
@@ -328,18 +360,17 @@ export function vdosCurves(
     fail(
       `${material}: no phonon spectrum of ${lacking.map((a) => a.label).join(', ')} with those of ${labels}`,
     );
-  const cv = ts.map((_, i) =>
-    thermo.reduce((sum, t) => sum + t.atom.fraction * (t.cv[i] ?? 0), 0),
+  const values = ts.map((_, i) =>
+    thermo.reduce(
+      (sum, t) => sum + t.atom.fraction * (thermoValues(kind, t)[i] ?? 0),
+      0,
+    ),
   );
   return [
     {
       ...curve,
       element: null,
-      y: cv.map((c) => sig(c, 6)),
-      debye: ts.map((t, i) => {
-        const td = debyeTemp(core, t, cv[i] as number);
-        return td === null ? null : sig(td, 6);
-      }),
+      ...thermoCurve(core, kind, ts, values),
     },
   ];
 }

@@ -121,6 +121,9 @@ quantities = {
     # Heat capacity at constant pressure (J/(K mol)):
     'heat_capacity' : Quantity( 'temperatures_K', 'cp_J_per_K_mol',
                                 'cp_err_J_per_K_mol', True ),
+    # Entropy (J/(K mol)):
+    'entropy' : Quantity( 'temperatures_K', 's_J_per_K_mol',
+                          's_err_J_per_K_mol', True ),
     # Mean squared displacement along a direction (square angstrom):
     'msd' : Quantity( 'temperatures_K', 'msd_AA2', 'msd_err_AA2', True ),
     # Debye-Waller factor B = 8 pi^2 msd (square angstrom):

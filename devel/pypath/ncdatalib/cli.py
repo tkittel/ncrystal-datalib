@@ -87,7 +87,7 @@ def _shown( plot, datafiles = () ):
     # The number of curves and series of data shown by default: also those of
     # the data files of the material (counted for each entry of cfg), and of
     # densities of states.
-    per_set = plot.kind == 'heat_capacity'
+    per_set = plot.kind in defs.thermodynamic
     if plot.kind in defs.data_only:
         # (a legend entry for each data set)
         return sum( not d.extra for d in plot.data )

@@ -70,6 +70,8 @@ export interface DataSource {
 // - heat_capacity: heat capacities at constant volume (per atom, in units of
 //   the Boltzmann constant) against temperatures (K), compared with measured
 //   ones at constant pressure;
+// - entropy: harmonic entropies (per atom, in units of the Boltzmann
+//   constant) against temperatures (K);
 // - msd: mean squared displacements of each kind of atom along a direction
 //   (square angstrom) against temperatures (K);
 // - vdos: the phonon spectrum of each kind of atom (arbitrary units)
@@ -79,21 +81,30 @@ export interface DataSource {
 export type PlotKind =
   | 'total_xs'
   | 'heat_capacity'
+  | 'entropy'
   | 'msd'
   | 'vdos'
   | 'dispersion';
+
+// The kinds of plots of thermodynamic quantities, with apparent Debye
+// temperatures.
+export type ThermoKind = 'heat_capacity' | 'entropy';
+export const isThermoKind = (kind: PlotKind): kind is ThermoKind =>
+  kind === 'heat_capacity' || kind === 'entropy';
 
 // The measured data of the quantities of plots (see
 // devel/pypath/ncdatalib/literature.py).
 export type Quantity =
   | 'total_xs'
   | 'heat_capacity'
+  | 'entropy'
   | 'msd'
   | 'debye_waller_b'
   | 'dos'
   | 'dispersion';
 
-// The apparent Debye temperatures (K) of measured heat capacities: of the
+// The apparent Debye temperatures (K) of measured heat capacities or
+// entropies: of the
 // value and of the ends of its uncertainty (null where there is none which
 // is meaningful, see scripts/validationcurves.ts).
 export interface DebyePoints {
@@ -107,7 +118,7 @@ export interface DebyePoints {
 // temperature (K), if known and not the variable. Extra ones are shown on
 // request. Made when the site is built, if the plot needs them: the factor
 // by which a density of states is scaled to the area of that of NCrystal,
-// and the apparent Debye temperatures of heat capacities.
+// and the apparent Debye temperatures of heat capacities and entropies.
 export interface DataSeries {
   temperature: number | null;
   // Phonon dispersions only (else null): the direction of the wave vector,
@@ -156,8 +167,8 @@ export interface Dataset {
 
 // A curve of NCrystal for a cfg-string (and for one kind of atom, in plots
 // of each), in the units of the plot, with the temperature (K) set in the
-// cfg-string, if it sets one (see cfgTemperature). For heat capacities, the
-// apparent Debye temperatures (K), where meaningful.
+// cfg-string, if it sets one (see cfgTemperature). For heat capacities and
+// entropies, the apparent Debye temperatures (K), where meaningful.
 export interface ValidationCurve {
   cfg: string;
   element: string | null;

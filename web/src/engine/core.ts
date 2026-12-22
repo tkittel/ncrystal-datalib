@@ -191,6 +191,13 @@ interface RawDynInfo {
   type: string;
   debyetemp: number | null;
 }
+// Result of the "analyse" queries of phonon spectra (only the fields used
+// here).
+interface VDOSAnalysis {
+  msd: number;
+  cv: number;
+  entropy: number;
+}
 interface RawVDOS {
   egrid: Float64Array;
   density: Float64Array;
@@ -643,16 +650,19 @@ export class Core implements EngineCalls {
       const atoms = this.#materialInfo(scope, info, { maxPlanes: 1 }, false);
       const temps = temperatures.map(String);
       return atoms.dynamics.map((d, i) => {
-        const results = info.query('vdos', String(i), 'analyse', ...temps) as {
-          msd: number;
-          cv: number;
-        }[];
+        const results = info.query(
+          'vdos',
+          String(i),
+          'analyse',
+          ...temps,
+        ) as VDOSAnalysis[];
         return {
           label: d.label,
           fraction: d.fraction,
           mass: d.mass,
           msd: results.map((r) => r.msd),
           cv: results.map((r) => r.cv),
+          entropy: results.map((r) => r.entropy),
         };
       });
     });
@@ -681,7 +691,8 @@ export class Core implements EngineCalls {
     });
   }
 
-  // The mean squared displacements and heat capacities (as atomThermo) of
+  // The mean squared displacements, heat capacities and entropies (as
+  // atomThermo) of
   // atoms of a mass (u) with a phonon spectrum (densities at energies in eV,
   // as for the "vdos" entries of data files) at temperatures (K).
   vdosThermo(
@@ -689,15 +700,19 @@ export class Core implements EngineCalls {
     density: number[],
     mass: number,
     temperatures: number[],
-  ): { msd: number[]; cv: number[] } {
+  ): Pick<AtomThermo, 'msd' | 'cv' | 'entropy'> {
     const results = temperatures.map(
       (t) =>
         this.#nc.query(
           ['vdos', 'analyse', String(mass), String(t)],
           [Float64Array.from(energy), Float64Array.from(density)],
-        ) as { msd: number; cv: number },
+        ) as VDOSAnalysis,
     );
-    return { msd: results.map((r) => r.msd), cv: results.map((r) => r.cv) };
+    return {
+      msd: results.map((r) => r.msd),
+      cv: results.map((r) => r.cv),
+      entropy: results.map((r) => r.entropy),
+    };
   }
 
   // The Debye temperature (K) of the Debye model with the given heat
@@ -709,6 +724,18 @@ export class Core implements EngineCalls {
       'debyetfromcv',
       String(temperature),
       String(cv),
+    ]) as number;
+  }
+
+  // The Debye temperature (K) of the Debye model with the given harmonic
+  // entropy (per atom, in units of the Boltzmann constant, above 0) at a
+  // temperature (K).
+  debyeTempFromEntropy(temperature: number, entropy: number): number {
+    return this.#query([
+      'vdos',
+      'debyetfromentropy',
+      String(temperature),
+      String(entropy),
     ]) as number;
   }
 

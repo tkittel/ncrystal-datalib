@@ -369,6 +369,61 @@ test('information on other kinds of materials', () => {
   );
 });
 
+// The harmonic entropy per atom (kB) of the Debye model at a temperature
+// (K), by a midpoint sum over energies in units of the Debye energy.
+function debyeEntropy(debyeTemp: number, t: number): number {
+  const n = 20000;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const u = (i + 0.5) / n;
+    const x = (u * debyeTemp) / t;
+    sum += 3 * u * u * (x / Math.expm1(x) - Math.log(-Math.expm1(-x)));
+  }
+  return (3 * sum) / n;
+}
+
+test('thermal properties from phonon spectra', () => {
+  const temps = [20, 100, 300];
+  const [al, ...rest] = core.atomThermo('Al_sg225.ncmat', temps);
+  if (!al) throw new Error('no atom');
+  expect(rest).toEqual([]);
+  expect([al.label, al.fraction]).toEqual(['Al', 1]);
+  // (all grow with the temperature, heat capacities towards 3)
+  for (const v of [al.msd, al.cv, al.entropy]) {
+    expect(v).toHaveLength(3);
+    expect(v[0]).toBeGreaterThan(0);
+    expect(v[2]).toBeGreaterThan(v[1] as number);
+  }
+  expect(al.cv[2]).toBeGreaterThan(2.6);
+  expect(al.cv[2]).toBeLessThan(3);
+  // (Al: about 28.3 J/(K mol) at 298 K, i.e. 3.4 kB per atom)
+  expect(al.entropy[2]).toBeGreaterThan(3.2);
+  expect(al.entropy[2]).toBeLessThan(3.6);
+  // The same from the phonon spectrum given as arrays:
+  const [v] = core.atomVDOS('Al_sg225.ncmat');
+  if (!v) throw new Error('no VDOS');
+  const given = core.vdosThermo(v.energy, v.density, al.mass, temps);
+  for (const key of ['msd', 'cv', 'entropy'] as const)
+    given[key].forEach((g, i) => {
+      expect(g).toBeCloseTo(al[key][i] as number, 3);
+    });
+});
+
+test('Debye temperatures of heat capacities and entropies', () => {
+  // (the Debye model with 338 K gives 1.8 kB at 100 K)
+  expect(core.debyeTempFromCv(100, 1.8)).toBeCloseTo(338.06, 1);
+  for (const [td, t] of [
+    [400, 50],
+    [400, 300],
+    [100, 1000],
+  ] as const)
+    expect(core.debyeTempFromEntropy(t, debyeEntropy(td, t))).toBeCloseTo(
+      td,
+      2,
+    );
+  expect(() => core.debyeTempFromEntropy(300, 0)).toThrow(/BadInput|entropy/i);
+});
+
 test('elements', () => {
   const elements = core.elements();
   expect(elements).toHaveLength(118);

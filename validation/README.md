@@ -37,6 +37,9 @@ A `[[plot]]` table defines one plot:
     the harmonic heat capacity at constant volume from the phonon spectra
     (VDOS) of the material, compared with measured heat capacities at
     constant pressure. The plot can also show apparent Debye temperatures.
+  - `"entropy"`: entropies per atom, against the temperature: the harmonic
+    entropy from the phonon spectra of the material, compared with
+    measured entropies. The plot can also show apparent Debye temperatures.
   - `"msd"`: mean squared displacements (along a direction) of each kind of
     atom, against the temperature, from the phonon spectra.
   - `"vdos"`: the phonon spectrum of each kind of atom, as NCrystal uses it,
@@ -47,10 +50,10 @@ A `[[plot]]` table defines one plot:
     for each data set. Pointing at a series highlights it (and those with
     the same label of the branch), and a click keeps that.
 
-  All atoms of the materials of `"heat_capacity"` and `"msd"` plots must
-  have a phonon spectrum (that of the data file, or of the Debye model), and
-  those of `"vdos"` plots one given in the data file: else building the
-  website fails.
+  All atoms of the materials of `"heat_capacity"`, `"entropy"` and `"msd"`
+  plots must have a phonon spectrum (that of the data file, or of the Debye
+  model), and those of `"vdos"` plots one given in the data file: else
+  building the website fails.
 - `directions` (`"dispersion"` plots only, and needed there): the
   directions of the wave vector, as named in the data (e.g. `"Gamma-Z"`), in
   the order drawn. Each needs data, and all data must be along them.
@@ -92,7 +95,8 @@ Each `[[plot.data]]` table adds one data set, measured or calculated
   `"calculated": true` for values which are not measured). Only for data
   which is not in EXFOR, and the only source of data other than cross
   sections. Its `quantity` must be one of the plot: `total_xs`,
-  `heat_capacity`, `msd` or `debye_waller_b` (converted with B = 8π²⟨u²⟩),
+  `heat_capacity`, `entropy`, `msd` or `debye_waller_b` (converted with
+  B = 8π²⟨u²⟩),
   `dos` (scaled to the area of the curve of its kind of atom, over the
   energies measured), or `dispersion` (with optional labels of branches).
 
@@ -108,14 +112,16 @@ and can have:
 - `element` (`"msd"` and `"vdos"` plots only, and needed there): the kind of
   atom of the material whose data it is, as named in the data file (e.g.
   `"Al"`).
-- `gamma` (`"heat_capacity"` plots only, optional): the range `[low, high]`
-  of the Sommerfeld coefficient γ of the electronic heat capacity, in
-  J/(K² mol) like the data (before `divide_by`): γT is subtracted from the
-  measured values, with half the range of γ in their uncertainties. `[0, 0]`
+- `gamma` (`"heat_capacity"` and `"entropy"` plots only, optional): the
+  range `[low, high]` of the Sommerfeld coefficient γ of the electronic
+  heat capacity, in J/(K² mol) like the data (before `divide_by`): γT (the
+  electronic heat capacity and entropy) is subtracted from the measured
+  values, with half the range of γ in their uncertainties. `[0, 0]`
   for insulators. Unless it is `[0, 0]`, `gamma_reference` (the DOI or URL
   of where γ comes from) or `gamma_reason` (where the range comes from) is
   needed.
-- `gamma_reason` (`"heat_capacity"` plots only): without `gamma`, a sentence
+- `gamma_reason` (`"heat_capacity"` and `"entropy"` plots only): without
+  `gamma`, a sentence
   on why none is given (needed then).
 - `line` and `line_reason` (calculated values only, optional, together):
   `line = true` draws the values as a dotted line rather than as points,
@@ -133,7 +139,8 @@ and can have:
 Measurements on single crystals are best compared with a `bragg=0` curve,
 and a `note` saying so.
 
-A `[[plot.from_vdos]]` table (`"heat_capacity"` and `"msd"` plots only)
+A `[[plot.from_vdos]]` table (`"heat_capacity"`, `"entropy"` and `"msd"`
+plots only)
 adds curves made by NCrystal from phonon spectra, measured or calculated,
 given as literature data of quantity `dos` with one series:
 
@@ -145,7 +152,8 @@ extra = true      # optional: shown on request
 ```
 
 `element` is the kind of atom of the material, as named in its data file.
-`"msd"` plots get a curve for each; `"heat_capacity"` plots one, which needs
+`"msd"` plots get a curve for each; `"heat_capacity"` and `"entropy"` plots
+one, which needs
 a spectrum of each kind of atom, weighted by their fractions in the
 material (else building the website fails).
 

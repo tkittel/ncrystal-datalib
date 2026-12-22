@@ -166,6 +166,13 @@ def test_quantities( datadir ):
     s, = literature.series( record )
     assert ( s.temperature, s.x, s.y, s.y_err ) == (
         None, [ 10, 20 ], [ 0.1, 0.8 ], [ 0.01, 0.02 ] )
+    write( datadir, changed( quantity = 'entropy', series = [
+        { 'temperatures_K' : [ 298.15 ], 's_J_per_K_mol' : [ 28.3 ],
+          's_err_J_per_K_mol' : [ 0.1 ] } ] ) )
+    record = literature.load( 'author2000_al' )
+    assert literature.quantity( record ) == 'entropy'
+    s, = literature.series( record )
+    assert ( s.x, s.y, s.y_err ) == ( [ 298.15 ], [ 28.3 ], [ 0.1 ] )
     # (no temperature of the sample, which is the variable)
     write( datadir, changed( quantity = 'msd', series = [
         { 'temperature_K' : 300, 'temperatures_K' : [ 10 ],
