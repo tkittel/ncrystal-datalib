@@ -55,6 +55,7 @@ const dataset = (
   line: false,
   line_reason: '',
   vdos_of: null,
+  branch_reason: '',
   note: '',
   quantity: 'total_xs',
   divide_by: 1,
@@ -64,7 +65,17 @@ const dataset = (
   gamma_reason: '',
   extra: false,
   source: {} as Dataset['source'],
-  series: [{ temperature: null, direction: null, extra: false, x, y, y_err }],
+  series: [
+    {
+      temperature: null,
+      direction: null,
+      branch: null,
+      extra: false,
+      x,
+      y,
+      y_err,
+    },
+  ],
 });
 
 const plot = (

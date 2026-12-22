@@ -110,8 +110,10 @@ export interface DebyePoints {
 // and the apparent Debye temperatures of heat capacities.
 export interface DataSeries {
   temperature: number | null;
-  // (phonon dispersions only, else null)
+  // Phonon dispersions only (else null): the direction of the wave vector,
+  // and the label of the branch, if of one with a label.
   direction: string | null;
+  branch: string | null;
   extra: boolean;
   x: number[];
   y: number[];
@@ -132,6 +134,9 @@ export interface Dataset {
   // Calculated phonon dispersions: the cfg-string whose phonon spectra come
   // from the same calculation, with the label of its data file if of one.
   vdos_of: { cfg: string; datafile: string | null } | null;
+  // Calculated phonon dispersions with labels of branches: how their match
+  // to the published labels was checked (else "").
+  branch_reason: string;
   note: string;
   quantity: Quantity;
   // What the published values were divided by, to get values per atom.

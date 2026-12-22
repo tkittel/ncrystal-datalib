@@ -165,7 +165,63 @@ type PlotElement = HTMLElement & {
     event: 'plotly_relayout',
     handler: (change: Record<string, unknown>) => void,
   ): void;
+  on(
+    event: 'plotly_hover' | 'plotly_click',
+    handler: (e: { points?: { curveNumber: number }[] }) => void,
+  ): void;
+  on(event: 'plotly_unhover' | 'plotly_doubleclick', handler: () => void): void;
 };
+
+// Highlighting of curves (see Curve.highlight): the key of each trace, the
+// keys highlighted on a click and shown now, and when (ms) a double click
+// cleared that.
+interface HighlightState {
+  keys: (string | undefined)[];
+  kept?: string;
+  shown?: string;
+  cleared?: number;
+}
+const highlights = new WeakMap<HTMLElement, HighlightState>();
+
+// Greys out the traces other than those with the key (none: all shown).
+async function highlight(el: HTMLElement, key: string | undefined) {
+  const state = highlights.get(el);
+  if (!state || state.shown === key) return;
+  state.shown = key;
+  const opacity = state.keys.map((k) =>
+    key === undefined || k === undefined || k === key ? 1 : 0.15,
+  );
+  await (await loadPlotly()).restyle(el, { opacity } as never);
+}
+
+function followHighlights(plot: PlotElement) {
+  const keyOf = (e: { points?: { curveNumber: number }[] }) => {
+    const i = e.points?.[0]?.curveNumber;
+    return i === undefined ? undefined : highlights.get(plot)?.keys[i];
+  };
+  plot.on('plotly_hover', (e) => {
+    const key = keyOf(e);
+    if (key !== undefined) highlight(plot, key);
+  });
+  plot.on('plotly_unhover', () => highlight(plot, highlights.get(plot)?.kept));
+  plot.on('plotly_click', (e) => {
+    const state = highlights.get(plot);
+    const key = keyOf(e);
+    // (a double click on a point also gives a click, after it)
+    const late = performance.now() - (state?.cleared ?? -1e9) < 100;
+    if (!state || key === undefined || late) return;
+    state.kept = state.kept === key ? undefined : key;
+    highlight(plot, state.kept ?? key);
+  });
+  plot.on('plotly_doubleclick', () => {
+    const state = highlights.get(plot);
+    if (state) {
+      state.kept = undefined;
+      state.cleared = performance.now();
+    }
+    highlight(plot, undefined);
+  });
+}
 
 // The views zoomed from, so that the reader can go back one step at a time
 // (the plot library only goes back all the way). A view is the ranges of
@@ -437,7 +493,9 @@ async function draw(
         : { mode: 'lines', line: { ...line, color: colour } }),
       ...(spec.small
         ? { hovertemplate: '%{fullData.name}<extra></extra>' }
-        : {}),
+        : c.hovertexts
+          ? { text: c.hovertexts, hovertemplate: '%{text}<extra></extra>' }
+          : {}),
       ...(fill
         ? { fill: after ? 'tonexty' : 'tozeroy', fillcolor: colour }
         : {}),
@@ -472,6 +530,11 @@ async function draw(
   const traces: Data[] = [
     ...below.flatMap((i) => perCurve[i] ?? []),
     ...perCurve.filter((_, i) => !below.includes(i)).flat(),
+  ];
+  // (the curve of each trace)
+  const curveOf = [
+    ...below.flatMap((i) => (perCurve[i] ?? []).map(() => i)),
+    ...perCurve.flatMap((d, i) => (below.includes(i) ? [] : d.map(() => i))),
   ];
   if (spec.field) traces.push(colourScale(spec.field, theme));
   const legend =
@@ -550,6 +613,14 @@ async function draw(
   }
   await (await loadPlotly()).react(el, traces, layout, config);
   await legendUnderAxis(el);
+  // (a curve highlighted on a click stays so, if still there)
+  const keys = curveOf.map((i) => spec.curves[i]?.highlight);
+  if (!highlights.has(el)) followHighlights(el as PlotElement);
+  const pinned = highlights.get(el)?.kept;
+  const still =
+    pinned !== undefined && keys.includes(pinned) ? pinned : undefined;
+  highlights.set(el, { keys, kept: still });
+  if (still !== undefined) await highlight(el, still);
   // The field is drawn now, and again whenever the view changes (which
   // also happens when the picture itself is put in):
   const plot = el as PlotElement;

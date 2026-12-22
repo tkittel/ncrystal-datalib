@@ -89,6 +89,9 @@ class DataRef:
     # spectra come from the same calculation:
     vdos_of_cfg : str | None = None
     vdos_of_datafile : str = ''
+    # Calculated phonon dispersions with labels of branches: how their
+    # match to the published labels was checked:
+    branch_reason : str = ''
 
     def is_extra_temperature( self, temperature ):
         # Whether series at a temperature (K, or None) are shown on request.
@@ -220,9 +223,10 @@ def _check_kind( kind, ref ):
                          ' temperature' )
     gamma = ( ref.gamma, ref.gamma_reference, ref.gamma_reason )
     if kind != 'dispersion' and ( ref.vdos_of_cfg is not None
-                                  or ref.vdos_of_datafile ):
-        raise DataError( '"vdos_of_cfg" and "vdos_of_datafile" are only for'
-                         ' phonon dispersions' )
+                                  or ref.vdos_of_datafile
+                                  or ref.branch_reason ):
+        raise DataError( '"vdos_of_cfg", "vdos_of_datafile" and'
+                         ' "branch_reason" are only for phonon dispersions' )
     if kind != 'heat_capacity':
         if any( gamma ):
             raise DataError( '"gamma" and its fields are only for heat'
@@ -254,7 +258,8 @@ def _dataref( table ):
                    line_reason = _take( table, 'line_reason', str, '' ),
                    vdos_of_cfg = _take( table, 'vdos_of_cfg', str ),
                    vdos_of_datafile = _take( table, 'vdos_of_datafile', str,
-                                             '' ) )
+                                             '' ),
+                   branch_reason = _take( table, 'branch_reason', str, '' ) )
     no_more( table, 'data' )
     if ref.line != bool( ref.line_reason ):
         raise DataError( '"line" and "line_reason" go together' )

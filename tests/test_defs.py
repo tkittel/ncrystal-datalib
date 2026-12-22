@@ -308,6 +308,11 @@ def test_dispersion( tmp_path ):
         with pytest.raises( DataError, match = msg ):
             load( tmp_path, dispersion.replace( old, new ) )
     # (tying to phonon spectra only in phonon dispersions)
-    with pytest.raises( DataError, match = 'only for phonon dispersions' ):
-        load( tmp_path, good.replace( 'extra = true',
-                                      'extra = true\nvdos_of_cfg = ""' ) )
+    for field in ( 'vdos_of_cfg = ""', 'branch_reason = "r"' ):
+        with pytest.raises( DataError, match = 'only for phonon dispersions' ):
+            load( tmp_path, good.replace( 'extra = true',
+                                          f'extra = true\n{field}' ) )
+    p, = load( tmp_path, dispersion.replace(
+        'line_reason = "Dense."', 'line_reason = "Dense."\n'
+        'branch_reason = "Checked."' ) ).plots
+    assert p.data[1].branch_reason == 'Checked.'

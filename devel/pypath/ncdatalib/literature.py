@@ -73,6 +73,8 @@ underscores, e.g. first author, year and material):
      "energy_err_meV": [0, 0.2]}
   "xi" is the reduced wave vector along the direction (from 0). Energies can
   be given as frequencies instead ("frequency_THz", "frequency_err_THz").
+  A series of one branch can have its label, as published (or matched to
+  the published ones, for calculated values), e.g. "branch": "A1 2".
 - "calculated" (optional, false if left out): true for values which are not
   measured (e.g. from DFT or other codes), shown as such.
 
@@ -249,6 +251,7 @@ def load( dataid ):
                     raise DataError( 'invalid "temperature_K"' )
             if q.directions:
                 provenance.text( s, 'direction' )
+                provenance.text( s, 'branch', optional = True )
             n = len( _numbers( s, q.x, positive = not q.x_from_zero,
                                from_zero = q.x_from_zero ) )
             y, y_err, _ = _y_names( q, s )
@@ -294,7 +297,8 @@ def series( record ):
         return Series( temperature = s.get('temperature_K'), x = s[q.x],
                        y = [ v * f for v in s[y] ],
                        y_err = err and [ v * f for v in err ],
-                       direction = s.get('direction') )
+                       direction = s.get('direction'),
+                       branch = s.get('branch') )
     return [ one( s ) for s in record['series'] ]
 
 def describe( record ):

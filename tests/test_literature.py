@@ -212,14 +212,15 @@ def test_datafile( datadir ):
             literature.load( 'author2000_al' )
 
 def test_dispersion( datadir ):
-    gz = { 'direction' : 'Gamma-Z', 'xi' : [ 0, 0.5 ],
+    gz = { 'direction' : 'Gamma-Z', 'branch' : 'A1 2', 'xi' : [ 0, 0.5 ],
            'energy_meV' : [ 0, 10 ], 'energy_err_meV' : [ 0, 1 ] }
     thz = { 'direction' : 'Gamma-M', 'xi' : [ 0.25 ],
             'frequency_THz' : [ 2 ], 'frequency_err_THz' : [ 0.5 ] }
     write( datadir, changed( quantity = 'dispersion', series = [ gz, thz ] ) )
     a, b = literature.series( literature.load( 'author2000_al' ) )
-    assert ( a.direction, a.x, a.y, a.y_err ) == (
-        'Gamma-Z', [ 0, 0.5 ], [ 0, 10 ], [ 0, 1 ] )
+    assert ( a.direction, a.branch, a.x, a.y, a.y_err ) == (
+        'Gamma-Z', 'A1 2', [ 0, 0.5 ], [ 0, 10 ], [ 0, 1 ] )
+    assert b.branch is None
     # (frequencies as energies: h = 4.1357 meV/THz)
     assert b.direction == 'Gamma-M'
     assert b.y == pytest.approx( [ 8.2713354 ] )
@@ -228,6 +229,7 @@ def test_dispersion( datadir ):
             ( { k : v for k, v in gz.items() if k != 'direction' },
               'invalid "direction"' ),
             ( gz | { 'xi' : [ -0.1, 0.5 ] }, 'invalid "xi"' ),
+            ( gz | { 'branch' : '' }, 'invalid "branch"' ),
             ( gz | { 'frequency_THz' : [ 1, 2 ] }, 'both' ),
             ( { k : v for k, v in thz.items() if k != 'frequency_THz' },
               '"frequency_err_THz" without' ) ]:

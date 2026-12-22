@@ -192,6 +192,9 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
       <p>
         Each part of the x-axis is a direction, named below it, with the reduced
         wave vector from 0 at its left. A legend entry for each data set.
+        Pointing at points or a branch highlights them, and those with the same
+        label of the branch, if given; a click keeps that, and a double click
+        shows all again.
       </p>
     </>
   ),

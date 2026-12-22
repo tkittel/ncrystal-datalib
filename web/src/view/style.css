@@ -817,6 +817,11 @@ pre {
   height: 30rem;
 }
 
+/* (room for the many branches) */
+.dispersion .plot {
+  height: 45rem;
+}
+
 .comment,
 .sources {
   color: var(--muted);

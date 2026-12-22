@@ -116,10 +116,14 @@ function temperatureLabel(kelvin: number): string {
 // The temperatures of the series of a data set, e.g. "293, 573 and 673 K"
 // ("" if none is known).
 export function datasetTemperatures(dataset: Dataset): string {
-  const ts = dataset.series
-    .map((s) => s.temperature)
-    .filter((t): t is number => t !== null)
-    .map((t) => temperatureLabel(t).replace(' K', ''));
+  const ts = [
+    ...new Set(
+      dataset.series
+        .map((s) => s.temperature)
+        .filter((t): t is number => t !== null)
+        .map((t) => temperatureLabel(t).replace(' K', '')),
+    ),
+  ];
   const last = ts.pop();
   if (last === undefined) return '';
   return `${ts.length ? `${ts.join(', ')} and ` : ''}${last} K`;
@@ -426,18 +430,28 @@ export function validationPlotSpec(
         const x0 = path.start.get(s.direction ?? '') ?? 0;
         const unlisted = listed;
         listed = true;
+        const label = [datasetLabel(dataset), vdosOfLabel(dataset)]
+          .filter(Boolean)
+          .join(', ');
+        const where = [s.branch, s.direction].filter(Boolean).join(', ');
+        // (calculated branches thin and below the measured points, and
+        // series of a branch with a label highlighted together)
         return [
           {
-            label: [datasetLabel(dataset), vdosOfLabel(dataset)]
-              .filter(Boolean)
-              .join(', '),
+            label,
             x: s.x.map((v) => x0 + v),
             y: s.y,
             ...(s.y_err ? { yerr: s.y_err } : {}),
-            style,
+            style: style === 'dots' ? 'line' : style,
             colour,
             group: `set${j}`,
             unlisted,
+            ...(dataset.calculated ? { thin: true, below: true } : {}),
+            highlight: s.branch ? `branch ${s.branch}` : `series ${j} ${i}`,
+            hovertexts: s.x.map(
+              (xi, k) =>
+                `${label}<br>${where}: ξ = ${+xi.toPrecision(4)}, ${+(s.y[k] ?? 0).toPrecision(4)} meV`,
+            ),
           },
         ];
       }
@@ -516,7 +530,7 @@ export function validationPlotSpec(
         : [plot.ymin ?? yrange[0], plot.ymax ?? yrange[1]],
     },
     curves,
-    legend: 'beside',
+    legend: path ? 'below' : 'beside',
   };
 }
 

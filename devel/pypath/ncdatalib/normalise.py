@@ -71,12 +71,14 @@ class Series:
     literature.quantities): e.g. total cross sections (barn) at neutron
     energies (eV). The temperature (K) of the sample is None if not known,
     or if x is the temperature. Phonon dispersions have the direction of
-    the wave vector (a label, e.g. "Gamma-Z")."""
+    the wave vector (a label, e.g. "Gamma-Z"), and can have a label of the
+    branch (e.g. "A1 2")."""
     temperature : float | None
     x : list
     y : list
     y_err : list | None
     direction : str | None = None
+    branch : str | None = None
 
 def _is_total_xs( reaction ):
     # Whether a reaction of the cache is a total cross section, which must

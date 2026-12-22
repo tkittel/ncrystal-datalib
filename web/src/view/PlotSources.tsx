@@ -229,6 +229,8 @@ function Details({ dataset }: { dataset: Dataset }) {
     >
       {dataset.note && row('Note', dataset.note)}
       {dataset.line && row('Drawn as a line', dataset.line_reason)}
+      {dataset.branch_reason &&
+        row('Labels of branches', dataset.branch_reason)}
       {dataset.vdos_of &&
         row('Phonon spectra', vdosOfLabel(dataset).replace('VDOS of ', ''))}
       {temps &&

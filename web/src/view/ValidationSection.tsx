@@ -249,7 +249,7 @@ function ComparisonPlot({
     })),
   ];
   return (
-    <div class="comparison" id={id} data-testid="comparison">
+    <div class={`comparison ${plot.kind}`} id={id} data-testid="comparison">
       {current && extraError && (
         <p class="status" data-state="error">
           {`Error in ${quoted(cfg)}: ${extraError}`}

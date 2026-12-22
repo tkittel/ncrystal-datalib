@@ -66,6 +66,11 @@ export interface Curve {
   unlisted?: boolean;
   // Curves of the same group are shown and hidden together from the legend.
   group?: string;
+  // Where given: pointing at the curve highlights it, and all curves with
+  // the same key (the others are greyed out), and a click keeps that.
+  highlight?: string;
+  // Shown on pointing at each point (else its values).
+  hovertexts?: string[];
 }
 
 // Values on a grid of points, shown by colours behind the curves.

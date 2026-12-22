@@ -86,6 +86,7 @@ const plot: ValidationPlot = {
       line: false,
       line_reason: '',
       vdos_of: null,
+      branch_reason: '',
       note: 'powder',
       quantity: 'total_xs',
       divide_by: 1,
@@ -117,6 +118,7 @@ const plot: ValidationPlot = {
         {
           temperature: 77.35,
           direction: null,
+          branch: null,
           extra: false,
           x: [0.01],
           y: [2],
@@ -125,6 +127,7 @@ const plot: ValidationPlot = {
         {
           temperature: 293.15,
           direction: null,
+          branch: null,
           extra: true,
           x: [0.02],
           y: [3],
@@ -366,6 +369,7 @@ const heat: ValidationPlot = {
         {
           temperature: null,
           direction: null,
+          branch: null,
           extra: false,
           x: [100, 290],
           y: [1.1, 2.9],
@@ -430,6 +434,7 @@ test('curves and measurements of each kind of atom', () => {
           {
             temperature: null,
             direction: null,
+            branch: null,
             extra: false,
             x: [100],
             y: [1],
@@ -467,6 +472,7 @@ test('measured densities of states are scaled', () => {
           {
             temperature: null,
             direction: null,
+            branch: null,
             extra: false,
             x: [10, 20],
             y: [4, 6],
@@ -526,6 +532,7 @@ test('calculated data, curves of data files and from phonon spectra', () => {
           {
             temperature: null,
             direction: null,
+            branch: null,
             extra: false,
             x: [100],
             y: [1],
@@ -655,9 +662,15 @@ test('calculated values as a line where marked so', () => {
 
 test('phonon dispersions along a path of directions', () => {
   const [base] = plot.datasets as [Dataset];
-  const along = (direction: string, x: number[], y: number[]) => ({
-    temperature: null,
+  const along = (
+    direction: string,
+    x: number[],
+    y: number[],
+    branch: string | null = null,
+  ) => ({
+    temperature: 20,
     direction,
+    branch,
     extra: false,
     x,
     y,
@@ -681,7 +694,10 @@ test('phonon dispersions along a path of directions', () => {
         calculated: 'calculated',
         line: true,
         vdos_of: { cfg: 'X.ncmat', datafile: null },
-        series: [along('Z-F', [0, 0.25], [10, 12]), along('G-Z', [0], [1])],
+        series: [
+          along('Z-F', [0, 0.25], [10, 12], 'S1 1'),
+          along('G-Z', [0], [1]),
+        ],
       },
     ],
   };
@@ -694,13 +710,30 @@ test('phonon dispersions along a path of directions', () => {
   expect(a?.x).toEqual([0, 0.5]);
   expect(b?.x).toEqual([0.5, 0.75]);
   // (a colour and one legend entry for each data set)
-  expect(b?.label).toBe('B (2020) (calculated), powder, VDOS of "X.ncmat"');
-  expect([b?.style, b?.colour, b?.group, b?.unlisted]).toEqual([
-    'dots',
+  // (each temperature once)
+  expect(b?.label).toBe(
+    'B (2020) (calculated), 20 K, powder, VDOS of "X.ncmat"',
+  );
+  // (calculated branches thin solid lines, below the measured points)
+  expect([b?.style, b?.thin, b?.below, b?.colour, b?.group]).toEqual([
+    'line',
+    true,
+    true,
     c?.colour,
     c?.group,
-    false,
   ]);
+  expect(b?.unlisted).toBe(false);
+  expect([a?.below, a?.style]).toEqual([undefined, 'points']);
+  // (highlighted by branch, where labelled, else by series)
+  expect([a?.highlight, b?.highlight, c?.highlight]).toEqual([
+    'series 0 0',
+    'branch S1 1',
+    'series 1 1',
+  ]);
+  expect(b?.hovertexts?.[1]).toBe(
+    'B (2020) (calculated), 20 K, powder, VDOS of "X.ncmat"<br>S1 1, Z-F: ξ = 0.25, 12 meV',
+  );
+  expect(spec.legend).toBe('below');
   expect(c?.unlisted).toBe(true);
   expect(a?.colour).not.toBe(b?.colour);
   expect(plotSummary(p)).toBe(

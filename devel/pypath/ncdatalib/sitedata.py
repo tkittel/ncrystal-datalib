@@ -81,6 +81,12 @@ def data_quantity( kind, ref, directions = () ):
             source.calculated( record ) ):
         raise DataError( f'{ref.id}: "vdos_of_cfg" and "vdos_of_datafile"'
                          f' are only for calculated values' )
+    labelled = any( s.branch for s in source.series( record ) )
+    if bool( ref.branch_reason ) != bool( labelled and
+                                          source.calculated( record ) ):
+        raise DataError( f'{ref.id}: "branch_reason" is needed for'
+                         f' calculated values with labels of branches, and'
+                         f' only there' )
     for s in source.series( record ):
         if directions and s.direction not in directions:
             raise DataError( f'{ref.id}: direction "{s.direction}", which is'
@@ -126,6 +132,7 @@ def _dataset( kind, ref, matdef = None, directions = () ):
         series.append( {
             'temperature' : s.temperature,
             'direction' : s.direction,
+            'branch' : s.branch,
             'extra' : ref.extra or ref.is_extra_temperature( s.temperature ),
             'x' : _rounded( s.x ),
             'y' : _rounded( y ),
@@ -137,6 +144,7 @@ def _dataset( kind, ref, matdef = None, directions = () ):
         'line' : ref.line,
         'line_reason' : ref.line_reason,
         'vdos_of' : _vdos_of( matdef, ref ),
+        'branch_reason' : ref.branch_reason,
         'note' : ref.note,
         'quantity' : quantity,
         'divide_by' : ref.divide_by,

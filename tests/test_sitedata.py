@@ -244,6 +244,7 @@ def test_dispersion( tmp_path, monkeypatch ):
     lit.mkdir()
     monkeypatch.setattr( literature, 'literature_dir', lit )
     record = _record( 'dispersion', { 'direction' : 'Gamma-Z', 'xi' : [ 0 ],
+                                      'branch' : 'A1 1',
                                       'frequency_THz' : [ 1 ] } )
     ( lit / 'author2000_x.json' ).write_text( json.dumps( record ) )
     ref = defs.DataRef( 'literature', 'author2000_x', vdos_of_cfg = '' )
@@ -255,6 +256,10 @@ def test_dispersion( tmp_path, monkeypatch ):
         sitedata.write( [ m ], out )
     ( lit / 'author2000_x.json' ).write_text( json.dumps(
         record | { 'calculated' : True } ) )
+    # (calculated labels of branches only with how they were matched)
+    with pytest.raises( DataError, match = '"branch_reason" is needed' ):
+        sitedata.write( [ m ], out )
+    ref.branch_reason = 'Checked.'
     sitedata.write( [ m ], out )
     p, = json.loads( ( out / 'Al_sg225.ncmat.json' ).read_text() )['plots']
     assert p['directions'] == [ 'Gamma-Z' ]
@@ -262,7 +267,17 @@ def test_dispersion( tmp_path, monkeypatch ):
     assert d['vdos_of'] == { 'cfg' : 'stdlib::Al_sg225.ncmat',
                              'datafile' : None }
     s, = d['series']
-    assert s['direction'] == 'Gamma-Z'
+    assert ( s['direction'], s['branch'] ) == ( 'Gamma-Z', 'A1 1' )
+    assert d['branch_reason'] == 'Checked.'
+    # (and only there)
+    ( lit / 'author2000_x.json' ).write_text( json.dumps( record ) )
+    ref.vdos_of_cfg = None
+    with pytest.raises( DataError, match = '"branch_reason" is needed' ):
+        sitedata.write( [ m ], out )
+    ref.branch_reason = ''
+    ( lit / 'author2000_x.json' ).write_text( json.dumps(
+        record | { 'calculated' : True } ) )
+    ref.vdos_of_cfg, ref.branch_reason = '', 'Checked.'
     assert s['y'] == pytest.approx( [ 4.135667697 ] )
     # (all data along the directions, and data along each)
     m.plots[0].directions = [ 'Z-F' ]

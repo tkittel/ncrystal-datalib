@@ -43,7 +43,9 @@ A `[[plot]]` table defines one plot:
     against the phonon energy.
   - `"dispersion"`: data only (no `cfg`, `extra_cfg`, `xmin` or `xmax`):
     phonon energies against the reduced wave vector, along the directions
-    of `directions`, drawn one after the other.
+    of `directions`, drawn one after the other, with a legend entry
+    for each data set. Pointing at a series highlights it (and those with
+    the same label of the branch), and a click keeps that.
 
   All atoms of the materials of `"heat_capacity"` and `"msd"` plots must
   have a phonon spectrum (that of the data file, or of the Debye model), and
@@ -92,7 +94,7 @@ Each `[[plot.data]]` table adds one data set, measured or calculated
   sections. Its `quantity` must be one of the plot: `total_xs`,
   `heat_capacity`, `msd` or `debye_waller_b` (converted with B = 8π²⟨u²⟩),
   `dos` (scaled to the area of the curve of its kind of atom, over the
-  energies measured), or `dispersion`.
+  energies measured), or `dispersion` (with optional labels of branches).
 
 and can have:
 
@@ -124,6 +126,9 @@ and can have:
   calculation: an entry as in `cfg` (e.g. `""` for the standard data
   library), or a `[[datafile]]` (its `file` or `literature`). Building the
   website fails if it has no phonon spectra.
+- `branch_reason` (calculated phonon dispersions with labels of branches,
+  needed there, and only there): how the labels were matched to the
+  published ones. Series with the same label are highlighted together.
 
 Measurements on single crystals are best compared with a `bragg=0` curve,
 and a `note` saying so.
