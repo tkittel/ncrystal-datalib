@@ -238,3 +238,36 @@ def test_calculated_vdos_datafiles( tmp_path, monkeypatch ):
     sitedata.write( [ m ], out )
     assert sorted( p.name for p in out.iterdir() ) == [
         'Al_sg225.ncmat.json', 'index.json' ]
+
+def test_dispersion( tmp_path, monkeypatch ):
+    lit, out = tmp_path / 'lit', tmp_path / 'out'
+    lit.mkdir()
+    monkeypatch.setattr( literature, 'literature_dir', lit )
+    record = _record( 'dispersion', { 'direction' : 'Gamma-Z', 'xi' : [ 0 ],
+                                      'frequency_THz' : [ 1 ] } )
+    ( lit / 'author2000_x.json' ).write_text( json.dumps( record ) )
+    ref = defs.DataRef( 'literature', 'author2000_x', vdos_of_cfg = '' )
+    m = defs.MaterialDef( 'Al_sg225.ncmat', [ defs.PlotDef(
+        kind = 'dispersion', cfg = [], data = [ ref ],
+        directions = [ 'Gamma-Z' ] ) ] )
+    # (tied to phonon spectra only if calculated)
+    with pytest.raises( DataError, match = 'only for calculated' ):
+        sitedata.write( [ m ], out )
+    ( lit / 'author2000_x.json' ).write_text( json.dumps(
+        record | { 'calculated' : True } ) )
+    sitedata.write( [ m ], out )
+    p, = json.loads( ( out / 'Al_sg225.ncmat.json' ).read_text() )['plots']
+    assert p['directions'] == [ 'Gamma-Z' ]
+    d, = p['datasets']
+    assert d['vdos_of'] == { 'cfg' : 'stdlib::Al_sg225.ncmat',
+                             'datafile' : None }
+    s, = d['series']
+    assert s['direction'] == 'Gamma-Z'
+    assert s['y'] == pytest.approx( [ 4.135667697 ] )
+    # (all data along the directions, and data along each)
+    m.plots[0].directions = [ 'Z-F' ]
+    with pytest.raises( DataError, match = 'not in "directions"' ):
+        sitedata.write( [ m ], out )
+    m.plots[0].directions = [ 'Gamma-Z', 'Z-F' ]
+    with pytest.raises( DataError, match = 'no data along "Z-F"' ):
+        sitedata.write( [ m ], out )

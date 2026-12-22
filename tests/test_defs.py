@@ -261,3 +261,53 @@ no_data_reason = "None tabulated."
     with pytest.raises( DataError, match = 'and only then' ):
         load( tmp_path, text + '[[plot.data]]\nliterature = "a"\n'
               'element = "Al"\n' )
+
+dispersion = """
+[[plot]]
+kind = "dispersion"
+directions = ["Gamma-Z", "Z-F"]
+
+[[plot.data]]
+literature = "author2000_al"
+
+[[plot.data]]
+literature = "author2001_al"
+line = true
+line_reason = "Dense."
+vdos_of_datafile = "Al_other.ncmat"
+
+[[plot.data]]
+literature = "author2002_al"
+vdos_of_cfg = ""
+
+[[datafile]]
+file = "Al_other.ncmat"
+label = "Other"
+reason = "A reason."
+"""
+
+def test_dispersion( tmp_path ):
+    p, = load( tmp_path, dispersion ).plots
+    assert ( p.cfg, p.directions ) == ( [], [ 'Gamma-Z', 'Z-F' ] )
+    a, b, c = p.data
+    assert ( a.vdos_of_cfg, a.vdos_of_datafile ) == ( None, '' )
+    assert b.vdos_of_datafile == 'Al_other.ncmat'
+    assert c.vdos_of_cfg == ''
+    for old, new, msg in [
+            ( 'directions = ["Gamma-Z", "Z-F"]', '', '"directions" is needed' ),
+            ( '"Z-F"]', '"Z-F", "Z-F"]', 'repeated entries in "directions"' ),
+            ( '"Z-F"]', '1]', '"directions" must be' ),
+            ( 'directions =', 'cfg = [""]\ndirections =', 'data only' ),
+            ( 'directions =', 'xmax = 1\ndirections =', 'data only' ),
+            ( 'kind = "dispersion"', 'kind = "total_xs"\ncfg = [""]',
+              '"directions" is needed' ),
+            ( 'vdos_of_cfg = ""', 'vdos_of_cfg = ""\nvdos_of_datafile = "a"',
+              'only one of' ),
+            ( '"Al_other.ncmat"\n\n', '"Al_x.ncmat"\n\n',
+              r'no \[\[datafile\]\]' ) ]:
+        with pytest.raises( DataError, match = msg ):
+            load( tmp_path, dispersion.replace( old, new ) )
+    # (tying to phonon spectra only in phonon dispersions)
+    with pytest.raises( DataError, match = 'only for phonon dispersions' ):
+        load( tmp_path, good.replace( 'extra = true',
+                                      'extra = true\nvdos_of_cfg = ""' ) )

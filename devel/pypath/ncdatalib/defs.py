@@ -39,13 +39,17 @@ from .paths import validation_dir
 plot_kinds = { 'total_xs' : ( 'total_xs', ),
                'heat_capacity' : ( 'heat_capacity', ),
                'msd' : ( 'msd', 'debye_waller_b' ),
-               'vdos' : ( 'dos', ) }
+               'vdos' : ( 'dos', ),
+               'dispersion' : ( 'dispersion', ) }
 
 # Kinds of plots against the temperature (xmin and xmax are needed, as the
 # range of the curves), and those of each kind of atom (with data of one of
 # them, its "element"):
 against_temperature = ( 'heat_capacity', 'msd' )
 per_atom = ( 'msd', 'vdos' )
+
+# Kinds of plots with data only (no curves of NCrystal, and so no "cfg"):
+data_only = ( 'dispersion', )
 
 # The most curves and series of measured data shown by default in a plot,
 # and the most a plot can raise it to (with "max_shown"):
@@ -80,6 +84,11 @@ class DataRef:
     # dense and without noise), and why:
     line : bool = False
     line_reason : str = ''
+    # Calculated phonon dispersions: the cfg (an entry as in the cfg list of
+    # a plot) or [[datafile]] (its "file" or "literature") whose phonon
+    # spectra come from the same calculation:
+    vdos_of_cfg : str | None = None
+    vdos_of_datafile : str = ''
 
     def is_extra_temperature( self, temperature ):
         # Whether series at a temperature (K, or None) are shown on request.
@@ -131,6 +140,9 @@ class PlotDef:
     from_vdos : list = dataclasses.field( default_factory = list )
     # Why there is no data (only "vdos" plots can have none):
     no_data_reason : str = ''
+    # Phonon dispersions: the directions of the wave vector, in the order
+    # shown (a path):
+    directions : list = dataclasses.field( default_factory = list )
 
 @dataclasses.dataclass
 class MaterialDef:
@@ -207,6 +219,10 @@ def _check_kind( kind, ref ):
         raise DataError( '"extra_temperatures" in a plot against the'
                          ' temperature' )
     gamma = ( ref.gamma, ref.gamma_reference, ref.gamma_reason )
+    if kind != 'dispersion' and ( ref.vdos_of_cfg is not None
+                                  or ref.vdos_of_datafile ):
+        raise DataError( '"vdos_of_cfg" and "vdos_of_datafile" are only for'
+                         ' phonon dispersions' )
     if kind != 'heat_capacity':
         if any( gamma ):
             raise DataError( '"gamma" and its fields are only for heat'
@@ -235,10 +251,15 @@ def _dataref( table ):
                    gamma_reference = _take( table, 'gamma_reference', str, '' ),
                    gamma_reason = _take( table, 'gamma_reason', str, '' ),
                    line = _take( table, 'line', bool, False ),
-                   line_reason = _take( table, 'line_reason', str, '' ) )
+                   line_reason = _take( table, 'line_reason', str, '' ),
+                   vdos_of_cfg = _take( table, 'vdos_of_cfg', str ),
+                   vdos_of_datafile = _take( table, 'vdos_of_datafile', str,
+                                             '' ) )
     no_more( table, 'data' )
     if ref.line != bool( ref.line_reason ):
         raise DataError( '"line" and "line_reason" go together' )
+    if ref.vdos_of_cfg is not None and ref.vdos_of_datafile:
+        raise DataError( 'only one of "vdos_of_cfg" and "vdos_of_datafile"' )
     sources[ref.source].check_id( ref.id )
     if not ref.divide_by > 0:
         raise DataError( '"divide_by" must be positive' )
@@ -283,8 +304,10 @@ def _datafile( table ):
 def _plotdef( table ):
     xmin, xmax = _limits( table, 'x' )
     ymin, ymax = _limits( table, 'y' )
-    plot = PlotDef( kind = _take( table, 'kind', str, required = True ),
-                    cfg = _take( table, 'cfg', list, required = True ),
+    kind = _take( table, 'kind', str, required = True )
+    plot = PlotDef( kind = kind,
+                    cfg = _take( table, 'cfg', list, [],
+                                 required = kind not in data_only ),
                     data = _take( table, 'data', list, [] ),
                     title = _take( table, 'title', str, '' ),
                     comment = _take( table, 'comment', str, '' ),
@@ -294,7 +317,8 @@ def _plotdef( table ):
                     max_shown_reason = _take( table, 'max_shown_reason',
                                               str, '' ),
                     from_vdos = _take( table, 'from_vdos', list, [] ),
-                    no_data_reason = _take( table, 'no_data_reason', str, '' ) )
+                    no_data_reason = _take( table, 'no_data_reason', str, '' ),
+                    directions = _take( table, 'directions', list, [] ) )
     no_more( table, 'plot' )
     if plot.max_shown is not None and not ( default_max_shown < plot.max_shown
                                             <= highest_max_shown ):
@@ -304,8 +328,19 @@ def _plotdef( table ):
         raise DataError( '"max_shown" and "max_shown_reason" go together' )
     if plot.kind not in plot_kinds:
         raise DataError( f'unknown kind of plot: "{plot.kind}"' )
-    if not plot.cfg or not all( isinstance( c, str ) for c in plot.cfg ):
+    if plot.kind in data_only:
+        if plot.cfg or plot.extra_cfg or ( xmin, xmax ) != ( None, None ):
+            raise DataError( f'"cfg", "extra_cfg", "xmin" and "xmax" in a'
+                             f' plot of kind "{plot.kind}" (data only)' )
+    elif not plot.cfg or not all( isinstance( c, str ) for c in plot.cfg ):
         raise DataError( '"cfg" must be a list of at least one text' )
+    if ( plot.kind == 'dispersion' ) != bool( plot.directions ):
+        raise DataError( '"directions" is needed in plots of phonon'
+                         ' dispersions, and only there' )
+    if not all( isinstance( d, str ) and d for d in plot.directions ):
+        raise DataError( '"directions" must be a list of texts' )
+    if len( set( plot.directions ) ) != len( plot.directions ):
+        raise DataError( 'repeated entries in "directions"' )
     if not all( isinstance( c, str ) for c in plot.extra_cfg ):
         raise DataError( '"extra_cfg" must be a list of texts' )
     cfgs = plot.cfg + plot.extra_cfg
@@ -350,6 +385,11 @@ def load_file( path ):
         names = [ d.file or d.literature for d in m.datafiles ]
         if len( set( names ) ) != len( names ):
             raise DataError( 'repeated [[datafile]]' )
+        for p in m.plots:
+            for d in p.data:
+                if d.vdos_of_datafile and d.vdos_of_datafile not in names:
+                    raise DataError( f'"vdos_of_datafile": no [[datafile]]'
+                                     f' "{d.vdos_of_datafile}"' )
         return m
     except ( DataError, tomllib.TOMLDecodeError ) as e:
         raise DataError( f'{path.name}: {e}' ) from e

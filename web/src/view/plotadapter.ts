@@ -21,7 +21,7 @@
 // Draws plot descriptions with the Plotly library. This is the only file
 // using Plotly, so that it can be replaced by another plot library here.
 
-import type { Config, Dash, Data, Layout, LayoutAxis } from 'plotly.js';
+import type { Config, Dash, Data, Layout, LayoutAxis, Shape } from 'plotly.js';
 import { colourPosition } from '../model/colourscale';
 import { fieldColours, fieldImage } from '../model/fieldimage';
 import type { Axis, Curve, Field, PlotSpec } from '../model/plot';
@@ -69,7 +69,25 @@ function axisLayout(axis: Axis, theme: Theme): Partial<LayoutAxis> {
     tickcolor: frame,
     ...(axis.scale === 'log' ? { dtick: decades < 2 ? 'D2' : 1 } : {}),
     ...(range ? { range } : {}),
+    ...(axis.ticks
+      ? { tickvals: axis.ticks.at, ticktext: axis.ticks.labels, ticks: '' }
+      : {}),
   };
+}
+
+// Lines across the plot at the marks of the x-axis.
+function markLines(axis: Axis, colour: string): Partial<Shape>[] {
+  return (axis.marks ?? []).map((x) => ({
+    type: 'line',
+    xref: 'x',
+    yref: 'paper',
+    x0: x,
+    x1: x,
+    y0: 0,
+    y1: 1,
+    line: { color: colour, width: 1 },
+    layer: 'below',
+  }));
 }
 
 // Number of colours which the fields are drawn with.
@@ -342,6 +360,7 @@ async function draw(
       // (curves drawn first, to be below, keep their place in the legend)
       ...(below.length ? { legendrank: i + 1 } : {}),
       ...(c.unlisted ? { showlegend: false } : {}),
+      ...(c.group ? { legendgroup: c.group } : {}),
       x: c.x as number[],
       y: c.y as number[],
       ...(c.style === 'points' || c.style === 'openpoints'
@@ -407,6 +426,7 @@ async function draw(
     title: { text: spec.title, ...(spec.small && { font: { size: 13 } }) },
     xaxis: { ...axisLayout(spec.x, theme), fixedrange: !!spec.small },
     yaxis: { ...axisLayout(spec.y, theme), fixedrange: !!spec.small },
+    shapes: markLines(spec.x, palette.frame),
     margin: spec.small ? { t: 30, r: 10, l: 60, b: 45 } : { t: 50, r: 20 },
     // (the page shows through around the axes)
     paper_bgcolor: 'rgba(0,0,0,0)',

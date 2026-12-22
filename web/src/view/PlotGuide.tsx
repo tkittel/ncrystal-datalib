@@ -172,6 +172,29 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
       </p>
     </>
   ),
+  dispersion: (
+    <>
+      <h4>What is shown</h4>
+      <p>
+        Phonon energies against the reduced wave vector along directions of the
+        crystal, one direction after the other. Data only: NCrystal does not use
+        dispersion relations. Points: measured, e.g. by inelastic neutron
+        scattering. Calculated branches are marked with the phonon spectra
+        (VDOS) which come from the same calculation, of a cfg-string or a data
+        file.
+      </p>
+      <h4>What it tests</h4>
+      <p>
+        The calculations behind the phonon spectra of data files: a calculation
+        whose branches match the measured ones supports its spectra.
+      </p>
+      <h4>Reading the plot</h4>
+      <p>
+        Each part of the x-axis is a direction, named below it, with the reduced
+        wave vector from 0 at its left. A legend entry for each data set.
+      </p>
+    </>
+  ),
 };
 
 export function PlotGuide({ kind }: { kind: ValidationPlot['kind'] }) {

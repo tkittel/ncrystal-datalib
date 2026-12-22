@@ -67,6 +67,12 @@ underscores, e.g. first author, year and material):
   uncertainties can be left out if not known.
 - Values are kept as published, e.g. per molecule. Conversion to values per
   atom is done where the data is used ("divide_by" in validation/).
+- "dispersion": a series per direction of the wave vector and branch (or
+  all branches as points), with the direction, e.g.:
+    {"direction": "Gamma-Z", "xi": [0, 0.1], "energy_meV": [0, 5.2],
+     "energy_err_meV": [0, 0.2]}
+  "xi" is the reduced wave vector along the direction (from 0). Energies can
+  be given as frequencies instead ("frequency_THz", "frequency_err_THz").
 - "calculated" (optional, false if left out): true for values which are not
   measured (e.g. from DFT or other codes), shown as such.
 
@@ -88,15 +94,24 @@ from .paths import literature_dir
 
 name = 'literature'
 
+# Planck constant over elementary charge: meV per THz.
+_meV_per_THz = 6.62607015e-34 / 1.602176634e-19 * 1e15
+
 # What can be measured: the names of the values in a series (points,
-# values, uncertainties), all in fixed units, and whether the points are
-# temperatures (else a series can have the temperature of its sample).
+# values, uncertainties), all in fixed units, whether the points are
+# temperatures (else a series can have the temperature of its sample),
+# whether points can be 0 (else they must be positive), whether series have
+# a direction, and other names of the values and uncertainties, with the
+# factor to the units of those of y.
 @dataclasses.dataclass( frozen = True )
 class Quantity:
     x : str
     y : str
     y_err : str
     against_temperature : bool = False
+    x_from_zero : bool = False
+    directions : bool = False
+    y_other : tuple | None = None
 
 quantities = {
     # Total cross section (barn) against neutron energy (eV):
@@ -111,6 +126,12 @@ quantities = {
                                  True ),
     # Phonon density of states (arbitrary units) against energy (meV):
     'dos' : Quantity( 'energy_meV', 'dos', 'dos_err' ),
+    # Phonon dispersion: phonon energies (meV) against the reduced wave
+    # vector along a direction:
+    'dispersion' : Quantity( 'xi', 'energy_meV', 'energy_err_meV',
+                             x_from_zero = True, directions = True,
+                             y_other = ( 'frequency_THz', 'frequency_err_THz',
+                                         _meV_per_THz ) ),
 }
 
 def quantity( record ):
@@ -144,12 +165,14 @@ def _is_number( v, *, positive = False ):
     return ( isinstance( v, ( int, float ) ) and not isinstance( v, bool )
              and math.isfinite( v ) and ( v > 0 or not positive ) )
 
-def _numbers( table, key, n = None, *, optional = False, positive = False ):
+def _numbers( table, key, n = None, *, optional = False, positive = False,
+              from_zero = False ):
     value = table.pop( key, None )
     if value is None and optional:
         return None
     if not ( isinstance( value, list ) and value
-             and all( _is_number( v, positive = positive ) for v in value )
+             and all( _is_number( v, positive = positive )
+                      and ( v >= 0 or not from_zero ) for v in value )
              and len( value ) == ( n or len( value ) ) ):
         raise DataError( f'missing or invalid "{key}"' )
     return [ float( v ) for v in value ]
@@ -224,14 +247,29 @@ def load( dataid ):
                 t = s.pop( 'temperature_K', None )
                 if not ( t is None or _is_number( t, positive = True ) ):
                     raise DataError( 'invalid "temperature_K"' )
-            n = len( _numbers( s, q.x, positive = True ) )
-            _numbers( s, q.y, n )
-            _numbers( s, q.y_err, n, optional = True )
+            if q.directions:
+                provenance.text( s, 'direction' )
+            n = len( _numbers( s, q.x, positive = not q.x_from_zero,
+                               from_zero = q.x_from_zero ) )
+            y, y_err, _ = _y_names( q, s )
+            _numbers( s, y, n )
+            _numbers( s, y_err, n, optional = True )
             no_more( s, 'series' )
         no_more( rest, 'file' )
     except ( DataError, ValueError, TypeError, AttributeError ) as e:
         raise DataError( f'{path.name}: {e}' ) from e
     return data
+
+def _y_names( q, s ):
+    # The names of the values and uncertainties used in a series, and the
+    # factor to the units of the quantity.
+    if q.y_other and q.y_other[0] in s:
+        if q.y in s or q.y_err in s:
+            raise DataError( f'both "{q.y}" and "{q.y_other[0]}"' )
+        return q.y_other
+    if q.y_other and q.y_other[1] in s:
+        raise DataError( f'"{q.y_other[1]}" without "{q.y_other[0]}"' )
+    return q.y, q.y_err, 1.0
 
 def _datafile( d, calc ):
     if calc:
@@ -250,9 +288,14 @@ def series( record ):
     if 'datafile' in record:
         return []
     q = quantities[quantity( record )]
-    return [ Series( temperature = s.get('temperature_K'), x = s[q.x],
-                     y = s[q.y], y_err = s.get( q.y_err ) )
-             for s in record['series'] ]
+    def one( s ):
+        y, y_err, f = _y_names( q, s )
+        err = s.get( y_err )
+        return Series( temperature = s.get('temperature_K'), x = s[q.x],
+                       y = [ v * f for v in s[y] ],
+                       y_err = err and [ v * f for v in err ],
+                       direction = s.get('direction') )
+    return [ one( s ) for s in record['series'] ]
 
 def describe( record ):
     # Where a data set comes from, for the website.

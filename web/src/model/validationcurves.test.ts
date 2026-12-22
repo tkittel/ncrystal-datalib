@@ -54,6 +54,7 @@ const dataset = (
   calculated: null,
   line: false,
   line_reason: '',
+  vdos_of: null,
   note: '',
   quantity: 'total_xs',
   divide_by: 1,
@@ -63,7 +64,7 @@ const dataset = (
   gamma_reason: '',
   extra: false,
   source: {} as Dataset['source'],
-  series: [{ temperature: null, extra: false, x, y, y_err }],
+  series: [{ temperature: null, direction: null, extra: false, x, y, y_err }],
 });
 
 const plot = (
@@ -83,6 +84,7 @@ const plot = (
   datasets,
   from_vdos: [],
   no_data_reason: '',
+  directions: [],
 });
 
 test('apparent Debye temperatures, where meaningful', () => {

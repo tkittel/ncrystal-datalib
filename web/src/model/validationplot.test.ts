@@ -76,6 +76,7 @@ const plot: ValidationPlot = {
   old_curves: [],
   from_vdos: [],
   no_data_reason: '',
+  directions: [],
   vdos_curves: [],
   datafile_curves: [],
   datasets: [
@@ -84,6 +85,7 @@ const plot: ValidationPlot = {
       calculated: null,
       line: false,
       line_reason: '',
+      vdos_of: null,
       note: 'powder',
       quantity: 'total_xs',
       divide_by: 1,
@@ -114,6 +116,7 @@ const plot: ValidationPlot = {
       series: [
         {
           temperature: 77.35,
+          direction: null,
           extra: false,
           x: [0.01],
           y: [2],
@@ -121,6 +124,7 @@ const plot: ValidationPlot = {
         },
         {
           temperature: 293.15,
+          direction: null,
           extra: true,
           x: [0.02],
           y: [3],
@@ -361,6 +365,7 @@ const heat: ValidationPlot = {
       series: [
         {
           temperature: null,
+          direction: null,
           extra: false,
           x: [100, 290],
           y: [1.1, 2.9],
@@ -422,7 +427,14 @@ test('curves and measurements of each kind of atom', () => {
         quantity: 'debye_waller_b',
         element: 'Al',
         series: [
-          { temperature: null, extra: false, x: [100], y: [1], y_err: null },
+          {
+            temperature: null,
+            direction: null,
+            extra: false,
+            x: [100],
+            y: [1],
+            y_err: null,
+          },
         ],
       },
     ],
@@ -454,6 +466,7 @@ test('measured densities of states are scaled', () => {
         series: [
           {
             temperature: null,
+            direction: null,
             extra: false,
             x: [10, 20],
             y: [4, 6],
@@ -510,7 +523,14 @@ test('calculated data, curves of data files and from phonon spectra', () => {
         quantity: 'msd',
         element: 'Al',
         series: [
-          { temperature: null, extra: false, x: [100], y: [1], y_err: null },
+          {
+            temperature: null,
+            direction: null,
+            extra: false,
+            x: [100],
+            y: [1],
+            y_err: null,
+          },
         ],
       },
     ],
@@ -606,6 +626,7 @@ test('phonon spectra without measured data', () => {
       kind: 'vdos',
       datasets: [],
       no_data_reason: 'None tabulated.',
+      directions: [],
     },
     false,
   );
@@ -630,4 +651,59 @@ test('calculated values as a line where marked so', () => {
     ).curves.at(-1)?.style;
   expect(style(false)).toBe('openpoints');
   expect(style(true)).toBe('dots');
+});
+
+test('phonon dispersions along a path of directions', () => {
+  const [base] = plot.datasets as [Dataset];
+  const along = (direction: string, x: number[], y: number[]) => ({
+    temperature: null,
+    direction,
+    extra: false,
+    x,
+    y,
+    y_err: null,
+  });
+  const p: ValidationPlot = {
+    ...plot,
+    kind: 'dispersion',
+    cfgs: [],
+    extra_cfgs: [],
+    curves: [],
+    xmin: null,
+    xmax: null,
+    ymax: null,
+    directions: ['G-Z', 'Z-F'],
+    datasets: [
+      { ...base, series: [along('G-Z', [0, 0.5], [0, 10])] },
+      {
+        ...base,
+        label: 'B (2020)',
+        calculated: 'calculated',
+        line: true,
+        vdos_of: { cfg: 'X.ncmat', datafile: null },
+        series: [along('Z-F', [0, 0.25], [10, 12]), along('G-Z', [0], [1])],
+      },
+    ],
+  };
+  const spec = validationPlotSpec('X', p, false);
+  expect(spec.title).toBe('X: phonon dispersion');
+  expect(spec.x.range).toEqual([0, 0.75]);
+  expect(spec.x.ticks).toEqual({ at: [0.25, 0.625], labels: ['G-Z', 'Z-F'] });
+  expect(spec.x.marks).toEqual([0.5]);
+  const [a, b, c] = spec.curves;
+  expect(a?.x).toEqual([0, 0.5]);
+  expect(b?.x).toEqual([0.5, 0.75]);
+  // (a colour and one legend entry for each data set)
+  expect(b?.label).toBe('B (2020) (calculated), powder, VDOS of "X.ncmat"');
+  expect([b?.style, b?.colour, b?.group, b?.unlisted]).toEqual([
+    'dots',
+    c?.colour,
+    c?.group,
+    false,
+  ]);
+  expect(c?.unlisted).toBe(true);
+  expect(a?.colour).not.toBe(b?.colour);
+  expect(plotSummary(p)).toBe(
+    'Phonon dispersion: data of A.Author et al. (1960) and B (2020)',
+  );
 });

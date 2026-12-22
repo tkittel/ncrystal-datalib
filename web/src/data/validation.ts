@@ -73,8 +73,15 @@ export interface DataSource {
 // - msd: mean squared displacements of each kind of atom along a direction
 //   (square angstrom) against temperatures (K);
 // - vdos: the phonon spectrum of each kind of atom (arbitrary units)
-//   against energies (meV).
-export type PlotKind = 'total_xs' | 'heat_capacity' | 'msd' | 'vdos';
+//   against energies (meV);
+// - dispersion: data only, phonon energies (meV) against the reduced wave
+//   vector along directions (see ValidationPlot).
+export type PlotKind =
+  | 'total_xs'
+  | 'heat_capacity'
+  | 'msd'
+  | 'vdos'
+  | 'dispersion';
 
 // The measured data of the quantities of plots (see
 // devel/pypath/ncdatalib/literature.py).
@@ -83,7 +90,8 @@ export type Quantity =
   | 'heat_capacity'
   | 'msd'
   | 'debye_waller_b'
-  | 'dos';
+  | 'dos'
+  | 'dispersion';
 
 // The apparent Debye temperatures (K) of measured heat capacities: of the
 // value and of the ends of its uncertainty (null where there is none which
@@ -102,6 +110,8 @@ export interface DebyePoints {
 // and the apparent Debye temperatures of heat capacities.
 export interface DataSeries {
   temperature: number | null;
+  // (phonon dispersions only, else null)
+  direction: string | null;
   extra: boolean;
   x: number[];
   y: number[];
@@ -119,6 +129,9 @@ export interface Dataset {
   // why.
   line: boolean;
   line_reason: string;
+  // Calculated phonon dispersions: the cfg-string whose phonon spectra come
+  // from the same calculation, with the label of its data file if of one.
+  vdos_of: { cfg: string; datafile: string | null } | null;
   note: string;
   quantity: Quantity;
   // What the published values were divided by, to get values per atom.
@@ -201,6 +214,9 @@ export interface ValidationPlot {
   datasets: Dataset[];
   // Why there are no data sets (only in "vdos" plots, else "").
   no_data_reason: string;
+  // Phonon dispersions: the directions of the wave vector, in the order
+  // drawn, one after the other along the x-axis (a path).
+  directions: string[];
   // Of cfgs and extra_cfgs, in that order (in plots of each kind of atom,
   // for each kind in turn).
   curves: ValidationCurve[];

@@ -70,11 +70,13 @@ class Series:
     given, None if none are given), in the units of the quantity (see
     literature.quantities): e.g. total cross sections (barn) at neutron
     energies (eV). The temperature (K) of the sample is None if not known,
-    or if x is the temperature."""
+    or if x is the temperature. Phonon dispersions have the direction of
+    the wave vector (a label, e.g. "Gamma-Z")."""
     temperature : float | None
     x : list
     y : list
     y_err : list | None
+    direction : str | None = None
 
 def _is_total_xs( reaction ):
     # Whether a reaction of the cache is a total cross section, which must

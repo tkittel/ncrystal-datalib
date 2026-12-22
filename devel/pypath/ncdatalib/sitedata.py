@@ -29,7 +29,8 @@ sections in barn per atom against energies in eV, heat capacities per atom
 in units of the Boltzmann constant (with the electronic contribution
 subtracted where given), and mean squared displacements along a direction
 in square angstrom. Densities of states are as given, against energies in
-meV. Data files of the materials ([[datafile]]) are written next to them,
+meV, and phonon dispersions are energies in meV against the reduced wave
+vector. Data files of the materials ([[datafile]]) are written next to them,
 for the curves made with them.
 """
 
@@ -68,13 +69,22 @@ def _values( quantity, ref, s ):
     return ( [ v * scale for v in y ],
              err and [ v * scale for v in err ] )
 
-def data_quantity( kind, ref ):
+def data_quantity( kind, ref, directions = () ):
     """The quantity of a data set, which must be one of a kind of plot (and
-    be calculated, to be drawn as a line)."""
+    be calculated, to be drawn as a line or tied to phonon spectra), and
+    whose series must be along the directions given, where given."""
     source = sources[ref.source]
     record = source.load( ref.id )
     if ref.line and not source.calculated( record ):
         raise DataError( f'{ref.id}: "line" is only for calculated values' )
+    if ( ref.vdos_of_cfg is not None or ref.vdos_of_datafile ) and not (
+            source.calculated( record ) ):
+        raise DataError( f'{ref.id}: "vdos_of_cfg" and "vdos_of_datafile"'
+                         f' are only for calculated values' )
+    for s in source.series( record ):
+        if directions and s.direction not in directions:
+            raise DataError( f'{ref.id}: direction "{s.direction}", which is'
+                             f' not in "directions"' )
     quantity = source.quantity( record )
     if quantity is None:
         raise DataError( f'{ref.id} is a data file, not data of a plot' )
@@ -83,10 +93,31 @@ def data_quantity( kind, ref ):
                          f' shown in plots of kind "{kind}"' )
     return quantity
 
-def _dataset( kind, ref ):
+def check_directions( plot ):
+    """Each direction of a plot of phonon dispersions has data."""
+    found = { s.direction for d in plot.data
+              for s in sources[d.source].series(
+                      sources[d.source].load( d.id ) ) }
+    lacking = [ d for d in plot.directions if d not in found ]
+    if lacking:
+        raise DataError( 'no data along ' + ', '.join(
+            f'"{d}"' for d in lacking ) )
+
+def _vdos_of( matdef, ref ):
+    # The cfg-string of the phonon spectra a dispersion is of, with the
+    # label of its [[datafile]] if of one.
+    if ref.vdos_of_cfg is not None:
+        return { 'cfg' : matdef.cfgstr( ref.vdos_of_cfg ), 'datafile' : None }
+    if not ref.vdos_of_datafile:
+        return None
+    d, = [ d for d in matdef.datafiles
+           if ref.vdos_of_datafile in ( d.file, d.literature ) ]
+    return { 'cfg' : datafile_name( d ), 'datafile' : d.label }
+
+def _dataset( kind, ref, matdef = None, directions = () ):
     source = sources[ref.source]
     record = source.load( ref.id )
-    quantity = data_quantity( kind, ref )
+    quantity = data_quantity( kind, ref, directions )
     info = source.describe( record )
     series = []
     for s in sorted( source.series( record ),
@@ -94,6 +125,7 @@ def _dataset( kind, ref ):
         y, err = _values( quantity, ref, s )
         series.append( {
             'temperature' : s.temperature,
+            'direction' : s.direction,
             'extra' : ref.extra or ref.is_extra_temperature( s.temperature ),
             'x' : _rounded( s.x ),
             'y' : _rounded( y ),
@@ -104,6 +136,7 @@ def _dataset( kind, ref ):
         'calculated' : source.calculated( record ),
         'line' : ref.line,
         'line_reason' : ref.line_reason,
+        'vdos_of' : _vdos_of( matdef, ref ),
         'note' : ref.note,
         'quantity' : quantity,
         'divide_by' : ref.divide_by,
@@ -156,6 +189,9 @@ def _datafile_text( d ):
              else literature.datafile( literature.load( d.literature ) ) )
 
 def _plot( matdef, plot ):
+    datasets = [ _dataset( plot.kind, d, matdef, plot.directions )
+                 for d in plot.data ]
+    check_directions( plot )
     return {
         'kind' : plot.kind,
         'title' : plot.title,
@@ -166,7 +202,8 @@ def _plot( matdef, plot ):
         'xmax' : plot.xmax,
         'ymin' : plot.ymin,
         'ymax' : plot.ymax,
-        'datasets' : [ _dataset( plot.kind, d ) for d in plot.data ],
+        'datasets' : datasets,
+        'directions' : plot.directions,
         'no_data_reason' : plot.no_data_reason,
         'from_vdos' : [ { 'extra' : f.extra,
                           'parts' : [ _vdos( v ) for v in f.parts ] }

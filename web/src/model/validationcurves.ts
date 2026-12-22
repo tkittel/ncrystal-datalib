@@ -181,9 +181,28 @@ export function curves(
             tabulated: below.length,
           };
         });
+      case 'dispersion':
+        return [];
     }
   } catch (e) {
     return fail(`NCrystal fails for ${quoted(cfg)}: ${message(e)}`);
+  }
+}
+
+// Checks that the cfg-strings which calculated phonon dispersions of a plot
+// are tied to have phonon spectra.
+export function checkVDOSOf(core: Core, material: string, plot: SitePlot) {
+  for (const d of plot.datasets) {
+    const cfg = d.vdos_of?.cfg;
+    if (cfg === undefined) continue;
+    let found: number;
+    try {
+      found = core.atomVDOS(cfg).length;
+    } catch (e) {
+      return fail(`NCrystal fails for ${quoted(cfg)}: ${message(e)}`);
+    }
+    if (!found)
+      fail(`${material}: no phonon spectra in ${quoted(cfg)} (of ${d.label})`);
   }
 }
 

@@ -31,7 +31,11 @@ import type {
   Terms,
   VDOSData,
 } from '../data/validation';
-import { datasetTemperatures, withCalculated } from '../model/validationplot';
+import {
+  datasetTemperatures,
+  vdosOfLabel,
+  withCalculated,
+} from '../model/validationplot';
 
 interface Props {
   material: string;
@@ -225,6 +229,8 @@ function Details({ dataset }: { dataset: Dataset }) {
     >
       {dataset.note && row('Note', dataset.note)}
       {dataset.line && row('Drawn as a line', dataset.line_reason)}
+      {dataset.vdos_of &&
+        row('Phonon spectra', vdosOfLabel(dataset).replace('VDOS of ', ''))}
       {temps &&
         row(dataset.series.length > 1 ? 'Temperatures' : 'Temperature', temps)}
       {dataset.divide_by !== 1 &&

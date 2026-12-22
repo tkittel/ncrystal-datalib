@@ -27,6 +27,10 @@ export interface Axis {
   scale: 'linear' | 'log';
   // Initially shown range. Where it is missing or null, it follows the data.
   range?: [number | null, number | null];
+  // Labels at given values only (else numbers, as usual).
+  ticks?: { at: number[]; labels: string[] };
+  // Values marked by lines across the plot (e.g. bounds of parts of it).
+  marks?: number[];
 }
 
 export interface Curve {
@@ -60,6 +64,8 @@ export interface Curve {
   thin?: boolean;
   // Whether left out of the legend (e.g. for a part of another curve).
   unlisted?: boolean;
+  // Curves of the same group are shown and hidden together from the legend.
+  group?: string;
 }
 
 // Values on a grid of points, shown by colours behind the curves.

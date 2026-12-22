@@ -39,6 +39,7 @@ import type { BuildInfo } from '../src/engine/api';
 import type { Core } from '../src/engine/core';
 import { testCore } from '../src/engine/testcore';
 import {
+  checkVDOSOf,
   curves,
   madeOfData,
   oldCurves,
@@ -115,6 +116,7 @@ for (const name of names) {
       const cfgs = [...p.cfgs, ...p.extra_cfgs];
       const all = cfgs.flatMap((cfg) => curves(c, p, cfg));
       const data = madeOfData(c, material, p, all);
+      checkVDOSOf(c, material, p);
       return {
         curves: all,
         ...(old.includes(material)

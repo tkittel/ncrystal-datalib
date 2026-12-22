@@ -244,7 +244,39 @@ const kindAxes: Record<
     y: 'Density of states (arbitrary units)',
     scale: 'linear',
   },
+  dispersion: {
+    x: 'Reduced wave vector',
+    y: 'Phonon energy (meV)',
+    scale: 'linear',
+  },
 };
+
+// The directions of a plot of phonon dispersions one after the other: where
+// each starts on the x-axis, each as long as its largest reduced wave
+// vector in the data (of all data sets, so that it stays in place).
+export function dispersionPath(plot: ValidationPlot): {
+  start: Map<string, number>;
+  end: number;
+} {
+  const start = new Map<string, number>();
+  let end = 0;
+  for (const dir of plot.directions) {
+    start.set(dir, end);
+    end += Math.max(
+      0,
+      ...plot.datasets.flatMap((d) =>
+        d.series.filter((s) => s.direction === dir).flatMap((s) => s.x),
+      ),
+    );
+  }
+  return { start, end };
+}
+
+export function vdosOfLabel(dataset: Dataset): string {
+  const v = dataset.vdos_of;
+  if (!v) return '';
+  return `VDOS of ${v.datafile === null ? quoted(v.cfg) : `${v.datafile} (data file)`}`;
+}
 
 // The styles of the curves of other data files, in turn.
 const datafileStyles: Curve['style'][] = [
@@ -371,20 +403,45 @@ export function validationPlotSpec(
       style: 'dashes',
       colour: plot.curves.length,
     });
-  const points: Curve[] = plot.datasets.flatMap((dataset) => {
+  // (phonon dispersions: the directions one after the other, a colour and
+  // a legend entry for each data set)
+  const path = plot.kind === 'dispersion' ? dispersionPath(plot) : undefined;
+  const points: Curve[] = plot.datasets.flatMap((dataset, j) => {
     const labels = seriesLabels(dataset);
-    return dataset.series.flatMap((s, i) => {
+    const setColour = next;
+    let listed = false;
+    // (values which are not measured as open points, or as lines where
+    // marked so)
+    const style: Curve['style'] = dataset.calculated
+      ? dataset.line
+        ? 'dots'
+        : 'openpoints'
+      : 'points';
+    return dataset.series.flatMap((s, i): Curve[] => {
       // (data in colours apart from those of curves)
-      const colour = next++;
+      const colour = path ? setColour : next++;
+      if (path && i === 0) next++;
       if (!all && (dataset.extra || s.extra)) return [];
+      if (path) {
+        const x0 = path.start.get(s.direction ?? '') ?? 0;
+        const unlisted = listed;
+        listed = true;
+        return [
+          {
+            label: [datasetLabel(dataset), vdosOfLabel(dataset)]
+              .filter(Boolean)
+              .join(', '),
+            x: s.x.map((v) => x0 + v),
+            y: s.y,
+            ...(s.y_err ? { yerr: s.y_err } : {}),
+            style,
+            colour,
+            group: `set${j}`,
+            unlisted,
+          },
+        ];
+      }
       const name = labels[i] ?? dataset.label;
-      // (values which are not measured as open points, or as lines where
-      // marked so)
-      const style: Curve['style'] = dataset.calculated
-        ? dataset.line
-          ? 'dots'
-          : 'openpoints'
-        : 'points';
       if (debye) {
         const d = s.debye ?? { y: [], low: [], high: [] };
         const y = withGaps(d.y);
@@ -429,9 +486,28 @@ export function validationPlotSpec(
     axes.scale === 'log'
       ? logRangeY(curves, xrange as [number, number])
       : [null, null];
+  const x: PlotSpec['x'] = path
+    ? {
+        label: axes.x,
+        scale: 'linear',
+        range: [0, path.end],
+        ticks: {
+          at: plot.directions.map((d) => {
+            const x0 = path.start.get(d) ?? 0;
+            const x1 = plot.directions
+              .map((e) => path.start.get(e) ?? 0)
+              .concat(path.end)
+              .find((v) => v > x0);
+            return 0.5 * (x0 + (x1 ?? x0));
+          }),
+          labels: plot.directions,
+        },
+        marks: plot.directions.slice(1).map((d) => path.start.get(d) ?? 0),
+      }
+    : { label: axes.x, scale: axes.scale, range: xrange };
   return {
-    title: `${material}: ${plot.title || `${kindLabels[plot.kind].toLowerCase()}${plot.datasets.length ? ' compared with measurements' : ''}`}`,
-    x: { label: axes.x, scale: axes.scale, range: xrange },
+    title: `${material}: ${plot.title || `${kindLabels[plot.kind].toLowerCase()}${plot.datasets.length && !path ? ' compared with measurements' : ''}`}`,
+    x,
     y: {
       label: debye ? debyeAxis : axes.y,
       scale: debye ? 'linear' : axes.scale,
@@ -461,6 +537,7 @@ export const kindLabels: Record<PlotKind, string> = {
   heat_capacity: 'Heat capacity',
   msd: 'Mean squared displacement',
   vdos: 'Phonon density of states',
+  dispersion: 'Phonon dispersion',
 };
 
 // "A", "A and B" or "A, B and C".
@@ -481,7 +558,11 @@ export function plotSummary(plot: ValidationPlot): string {
   ];
   const named =
     sets.length > 3 ? [...sets.slice(0, 2), `${sets.length - 2} more`] : sets;
-  return `${kindLabels[plot.kind]}: ${n} curve${n > 1 ? 's' : ''}${named.length ? `, data of ${listed(named)}` : ''}`;
+  const parts = [
+    n ? `${n} curve${n > 1 ? 's' : ''}` : '',
+    named.length ? `data of ${listed(named)}` : '',
+  ].filter(Boolean);
+  return `${kindLabels[plot.kind]}: ${parts.join(', ')}`;
 }
 
 // Whether a plot has curves of previous versions of the data file.

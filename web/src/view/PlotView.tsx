@@ -266,9 +266,11 @@ export function PlotView({
 }
 
 // Whether an axis can be logarithmic: its values are not negative (zero
-// ones are left out on such an axis, as in histograms with empty bins).
+// ones are left out on such an axis, as in histograms with empty bins), and
+// it has no labels of its own.
 function canBeLog(spec: PlotSpec, name: 'x' | 'y'): boolean {
   if (spec[name].scale === 'log') return true;
+  if (spec[name].ticks) return false;
   return spec.curves.every((c) => {
     const v = c[name];
     for (let i = 0; i < v.length; i++) if ((v[i] ?? 0) < 0) return false;

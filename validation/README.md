@@ -41,11 +41,17 @@ A `[[plot]]` table defines one plot:
     atom, against the temperature, from the phonon spectra.
   - `"vdos"`: the phonon spectrum of each kind of atom, as NCrystal uses it,
     against the phonon energy.
+  - `"dispersion"`: data only (no `cfg`, `extra_cfg`, `xmin` or `xmax`):
+    phonon energies against the reduced wave vector, along the directions
+    of `directions`, drawn one after the other.
 
   All atoms of the materials of `"heat_capacity"` and `"msd"` plots must
   have a phonon spectrum (that of the data file, or of the Debye model), and
   those of `"vdos"` plots one given in the data file: else building the
   website fails.
+- `directions` (`"dispersion"` plots only, and needed there): the
+  directions of the wave vector, as named in the data (e.g. `"Gamma-Z"`), in
+  the order drawn. Each needs data, and all data must be along them.
 - `cfg`: the NCrystal curves to show. Each entry is either cfg-string
   parameters (`name=value`, separated by `;`) for the material of the file
   (`""` for none), which is taken from the standard data library
@@ -85,8 +91,8 @@ Each `[[plot.data]]` table adds one data set, measured or calculated
   which is not in EXFOR, and the only source of data other than cross
   sections. Its `quantity` must be one of the plot: `total_xs`,
   `heat_capacity`, `msd` or `debye_waller_b` (converted with B = 8π²⟨u²⟩),
-  or `dos` (scaled to the area of the curve of its kind of atom, over the
-  energies measured).
+  `dos` (scaled to the area of the curve of its kind of atom, over the
+  energies measured), or `dispersion`.
 
 and can have:
 
@@ -113,6 +119,11 @@ and can have:
   `line = true` draws the values as a dotted line rather than as points,
   after checking that they are dense and without noise (sparse tables give
   misleading corners), with a sentence on that check.
+- `vdos_of_cfg` or `vdos_of_datafile` (calculated phonon dispersions only,
+  optional): what has the phonon spectra which come from the same
+  calculation: an entry as in `cfg` (e.g. `""` for the standard data
+  library), or a `[[datafile]]` (its `file` or `literature`). Building the
+  website fails if it has no phonon spectra.
 
 Measurements on single crystals are best compared with a `bragg=0` curve,
 and a `note` saying so.

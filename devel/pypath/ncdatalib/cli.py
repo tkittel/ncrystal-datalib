@@ -55,7 +55,8 @@ def _check_quantities( matdef ):
     # The data of each plot is of a quantity it shows.
     for plot in matdef.plots:
         for d in plot.data:
-            sitedata.data_quantity( plot.kind, d )
+            sitedata.data_quantity( plot.kind, d, plot.directions )
+        sitedata.check_directions( plot )
 
 # Temporary: higher limits than defs.default_max_shown for plots which
 # already showed more before there was a limit, by file and number of the
@@ -87,6 +88,9 @@ def _shown( plot, datafiles = () ):
     # the data files of the material (counted for each entry of cfg), and of
     # densities of states.
     per_set = plot.kind == 'heat_capacity'
+    if plot.kind in defs.data_only:
+        # (a legend entry for each data set)
+        return sum( not d.extra for d in plot.data )
     return ( len( plot.cfg ) * ( 1 + sum( not d.extra for d in datafiles ) )
              + sum( 1 if per_set else len( f.parts )
                     for f in plot.from_vdos if not f.extra )

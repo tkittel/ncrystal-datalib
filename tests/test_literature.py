@@ -210,3 +210,32 @@ def test_datafile( datadir ):
         write( datadir, bad )
         with pytest.raises( DataError, match = msg ):
             literature.load( 'author2000_al' )
+
+def test_dispersion( datadir ):
+    gz = { 'direction' : 'Gamma-Z', 'xi' : [ 0, 0.5 ],
+           'energy_meV' : [ 0, 10 ], 'energy_err_meV' : [ 0, 1 ] }
+    thz = { 'direction' : 'Gamma-M', 'xi' : [ 0.25 ],
+            'frequency_THz' : [ 2 ], 'frequency_err_THz' : [ 0.5 ] }
+    write( datadir, changed( quantity = 'dispersion', series = [ gz, thz ] ) )
+    a, b = literature.series( literature.load( 'author2000_al' ) )
+    assert ( a.direction, a.x, a.y, a.y_err ) == (
+        'Gamma-Z', [ 0, 0.5 ], [ 0, 10 ], [ 0, 1 ] )
+    # (frequencies as energies: h = 4.1357 meV/THz)
+    assert b.direction == 'Gamma-M'
+    assert b.y == pytest.approx( [ 8.2713354 ] )
+    assert b.y_err == pytest.approx( [ 2.0678338 ] )
+    for bad, msg in [
+            ( { k : v for k, v in gz.items() if k != 'direction' },
+              'invalid "direction"' ),
+            ( gz | { 'xi' : [ -0.1, 0.5 ] }, 'invalid "xi"' ),
+            ( gz | { 'frequency_THz' : [ 1, 2 ] }, 'both' ),
+            ( { k : v for k, v in thz.items() if k != 'frequency_THz' },
+              '"frequency_err_THz" without' ) ]:
+        write( datadir, changed( quantity = 'dispersion', series = [ bad ] ) )
+        with pytest.raises( DataError, match = msg ):
+            literature.load( 'author2000_al' )
+    # (directions only in phonon dispersions)
+    write( datadir, changed( quantity = 'dos', series = [
+        { 'direction' : 'x', 'energy_meV' : [ 1 ], 'dos' : [ 1 ] } ] ) )
+    with pytest.raises( DataError, match = 'unknown keys in series' ):
+        literature.load( 'author2000_al' )
