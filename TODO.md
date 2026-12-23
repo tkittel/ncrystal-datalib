@@ -26,8 +26,7 @@ their own, never together with other changes.
   whether to draw them as points (now) or as a line with a band for the
   uncertainties.
 - Validation: 18 plots show more than 6 curves and series of measured data
-  by default, allowed only by `_temporary_max_shown` in
-  [devel/pypath/ncdatalib/cli.py](devel/pypath/ncdatalib/cli.py) (`ncdatalibtool
-  check` reports how many are left). Have them reworked and remove the list.
+  by default, by a `max_shown` with the reason "Showed more before the
+  limit; to be reduced.". Have them reworked.
 - Validation: decide whether `ncdatalibtool check` should require a `title`
   for each plot of materials with more than one plot (eight materials now).
