@@ -21,17 +21,19 @@
 // Tries out the WebAssembly module with plugins switched on, for build.py:
 //
 //   node checkplugins.mjs <path to ncrystal.mjs> <path to JSON file>
-//                         [--test|--components] [<name of plugin> ...]
+//                         [--test] [<name of plugin> ...]
 //
 // The JSON file tells whether each plugin has code, and where its data files
 // are: { <name of plugin>: { code: <bool>, files: { <name of file>: <path> } } }.
 //
 // The plugins named are switched on, in the order given. Then, with --test,
-// the test functions which each of those with code came with are run. With
-// --components, the scattering components (as by comp=...) of each data file
-// of the last plugin named, which NCrystal can read on its own, must add up
-// to the total scattering. Without either, NCrystal must still work for a
-// material of its standard data library:
+// the test functions which each of those with code came with are run, and
+// each data file of the last plugin named must load, with scattering
+// components (as by comp=...) which add up to the total scattering (by
+// NCrystal's ["util","scatcomps","check",...] query, as NCrystal's own
+// checks of plugins do), and an absorption process, at lux=1 to save time.
+// The time taken by each data file is shown. Without --test,
+// NCrystal must still work for a material of its standard data library:
 // plugins take part in how all materials are set up, so a faulty one can
 // break those too. Ends with success if all of that went well. A plugin
 // which fails here would otherwise fail in the browsers of those who use
@@ -43,8 +45,7 @@ import { pathToFileURL } from 'node:url';
 const [modulePath, filesPath, ...rest] = process.argv.slice(2);
 if (!modulePath || !filesPath) throw new Error('Too few arguments');
 const mode = rest[0]?.startsWith('--') ? rest[0] : null;
-if (![null, '--test', '--components'].includes(mode))
-  throw new Error(`Unknown option ${mode}`);
+if (![null, '--test'].includes(mode)) throw new Error(`Unknown option ${mode}`);
 const plugins = mode ? rest.slice(1) : rest;
 const files = JSON.parse(readFileSync(filesPath, 'utf8'));
 
@@ -107,17 +108,16 @@ function query(items, arrays = [], failOnError = true) {
   return res.error ? { error: res.error.message } : res.result;
 }
 
-// Scattering cross sections (barn) at energies (eV), or an error message.
-function crossSections(cfgstr, ekin) {
-  const cfg = query(['createhandle', 'matcfg', cfgstr], [], false);
-  if (cfg.error) return cfg.error;
-  const sc = query(['createhandle', 'scatter', cfg], [], false);
-  const xs = sc.error
-    ? sc.error
-    : query(['processhandle', sc, 'xsect'], [ekin], false);
-  if (!sc.error) query(['handle', 'release', sc]);
-  query(['handle', 'release', cfg]);
-  return xs.error ?? xs;
+// Runs a function for each data file of a plugin (with its key), showing
+// the time taken.
+function eachFile(name, fn) {
+  for (const file of Object.keys(files[name]?.files ?? {})) {
+    const key = `plugins::${name}/${file}`;
+    const start = performance.now();
+    fn(key);
+    const seconds = ((performance.now() - start) / 1000).toFixed(1);
+    console.log(`checkplugins: ${key} took ${seconds} s`);
+  }
 }
 
 for (const name of plugins) {
@@ -140,31 +140,29 @@ if (mode === '--test') {
     if (n < 0) fail(`A test function of plugin ${name}`);
     console.log(`checkplugins: ${name} passed its ${n} test functions`);
   }
-} else if (mode === '--components') {
   const name = plugins.at(-1);
-  const ekin = [0.001, 0.0253, 0.1, 1];
-  const comps = ['coh_elas', 'incoh_elas', 'inelas', 'sans'];
-  for (const file of Object.keys(files[name]?.files ?? {})) {
-    const key = `plugins::${name}/${file}`;
-    const total = crossSections(key, ekin);
-    // (data files which NCrystal can not read on their own are for code)
-    if (typeof total === 'string') continue;
-    const parts = {};
-    for (const comp of comps) {
-      const xs = crossSections(`${key};comp=${comp}`, ekin);
-      if (typeof xs === 'string') fail(`Component ${comp} of ${key}`, xs);
-      parts[comp] = xs;
-    }
-    ekin.forEach((e, i) => {
-      const sum = comps.reduce((acc, c) => acc + parts[c][i], 0);
-      if (Math.abs(sum - total[i]) > 1e-5 * total[i] + 1e-9)
-        fail(
-          `Components of ${key}`,
-          `at ${e} eV they add up to ${sum.toPrecision(4)} barn, not ${total[i].toPrecision(4)} barn`,
-        );
-    });
-  }
-  console.log(`checkplugins: the components of ${name} add up`);
+  eachFile(name, (key) => {
+    const cfgstr = `${key};lux=1`;
+    const r = query(['util', 'scatcomps', 'check', cfgstr], [], false);
+    if (r.error) fail(`Loading ${key}`, r.error);
+    if (!r.ok)
+      fail(
+        `Components of ${key}`,
+        `they add up to ${r.ekin
+          .map(
+            (e, i) =>
+              `${r.sum[i].toPrecision(4)} barn, not ${r.total[i].toPrecision(4)} barn, at ${e} eV`,
+          )
+          .join('; ')}`,
+      );
+    const cfg = query(['createhandle', 'matcfg', cfgstr], [], false);
+    if (cfg.error) fail(`Loading ${key}`, cfg.error);
+    const abs = query(['createhandle', 'absorption', cfg], [], false);
+    if (abs.error) fail(`Absorption of ${key}`, abs.error);
+    query(['handle', 'release', abs]);
+    query(['handle', 'release', cfg]);
+  });
+  console.log(`checkplugins: the data files of ${name} load`);
 } else {
   // Cross sections of aluminium at 2 and 5 Aa:
   const cfg = query(['createhandle', 'matcfg', 'stdlib::Al_sg225.ncmat']);

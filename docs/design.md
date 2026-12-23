@@ -316,10 +316,15 @@ Short record of what has been decided, and why. Details live in the code.
   (files not read through NCrystal, other programs, the network, loading
   libraries, system calls), semgrep must find nothing of what
   `wasm/plugins_semgrep.yml` forbids (JavaScript, inline assembly,
-  downloads in CMake), and the scattering components of each data file
-  of a plugin with code must add up to the total (others have the physics
-  of NCrystal, or of plugins with code). NCrystal's `plugindb.yml` runs it through
+  downloads in CMake). NCrystal's `plugindb.yml` runs it through
   `devel/bin/ncrystal-ci --plugins`.
+- Every build (not only with `--strict`) checks each data file of each
+  plugin, as `ncrystal-pluginmanager --test` does: it must load, with an
+  absorption process and scattering components which add up to the total
+  (NCrystal's `["util","scatcomps","check",...]` query), at `lux=1` to save
+  time. The time
+  allowed for the tests of a plugin (60 s, or 30 s with `--strict`) grows by
+  10 s per data file.
 - NCrystal's own CI tests the website with its sources by checking out
   this repository and running `devel/bin/ncrystal-ci` (only the example
   plugins of NCrystal, so that it does not depend on others). Everything

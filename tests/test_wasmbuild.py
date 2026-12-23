@@ -234,7 +234,7 @@ def test_trying_out_plugins( build, tmp_path, monkeypatch ):
     def fakerun( cmd, timeout, **_ ):
         cmds.append( cmd )
         files.append( build.json.loads( pathlib.Path( cmd[3] ).read_text() ) )
-        if '--components' in cmd:
+        if timeout < 35:
             raise build.subprocess.TimeoutExpired( cmd, timeout )
         return build.subprocess.CompletedProcess(
             cmd, 1 if '--test' in cmd else 0,
@@ -243,11 +243,11 @@ def test_trying_out_plugins( build, tmp_path, monkeypatch ):
     monkeypatch.setattr( build.subprocess, 'run', fakerun )
     assert build.starts( tmp_path, [ p ] ) is None
     assert build.starts( tmp_path, [ p ], 'test' ) == 'A test failed: why'
-    assert build.starts( tmp_path, [ p ], 'components',
-                         timeout = 30 ) == 'it takes over 30 s'
+    # (with 10 s more for each data file)
+    assert build.starts( tmp_path, [ p ], 'test',
+                         timeout = 20 ) == 'it takes over 30 s'
     assert cmds[0][-1] == 'WithCode'
     assert cmds[1][-2:] == [ '--test', 'WithCode' ]
-    assert cmds[2][-2:] == [ '--components', 'WithCode' ]
     assert files[0] == { 'WithCode': { 'code': False,
                                        'files': { 'a.ncmat':
                                                   str( p.files[0] ) } } }

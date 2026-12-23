@@ -482,15 +482,17 @@ def inspect_plugin( p ):
 
 def starts( blddir, plugins, mode = None, timeout = 60 ):
     # Whether the module just built works with these plugins switched on,
-    # or with a mode, whether their own test functions then pass ('test'),
-    # or whether the scattering components of the data files of the last
-    # one add up ('components'), see checkplugins.mjs. Gives None if so, and
-    # else why not. Without node this can not be told, and is taken to be
-    # so.
+    # or with a mode, whether their own test functions then pass and the
+    # data files of the last one load, with scattering components which add
+    # up ('test'), see checkplugins.mjs. Gives None if so, and else why not.
+    # Without node this can not be told, and is taken to be so. With a
+    # mode, each data file of the last one adds 10 s to the time allowed.
     node = os.environ.get('EMSDK_NODE') or shutil.which('node')
     if not node:
         warn( 'The plugins were not tried out, as node was not found' )
         return None
+    if mode:
+        timeout += 10 * len( plugins[-1].files )
     # (a file of its own, as several can run at once)
     with tempfile.NamedTemporaryFile( 'w', suffix = '.json', dir = blddir,
                                       delete = False ) as fh:
@@ -640,13 +642,18 @@ def largest_working( plugins, works ):
             kept.append( p )
     return kept
 
+def test_timeout( strict ):
+    # The time (s) allowed for the test functions of a plugin, besides that
+    # for its data files (see starts).
+    return 30 if strict else 60
+
 def build_module( plugins, bld, jobs, prefix, strict = False ):
     # Builds the module with the code of as many plugins as possible: a
     # plugin whose code does not compile, link or start, which adds
-    # JavaScript, or which does not pass its own test functions (in time),
-    # is left out. With strict, also one which calls functions it must not,
-    # and the time for tests is shorter.
-    test_timeout = 30 if strict else 60
+    # JavaScript, or which does not pass its own test functions and the
+    # checks of its data files (in time), is left out. With strict, also
+    # one which calls functions it must not, and the time for tests is
+    # shorter.
     blddir = bld / 'ncweb_bld'
     def configure( candidates, linked ):
         cmake_configure( wasmdir, blddir,
@@ -720,16 +727,17 @@ def build_module( plugins, bld, jobs, prefix, strict = False ):
                     os.cpu_count() ) as pool:
                 why = dict( zip( linked, pool.map(
                     lambda p: starts( blddir, switched_on( p, plugins ),
-                                      'test', test_timeout ), linked ),
-                                 strict = True ) )
+                                      'test', test_timeout( strict ) ),
+                    linked ), strict = True ) )
             started = [ p for p in linked if why[p] is None ]
             problem = None
         if started == linked:
             break
         for p in linked:
             if p not in started:
-                leave_out( [ p ], problem or ( 'Its own test does not pass in'
-                                               f' the web module: {why[p]}' ) )
+                leave_out( [ p ], problem or (
+                    'Its own test or the checks of its data files do not'
+                    f' pass in the web module: {why[p]}' ) )
         linked = [ p for p in started if not p.problem ]
 
 def switched_on( plugin, plugins ):
@@ -738,19 +746,21 @@ def switched_on( plugin, plugins ):
     # first).
     return [ q for q in plugins if q in with_needs( plugin, plugins ) ]
 
-def check_components( plugins, blddir ):
-    # Leaves out plugins whose data files have scattering components which
-    # do not add up to the total. Only plugins with code, as the physics of
-    # others is that of NCrystal (or of plugins with code), and some of
-    # their files take long to load.
-    checked = [ p for p in plugins if p.code and p.files and not p.problem ]
+def check_data_files( plugins, blddir, strict = False ):
+    # Leaves out plugins without code whose data files do not load, or have
+    # scattering components which do not add up (those of plugins with code
+    # are checked with their test functions, see build_module).
+    checked = [ p for p in plugins
+                if not p.code and p.files and not p.problem ]
     with concurrent.futures.ThreadPoolExecutor( os.cpu_count() ) as pool:
         why = list( pool.map( lambda p: starts( blddir,
                                                 switched_on( p, plugins ),
-                                                'components' ), checked ) )
+                                                'test',
+                                                test_timeout( strict ) ),
+                              checked ) )
     for p, w in zip( checked, why, strict = True ):
         if w:
-            p.problem = f'Its scattering components do not add up: {w}'
+            p.problem = f'Its data files do not pass the checks: {w}'
 
 
 def write_plugin_data( plugins, outdir ):
@@ -847,9 +857,8 @@ def main():
         check_with_semgrep( plugins, bld / 'semgrep' )
     build_module( plugins, bld, args.jobs, prefix, strict = args.strict )
     leave_out_unmet( plugins )
-    if args.strict:
-        check_components( plugins, bld / 'ncweb_bld' )
-        leave_out_unmet( plugins )
+    check_data_files( plugins, bld / 'ncweb_bld', strict = args.strict )
+    leave_out_unmet( plugins )
     write_plugin_data( plugins, reporoot / 'web' / 'public' / 'plugins' )
     write_readme( args.only, reporoot / 'web' / 'public' )
 
