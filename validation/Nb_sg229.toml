@@ -2,6 +2,8 @@
 
 [[plot]]
 kind = "total_xs"
+max_shown = 12
+max_shown_reason = "Showed more before the limit; to be reduced."
 cfg = ["", "temp=425K", "temp=78K"]
 
 [[plot.data]]

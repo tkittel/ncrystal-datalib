@@ -2,6 +2,8 @@
 
 [[plot]]
 kind = "total_xs"
+max_shown = 8
+max_shown_reason = "Showed more before the limit; to be reduced."
 cfg = [""]
 xmin = 1e-7
 
@@ -50,6 +52,8 @@ exfor = "13761003"
 
 [[plot]]
 kind = "total_xs"
+max_shown = 10
+max_shown_reason = "Showed more before the limit; to be reduced."
 cfg = ["temp=300K", "temp=478K", "temp=720K", "temp=1020K"]
 comment = "Low-E xsect underestimation likely due to combination of sample density fluctuations (SANS) and coherent single phonon effects."
 

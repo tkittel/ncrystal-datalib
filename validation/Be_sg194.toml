@@ -2,6 +2,8 @@
 
 [[plot]]
 kind = "total_xs"
+max_shown = 9
+max_shown_reason = "Showed more before the limit; to be reduced."
 cfg = [""]
 
 [[plot.data]]
@@ -35,6 +37,8 @@ note = "hot pressed, 200-300 um grains"
 
 [[plot]]
 kind = "total_xs"
+max_shown = 12
+max_shown_reason = "Showed more before the limit; to be reduced."
 cfg = ["temp=100K", "temp=300K", "temp=440K", "temp=573K", "temp=773K", "temp=973K"]
 
 [[plot.data]]

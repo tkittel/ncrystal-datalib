@@ -2,6 +2,8 @@
 
 [[plot]]
 kind = "total_xs"
+max_shown = 15
+max_shown_reason = "Showed more before the limit; to be reduced."
 cfg = [""]
 xmin = 1e-6
 comment = "Resonances in the eV region are not modelled."

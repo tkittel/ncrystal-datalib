@@ -2,6 +2,8 @@
 
 [[plot]]
 kind = "total_xs"
+max_shown = 7
+max_shown_reason = "Showed more before the limit; to be reduced."
 cfg = ["", "bragg=0"]
 
 [[plot.data]]
@@ -24,6 +26,8 @@ note = "single crystal"
 # directions, and the dependency on temperature:
 [[plot]]
 kind = "total_xs"
+max_shown = 10
+max_shown_reason = "Showed more before the limit; to be reduced."
 cfg = ["bragg=0;temp=21K", "bragg=0;temp=77K", "bragg=0", "bragg=0;temp=595C"]
 comment = "Measurements on single crystals are compared with curves without Bragg diffraction (bragg=0)."
 

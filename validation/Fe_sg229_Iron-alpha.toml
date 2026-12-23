@@ -2,6 +2,8 @@
 
 [[plot]]
 kind = "total_xs"
+max_shown = 7
+max_shown_reason = "Showed more before the limit; to be reduced."
 cfg = [""]
 
 [[plot.data]]
@@ -37,6 +39,8 @@ exfor = "11714002"
 
 [[plot]]
 kind = "total_xs"
+max_shown = 7
+max_shown_reason = "Showed more before the limit; to be reduced."
 cfg = ["temp=293K", "temp=773K", "temp=1143K"]
 extra_cfg = ["temp=573K", "temp=673K", "temp=873K", "temp=923K", "temp=973K", "temp=1023K", "temp=1073K"]
 xmin = 0.002

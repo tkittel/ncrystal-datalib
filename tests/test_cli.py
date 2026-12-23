@@ -63,7 +63,7 @@ def test_check_data( monkeypatch, files, needed, cached, problems ):
     monkeypatch.setattr( defs, 'data_ids', lambda *_ : needed )
     monkeypatch.setattr( cli, '_check_extra_temperatures', lambda *_ : None )
     monkeypatch.setattr( cli, '_check_quantities', lambda *_ : None )
-    monkeypatch.setattr( cli, '_check_shown', lambda *_ : 0 )
+    monkeypatch.setattr( cli, '_check_shown', lambda *_ : None )
     monkeypatch.setattr( cli, '_check_vdos_and_datafiles', lambda *_ : None )
     monkeypatch.setattr( cli, '_check_datafiles_used', lambda *_ : [] )
     assert cli._check_data() == problems
@@ -80,18 +80,15 @@ class Shown:
         n, t = int( record[0] ), float( record[1:] )
         return [ Series( t + 100 * i ) for i in range( n ) ]
 
-@pytest.mark.parametrize( 'plot, temporary, result', [
-    ( 'cfg=["",""]\ndata=[{id="3100"}]', {}, 0 ),
-    ( 'cfg=["",""]\ndata=[{id="5100"}]', {}, 'more than 6' ),
-    ( 'cfg=["",""]\ndata=[{id="5100", extra=true}]', {}, 0 ),
-    ( 'cfg=["",""]\ndata=[{id="5100", extra_temperatures=[200]}]', {}, 0 ),
-    ( 'cfg=["",""]\ndata=[{id="5100"}]\nmax_shown=7', {}, 0 ),
-    ( 'cfg=["",""]\ndata=[{id="5100"}]', { ( 'M', 1 ) : 7 }, 1 ),
-    ( 'cfg=["",""]\ndata=[{id="5100"}]', { ( 'M', 1 ) : 8 }, 'lower' ),
-    ( 'cfg=["",""]\ndata=[{id="5100"}]\nmax_shown=7', { ( 'M', 1 ) : 7 },
-      'lower' ),
+@pytest.mark.parametrize( 'plot, result', [
+    ( 'cfg=["",""]\ndata=[{id="3100"}]', None ),
+    ( 'cfg=["",""]\ndata=[{id="5100"}]', 'more than 6' ),
+    ( 'cfg=["",""]\ndata=[{id="5100", extra=true}]', None ),
+    ( 'cfg=["",""]\ndata=[{id="5100", extra_temperatures=[200]}]', None ),
+    ( 'cfg=["",""]\ndata=[{id="5100"}]\nmax_shown=7', None ),
+    ( 'cfg=["",""]\ndata=[{id="6100"}]\nmax_shown=7', 'more than 7' ),
 ] )
-def test_check_shown( monkeypatch, plot, temporary, result ):
+def test_check_shown( monkeypatch, plot, result ):
     p = tomllib.loads( plot )
     data = [ defs.DataRef( source = 'test', **d ) for d in p.pop( 'data' ) ]
     for d in data:
@@ -101,9 +98,9 @@ def test_check_shown( monkeypatch, plot, temporary, result ):
     monkeypatch.setattr( defs, 'sources', { 'test' : Shown() } )
     if isinstance( result, str ):
         with pytest.raises( DataError, match = result ):
-            cli._check_shown( matdef, temporary )
+            cli._check_shown( matdef )
     else:
-        assert cli._check_shown( matdef, temporary ) == result
+        assert cli._check_shown( matdef ) is None
 
 def test_shown_more( monkeypatch ):
     # Data files count for each entry of cfg, densities of states for each
