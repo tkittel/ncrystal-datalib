@@ -424,6 +424,42 @@ test('Debye temperatures of heat capacities and entropies', () => {
   expect(() => core.debyeTempFromEntropy(300, 0)).toThrow(/BadInput|entropy/i);
 });
 
+test('neutron-weighted VDOS', () => {
+  const energies = Array.from({ length: 241 }, (_, i) => 0.0005 * i);
+  const area = (y: number[]) =>
+    y.slice(1).reduce((a, v, i) => a + 0.25e-3 * (v + (y[i] as number)), 0);
+  const al = 'stdlib::Al_sg225.ncmat';
+  const al2o3 = 'stdlib::Al2O3_sg167_Corundum.ncmat';
+  const plain = core.gdos(al, energies, 'total', [0, 0], [0, 0]);
+  expect(plain).toHaveLength(energies.length);
+  expect(area(plain)).toBeCloseTo(1, 10);
+  expect(plain[0] as number).toBe(0);
+  // (one kind of atom: neither weights nor a constant Q change the shape)
+  const same = core.gdos(al, energies, 'incoherent', [0, 0], [5, 0]);
+  same.forEach((v, i) => {
+    expect(v).toBeCloseTo(plain[i] as number, 8);
+  });
+  // (Q growing with E lowers the curve at high E)
+  const dw = core.gdos(al, energies, 'total', [0, 0], [0, 100]);
+  expect((dw[70] as number) / (dw[20] as number)).toBeLessThan(
+    (plain[70] as number) / (plain[20] as number),
+  );
+  // (weights matter with two kinds of atoms)
+  const tot = core.gdos(al2o3, energies, 'total', [0, 0], [0, 0]);
+  const inc = core.gdos(al2o3, energies, 'incoherent', [0, 0], [0, 0]);
+  expect(
+    Math.abs((tot[60] as number) / (inc[60] as number) - 1),
+  ).toBeGreaterThan(0.1);
+  // (broadening smooths the curve, keeping its area)
+  const wide = core.gdos(al2o3, energies, 'total', [0.004, 0.05], [0, 0]);
+  expect(area(wide)).toBeCloseTo(1, 10);
+  const peak = (y: number[]) => Math.max(...y);
+  expect(peak(wide)).toBeLessThan(peak(tot));
+  expect(() =>
+    core.gdos('stdlib::He_Gas_STP.ncmat', energies, 'total', [0, 0], [0, 0]),
+  ).toThrow(/BadInput|VDOS/);
+});
+
 test('elements', () => {
   const elements = core.elements();
   expect(elements).toHaveLength(118);

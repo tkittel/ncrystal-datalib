@@ -1,0 +1,440 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Kittelmann <tkittel@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 07:34:05 +0000
+Subject: [PATCH] New ["vdos","gdos",...] query: neutron-weighted VDOS of a
+ material
+
+["vdos","gdos",MATCFGSTR,XS,FWHM_A,FWHM_B,Q_A,Q_B] with an array of
+energies gives the neutron-weighted VDOS of a single phase material, as
+measured with inelastic neutron scattering, for comparisons with such data:
+the sum over atoms of c*sigma/M*g(E)*exp(-msd*Q^2), with sigma the total or
+incoherent bound scattering cross section (XS "total" or "incoherent"),
+Q=Q_A+Q_B*E (1/Aa, no exp(-msd*Q^2) if both are 0), broadened by a Gaussian
+with FWHM=FWHM_A+FWHM_B*E (eV), normalised to unit area over the energies
+given. The choice of sigma and Q depends on how the data was analysed, so it
+is left to the caller.
+
+Assisted-by: claude-code:claude-opus-5.5
+---
+ docs/changes_for_changelog_vdosgdos.txt |  12 ++
+ ncrystal_core/src/query/NCVDOSQuery.cc  | 146 ++++++++++++++++++++++-
+ tests/scripts/query.log                 |   3 +-
+ tests/scripts/vdosanalyse.log           |   2 +-
+ tests/scripts/vdosgdos.log              |  31 +++++
+ tests/scripts/vdosgdos.py               | 149 ++++++++++++++++++++++++
+ 6 files changed, 336 insertions(+), 7 deletions(-)
+ create mode 100644 docs/changes_for_changelog_vdosgdos.txt
+ create mode 100644 tests/scripts/vdosgdos.log
+ create mode 100755 tests/scripts/vdosgdos.py
+
+diff --git a/docs/changes_for_changelog_vdosgdos.txt b/docs/changes_for_changelog_vdosgdos.txt
+new file mode 100644
+index 0000000..43f67ba
+--- /dev/null
++++ b/docs/changes_for_changelog_vdosgdos.txt
+@@ -0,0 +1,12 @@
++Input for the CHANGELOG from the neutron-weighted VDOS query, in the same
++spirit as changes_for_changelog.txt (to be curated into the real CHANGELOG at
++release time, after which this file is dropped).
++
++     * New query ["vdos","gdos",MATCFGSTR,XS,FWHM_A,FWHM_B,Q_A,Q_B], with an
++       array of energies, giving the neutron-weighted VDOS of a single phase
++       material, as measured with inelastic neutron scattering: the sum over
++       atoms of c*sigma/M*g(E)*exp(-msd*Q^2), with sigma the total or
++       incoherent bound scattering cross section (XS "total" or
++       "incoherent"), Q=Q_A+Q_B*E (1/Aa), broadened by a Gaussian with
++       FWHM=FWHM_A+FWHM_B*E (eV), and normalised to unit area over the
++       energies given.
+diff --git a/ncrystal_core/src/query/NCVDOSQuery.cc b/ncrystal_core/src/query/NCVDOSQuery.cc
+index 875265f..a1079a4 100644
+--- a/ncrystal_core/src/query/NCVDOSQuery.cc
++++ b/ncrystal_core/src/query/NCVDOSQuery.cc
+@@ -308,6 +308,132 @@ namespace NCRYSTAL_NAMESPACE {
+               true, std::move( shapes ) ),
+             opts.orderScaling.isTrivial(), teff );
+       }
++
++      //Neutron-weighted VDOS of a single phase material at the energies of
++      //egrid (eV, increasing): sum over atoms of c*sigma/M*g(E)*exp(-msd*Q^2)
++      //with sigma the total ("total") or incoherent ("incoherent") bound
++      //scattering cross section, g each normalised VDOS (or that of the Debye
++      //model for VDOSDebye entries), Q=Q_A+Q_B*E (1/Aa, no exp(-msd*Q^2) if
++      //both are 0), broadened by a Gaussian with FWHM=FWHM_A+FWHM_B*E (eV) at
++      //each output energy. The result is normalised to unit area over egrid.
++      void query_impl_gdos( std::ostream& os, Span<const double> egrid,
++                            const std::string& cfgstr, StrView s_xs,
++                            StrView s_fwhm_a, StrView s_fwhm_b,
++                            StrView s_q_a, StrView s_q_b )
++      {
++        const char * errmsg = "Invalid number in VDOS JSON query";
++        const double fwhm_a = str2dbl( s_fwhm_a, errmsg );
++        const double fwhm_b = str2dbl( s_fwhm_b, errmsg );
++        const double q_a = str2dbl( s_q_a, errmsg );
++        const double q_b = str2dbl( s_q_b, errmsg );
++        if ( !std::isfinite( fwhm_a + fwhm_b + q_a + q_b ) )
++          NCRYSTAL_THROW( BadInput, "Non-finite parameter in VDOS gdos"
++                          " query" );
++        constexpr auto sv_total = StrView::make("total");
++        constexpr auto sv_incoherent = StrView::make("incoherent");
++        const auto xs = s_xs.trimmed();
++        if ( xs != sv_total && xs != sv_incoherent )
++          NCRYSTAL_THROW2( BadInput, "Invalid cross section in VDOS gdos"
++                           " query: \"" << xs << "\" (must be \"total\" or"
++                           " \"incoherent\")" );
++        if ( egrid.size() < 2 )
++          NCRYSTAL_THROW( BadInput, "VDOS gdos query needs at least two"
++                          " energies" );
++        for ( auto i : ncrange( egrid.size() ) ) {
++          const double e = egrid[i];
++          if ( !std::isfinite( e ) || ( i && !( e > egrid[i-1] ) ) )
++            NCRYSTAL_THROW( BadInput, "Energies of VDOS gdos query must be"
++                            " finite and increasing" );
++          if ( !( fwhm_a + fwhm_b * e >= 0.0 ) )
++            NCRYSTAL_THROW2( BadInput, "Negative FWHM at " << fmt(e)
++                             << " eV in VDOS gdos query" );
++        }
++
++        auto info = FactImpl::createInfo( MatCfg( cfgstr ) );
++        if ( !info->isSinglePhase() )
++          NCRYSTAL_THROW( BadInput, "Single phase material required" );
++        struct Comp { double w; double msd; std::unique_ptr<VDOSEval> ve; };
++        std::vector<Comp> comps;
++        double emax = 0.0;
++        for ( auto& di : info->getDynamicInfoList() ) {
++          const auto& ad = di->atomData();
++          const VDOSData* vd = nullptr;
++          Optional<VDOSData> vd_debye;
++          if ( auto d = dynamic_cast<const DI_VDOS*>( di.get() ) ) {
++            vd = &d->vdosData();
++          } else if ( auto dd = dynamic_cast<const DI_VDOSDebye*>( di.get() ) ) {
++            vd_debye.emplace( DynInfoUtils::createVDOSDebye
++                              ( dd->debyeTemperature(), dd->temperature(),
++                                ad.scatteringXS(), ad.averageMassAMU() ) );
++            vd = &vd_debye.value();
++          } else {
++            NCRYSTAL_THROW2( BadInput, "VDOS gdos query needs a VDOS (or Debye"
++                             " temperature) for all atoms, but not for \""
++                             << info->displayLabel( di->atom().index )
++                             << "\"" );
++          }
++          const double sigma = ( xs == sv_total ? ad.scatteringXS().dbl()
++                                 : ad.incoherentXS().dbl() );
++          auto ve = ncmake_unique<VDOSEval>( *vd );
++          const double msd = ( q_a || q_b ) ? ve->getMSD() : 0.0;
++          emax = ncmax( emax, vd->vdos_egrid().second );
++          comps.push_back( { di->fraction() * sigma
++                             / ad.averageMassAMU().dbl(), msd,
++                             std::move( ve ) } );
++        }
++        auto gdos = [&comps,q_a,q_b,emax]( double e )
++        {
++          if ( !( e > 0.0 && e < emax ) )
++            return 0.0;
++          const double q = q_a + q_b * e;
++          StableSum sum;
++          for ( auto& c : comps )
++            sum.add( c.w * c.ve->eval( e ) * std::exp( -c.msd * q * q ) );
++          return sum.sum();
++        };
++
++        //Gaussian broadening with Simpson's rule over +-6 sigma (clipped to
++        //where the curve is not 0):
++        constexpr double fwhm2sigma = 0.42466090014400953;//1/sqrt(8ln2)
++        constexpr int nsimpson = 200;
++        VectD res;
++        res.reserve( egrid.size() );
++        for ( auto e : egrid ) {
++          const double sigma = ( fwhm_a + fwhm_b * e ) * fwhm2sigma;
++          if ( !( sigma > 0.0 ) ) {
++            res.push_back( gdos( e ) );
++            continue;
++          }
++          const double a = ncmax( 0.0, e - 6.0 * sigma );
++          const double b = ncmin( emax, e + 6.0 * sigma );
++          if ( !( b > a ) ) {
++            res.push_back( 0.0 );
++            continue;
++          }
++          const double h = ( b - a ) / nsimpson;
++          auto f = [e,sigma,&gdos]( double x )
++          {
++            const double z = ( x - e ) / sigma;
++            return gdos( x ) * std::exp( -0.5 * z * z );
++          };
++          StableSum sum;
++          sum.add( f( a ) + f( b ) );
++          for ( int i = 1; i < nsimpson; ++i )
++            sum.add( ( i % 2 ? 4.0 : 2.0 ) * f( a + i * h ) );
++          res.push_back( sum.sum() * h / ( 3.0 * sigma * kSqrt2Pi ) );
++        }
++
++        StableSum area;
++        for ( auto i : ncrange( std::size_t(1), egrid.size() ) )
++          area.add( 0.5 * ( res[i] + res[i-1] ) * ( egrid[i] - egrid[i-1] ) );
++        if ( !( area.sum() > 0.0 ) )
++          NCRYSTAL_THROW( BadInput, "No part of the VDOS is within the energies"
++                          " of the VDOS gdos query" );
++        const double scale = 1.0 / area.sum();
++        for ( auto& v : res )
++          v *= scale;
++        streamJSON( os, res );
++      }
+     }
+   }
+ }
+@@ -343,6 +469,7 @@ void NC::VDOS::JSONQuery( std::ostream& os, const Query& query,
+   constexpr auto sv_debyetfromcv = StrView::make("debyetfromcv");
+   constexpr auto sv_debyeentropy = StrView::make("debyeentropy");
+   constexpr auto sv_debyetfromentropy = StrView::make("debyetfromentropy");
++  constexpr auto sv_gdos = StrView::make("gdos");
+   const char * errmsg = "Invalid number in VDOS JSON query";
+ 
+   constexpr auto sv_standardise = StrView::make("standardise");
+@@ -449,14 +576,23 @@ void NC::VDOS::JSONQuery( std::ostream& os, const Query& query,
+                                           Temperature{ str2dbl( arg(0),
+                                                                 errmsg ) }
+                                           ).dbl() );
++  } else if ( key == sv_gdos ) {
++    //Neutron-weighted VDOS of a material (see query_impl_gdos):
++    if ( nargs != 6 || arrays.size() != 1 )
++      invalid("correct usage: [\"vdos\",\"gdos\",MATCFGSTR,XS,FWHM_A,"
++              "FWHM_B,Q_A,Q_B] with the array EGRID (XS \"total\" or"
++              " \"incoherent\", FWHM=FWHM_A+FWHM_B*E in eV and"
++              " Q=Q_A+Q_B*E in 1/Aa)");
++    query_impl_gdos( os, arrays[0], argstr(0), arg(1), arg(2), arg(3),
++                     arg(4), arg(5) );
+   } else if ( key == sv_list ) {
+     if ( nargs != 0 )
+       invalid("no arguments should come after: [\"vdos\",\"list\"]");
+-    streamJSON( os, std::array<StrView,9>{ sv_expand, sv_kernel,
+-                                           sv_debyekernel, sv_standardise,
+-                                           sv_analyse, sv_debyecv,
+-                                           sv_debyetfromcv, sv_debyeentropy,
+-                                           sv_debyetfromentropy } );
++    streamJSON( os, std::array<StrView,10>{ sv_expand, sv_kernel,
++                                            sv_debyekernel, sv_standardise,
++                                            sv_analyse, sv_debyecv,
++                                            sv_debyetfromcv, sv_debyeentropy,
++                                            sv_debyetfromentropy, sv_gdos } );
+   } else {
+     invalid(nullptr);
+   }
+diff --git a/tests/scripts/query.log b/tests/scripts/query.log
+index 81a89d4..2b8a3ff 100644
+--- a/tests/scripts/query.log
++++ b/tests/scripts/query.log
+@@ -146,7 +146,8 @@ Caught expected NCBadInput('Invalid JSON query key: "foo"')
+  'debyecv',
+  'debyetfromcv',
+  'debyeentropy',
+- 'debyetfromentropy']
++ 'debyetfromentropy',
++ 'gdos']
+ ===========================================
+ ============= CLI >>matcfg list<< ====================
+ ['decode', 'decodedata', 'normalise', 'doc', 'tokenise', 'luxlevels']
+diff --git a/tests/scripts/vdosanalyse.log b/tests/scripts/vdosanalyse.log
+index a1da627..738da8d 100644
+--- a/tests/scripts/vdosanalyse.log
++++ b/tests/scripts/vdosanalyse.log
+@@ -1,4 +1,4 @@
+-vdos list: ['expand', 'kernel', 'debyekernel', 'standardise', 'analyse', 'debyecv', 'debyetfromcv', 'debyeentropy', 'debyetfromentropy']
++vdos list: ['expand', 'kernel', 'debyekernel', 'standardise', 'analyse', 'debyecv', 'debyetfromcv', 'debyeentropy', 'debyetfromentropy', 'gdos']
+ ==== Free standing queries
+   analyse at T=1.0: {msd: 0.0053872155331334, debye_temp: 562.78774179685, teff: 216.84256549774, cv: 1.3916208759942e-06, entropy: 4.6387362533139e-07, gamma0: 1.8558121469798, integral: 0.35833333333333}
+   analyse at T=293.15: {msd: 0.012649332844245, debye_temp: 555.05982341617, teff: 348.7267760267, cv: 2.4832431777647, entropy: 2.2780567441428, gamma0: 4.357498859877, integral: 0.35833333333333}
+diff --git a/tests/scripts/vdosgdos.log b/tests/scripts/vdosgdos.log
+new file mode 100644
+index 0000000..5966443
+--- /dev/null
++++ b/tests/scripts/vdosgdos.log
+@@ -0,0 +1,31 @@
++==== Without broadening
++  stdlib::Al_sg225.ncmat total Q=(0, 0): G(0.03 eV)=26.8796
++  stdlib::Al_sg225.ncmat total Q=(3.0, 0): G(0.03 eV)=26.8796
++  stdlib::Al_sg225.ncmat total Q=(2.0, 40.0): G(0.03 eV)=26.623
++  stdlib::Al_sg225.ncmat incoherent Q=(0, 0): G(0.03 eV)=26.8796
++  stdlib::Al_sg225.ncmat incoherent Q=(3.0, 0): G(0.03 eV)=26.8796
++  stdlib::Al_sg225.ncmat incoherent Q=(2.0, 40.0): G(0.03 eV)=26.623
++  stdlib::Al2O3_sg167_Corundum.ncmat total Q=(0, 0): G(0.03 eV)=5.76273
++  stdlib::Al2O3_sg167_Corundum.ncmat total Q=(3.0, 0): G(0.03 eV)=5.76427
++  stdlib::Al2O3_sg167_Corundum.ncmat total Q=(2.0, 40.0): G(0.03 eV)=5.96856
++  stdlib::Al2O3_sg167_Corundum.ncmat incoherent Q=(0, 0): G(0.03 eV)=14.113
++  stdlib::Al2O3_sg167_Corundum.ncmat incoherent Q=(3.0, 0): G(0.03 eV)=14.1152
++  stdlib::Al2O3_sg167_Corundum.ncmat incoherent Q=(2.0, 40.0): G(0.03 eV)=14.4587
++==== With broadening
++  mean 0.0257583 eV, extra variance 2.88398e-06 eV^2
++  Al2O3 FWHM 2meV+0.1*E: G(0.01 eV)=0.261957
++  Al2O3 FWHM 2meV+0.1*E: G(0.03 eV)=6.21332
++  Al2O3 FWHM 2meV+0.1*E: G(0.05 eV)=18.4643
++  Al2O3 FWHM 2meV+0.1*E: G(0.08 eV)=12.0623
++==== Errors
++  NCBadInput: Invalid VDOS JSON query: ["vdos","gdos","stdlib::Al_sg225.ncmat","total","0","0","0"] (correct usage: ["vdos","gdos",MATCFGSTR,XS,FWHM_A,FWHM_B,Q_A,Q_B] with the array EGRID (XS "total" or "incoherent", FWHM=FWHM_A+FWHM_B*E in eV and Q=Q_A+Q_B*E in 1/Aa))
++  NCBadInput: Invalid VDOS JSON query: ["vdos","gdos","stdlib::Al_sg225.ncmat","total","0","0","0","0"] (correct usage: ["vdos","gdos",MATCFGSTR,XS,FWHM_A,FWHM_B,Q_A,Q_B] with the array EGRID (XS "total" or "incoherent", FWHM=FWHM_A+FWHM_B*E in eV and Q=Q_A+Q_B*E in 1/Aa))
++  NCBadInput: Invalid cross section in VDOS gdos query: "coherent" (must be "total" or "incoherent")
++  NCBadInput: Negative FWHM at 0.01 eV in VDOS gdos query
++  NCBadInput: Negative FWHM at 0.01 eV in VDOS gdos query
++  NCBadInput: Non-finite parameter in VDOS gdos query
++  NCBadInput: Energies of VDOS gdos query must be finite and increasing
++  NCBadInput: VDOS gdos query needs at least two energies
++  NCBadInput: No part of the VDOS is within the energies of the VDOS gdos query
++  NCBadInput: VDOS gdos query needs a VDOS (or Debye temperature) for all atoms, but not for "He"
++  NCBadInput: Single phase material required
+diff --git a/tests/scripts/vdosgdos.py b/tests/scripts/vdosgdos.py
+new file mode 100755
+index 0000000..8aa0bd1
+--- /dev/null
++++ b/tests/scripts/vdosgdos.py
+@@ -0,0 +1,149 @@
++#!/usr/bin/env python3
++
++################################################################################
++##                                                                            ##
++##  This file is part of NCrystal (see https://mctools.github.io/ncrystal/)   ##
++##                                                                            ##
++##  Copyright 2015-2026 NCrystal developers                                   ##
++##                                                                            ##
++##  Licensed under the Apache License, Version 2.0 (the "License");           ##
++##  you may not use this file except in compliance with the License.          ##
++##  You may obtain a copy of the License at                                   ##
++##                                                                            ##
++##      http://www.apache.org/licenses/LICENSE-2.0                            ##
++##                                                                            ##
++##  Unless required by applicable law or agreed to in writing, software       ##
++##  distributed under the License is distributed on an "AS IS" BASIS,         ##
++##  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  ##
++##  See the License for the specific language governing permissions and       ##
++##  limitations under the License.                                            ##
++##                                                                            ##
++################################################################################
++
++# Tests of the ["vdos","gdos",...] query (neutron-weighted VDOS), against a
++# direct evaluation of the VDOS curves of the materials.
++
++# NEEDS: numpy
++
++import NCTestUtils.enable_fpe # noqa F401
++import numpy as np
++import NCrystalDev as NC
++from NCrystalDev.misc import evaluate_query as q
++from NCrystalDev.exceptions import NCBadInput
++
++def gdos( cfgstr, egrid, xs = 'total', fwhm = (0,0), qq = (0,0) ):
++    return np.asarray( q( [ 'vdos', 'gdos', cfgstr, xs,
++                            *(repr(float(e)) for e in (*fwhm,*qq)) ],
++                          query_arrays = [ np.asarray(egrid,dtype=float) ] ) )
++
++def vdos_curve( di ):
++    #The normalised VDOS curve of an entry: parabolic below the first grid
++    #point, linear between grid points, 0 above.
++    (emin,emax), d = di.vdosData()
++    eg = np.linspace( emin, emax, len(d) )
++    norm = emin * d[0] / 3 + np.trapezoid( d, eg )
++    def f( e ):
++        e = np.asarray( e, dtype = float )
++        return np.where( e < emin, d[0] * ( e / emin )**2,
++                         np.interp( e, eg, d, right = 0.0 ) ) / norm
++    return f, emax
++
++def unit_area( egrid, y ):
++    return y / np.trapezoid( y, egrid )
++
++def require_close( a, b, rtol ):
++    assert np.allclose( a, b, rtol = rtol, atol = 0 ), (a,b)
++
++def reference( cfgstr, egrid, xs = 'total', qq = (0,0) ):
++    res = np.zeros_like( egrid )
++    info = NC.createInfo( cfgstr )
++    for di in info.dyninfos:
++        ad = di.atomData
++        sigma = ad.scatteringXS() if xs == 'total' else ad.incoherentXS()
++        msd = di.analyseVDOS()['msd']
++        f, _ = vdos_curve( di )
++        qv = qq[0] + qq[1] * egrid
++        res += ( di.fraction * sigma / ad.averageMassAMU() * f( egrid )
++                 * np.exp( -msd * qv**2 ) )
++    return unit_area( egrid, res )
++
++def test_unbroadened():
++    print('==== Without broadening')
++    egrid = np.linspace( 0.001, 0.12, 300 )
++    for cfgstr in ( 'stdlib::Al_sg225.ncmat',
++                    'stdlib::Al2O3_sg167_Corundum.ncmat' ):
++        for xs in ( 'total', 'incoherent' ):
++            for qq in ( (0,0), (3.0,0), (2.0,40.0) ):
++                g = gdos( cfgstr, egrid, xs, qq = qq )
++                require_close( g, reference( cfgstr, egrid, xs, qq ), 1e-9 )
++                print(f'  {cfgstr} {xs} Q={qq}: G(0.03 eV)='
++                      f'{np.interp(0.03,egrid,g):.6g}')
++    #One kind of atom: the weights and a constant Q make no difference:
++    al = 'stdlib::Al_sg225.ncmat'
++    info = NC.createInfo( al )
++    f, _ = vdos_curve( info.dyninfos[0] )
++    for xs, qq in ( ('total',(0,0)), ('incoherent',(5.0,0)) ):
++        require_close( gdos( al, egrid, xs, qq = qq ),
++                       unit_area( egrid, f( egrid ) ), 1e-9 )
++
++def test_broadened():
++    print('==== With broadening')
++    al = 'stdlib::Al_sg225.ncmat'
++    egrid = np.linspace( -0.02, 0.1, 2000 )
++    g0 = gdos( al, egrid )
++    #A very narrow Gaussian changes nothing (away from the kinks):
++    g = gdos( al, egrid, fwhm = (1e-7,0) )
++    sel = ( egrid > 0.005 ) & ( egrid < 0.02 )
++    require_close( g[sel], g0[sel], 1e-4 )
++    #A Gaussian keeps the mean energy, and widens the curve by its variance:
++    fwhm = 0.004
++    g = gdos( al, egrid, fwhm = (fwhm,0) )
++    def moments( y ):
++        m = np.trapezoid( y * egrid, egrid )
++        return m, np.trapezoid( y * ( egrid - m )**2, egrid )
++    (m0,v0), (m,v) = moments( g0 ), moments( g )
++    require_close( m, m0, 1e-4 )
++    require_close( v - v0, ( fwhm / np.sqrt( 8 * np.log(2) ) )**2, 1e-3 )
++    print(f'  mean {m:.6g} eV, extra variance {v-v0:.6g} eV^2')
++    #An energy dependent width (FWHM 2 meV at 0, 6 meV at 0.04 eV), as some
++    #values for the log:
++    g = gdos( 'stdlib::Al2O3_sg167_Corundum.ncmat', egrid,
++              fwhm = (0.002,0.1) )
++    for e in ( 0.01, 0.03, 0.05, 0.08 ):
++        print(f'  Al2O3 FWHM 2meV+0.1*E: G({e} eV)='
++              f'{np.interp(e,egrid,g):.6g}')
++
++def test_errors():
++    print('==== Errors')
++    al = 'stdlib::Al_sg225.ncmat'
++    eg = np.asarray([0.01,0.02,0.03])
++    multiphase = ( 'phases<0.5*stdlib::Al_sg225.ncmat'
++                   '&0.5*stdlib::Cu_sg225.ncmat>' )
++    for query, arrays in (
++            ( ['vdos','gdos',al,'total','0','0','0'], [eg] ),
++            ( ['vdos','gdos',al,'total','0','0','0','0'], None ),
++            ( ['vdos','gdos',al,'coherent','0','0','0','0'], [eg] ),
++            ( ['vdos','gdos',al,'total','-0.001','0','0','0'], [eg] ),
++            ( ['vdos','gdos',al,'total','0.001','-1','0','0'], [eg] ),
++            ( ['vdos','gdos',al,'total','0','0','inf','0'], [eg] ),
++            ( ['vdos','gdos',al,'total','0','0','0','0'], [eg[::-1]] ),
++            ( ['vdos','gdos',al,'total','0','0','0','0'], [eg[:1]] ),
++            ( ['vdos','gdos',al,'total','0','0','0','0'],
++              [np.asarray([1.0,2.0])] ),
++            ( ['vdos','gdos','stdlib::He_Gas_STP.ncmat','total','0','0',
++               '0','0'], [eg] ),
++            ( ['vdos','gdos',multiphase,'total','0','0','0','0'], [eg] ) ):
++        try:
++            q( query, query_arrays = arrays )
++        except NCBadInput as e:
++            print(f'  NCBadInput: {e}')
++        else:
++            raise SystemExit(f'missing expected error: {query}')
++
++def main():
++    test_unbroadened()
++    test_broadened()
++    test_errors()
++
++if __name__ == '__main__':
++    main()
+-- 
+2.43.0
+

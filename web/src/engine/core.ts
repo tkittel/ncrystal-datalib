@@ -739,6 +739,24 @@ export class Core implements EngineCalls {
     ]) as number;
   }
 
+  // Neutron-weighted VDOS of a single phase material at increasing energies
+  // (eV), normalised to unit area over them: weights by the "total" or
+  // "incoherent" bound cross sections, broadened by a Gaussian with FWHM
+  // fwhm[0]+fwhm[1]·E (eV), with exp(-msd·Q²) for Q = q[0]+q[1]·E (1/Å; none
+  // if both are 0).
+  gdos(
+    cfgstr: string,
+    energies: number[],
+    xs: 'total' | 'incoherent',
+    fwhm: [number, number],
+    q: [number, number],
+  ): number[] {
+    return this.#nc.query(
+      ['vdos', 'gdos', cfgstr, xs, ...[...fwhm, ...q].map(String)],
+      [Float64Array.from(energies)],
+    ) as number[];
+  }
+
   elements(): string[] {
     return this.#query(['util', 'elements']) as string[];
   }
