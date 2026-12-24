@@ -72,9 +72,26 @@ underscores, e.g. first author, year and material):
     {"direction": "Gamma-Z", "xi": [0, 0.1], "energy_meV": [0, 5.2],
      "energy_err_meV": [0, 0.2]}
   "xi" is the reduced wave vector along the direction (from 0). Energies can
-  be given as frequencies instead ("frequency_THz", "frequency_err_THz").
-  A series of one branch can have its label, as published (or matched to
-  the published ones, for calculated values), e.g. "branch": "A1 2".
+  be given as frequencies ("frequency_THz", "frequency_err_THz") or
+  wavenumbers ("wavenumber_invcm", "wavenumber_err_invcm") instead. A series
+  of one branch can have its label, as published (or matched to the
+  published ones, for calculated values), e.g. "branch": "A1 2". Energies of
+  modes at the centre of the Brillouin zone have the direction "Gamma" (and
+  "xi" all 0), and can say how they were measured ("method": "Raman", "IR"
+  or "neutron").
+- "sound_velocity": a series per direction of the wave vector and acoustic
+  branch, with one value, e.g.:
+    {"direction": "Gamma-Z", "branch": "LA", "velocity_m_per_s": 6800,
+     "velocity_err_m_per_s": 50, "method": "elastic constants"}
+  ("method" optional: "elastic constants" or "ultrasound").
+- "uij": anisotropic displacements against the temperature, a series per
+  site and component, e.g.:
+    {"site": "F", "component": "U11", "temperatures_K": [10, 300],
+     "uij_AA2": [0.004, 0.009], "uij_err_AA2": [0.0002, 0.0003]}
+  "component" is one of U11, U22, U33, U12, U13 and U23, as in CIF files
+  (relative to the normalised reciprocal axes). "site" is the element (or
+  label of the atoms), with the fractional coordinates of a position of the
+  site ("position": [x, y, z]) if it has several sites.
 - "calculated" (optional, false if left out): true for values which are not
   measured (e.g. from DFT or other codes), shown as such.
 
@@ -98,13 +115,23 @@ name = 'literature'
 
 # Planck constant over elementary charge: meV per THz.
 _meV_per_THz = 6.62607015e-34 / 1.602176634e-19 * 1e15
+# meV per inverse centimetre (Planck constant times speed of light):
+_meV_per_invcm = _meV_per_THz * 299792458e2 * 1e-12
+
+# How measured energies at the zone centre, and sound velocities, can have
+# been obtained ("method"):
+methods = { 'dispersion' : ( 'Raman', 'IR', 'neutron' ),
+            'sound_velocity' : ( 'elastic constants', 'ultrasound' ) }
+
+uij_components = ( 'U11', 'U22', 'U33', 'U12', 'U13', 'U23' )
 
 # What can be measured: the names of the values in a series (points,
 # values, uncertainties), all in fixed units, whether the points are
 # temperatures (else a series can have the temperature of its sample),
 # whether points can be 0 (else they must be positive), whether series have
 # a direction, and other names of the values and uncertainties, with the
-# factor to the units of those of y.
+# factor to the units of those of y. Without x, a series has one value
+# (not a list).
 @dataclasses.dataclass( frozen = True )
 class Quantity:
     x : str
@@ -113,7 +140,7 @@ class Quantity:
     against_temperature : bool = False
     x_from_zero : bool = False
     directions : bool = False
-    y_other : tuple | None = None
+    y_other : tuple = ()
 
 quantities = {
     # Total cross section (barn) against neutron energy (eV):
@@ -135,8 +162,17 @@ quantities = {
     # vector along a direction:
     'dispersion' : Quantity( 'xi', 'energy_meV', 'energy_err_meV',
                              x_from_zero = True, directions = True,
-                             y_other = ( 'frequency_THz', 'frequency_err_THz',
-                                         _meV_per_THz ) ),
+                             y_other = ( ( 'frequency_THz',
+                                           'frequency_err_THz',
+                                           _meV_per_THz ),
+                                         ( 'wavenumber_invcm',
+                                           'wavenumber_err_invcm',
+                                           _meV_per_invcm ) ) ),
+    # Sound velocity (m/s) of an acoustic branch along a direction:
+    'sound_velocity' : Quantity( '', 'velocity_m_per_s',
+                                 'velocity_err_m_per_s', directions = True ),
+    # Anisotropic displacement (square angstrom) of a site, by component:
+    'uij' : Quantity( 'temperatures_K', 'uij_AA2', 'uij_err_AA2', True ),
 }
 
 def quantity( record ):
@@ -240,7 +276,8 @@ def load( dataid ):
             _datafile( rest.pop( 'datafile' ), calc )
             no_more( rest, 'file' )
             return data
-        q = quantities.get( rest.pop( 'quantity', 'total_xs' ) )
+        name = rest.pop( 'quantity', 'total_xs' )
+        q = quantities.get( name )
         if not q:
             raise DataError( 'invalid "quantity" (one of: '
                              + ', '.join( quantities ) + ')' )
@@ -252,30 +289,70 @@ def load( dataid ):
                 t = s.pop( 'temperature_K', None )
                 if not ( t is None or _is_number( t, positive = True ) ):
                     raise DataError( 'invalid "temperature_K"' )
-            if q.directions:
-                provenance.text( s, 'direction' )
-                provenance.text( s, 'branch', optional = True )
-            n = len( _numbers( s, q.x, positive = not q.x_from_zero,
-                               from_zero = q.x_from_zero ) )
+            direction = _series_fields( name, s )
             y, y_err, _ = _y_names( q, s )
-            _numbers( s, y, n )
-            _numbers( s, y_err, n, optional = True )
+            if not q.x:
+                _number( s, y, positive = True )
+                _number( s, y_err, optional = True )
+                no_more( s, 'series' )
+                continue
+            xs = _numbers( s, q.x, positive = not q.x_from_zero,
+                           from_zero = q.x_from_zero )
+            if direction == 'Gamma' and any( xs ):
+                raise DataError( '"xi" must be 0 along "Gamma"' )
+            _numbers( s, y, len( xs ) )
+            _numbers( s, y_err, len( xs ), optional = True )
             no_more( s, 'series' )
         no_more( rest, 'file' )
     except ( DataError, ValueError, TypeError, AttributeError ) as e:
         raise DataError( f'{path.name}: {e}' ) from e
     return data
 
+def _number( table, key, *, optional = False, positive = False ):
+    value = table.pop( key, None )
+    if value is None and optional:
+        return None
+    if not _is_number( value, positive = positive ):
+        raise DataError( f'missing or invalid "{key}"' )
+    return float( value )
+
+def _series_fields( name, s ):
+    # Takes the fields of a series of a quantity other than its values, and
+    # gives its direction (None if none).
+    q = quantities[name]
+    direction = None
+    if q.directions:
+        direction = provenance.text( s, 'direction' )
+        provenance.text( s, 'branch', optional = name != 'sound_velocity' )
+    if 'method' in s:
+        method = provenance.text( s, 'method' )
+        if method not in methods.get( name, () ):
+            raise DataError( f'invalid "method": "{method}"' )
+        if name == 'dispersion' and direction != 'Gamma':
+            raise DataError( '"method" is only for energies along "Gamma"' )
+    if name == 'uij':
+        provenance.text( s, 'site' )
+        if s.pop( 'component', None ) not in uij_components:
+            raise DataError( 'missing or invalid "component" (one of: '
+                             + ', '.join( uij_components ) + ')' )
+        pos = s.pop( 'position', None )
+        if pos is not None and not (
+                isinstance( pos, list ) and len( pos ) == 3
+                and all( _is_number( v ) and 0 <= v < 1 for v in pos ) ):
+            raise DataError( 'invalid "position" (three fractional'
+                             ' coordinates in [0,1))' )
+    return direction
+
 def _y_names( q, s ):
     # The names of the values and uncertainties used in a series, and the
     # factor to the units of the quantity.
-    if q.y_other and q.y_other[0] in s:
-        if q.y in s or q.y_err in s:
-            raise DataError( f'both "{q.y}" and "{q.y_other[0]}"' )
-        return q.y_other
-    if q.y_other and q.y_other[1] in s:
-        raise DataError( f'"{q.y_other[1]}" without "{q.y_other[0]}"' )
-    return q.y, q.y_err, 1.0
+    used = [ o for o in q.y_other if o[0] in s ]
+    for o in q.y_other:
+        if o[1] in s and o not in used:
+            raise DataError( f'"{o[1]}" without "{o[0]}"' )
+    if len( used ) + ( q.y in s or q.y_err in s ) > 1:
+        raise DataError( 'values given in more than one unit' )
+    return used[0] if used else ( q.y, q.y_err, 1.0 )
 
 def _datafile( d, calc ):
     if calc:
@@ -296,12 +373,19 @@ def series( record ):
     q = quantities[quantity( record )]
     def one( s ):
         y, y_err, f = _y_names( q, s )
-        err = s.get( y_err )
-        return Series( temperature = s.get('temperature_K'), x = s[q.x],
-                       y = [ v * f for v in s[y] ],
+        values, err = s[y], s.get( y_err )
+        if not q.x:
+            values, err = [ values ], None if err is None else [ err ]
+        return Series( temperature = s.get('temperature_K'),
+                       x = s[q.x] if q.x else [],
+                       y = [ v * f for v in values ],
                        y_err = err and [ v * f for v in err ],
                        direction = s.get('direction'),
-                       branch = s.get('branch') )
+                       branch = s.get('branch'),
+                       method = s.get('method'),
+                       site = s.get('site'),
+                       position = s.get('position'),
+                       component = s.get('component') )
     return [ one( s ) for s in record['series'] ]
 
 def describe( record ):

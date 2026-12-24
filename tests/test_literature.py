@@ -237,9 +237,23 @@ def test_dispersion( datadir ):
               'invalid "direction"' ),
             ( gz | { 'xi' : [ -0.1, 0.5 ] }, 'invalid "xi"' ),
             ( gz | { 'branch' : '' }, 'invalid "branch"' ),
-            ( gz | { 'frequency_THz' : [ 1, 2 ] }, 'both' ),
+            ( gz | { 'frequency_THz' : [ 1, 2 ] }, 'more than one unit' ),
+            ( thz | { 'wavenumber_invcm' : [ 1 ] }, 'more than one unit' ),
+            ( gz | { 'method' : 'Raman' }, 'only for energies along' ),
             ( { k : v for k, v in thz.items() if k != 'frequency_THz' },
               '"frequency_err_THz" without' ) ]:
+        write( datadir, changed( quantity = 'dispersion', series = [ bad ] ) )
+        with pytest.raises( DataError, match = msg ):
+            literature.load( 'author2000_al' )
+    # (modes at the zone centre, as wavenumbers: 0.12398 meV per 1/cm)
+    raman = { 'direction' : 'Gamma', 'branch' : 'Eg', 'xi' : [ 0 ],
+              'wavenumber_invcm' : [ 100 ], 'method' : 'Raman' }
+    write( datadir, changed( quantity = 'dispersion', series = [ raman ] ) )
+    c, = literature.series( literature.load( 'author2000_al' ) )
+    assert ( c.direction, c.branch, c.method ) == ( 'Gamma', 'Eg', 'Raman' )
+    assert c.y == pytest.approx( [ 12.398420 ] )
+    for bad, msg in [ ( raman | { 'xi' : [ 0.1 ] }, 'must be 0' ),
+                      ( raman | { 'method' : 'X-ray' }, 'invalid "method"' ) ]:
         write( datadir, changed( quantity = 'dispersion', series = [ bad ] ) )
         with pytest.raises( DataError, match = msg ):
             literature.load( 'author2000_al' )
@@ -248,3 +262,41 @@ def test_dispersion( datadir ):
         { 'direction' : 'x', 'energy_meV' : [ 1 ], 'dos' : [ 1 ] } ] ) )
     with pytest.raises( DataError, match = 'unknown keys in series' ):
         literature.load( 'author2000_al' )
+
+def test_sound_velocity( datadir ):
+    la = { 'direction' : 'Gamma-Z', 'branch' : 'LA',
+           'velocity_m_per_s' : 6800, 'velocity_err_m_per_s' : 50,
+           'method' : 'elastic constants' }
+    write( datadir, changed( quantity = 'sound_velocity', series = [ la ] ) )
+    a, = literature.series( literature.load( 'author2000_al' ) )
+    assert ( a.direction, a.branch, a.method, a.x, a.y, a.y_err ) == (
+        'Gamma-Z', 'LA', 'elastic constants', [], [ 6800 ], [ 50 ] )
+    for bad, msg in [
+            ( { k : v for k, v in la.items() if k != 'branch' },
+              'invalid "branch"' ),
+            ( la | { 'velocity_m_per_s' : [ 6800 ] }, 'invalid "velocity' ),
+            ( la | { 'velocity_m_per_s' : -1 }, 'invalid "velocity' ),
+            ( la | { 'method' : 'Raman' }, 'invalid "method"' ) ]:
+        write( datadir, changed( quantity = 'sound_velocity',
+                                 series = [ bad ] ) )
+        with pytest.raises( DataError, match = msg ):
+            literature.load( 'author2000_al' )
+
+def test_uij( datadir ):
+    u11 = { 'site' : 'F', 'component' : 'U11', 'temperatures_K' : [ 10, 300 ],
+            'uij_AA2' : [ 0.004, 0.009 ] }
+    u33 = u11 | { 'component' : 'U33', 'position' : [ 0.3, 0.3, 0 ] }
+    write( datadir, changed( quantity = 'uij', series = [ u11, u33 ] ) )
+    a, b = literature.series( literature.load( 'author2000_al' ) )
+    assert ( a.site, a.component, a.position, a.x, a.y ) == (
+        'F', 'U11', None, [ 10, 300 ], [ 0.004, 0.009 ] )
+    assert ( b.component, b.position ) == ( 'U33', [ 0.3, 0.3, 0 ] )
+    for bad, msg in [
+            ( { k : v for k, v in u11.items() if k != 'site' },
+              'invalid "site"' ),
+            ( u11 | { 'component' : 'U21' }, 'invalid "component"' ),
+            ( u11 | { 'position' : [ 0.3, 0.3, 1 ] }, 'invalid "position"' ),
+            ( u11 | { 'direction' : 'x' }, 'unknown keys' ) ]:
+        write( datadir, changed( quantity = 'uij', series = [ bad ] ) )
+        with pytest.raises( DataError, match = msg ):
+            literature.load( 'author2000_al' )

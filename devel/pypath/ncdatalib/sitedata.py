@@ -30,8 +30,11 @@ entropies per atom in units of the Boltzmann constant (with the electronic
 contribution subtracted where given), and mean squared displacements along
 a direction in square angstrom. Densities of states are as given, against
 energies in meV, and phonon dispersions are energies in meV against the
-reduced wave vector. Data files of the materials ([[datafile]]) are written
-next to them, for the curves made with them.
+reduced wave vector, with sound velocities as hbar times the velocity
+(meV angstrom), the slope of the energy against the wave vector.
+Anisotropic displacements are in square angstrom. Data files of the
+materials ([[datafile]]) are written next to them, for the curves made with
+them.
 """
 
 import json
@@ -46,6 +49,8 @@ from .paths import buildinfo_file, datafiles_dir, sitedata_dir
 # The molar gas constant (J/(K mol)), which is the Boltzmann constant per
 # mole:
 _gas_constant = 8.31446261815324
+# The reduced Planck constant (meV s) times 1e10 (angstrom per metre):
+_hbar_meV_AA_s_per_m = 6.582119569509066e-13 * 1e10
 
 def _rounded( values ):
     # Limited to 9 significant digits, for smaller files.
@@ -66,8 +71,8 @@ def _values( quantity, ref, s ):
     scale = { 'total_xs' : 1.0 / ref.divide_by,
               'heat_capacity' : 1.0 / ( ref.divide_by * _gas_constant ),
               'entropy' : 1.0 / ( ref.divide_by * _gas_constant ),
-              'debye_waller_b' : 1.0 / ( 8 * math.pi**2 ) }.get( quantity,
-                                                                 1.0 )
+              'debye_waller_b' : 1.0 / ( 8 * math.pi**2 ),
+              'sound_velocity' : _hbar_meV_AA_s_per_m }.get( quantity, 1.0 )
     return ( [ v * scale for v in y ],
              err and [ v * scale for v in err ] )
 
@@ -90,7 +95,7 @@ def data_quantity( kind, ref, directions = () ):
                          f' calculated values with labels of branches, and'
                          f' only there' )
     for s in source.series( record ):
-        if directions and s.direction not in directions:
+        if directions and s.direction not in ( *directions, 'Gamma' ):
             raise DataError( f'{ref.id}: direction "{s.direction}", which is'
                              f' not in "directions"' )
     quantity = source.quantity( record )
@@ -102,14 +107,36 @@ def data_quantity( kind, ref, directions = () ):
     return quantity
 
 def check_directions( plot ):
-    """Each direction of a plot of phonon dispersions has data."""
-    found = { s.direction for d in plot.data
-              for s in sources[d.source].series(
-                      sources[d.source].load( d.id ) ) }
+    """Each direction of a plot of phonon dispersions has data. Energies at
+    the zone centre ("Gamma") are drawn at the start of the path, and sound
+    velocities from the start of their direction, which must then start
+    there, and have its end in "direction_ends" (as must only those)."""
+    series = [ ( sources[d.source].quantity( r ), s ) for d in plot.data
+               for r in [ sources[d.source].load( d.id ) ]
+               for s in sources[d.source].series( r ) ]
+    found = { s.direction for _, s in series }
     lacking = [ d for d in plot.directions if d not in found ]
     if lacking:
         raise DataError( 'no data along ' + ', '.join(
             f'"{d}"' for d in lacking ) )
+    from_gamma = { s.direction for q, s in series if q == 'sound_velocity' }
+    if 'Gamma' in found - from_gamma:
+        from_gamma.add( plot.directions[0] )
+    if 'Gamma' in from_gamma:
+        raise DataError( 'sound velocities along "Gamma": give a direction' )
+    for d in sorted( from_gamma ):
+        if not d.startswith( 'Gamma' ):
+            raise DataError( f'"{d}" must start at the zone centre (its name'
+                             f' with "Gamma"): energies at the zone centre'
+                             f' are drawn at the start of the path, and'
+                             f' sound velocities from that of their'
+                             f' direction' )
+    velocities = from_gamma & { s.direction for q, s in series
+                                if q == 'sound_velocity' }
+    if set( plot.direction_ends ) != velocities:
+        raise DataError( '"direction_ends" must give the ends of the'
+                         ' directions with sound velocities, and only'
+                         ' those' )
 
 def _vdos_of( matdef, ref ):
     # The cfg-string of the phonon spectra a dispersion is of, with the
@@ -135,6 +162,10 @@ def _dataset( kind, ref, matdef = None, directions = () ):
             'temperature' : s.temperature,
             'direction' : s.direction,
             'branch' : s.branch,
+            'method' : s.method,
+            'site' : s.site,
+            'position' : s.position,
+            'component' : s.component,
             'extra' : ref.extra or ref.is_extra_temperature( s.temperature ),
             'x' : _rounded( s.x ),
             'y' : _rounded( y ),
@@ -214,6 +245,7 @@ def _plot( matdef, plot ):
         'ymax' : plot.ymax,
         'datasets' : datasets,
         'directions' : plot.directions,
+        'direction_ends' : plot.direction_ends,
         'no_data_reason' : plot.no_data_reason,
         'from_vdos' : [ { 'extra' : f.extra,
                           'parts' : [ _vdos( v ) for v in f.parts ] }

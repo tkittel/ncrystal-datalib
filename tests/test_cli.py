@@ -22,7 +22,7 @@ import json
 import tomllib
 
 import pytest
-from ncdatalib import cli, defs, literature
+from ncdatalib import cli, defs, literature, normalise
 from ncdatalib.errors import DataError
 
 class Source:
@@ -118,6 +118,21 @@ def test_shown_more( monkeypatch ):
     assert cli._shown( plot, [ f ] ) == 2 + 1
     vdos.extra, plot.kind = False, 'heat_capacity'
     assert cli._shown( plot ) == 2 + 1 + 1
+
+def test_shown_uij( monkeypatch ):
+    # A curve for each cfg, site and component of the data:
+    class Sites:
+        def load( self, dataid ):
+            return dataid
+        def series( self, _record ):
+            return [ normalise.Series( None, [ 1 ], [ 1 ], None, site = site,
+                                       component = c )
+                     for site, c in ( ( 'A', 'U11' ), ( 'A', 'U33' ),
+                                      ( 'B', 'U11' ) ) ]
+    monkeypatch.setattr( defs, 'sources', { 'test' : Sites() } )
+    plot = defs.PlotDef( kind = 'uij', cfg = [ '', 'temp=1K' ],
+                         data = [ defs.DataRef( 'test', 'x' ) ] )
+    assert cli._shown( plot ) == 2 * 3 + 3
 
 def test_vdos_and_datafiles( tmp_path, monkeypatch ):
     monkeypatch.setattr( literature, 'literature_dir', tmp_path )

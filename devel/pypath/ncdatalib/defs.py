@@ -41,12 +41,13 @@ plot_kinds = { 'total_xs' : ( 'total_xs', ),
                'entropy' : ( 'entropy', ),
                'msd' : ( 'msd', 'debye_waller_b' ),
                'vdos' : ( 'dos', ),
-               'dispersion' : ( 'dispersion', ) }
+               'dispersion' : ( 'dispersion', 'sound_velocity' ),
+               'uij' : ( 'uij', ) }
 
 # Kinds of plots against the temperature (xmin and xmax are needed, as the
 # range of the curves), and those of each kind of atom (with data of one of
 # them, its "element"):
-against_temperature = ( 'heat_capacity', 'entropy', 'msd' )
+against_temperature = ( 'heat_capacity', 'entropy', 'msd', 'uij' )
 per_atom = ( 'msd', 'vdos' )
 # Kinds of plots of thermodynamic quantities per atom, from measurements per
 # formula unit in J/(K mol), with an electronic contribution gamma T:
@@ -148,8 +149,10 @@ class PlotDef:
     # Why there is no data (only "vdos" plots can have none):
     no_data_reason : str = ''
     # Phonon dispersions: the directions of the wave vector, in the order
-    # shown (a path):
+    # shown (a path), and the ends (reciprocal lattice units) of those with
+    # sound velocities:
     directions : list = dataclasses.field( default_factory = list )
+    direction_ends : dict = dataclasses.field( default_factory = dict )
 
 @dataclasses.dataclass
 class MaterialDef:
@@ -331,7 +334,9 @@ def _plotdef( table ):
                                               str, '' ),
                     from_vdos = _take( table, 'from_vdos', list, [] ),
                     no_data_reason = _take( table, 'no_data_reason', str, '' ),
-                    directions = _take( table, 'directions', list, [] ) )
+                    directions = _take( table, 'directions', list, [] ),
+                    direction_ends = _take( table, 'direction_ends', dict,
+                                            {} ) )
     no_more( table, 'plot' )
     if plot.max_shown is not None and not ( default_max_shown < plot.max_shown
                                             <= highest_max_shown ):
@@ -354,6 +359,21 @@ def _plotdef( table ):
         raise DataError( '"directions" must be a list of texts' )
     if len( set( plot.directions ) ) != len( plot.directions ):
         raise DataError( 'repeated entries in "directions"' )
+    if 'Gamma' in plot.directions:
+        raise DataError( '"Gamma" in "directions": energies at the zone'
+                         ' centre are drawn at the start of the path' )
+    for d, end in plot.direction_ends.items():
+        if d not in plot.directions:
+            raise DataError( f'"direction_ends" of "{d}", which is not in'
+                             ' "directions"' )
+        if not ( isinstance( end, list ) and len( end ) == 3
+                 and all( isinstance( v, int | float )
+                          and not isinstance( v, bool ) and math.isfinite( v )
+                          for v in end ) and any( end ) ):
+            raise DataError( f'"direction_ends" of "{d}" must be three'
+                             ' numbers, not all 0' )
+    plot.direction_ends = { d : [ float( v ) for v in end ]
+                            for d, end in plot.direction_ends.items() }
     if not all( isinstance( c, str ) for c in plot.extra_cfg ):
         raise DataError( '"extra_cfg" must be a list of texts' )
     cfgs = plot.cfg + plot.extra_cfg
@@ -374,9 +394,10 @@ def _plotdef( table ):
     if not all( isinstance( f, dict ) for f in plot.from_vdos ):
         raise DataError( '"from_vdos" must be a list of tables' )
     plot.from_vdos = [ _from_vdos( f ) for f in plot.from_vdos ]
-    if plot.from_vdos and plot.kind not in against_temperature:
+    with_vdos = ( *thermodynamic, 'msd' )
+    if plot.from_vdos and plot.kind not in with_vdos:
         raise DataError( '"from_vdos" is only for plots of the kinds '
-                         + ', '.join( against_temperature ) )
+                         + ', '.join( with_vdos ) )
     for ref in plot.data:
         _check_kind( plot.kind, ref )
     return plot

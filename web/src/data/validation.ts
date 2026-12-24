@@ -77,14 +77,18 @@ export interface DataSource {
 // - vdos: the phonon spectrum of each kind of atom (arbitrary units)
 //   against energies (meV);
 // - dispersion: data only, phonon energies (meV) against the reduced wave
-//   vector along directions (see ValidationPlot).
+//   vector along directions (see ValidationPlot), with energies at the zone
+//   centre and sound velocities;
+// - uij: anisotropic displacements of sites by component (square angstrom)
+//   against temperatures (K).
 export type PlotKind =
   | 'total_xs'
   | 'heat_capacity'
   | 'entropy'
   | 'msd'
   | 'vdos'
-  | 'dispersion';
+  | 'dispersion'
+  | 'uij';
 
 // The kinds of plots of thermodynamic quantities, with apparent Debye
 // temperatures.
@@ -101,7 +105,9 @@ export type Quantity =
   | 'msd'
   | 'debye_waller_b'
   | 'dos'
-  | 'dispersion';
+  | 'dispersion'
+  | 'sound_velocity'
+  | 'uij';
 
 // The apparent Debye temperatures (K) of measured heat capacities or
 // entropies: of the
@@ -118,19 +124,31 @@ export interface DebyePoints {
 // temperature (K), if known and not the variable. Extra ones are shown on
 // request. Made when the site is built, if the plot needs them: the factor
 // by which a density of states is scaled to the area of that of NCrystal,
-// and the apparent Debye temperatures of heat capacities and entropies.
+// the apparent Debye temperatures of heat capacities and entropies, and
+// the length (1/Å) of the wave vector at the end of the direction of a sound
+// velocity. Sound velocities have one value, ħ times the velocity (meV Å),
+// and no x.
 export interface DataSeries {
   temperature: number | null;
-  // Phonon dispersions only (else null): the direction of the wave vector,
-  // and the label of the branch, if of one with a label.
+  // Phonon dispersions only (else null): the direction of the wave vector
+  // ("Gamma" at the zone centre), the label of the branch, if of one with a
+  // label, and how energies at the zone centre or sound velocities were
+  // obtained, if given.
   direction: string | null;
   branch: string | null;
+  method: string | null;
+  // Anisotropic displacements only (else null): the site (a label of atoms,
+  // with a position of it if given) and the component (e.g. "U11").
+  site: string | null;
+  position: [number, number, number] | null;
+  component: string | null;
   extra: boolean;
   x: number[];
   y: number[];
   y_err: number[] | null;
   scale?: number;
   debye?: DebyePoints;
+  qend?: number;
 }
 
 export interface Dataset {
@@ -166,7 +184,8 @@ export interface Dataset {
 }
 
 // A curve of NCrystal for a cfg-string (and for one kind of atom, in plots
-// of each), in the units of the plot, with the temperature (K) set in the
+// of each, or a site and component in uij plots, see uijLabel), in the
+// units of the plot, with the temperature (K) set in the
 // cfg-string, if it sets one (see cfgTemperature). For heat capacities and
 // entropies, the apparent Debye temperatures (K), where meaningful.
 export interface ValidationCurve {
@@ -231,8 +250,10 @@ export interface ValidationPlot {
   // Why there are no data sets (only in "vdos" plots, else "").
   no_data_reason: string;
   // Phonon dispersions: the directions of the wave vector, in the order
-  // drawn, one after the other along the x-axis (a path).
+  // drawn, one after the other along the x-axis (a path), and the ends of
+  // those with sound velocities (reciprocal lattice units).
   directions: string[];
+  direction_ends: Record<string, [number, number, number]>;
   // Of cfgs and extra_cfgs, in that order (in plots of each kind of atom,
   // for each kind in turn).
   curves: ValidationCurve[];

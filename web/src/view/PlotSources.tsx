@@ -260,6 +260,8 @@ const conversions: Partial<Record<Quantity, string>> = {
   debye_waller_b:
     'Debye–Waller factors B converted to mean squared displacements along a direction, with B = 8π²⟨u²⟩.',
   dos: 'Scaled to the area of the curve of NCrystal over the energies measured.',
+  sound_velocity:
+    'Drawn as E = ħvq, with q from the lattice of the material at the end of the direction.',
 };
 
 function Gamma({ dataset }: { dataset: Dataset }) {

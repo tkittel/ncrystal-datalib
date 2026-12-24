@@ -61,7 +61,15 @@ A `[[plot]]` table defines one plot:
     phonon energies against the reduced wave vector, along the directions
     of `directions`, drawn one after the other, with a legend entry
     for each data set. Pointing at a series highlights it (and those with
-    the same label of the branch), and a click keeps that.
+    the same label of the branch), and a click keeps that. Energies at the
+    zone centre (direction `"Gamma"`) are drawn at the start of the path,
+    and sound velocities as short lines from the start of their direction
+    (E = ħvq).
+  - `"uij"`: anisotropic displacements (U11, U33, ... as in CIF files) of
+    sites, against the temperature, as NCrystal makes them from the uij of
+    a site in the data file and its phonon spectrum: a curve for each site
+    and component of the data. Building the website fails if the data file
+    has no uij for a site of the data.
 
   All atoms of the materials of `"heat_capacity"`, `"entropy"` and `"msd"`
   plots must have a phonon spectrum (that of the data file, or of the Debye
@@ -69,7 +77,12 @@ A `[[plot]]` table defines one plot:
   building the website fails.
 - `directions` (`"dispersion"` plots only, and needed there): the
   directions of the wave vector, as named in the data (e.g. `"Gamma-Z"`), in
-  the order drawn. Each needs data, and all data must be along them.
+  the order drawn. Each needs data, and all data must be along them (or at
+  `"Gamma"`). With data at `"Gamma"`, the first must start there (its name
+  with `"Gamma"`), as must those with sound velocities.
+- `direction_ends` (`"dispersion"` plots with sound velocities, needed
+  there): the end of each direction with sound velocities, in reciprocal
+  lattice units of the material, e.g. `{ "Gamma-Z" = [0, 0, 0.5] }`.
 - `cfg`: the NCrystal curves to show. Each entry is either cfg-string
   parameters (`name=value`, separated by `;`) for the material of the file
   (`""` for none), which is taken from the standard data library
@@ -111,7 +124,8 @@ Each `[[plot.data]]` table adds one data set, measured or calculated
   `heat_capacity`, `entropy`, `msd` or `debye_waller_b` (converted with
   B = 8π²⟨u²⟩),
   `dos` (scaled to the area of the curve of its kind of atom, over the
-  energies measured), or `dispersion` (with optional labels of branches).
+  energies measured), `dispersion` (with optional labels of branches),
+  `sound_velocity` (in `"dispersion"` plots) or `uij`.
 
 and can have:
 

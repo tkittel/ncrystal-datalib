@@ -300,3 +300,60 @@ def test_dispersion( tmp_path, monkeypatch ):
     m.plots[0].directions = [ 'Gamma-Z', 'Z-F' ]
     with pytest.raises( DataError, match = 'no data along "Z-F"' ):
         sitedata.write( [ m ], out )
+
+def test_zone_centre_and_sound_velocities( tmp_path, monkeypatch ):
+    lit, out = tmp_path / 'lit', tmp_path / 'out'
+    lit.mkdir()
+    monkeypatch.setattr( literature, 'literature_dir', lit )
+    def write( dataid, quantity, *series ):
+        ( lit / f'{dataid}.json' ).write_text( json.dumps(
+            _record( quantity, {} ) | { 'id' : dataid,
+                                        'series' : list( series ) } ) )
+    write( 'author2000_g', 'dispersion',
+           { 'direction' : 'Gamma', 'branch' : 'Eg', 'xi' : [ 0 ],
+             'wavenumber_invcm' : [ 100 ], 'method' : 'Raman' } )
+    write( 'author2000_v', 'sound_velocity',
+           { 'direction' : 'Gamma-Z', 'branch' : 'LA',
+             'velocity_m_per_s' : 1000, 'method' : 'ultrasound' } )
+    plot = defs.PlotDef( kind = 'dispersion', cfg = [], data = [
+        defs.DataRef( 'literature', 'author2000_g' ),
+        defs.DataRef( 'literature', 'author2000_v' ) ],
+                         directions = [ 'Gamma-Z' ],
+                         direction_ends = { 'Gamma-Z' : [ 0, 0, 0.5 ] } )
+    m = defs.MaterialDef( 'Al_sg225.ncmat', [ plot ] )
+    sitedata.write( [ m ], out )
+    p, = json.loads( ( out / 'Al_sg225.ncmat.json' ).read_text() )['plots']
+    assert p['direction_ends'] == { 'Gamma-Z' : [ 0, 0, 0.5 ] }
+    g, v = ( d['series'][0] for d in p['datasets'] )
+    assert ( g['direction'], g['method'], g['x'] ) == ( 'Gamma', 'Raman',
+                                                        [ 0 ] )
+    assert g['y'] == pytest.approx( [ 12.39842 ] )
+    # (hbar v: 6.582e-13 meV s times 1000 m/s is 6.582 meV angstrom)
+    assert ( v['direction'], v['branch'], v['x'] ) == ( 'Gamma-Z', 'LA', [] )
+    assert v['y'] == pytest.approx( [ 6.582119569 ] )
+    for directions, ends, msg in [
+            ( [ 'Gamma-Z' ], {}, '"direction_ends" must give' ),
+            ( [ 'Z-Gamma' ], { 'Z-Gamma' : [ 0, 0, 1 ] },
+              '"Z-Gamma" must start at the zone centre' ) ]:
+        plot.directions, plot.direction_ends = directions, ends
+        write( 'author2000_v', 'sound_velocity',
+               { 'direction' : directions[0], 'branch' : 'LA',
+                 'velocity_m_per_s' : 1000 } )
+        with pytest.raises( DataError, match = msg ):
+            sitedata.write( [ m ], out )
+
+def test_uij( tmp_path, monkeypatch ):
+    monkeypatch.setattr( literature, 'literature_dir', tmp_path )
+    ( tmp_path / 'author2000_x.json' ).write_text( json.dumps( _record(
+        'uij', { 'site' : 'F', 'position' : [ 0.3, 0.3, 0 ],
+                 'component' : 'U33', 'temperatures_K' : [ 10 ],
+                 'uij_AA2' : [ 0.01 ] } ) ) )
+    m = defs.MaterialDef( 'Al_sg225.ncmat', [ defs.PlotDef(
+        kind = 'uij', cfg = [ '' ], xmin = 1, xmax = 300,
+        data = [ defs.DataRef( 'literature', 'author2000_x' ) ] ) ] )
+    sitedata.write( [ m ], tmp_path / 'out' )
+    p, = json.loads( ( tmp_path / 'out' / 'Al_sg225.ncmat.json'
+                       ).read_text() )['plots']
+    s, = p['datasets'][0]['series']
+    assert ( s['site'], s['position'], s['component'], s['y'] ) == (
+        'F', [ 0.3, 0.3, 0 ], 'U33', [ 0.01 ] )

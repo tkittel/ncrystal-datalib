@@ -72,13 +72,20 @@ class Series:
     energies (eV). The temperature (K) of the sample is None if not known,
     or if x is the temperature. Phonon dispersions have the direction of
     the wave vector (a label, e.g. "Gamma-Z"), and can have a label of the
-    branch (e.g. "A1 2")."""
+    branch (e.g. "A1 2"), and how they were measured (method). Sound
+    velocities have one value and no x. Anisotropic displacements have the
+    site (an element or label, with a position of it if given) and the
+    component (e.g. "U11")."""
     temperature : float | None
     x : list
     y : list
     y_err : list | None
     direction : str | None = None
     branch : str | None = None
+    method : str | None = None
+    site : str | None = None
+    position : list | None = None
+    component : str | None = None
 
 def _is_total_xs( reaction ):
     # Whether a reaction of the cache is a total cross section, which must

@@ -21,6 +21,7 @@
 import { beforeAll, expect, test } from 'vitest';
 import type {
   DataFile,
+  DataSeries,
   Dataset,
   ValidationPlot,
   VDOSData,
@@ -77,6 +78,7 @@ const plot: ValidationPlot = {
   from_vdos: [],
   no_data_reason: '',
   directions: [],
+  direction_ends: {},
   vdos_curves: [],
   datafile_curves: [],
   datasets: [
@@ -119,6 +121,10 @@ const plot: ValidationPlot = {
           temperature: 77.35,
           direction: null,
           branch: null,
+          method: null,
+          site: null,
+          position: null,
+          component: null,
           extra: false,
           x: [0.01],
           y: [2],
@@ -128,6 +134,10 @@ const plot: ValidationPlot = {
           temperature: 293.15,
           direction: null,
           branch: null,
+          method: null,
+          site: null,
+          position: null,
+          component: null,
           extra: true,
           x: [0.02],
           y: [3],
@@ -370,6 +380,10 @@ const heat: ValidationPlot = {
           temperature: null,
           direction: null,
           branch: null,
+          method: null,
+          site: null,
+          position: null,
+          component: null,
           extra: false,
           x: [100, 290],
           y: [1.1, 2.9],
@@ -460,6 +474,10 @@ test('curves and measurements of each kind of atom', () => {
             temperature: null,
             direction: null,
             branch: null,
+            method: null,
+            site: null,
+            position: null,
+            component: null,
             extra: false,
             x: [100],
             y: [1],
@@ -498,6 +516,10 @@ test('measured densities of states are scaled', () => {
             temperature: null,
             direction: null,
             branch: null,
+            method: null,
+            site: null,
+            position: null,
+            component: null,
             extra: false,
             x: [10, 20],
             y: [4, 6],
@@ -558,6 +580,10 @@ test('calculated data, curves of data files and from phonon spectra', () => {
             temperature: null,
             direction: null,
             branch: null,
+            method: null,
+            site: null,
+            position: null,
+            component: null,
             extra: false,
             x: [100],
             y: [1],
@@ -659,6 +685,7 @@ test('phonon spectra without measured data', () => {
       datasets: [],
       no_data_reason: 'None tabulated.',
       directions: [],
+      direction_ends: {},
     },
     false,
   );
@@ -696,6 +723,10 @@ test('phonon dispersions along a path of directions', () => {
     temperature: 20,
     direction,
     branch,
+    method: null,
+    site: null,
+    position: null,
+    component: null,
     extra: false,
     x,
     y,
@@ -711,6 +742,7 @@ test('phonon dispersions along a path of directions', () => {
     xmax: null,
     ymax: null,
     directions: ['G-Z', 'Z-F'],
+    direction_ends: {},
     datasets: [
       { ...base, series: [along('G-Z', [0, 0.5], [0, 10])] },
       {
@@ -763,5 +795,64 @@ test('phonon dispersions along a path of directions', () => {
   expect(a?.colour).not.toBe(b?.colour);
   expect(plotSummary(p)).toBe(
     'Phonon dispersion: data of A.Author et al. (1960) and B (2020)',
+  );
+  // Energies at the zone centre at the start of the path, and sound
+  // velocities as lines from the start of their direction over a quarter of
+  // it (ħv = 6 meV Å, 2 1/Å at the end of Z-F: 12 meV per unit of ξ; Z-F
+  // half a unit long, without other data):
+  const zone = {
+    ...base,
+    series: [{ ...along('Gamma', [0], [7], 'Eg'), method: 'Raman' }],
+  };
+  const velocity: Dataset = {
+    ...base,
+    quantity: 'sound_velocity',
+    series: [{ ...along('Z-F', [], [6], 'LA'), qend: 2 }],
+  };
+  const [g, v] = validationPlotSpec(
+    'X',
+    {
+      ...p,
+      datasets: [zone, velocity],
+    },
+    false,
+  ).curves;
+  expect([g?.x, g?.y]).toEqual([[0], [7]]);
+  expect(g?.hovertexts?.[0]).toContain('Eg, Gamma, Raman');
+  expect(v?.x).toEqual([0.5, 0.625]);
+  expect(v?.y?.[1]).toBeCloseTo(1.5);
+  expect(v?.style).toBe('line');
+  expect(v?.hovertexts?.[0]).toContain('LA, Z-F: ħv = 6 meV Å');
+});
+
+test('anisotropic displacements: a site and component for each series', () => {
+  const [base] = plot.datasets as [Dataset];
+  const [s] = base.series as [DataSeries];
+  const p: ValidationPlot = {
+    ...plot,
+    kind: 'uij',
+    datasets: [
+      {
+        ...base,
+        quantity: 'uij',
+        series: [
+          { ...s, temperature: null, site: 'F', component: 'U33' },
+          {
+            ...s,
+            temperature: null,
+            site: 'O',
+            position: [0.1, 0.2, 0.3],
+            component: 'U12',
+          },
+        ],
+      },
+    ],
+  };
+  const spec = validationPlotSpec('X', p, false);
+  expect(spec.y.label).toBe('U<sub>ij</sub> (Å²)');
+  const labels = spec.curves.map((c) => c.label);
+  expect(labels).toContain('A.Author et al. (1960), F U33, powder');
+  expect(labels).toContain(
+    'A.Author et al. (1960), O (0.1, 0.2, 0.3) U12, powder',
   );
 });

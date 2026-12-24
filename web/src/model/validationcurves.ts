@@ -32,9 +32,9 @@ import {
   type ThermoKind,
   type ValidationCurve,
 } from '../data/validation';
-import type { AtomThermo } from '../engine/api';
+import type { AtomThermo, SiteUij } from '../engine/api';
 import type { Core } from '../engine/core';
-import { withDataName } from './cfgparams';
+import { cfgText, withDataName, withParam } from './cfgparams';
 import { quoted } from './materials';
 import {
   areaBetween,
@@ -42,6 +42,7 @@ import {
   cfgTemperature,
   linearGrid,
   thinned,
+  uijLabel,
   validationEnergies,
 } from './validationplot';
 import { totalXs } from './xsplot';
@@ -121,6 +122,43 @@ export function debyeTemp(
 }
 
 // The values of a heat capacity or entropy plot of a kind of atom.
+// The sites and components of the anisotropic displacements of the data of
+// a plot (one of each).
+function uijOfData(plot: SitePlot): DataSeries[] {
+  const all = plot.datasets.flatMap((d) => d.series);
+  return all.filter(
+    (s, i) => all.findIndex((o) => uijLabel(o) === uijLabel(s)) === i,
+  );
+}
+
+const uijComponents = ['U11', 'U22', 'U33', 'U12', 'U13', 'U23'];
+
+// The index of the site of anisotropic displacements of the data in the
+// sites of a material (at a position of it, where given).
+function siteIndex(sites: SiteUij[], s: DataSeries): number {
+  const near = (a: number, b: number) =>
+    Math.abs(a - b - Math.round(a - b)) < 1e-4;
+  const of = sites
+    .map((site, i) => ({ site, i }))
+    .filter(
+      ({ site }) =>
+        site.label === s.site &&
+        (!s.position ||
+          site.positions.some((p) =>
+            p.every((v, k) => near(v, s.position?.[k] ?? 0)),
+          )),
+    );
+  if (of.length !== 1)
+    fail(
+      of.length
+        ? `several sites of ${s.site}: give "position"`
+        : `no site of ${uijLabel(s).replace(/ \S+$/, '')}`,
+    );
+  const { site, i } = of[0] as { site: SiteUij; i: number };
+  if (site.uij.some((u) => !u)) fail(`no uij for ${s.site} in the data file`);
+  return i;
+}
+
 const thermoValues = (
   kind: ThermoKind,
   a: Pick<AtomThermo, 'cv' | 'entropy'>,
@@ -210,6 +248,23 @@ export function curves(
             tabulated: below.length,
           };
         });
+      case 'uij': {
+        const ts = temps();
+        const tokens = core.tokeniseCfg(cfg);
+        const sites = core.siteUij(
+          ts.map((t) => cfgText(withParam(tokens, 'temp', `${t}K`))),
+        );
+        return uijOfData(plot).map((s) => {
+          const site = sites[siteIndex(sites, s)];
+          const k = uijComponents.indexOf(s.component ?? '');
+          return {
+            ...curve,
+            element: uijLabel(s),
+            x: ts.map((t) => sig(t, 6)),
+            y: (site?.uij ?? []).map((u) => sig(u?.[k] ?? Number.NaN, 6)),
+          };
+        });
+      }
       case 'dispersion':
         return [];
     }
@@ -242,7 +297,7 @@ export function madeOfData(
   material: string,
   plot: SitePlot,
   made: ValidationCurve[],
-): Pick<DataSeries, 'scale' | 'debye'>[][] {
+): Pick<DataSeries, 'scale' | 'debye' | 'qend'>[][] {
   const first = plot.cfgs[0];
   const atomCurve = (element: string | null) =>
     made.find((c) => c.cfg === first && c.element === element) ??
@@ -255,6 +310,13 @@ export function madeOfData(
         case 'msd':
           atomCurve(d.element);
           return {};
+        case 'uij':
+          atomCurve(uijLabel(s));
+          return {};
+        case 'dispersion':
+          return d.quantity === 'sound_velocity'
+            ? { qend: directionEnd(core, material, plot, s) }
+            : {};
         case 'vdos': {
           const c = atomCurve(d.element);
           const [lo, hi] = [s.x[0] ?? 0, s.x.at(-1) ?? 0];
@@ -290,6 +352,35 @@ export function madeOfData(
 // The curves of another data file (with the given data name) for those of
 // a plot which are of the data file of the material (with its name swapped,
 // as NCrystal splits the cfg-string), else null.
+// The length (1/Å) of the wave vector at the end of the direction of a
+// sound velocity: 2π/d of the planes of the smallest whole multiple of the
+// end (reciprocal lattice units), divided by that multiple.
+function directionEnd(
+  core: Core,
+  material: string,
+  plot: SitePlot,
+  s: DataSeries,
+): number {
+  const end = plot.direction_ends[s.direction ?? ''] ?? [0, 0, 0];
+  for (let m = 1; m <= 24; m++) {
+    const hkl = end.map((v) => v * m);
+    if (hkl.every((v) => Math.abs(v - Math.round(v)) < 1e-6)) {
+      const whole = hkl.map(Math.round) as [number, number, number];
+      try {
+        const d = core.dspacing(`stdlib::${material}`, whole);
+        return sig((2 * Math.PI) / (d * m), 6);
+      } catch (e) {
+        return fail(
+          `${material}: NCrystal fails for the d-spacing of (${whole.join(', ')}): ${message(e)}`,
+        );
+      }
+    }
+  }
+  return fail(
+    `${material}: no whole multiple of the end of ${s.direction}: ${end.join(', ')}`,
+  );
+}
+
 export function swappedCurves(
   core: Core,
   material: string,

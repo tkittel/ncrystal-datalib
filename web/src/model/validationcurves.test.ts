@@ -70,6 +70,10 @@ const dataset = (
       temperature: null,
       direction: null,
       branch: null,
+      method: null,
+      site: null,
+      position: null,
+      component: null,
       extra: false,
       x,
       y,
@@ -88,20 +92,15 @@ const plot = (
   cfgs,
   extra_cfgs: [],
   comment: '',
-  xmin:
-    kind === 'heat_capacity' || kind === 'entropy' || kind === 'msd'
-      ? 10
-      : null,
-  xmax:
-    kind === 'heat_capacity' || kind === 'entropy' || kind === 'msd'
-      ? 400
-      : null,
+  xmin: ['heat_capacity', 'entropy', 'msd', 'uij'].includes(kind) ? 10 : null,
+  xmax: ['heat_capacity', 'entropy', 'msd', 'uij'].includes(kind) ? 400 : null,
   ymin: null,
   ymax: null,
   datasets,
   from_vdos: [],
   no_data_reason: '',
   directions: [],
+  direction_ends: {},
 });
 
 test('apparent Debye temperatures, where meaningful', () => {
@@ -290,6 +289,98 @@ test('curves of other data files, for those of the material', () => {
   expect(ofAl?.cfg).toBe('datafiles/Al_other.ncmat');
   expect(ofSi).toBeNull();
 }, 30000);
+
+const mgf2 = 'MgF2_sg136_MagnesiumFlouride.ncmat';
+
+// Series of anisotropic displacements (made up) of a site and component.
+const uijData = (site: string, component: string): Dataset => {
+  const d = dataset(null, [10, 300], [0.004, 0.008]);
+  return {
+    ...d,
+    quantity: 'uij',
+    series: d.series.map((s) => ({ ...s, site, component })),
+  };
+};
+
+test('anisotropic displacements of sites', () => {
+  // (MgF2 with uij added: U11 = U22, U33 and U12 for both sites)
+  const text = core
+    .dataText(`stdlib::${mgf2}`)
+    .replace('Mg 0 0 0', 'Mg 0 0 0 uij 0.01 0.01 0.02 0.001 0 0')
+    .replace(
+      'F .1972 .8028 1/2',
+      'F .1972 .8028 1/2 uij 0.01 0.01 0.005 0.003 0 0',
+    );
+  core.registerData('test/MgF2_uij.ncmat', text);
+  const cfg = 'test/MgF2_uij.ncmat';
+  const p = plot(
+    'uij',
+    [cfg],
+    [
+      uijData('F', 'U11'),
+      uijData('F', 'U33'),
+      uijData('Mg', 'U33'),
+      uijData('F', 'U11'),
+    ],
+  );
+  const made = curves(core, p, cfg);
+  expect(made.map((c) => c.element)).toEqual(['F U11', 'F U33', 'Mg U33']);
+  const [u11, u33, mg] = made.map((c) => c.y);
+  // (the shapes as given, scaled with temperature)
+  u11?.forEach((v, i) => {
+    expect((u33?.[i] ?? 0) / v).toBeCloseTo(0.5, 4);
+  });
+  expect(u11?.at(-1) ?? 0).toBeGreaterThan(u11?.[0] ?? 0);
+  expect(mg?.at(-1) ?? 0).toBeGreaterThan(0);
+  expect(() => madeOfData(core, mgf2, p, made)).not.toThrow();
+  // (a site with a position of it, also a position of the same site)
+  const at = (position: [number, number, number]) => {
+    const d = uijData('F', 'U11');
+    return { ...d, series: d.series.map((s) => ({ ...s, position })) };
+  };
+  expect(
+    curves(core, plot('uij', [cfg], [at([0.8028, 0.1972, 0.5])]), cfg),
+  ).toHaveLength(1);
+  // Sites which are not there, or without uij, fail:
+  expect(() =>
+    curves(core, plot('uij', [cfg], [at([0.1, 0.2, 0.3])]), cfg),
+  ).toThrow(/no site of F/);
+  expect(() =>
+    curves(core, plot('uij', [cfg], [uijData('Ca', 'U11')]), cfg),
+  ).toThrow(/no site of Ca/);
+  const std = `stdlib::${mgf2}`;
+  expect(() =>
+    curves(core, plot('uij', [std], [uijData('F', 'U11')]), std),
+  ).toThrow(/no uij for F/);
+}, 30000);
+
+test('lengths of the wave vectors at the ends of directions', () => {
+  const d = dataset(null, [], [6.6]);
+  const v = {
+    ...d,
+    quantity: 'sound_velocity' as const,
+    series: d.series.map((s) => ({ ...s, direction: 'Gamma-Z' })),
+  };
+  const p = {
+    ...plot(
+      'dispersion',
+      [],
+      [
+        v,
+        { ...v, series: v.series.map((s) => ({ ...s, direction: 'Gamma-M' })) },
+      ],
+    ),
+    directions: ['Gamma-Z', 'Gamma-M'],
+    direction_ends: {
+      'Gamma-Z': [0, 0, 0.5] as [number, number, number],
+      'Gamma-M': [0.5, 0.5, 0] as [number, number, number],
+    },
+  };
+  // (c = 3.0159 Å and a = 4.6213 Å: π/c and π√2/a)
+  const [z, m] = madeOfData(core, mgf2, p, []).map((d) => d[0]);
+  expect(z?.qend).toBeCloseTo(Math.PI / 3.0159, 4);
+  expect(m?.qend).toBeCloseTo((Math.PI * Math.SQRT2) / 4.6213, 4);
+});
 
 test('temperatures dense enough on linear and logarithmic axes', () => {
   const ts = temperatureGrid(10, 400);

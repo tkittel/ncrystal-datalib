@@ -43,6 +43,7 @@ import type {
   MiniMCResult,
   ProcessDescription,
   Scatterings,
+  SiteUij,
 } from './api';
 import type { NCWebModule } from './generated/ncrystal.mjs';
 import { type Handle, type HandleScope, isTrap, NCQuery } from './ncquery';
@@ -181,6 +182,7 @@ interface RawAtomInfo {
 interface RawSite {
   position: [number, number, number];
   multiplicity: number;
+  uij: number[] | null;
 }
 interface RawSitePositions {
   sites: { label: string; positions: [number, number, number][] }[];
@@ -666,6 +668,40 @@ export class Core implements EngineCalls {
         };
       });
     });
+  }
+
+  // The sites of the atoms of each kind in a crystal (none if not known),
+  // with their anisotropic displacements for each of some cfg-strings of
+  // it (e.g. at other temperatures), whose sites are those of the first.
+  siteUij(cfgstrs: string[]): SiteUij[] {
+    return this.#nc.withHandles((scope) => {
+      const info = this.#info(scope, cfgstrs[0] ?? '');
+      const atoms = this.#materialInfo(scope, info, { maxPlanes: 1 }, false);
+      const sites = cfgstrs.map((c) =>
+        this.#nc.withHandles(
+          (inner) =>
+            this.#info(inner, c).query('sites') as (RawSite[] | null)[] | null,
+        ),
+      );
+      return atoms.atoms.flatMap((a, i) =>
+        (sites[0]?.[i] ?? []).map((_, j) => ({
+          label: a.label,
+          positions: (a.positions ?? []).filter((_, k) => a.sites?.[k] === j),
+          uij: sites.map((s) => s?.[i]?.[j]?.uij ?? null),
+        })),
+      );
+    });
+  }
+
+  // The d-spacing (Å) of the planes (h, k, l) of a crystal.
+  dspacing(cfgstr: string, hkl: [number, number, number]): number {
+    return this.#nc.withHandles(
+      (scope) =>
+        this.#info(scope, cfgstr).query(
+          'dspacing',
+          ...hkl.map(String),
+        ) as number,
+    );
   }
 
   // (as atomThermo) Fails for atoms without a phonon spectrum given in the

@@ -66,7 +66,14 @@ def _shown( plot, datafiles = () ):
     if plot.kind in defs.data_only:
         # (a legend entry for each data set)
         return sum( not d.extra for d in plot.data )
-    return ( len( plot.cfg ) * ( 1 + sum( not d.extra for d in datafiles ) )
+    # (a curve of each site and component of the data, in uij plots)
+    per_cfg = 1
+    if plot.kind == 'uij':
+        per_cfg = len( { ( s.site, str( s.position ), s.component )
+                         for d in plot.data
+                         for s in _series( defs.sources[d.source], d.id ) } )
+    return ( len( plot.cfg ) * per_cfg
+             * ( 1 + sum( not d.extra for d in datafiles ) )
              + sum( 1 if per_set else len( f.parts )
                     for f in plot.from_vdos if not f.extra )
              + sum( not ( d.extra or d.is_extra_temperature( s.temperature ) )

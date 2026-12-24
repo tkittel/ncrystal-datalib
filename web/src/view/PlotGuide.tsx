@@ -219,7 +219,10 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
         dispersion relations. Points: measured, e.g. by inelastic neutron
         scattering. Calculated branches are marked with the phonon spectra
         (VDOS) which come from the same calculation, of a cfg-string or a data
-        file.
+        file. Energies of modes at the zone centre (Γ, e.g. from Raman or IR
+        spectra) are at the start of the path. Sound velocities v (e.g. from
+        elastic constants) are short lines from Γ, E = ħvq, the slopes of the
+        acoustic branches.
       </p>
       <h4>What it tests</h4>
       <p>
@@ -233,6 +236,34 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
         Pointing at points or a branch highlights them, and those with the same
         label of the branch, if given; a click keeps that, and a double click
         shows all again.
+      </p>
+    </>
+  ),
+  uij: (
+    <>
+      <h4>What is shown</h4>
+      <p>
+        Anisotropic displacements U<sub>ij</sub> of sites against temperature,
+        as in CIF files (relative to the normalised reciprocal axes). Lines:
+        NCrystal, from the shape given for the site in the data file, scaled to
+        the mean squared displacement from the phonon spectrum (VDOS) of its
+        atoms. Points: measured values.
+      </p>
+      <h4>What it tests</h4>
+      <p>
+        The shapes of the displacements in the data file, and the phonon spectra
+        which scale them.
+      </p>
+      <h4>Where curves and data should agree</h4>
+      <p>
+        As for mean squared displacements: where the motion is harmonic, and
+        within the uncertainties of structure refinements, which can include
+        static disorder.
+      </p>
+      <h4>Reading the plot</h4>
+      <p>
+        A curve for each site and component of the data, named in the legend, as
+        are the measured series.
       </p>
     </>
   ),

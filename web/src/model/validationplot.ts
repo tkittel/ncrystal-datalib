@@ -149,11 +149,23 @@ export function withCalculated(d: {
 // Labels of the series of a data set, e.g. "A.Author et al. (1960), 300 K",
 // with the kind of atom where given, and whether an electronic contribution
 // was subtracted.
+// A site and component of anisotropic displacements, e.g. "F U11" (with the
+// position of the site, if given).
+export function uijLabel(s: {
+  site: string | null;
+  position: [number, number, number] | null;
+  component: string | null;
+}): string {
+  const at = s.position ? ` (${s.position.join(', ')})` : '';
+  return `${s.site ?? ''}${at} ${s.component ?? ''}`;
+}
+
 export function seriesLabels(dataset: Dataset): string[] {
   return dataset.series.map((s) =>
     [
       withCalculated(dataset),
       dataset.element ?? '',
+      s.site === null ? '' : uijLabel(s),
       s.temperature === null ? '' : temperatureLabel(s.temperature),
       dataset.note,
       dataset.gamma?.[1] ? 'electronic γT subtracted' : '',
@@ -258,11 +270,17 @@ const kindAxes: Record<
     y: 'Phonon energy (meV)',
     scale: 'linear',
   },
+  uij: {
+    x: 'Temperature (K)',
+    y: 'U<sub>ij</sub> (Å²)',
+    scale: 'linear',
+  },
 };
 
 // The directions of a plot of phonon dispersions one after the other: where
 // each starts on the x-axis, each as long as its largest reduced wave
-// vector in the data (of all data sets, so that it stays in place).
+// vector in the data (of all data sets, so that it stays in place), or
+// half a unit for one with sound velocities only.
 export function dispersionPath(plot: ValidationPlot): {
   start: Map<string, number>;
   end: number;
@@ -271,12 +289,13 @@ export function dispersionPath(plot: ValidationPlot): {
   let end = 0;
   for (const dir of plot.directions) {
     start.set(dir, end);
-    end += Math.max(
-      0,
-      ...plot.datasets.flatMap((d) =>
-        d.series.filter((s) => s.direction === dir).flatMap((s) => s.x),
-      ),
-    );
+    end +=
+      Math.max(
+        0,
+        ...plot.datasets.flatMap((d) =>
+          d.series.filter((s) => s.direction === dir).flatMap((s) => s.x),
+        ),
+      ) || 0.5;
   }
   return { start, end };
 }
@@ -432,13 +451,46 @@ export function validationPlotSpec(
       if (path && i === 0) next++;
       if (!all && (dataset.extra || s.extra)) return [];
       if (path) {
+        // (energies at the zone centre at the start of the path)
         const x0 = path.start.get(s.direction ?? '') ?? 0;
         const unlisted = listed;
         listed = true;
         const label = [datasetLabel(dataset), vdosOfLabel(dataset)]
           .filter(Boolean)
           .join(', ');
-        const where = [s.branch, s.direction].filter(Boolean).join(', ');
+        const where = [s.branch, s.direction, s.method]
+          .filter(Boolean)
+          .join(', ');
+        if (dataset.quantity === 'sound_velocity') {
+          // (a line from the zone centre over a quarter of the direction,
+          // E = ħvq)
+          const dir = s.direction ?? '';
+          const length =
+            Math.min(
+              path.end,
+              ...plot.directions
+                .map((d) => path.start.get(d) ?? 0)
+                .filter((v) => v > x0),
+            ) - x0;
+          const xi = [0, 0.25 * length];
+          const slope = (s.y[0] ?? 0) * (s.qend ?? 0);
+          return [
+            {
+              label,
+              x: xi.map((v) => x0 + v),
+              y: xi.map((v) => slope * v),
+              style: dataset.calculated ? 'dots' : 'line',
+              colour,
+              group: `set${j}`,
+              unlisted,
+              highlight: `series ${j} ${i}`,
+              hovertexts: xi.map(
+                () =>
+                  `${label}<br>${where}: ħv = ${+(s.y[0] ?? 0).toPrecision(4)} meV Å, along ${dir}`,
+              ),
+            },
+          ];
+        }
         // (calculated branches thin and below the measured points, and
         // series of a branch with a label highlighted together)
         return [
@@ -559,6 +611,7 @@ export const kindLabels: Record<PlotKind, string> = {
   msd: 'Mean squared displacement',
   vdos: 'Phonon density of states',
   dispersion: 'Phonon dispersion',
+  uij: 'Anisotropic displacement',
 };
 
 // "A", "A and B" or "A, B and C".
