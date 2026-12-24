@@ -80,9 +80,10 @@ A `[[plot]]` table defines one plot:
   the order drawn. Each needs data, and all data must be along them (or at
   `"Gamma"`). With data at `"Gamma"`, the first must start there (its name
   with `"Gamma"`), as must those with sound velocities.
-- `direction_ends` (`"dispersion"` plots with sound velocities, needed
-  there): the end of each direction with sound velocities, in reciprocal
-  lattice units of the material, e.g. `{ "Gamma-Z" = [0, 0, 0.5] }`.
+- `direction_vectors` (`"dispersion"` plots with sound velocities, needed
+  there): for each direction with sound velocities, the wave vector at a
+  reduced wave vector of 1, in reciprocal lattice units of the material,
+  e.g. `{ "Gamma-Z" = [0, 0, 1], "Gamma-K" = [1, 1, 0] }`.
 - `cfg`: the NCrystal curves to show. Each entry is either cfg-string
   parameters (`name=value`, separated by `;`) for the material of the file
   (`""` for none), which is taken from the standard data library

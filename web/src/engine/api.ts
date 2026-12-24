@@ -234,14 +234,15 @@ export interface AtomThermo {
   entropy: number[];
 }
 
-// The anisotropic displacements of a site of the atoms of a kind (U11, U22,
-// U33, U12, U13, U23 in square angstrom, as in CIF files: relative to the
-// normalised reciprocal axes) for each of some cfg-strings, null if not
-// given, with the positions of the site (fractions of the cell axes).
+// The positions of a site of the atoms of a kind (fractions of the cell
+// axes), and its anisotropic displacements at each of them (U11, U22, U33,
+// U12, U13, U23 in square angstrom, as in CIF files: relative to the
+// normalised reciprocal axes), for each of some cfg-strings (null if not
+// given).
 export interface SiteUij {
   label: string;
   positions: [number, number, number][];
-  uij: (number[] | null)[];
+  uij: (number[][] | null)[];
 }
 
 // The phonon spectrum (VDOS) of a kind of atom in a material, as NCrystal

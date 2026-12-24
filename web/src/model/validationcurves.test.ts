@@ -100,7 +100,7 @@ const plot = (
   from_vdos: [],
   no_data_reason: '',
   directions: [],
-  direction_ends: {},
+  direction_vectors: {},
 });
 
 test('apparent Debye temperatures, where meaningful', () => {
@@ -338,9 +338,33 @@ test('anisotropic displacements of sites', () => {
     const d = uijData('F', 'U11');
     return { ...d, series: d.series.map((s) => ({ ...s, position })) };
   };
-  expect(
-    curves(core, plot('uij', [cfg], [at([0.8028, 0.1972, 0.5])]), cfg),
-  ).toHaveLength(1);
+  // (the tensor at that position: U12 changes sign at (x, x, 0))
+  const [mirrored] = curves(
+    core,
+    plot(
+      'uij',
+      [cfg],
+      [
+        {
+          ...at([0.3028, 0.3028, 0]),
+          series: at([0.3028, 0.3028, 0]).series.map((s) => ({
+            ...s,
+            component: 'U12',
+          })),
+        },
+      ],
+    ),
+    cfg,
+  );
+  const [u12] = curves(
+    core,
+    plot('uij', [cfg], [{ ...uijData('F', 'U12') }]),
+    cfg,
+  );
+  mirrored?.y.forEach((v, i) => {
+    expect(v).toBeCloseTo(-(u12?.y[i] ?? 0), 6);
+  });
+  expect(u12?.y[0]).toBeGreaterThan(0);
   // Sites which are not there, or without uij, fail:
   expect(() =>
     curves(core, plot('uij', [cfg], [at([0.1, 0.2, 0.3])]), cfg),
@@ -354,7 +378,7 @@ test('anisotropic displacements of sites', () => {
   ).toThrow(/no uij for F/);
 }, 30000);
 
-test('lengths of the wave vectors at the ends of directions', () => {
+test('lengths of the wave vectors per unit of the reduced wave vector', () => {
   const d = dataset(null, [], [6.6]);
   const v = {
     ...d,
@@ -371,15 +395,15 @@ test('lengths of the wave vectors at the ends of directions', () => {
       ],
     ),
     directions: ['Gamma-Z', 'Gamma-M'],
-    direction_ends: {
-      'Gamma-Z': [0, 0, 0.5] as [number, number, number],
+    direction_vectors: {
+      'Gamma-Z': [0, 0, 1] as [number, number, number],
       'Gamma-M': [0.5, 0.5, 0] as [number, number, number],
     },
   };
-  // (c = 3.0159 Å and a = 4.6213 Å: π/c and π√2/a)
+  // (c = 3.0159 Å and a = 4.6213 Å: 2π/c and π√2/a)
   const [z, m] = madeOfData(core, mgf2, p, []).map((d) => d[0]);
-  expect(z?.qend).toBeCloseTo(Math.PI / 3.0159, 4);
-  expect(m?.qend).toBeCloseTo((Math.PI * Math.SQRT2) / 4.6213, 4);
+  expect(z?.qunit).toBeCloseTo((2 * Math.PI) / 3.0159, 4);
+  expect(m?.qunit).toBeCloseTo((Math.PI * Math.SQRT2) / 4.6213, 4);
 });
 
 test('temperatures dense enough on linear and logarithmic axes', () => {

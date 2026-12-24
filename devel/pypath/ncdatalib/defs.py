@@ -152,7 +152,7 @@ class PlotDef:
     # shown (a path), and the ends (reciprocal lattice units) of those with
     # sound velocities:
     directions : list = dataclasses.field( default_factory = list )
-    direction_ends : dict = dataclasses.field( default_factory = dict )
+    direction_vectors : dict = dataclasses.field( default_factory = dict )
 
 @dataclasses.dataclass
 class MaterialDef:
@@ -335,7 +335,7 @@ def _plotdef( table ):
                     from_vdos = _take( table, 'from_vdos', list, [] ),
                     no_data_reason = _take( table, 'no_data_reason', str, '' ),
                     directions = _take( table, 'directions', list, [] ),
-                    direction_ends = _take( table, 'direction_ends', dict,
+                    direction_vectors = _take( table, 'direction_vectors', dict,
                                             {} ) )
     no_more( table, 'plot' )
     if plot.max_shown is not None and not ( default_max_shown < plot.max_shown
@@ -362,18 +362,18 @@ def _plotdef( table ):
     if 'Gamma' in plot.directions:
         raise DataError( '"Gamma" in "directions": energies at the zone'
                          ' centre are drawn at the start of the path' )
-    for d, end in plot.direction_ends.items():
+    for d, end in plot.direction_vectors.items():
         if d not in plot.directions:
-            raise DataError( f'"direction_ends" of "{d}", which is not in'
+            raise DataError( f'"direction_vectors" of "{d}", which is not in'
                              ' "directions"' )
         if not ( isinstance( end, list ) and len( end ) == 3
                  and all( isinstance( v, int | float )
                           and not isinstance( v, bool ) and math.isfinite( v )
                           for v in end ) and any( end ) ):
-            raise DataError( f'"direction_ends" of "{d}" must be three'
+            raise DataError( f'"direction_vectors" of "{d}" must be three'
                              ' numbers, not all 0' )
-    plot.direction_ends = { d : [ float( v ) for v in end ]
-                            for d, end in plot.direction_ends.items() }
+    plot.direction_vectors = { d : [ float( v ) for v in end ]
+                            for d, end in plot.direction_vectors.items() }
     if not all( isinstance( c, str ) for c in plot.extra_cfg ):
         raise DataError( '"extra_cfg" must be a list of texts' )
     cfgs = plot.cfg + plot.extra_cfg

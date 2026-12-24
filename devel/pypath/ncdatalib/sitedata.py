@@ -110,7 +110,8 @@ def check_directions( plot ):
     """Each direction of a plot of phonon dispersions has data. Energies at
     the zone centre ("Gamma") are drawn at the start of the path, and sound
     velocities from the start of their direction, which must then start
-    there, and have its end in "direction_ends" (as must only those)."""
+    there, and have its wave vector per unit of the reduced wave vector in
+    "direction_vectors" (as must only those)."""
     series = [ ( sources[d.source].quantity( r ), s ) for d in plot.data
                for r in [ sources[d.source].load( d.id ) ]
                for s in sources[d.source].series( r ) ]
@@ -133,8 +134,8 @@ def check_directions( plot ):
                              f' direction' )
     velocities = from_gamma & { s.direction for q, s in series
                                 if q == 'sound_velocity' }
-    if set( plot.direction_ends ) != velocities:
-        raise DataError( '"direction_ends" must give the ends of the'
+    if set( plot.direction_vectors ) != velocities:
+        raise DataError( '"direction_vectors" must give the vectors of the'
                          ' directions with sound velocities, and only'
                          ' those' )
 
@@ -245,7 +246,7 @@ def _plot( matdef, plot ):
         'ymax' : plot.ymax,
         'datasets' : datasets,
         'directions' : plot.directions,
-        'direction_ends' : plot.direction_ends,
+        'direction_vectors' : plot.direction_vectors,
         'no_data_reason' : plot.no_data_reason,
         'from_vdos' : [ { 'extra' : f.extra,
                           'parts' : [ _vdos( v ) for v in f.parts ] }

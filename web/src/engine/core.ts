@@ -677,19 +677,63 @@ export class Core implements EngineCalls {
     return this.#nc.withHandles((scope) => {
       const info = this.#info(scope, cfgstrs[0] ?? '');
       const atoms = this.#materialInfo(scope, info, { maxPlanes: 1 }, false);
-      const sites = cfgstrs.map((c) =>
-        this.#nc.withHandles(
-          (inner) =>
-            this.#info(inner, c).query('sites') as (RawSite[] | null)[] | null,
-        ),
+      const cell = info.query('structure') as RawStructure | null;
+      const expanded = cfgstrs.map((c) =>
+        this.#nc.withHandles((inner) => {
+          const sites = this.#info(inner, c).query('sites') as
+            | (RawSite[] | null)[]
+            | null;
+          return (sites ?? []).map((s) => this.#orbits(cell, s ?? []));
+        }),
       );
       return atoms.atoms.flatMap((a, i) =>
-        (sites[0]?.[i] ?? []).map((_, j) => ({
+        (expanded[0]?.[i] ?? []).map((first, j) => ({
           label: a.label,
-          positions: (a.positions ?? []).filter((_, k) => a.sites?.[k] === j),
-          uij: sites.map((s) => s?.[i]?.[j]?.uij ?? null),
+          positions: first.positions,
+          uij: expanded.map((e) => e[i]?.[j]?.uijs ?? null),
         })),
       );
+    });
+  }
+
+  // The positions of each of the sites of a kind of atom, and its uij at
+  // each of them (symmetry images, from NCrystal), if it has uij.
+  #orbits(
+    cell: RawStructure | null,
+    sites: RawSite[],
+  ): { positions: [number, number, number][]; uijs: number[][] | null }[] {
+    const setting = cell?.spacegroup_setting;
+    if (!cell || !setting)
+      return sites.map((s) => ({
+        positions: [s.position],
+        uijs: s.uij && [s.uij],
+      }));
+    const entries = sites.map((s, j) =>
+      [`s${j}`, ...s.position, ...(s.uij ?? [])].join(','),
+    );
+    const res = this.#query([
+      'sgsym',
+      'positions',
+      'strict',
+      setting,
+      'strict',
+      [cell.a, cell.b, cell.c, cell.alpha, cell.beta, cell.gamma].join(','),
+      entries.join('@'),
+    ]) as {
+      sites: {
+        label: string;
+        positions: [number, number, number][];
+        uijs: number[][] | null;
+      }[];
+    };
+    return sites.map((_, j) => {
+      const own = res.sites.filter((s) => s.label === `s${j}`);
+      return {
+        positions: own.flatMap((s) => s.positions),
+        uijs: own.every((s) => s.uijs)
+          ? own.flatMap((s) => s.uijs ?? [])
+          : null,
+      };
     });
   }
 

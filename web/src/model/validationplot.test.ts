@@ -78,7 +78,7 @@ const plot: ValidationPlot = {
   from_vdos: [],
   no_data_reason: '',
   directions: [],
-  direction_ends: {},
+  direction_vectors: {},
   vdos_curves: [],
   datafile_curves: [],
   datasets: [
@@ -685,7 +685,7 @@ test('phonon spectra without measured data', () => {
       datasets: [],
       no_data_reason: 'None tabulated.',
       directions: [],
-      direction_ends: {},
+      direction_vectors: {},
     },
     false,
   );
@@ -742,7 +742,7 @@ test('phonon dispersions along a path of directions', () => {
     xmax: null,
     ymax: null,
     directions: ['G-Z', 'Z-F'],
-    direction_ends: {},
+    direction_vectors: {},
     datasets: [
       { ...base, series: [along('G-Z', [0, 0.5], [0, 10])] },
       {
@@ -807,7 +807,7 @@ test('phonon dispersions along a path of directions', () => {
   const velocity: Dataset = {
     ...base,
     quantity: 'sound_velocity',
-    series: [{ ...along('Z-F', [], [6], 'LA'), qend: 2 }],
+    series: [{ ...along('Z-F', [], [6], 'LA'), qunit: 2 }],
   };
   const [g, v] = validationPlotSpec(
     'X',

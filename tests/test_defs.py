@@ -314,15 +314,16 @@ def test_dispersion( tmp_path ):
     # (ends of directions, for sound velocities)
     p, = load( tmp_path, dispersion.replace(
         'directions = ["Gamma-Z", "Z-F"]', 'directions = ["Gamma-Z", "Z-F"]\n'
-        'direction_ends = { "Gamma-Z" = [0, 0, 0.5] }' ) ).plots
-    assert p.direction_ends == { 'Gamma-Z' : [ 0.0, 0.0, 0.5 ] }
+        'direction_vectors = { "Gamma-Z" = [0, 0, 1] }' ) ).plots
+    assert p.direction_vectors == { 'Gamma-Z' : [ 0.0, 0.0, 1.0 ] }
     for ends, msg in [ ( '{ "X" = [0, 0, 1] }', 'which is not in' ),
                        ( '{ "Z-F" = [0, 0, 0] }', 'not all 0' ),
                        ( '{ "Z-F" = [0, 1] }', 'three numbers' ) ]:
         with pytest.raises( DataError, match = msg ):
             load( tmp_path, dispersion.replace(
                 'directions = ["Gamma-Z", "Z-F"]',
-                f'directions = ["Gamma-Z", "Z-F"]\ndirection_ends = {ends}' ) )
+                'directions = ["Gamma-Z", "Z-F"]\n'
+                f'direction_vectors = {ends}' ) )
     with pytest.raises( DataError, match = '"Gamma" in "directions"' ):
         load( tmp_path, dispersion.replace( '"Z-F"]', '"Gamma"]' ) )
     # (tying to phonon spectra only in phonon dispersions)

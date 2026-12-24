@@ -473,7 +473,7 @@ export function validationPlotSpec(
                 .filter((v) => v > x0),
             ) - x0;
           const xi = [0, 0.25 * length];
-          const slope = (s.y[0] ?? 0) * (s.qend ?? 0);
+          const slope = (s.y[0] ?? 0) * (s.qunit ?? 0);
           return [
             {
               label,

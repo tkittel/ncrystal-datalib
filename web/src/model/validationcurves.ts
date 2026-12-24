@@ -134,8 +134,9 @@ function uijOfData(plot: SitePlot): DataSeries[] {
 const uijComponents = ['U11', 'U22', 'U33', 'U12', 'U13', 'U23'];
 
 // The index of the site of anisotropic displacements of the data in the
-// sites of a material (at a position of it, where given).
-function siteIndex(sites: SiteUij[], s: DataSeries): number {
+// sites of a material, and that of the position of the data among those of
+// the site (the first, the representative one, if not given).
+function siteAt(sites: SiteUij[], s: DataSeries): [number, number] {
   const near = (a: number, b: number) =>
     Math.abs(a - b - Math.round(a - b)) < 1e-4;
   const of = sites
@@ -156,7 +157,12 @@ function siteIndex(sites: SiteUij[], s: DataSeries): number {
     );
   const { site, i } = of[0] as { site: SiteUij; i: number };
   if (site.uij.some((u) => !u)) fail(`no uij for ${s.site} in the data file`);
-  return i;
+  const at = s.position
+    ? site.positions.findIndex((p) =>
+        p.every((v, k) => near(v, s.position?.[k] ?? 0)),
+      )
+    : 0;
+  return [i, at];
 }
 
 const thermoValues = (
@@ -255,13 +261,15 @@ export function curves(
           ts.map((t) => cfgText(withParam(tokens, 'temp', `${t}K`))),
         );
         return uijOfData(plot).map((s) => {
-          const site = sites[siteIndex(sites, s)];
+          const [i, at] = siteAt(sites, s);
           const k = uijComponents.indexOf(s.component ?? '');
           return {
             ...curve,
             element: uijLabel(s),
             x: ts.map((t) => sig(t, 6)),
-            y: (site?.uij ?? []).map((u) => sig(u?.[k] ?? Number.NaN, 6)),
+            y: (sites[i]?.uij ?? []).map((u) =>
+              sig(u?.[at]?.[k] ?? Number.NaN, 6),
+            ),
           };
         });
       }
@@ -297,7 +305,7 @@ export function madeOfData(
   material: string,
   plot: SitePlot,
   made: ValidationCurve[],
-): Pick<DataSeries, 'scale' | 'debye' | 'qend'>[][] {
+): Pick<DataSeries, 'scale' | 'debye' | 'qunit'>[][] {
   const first = plot.cfgs[0];
   const atomCurve = (element: string | null) =>
     made.find((c) => c.cfg === first && c.element === element) ??
@@ -315,7 +323,7 @@ export function madeOfData(
           return {};
         case 'dispersion':
           return d.quantity === 'sound_velocity'
-            ? { qend: directionEnd(core, material, plot, s) }
+            ? { qunit: directionUnit(core, material, plot, s) }
             : {};
         case 'vdos': {
           const c = atomCurve(d.element);
@@ -352,16 +360,17 @@ export function madeOfData(
 // The curves of another data file (with the given data name) for those of
 // a plot which are of the data file of the material (with its name swapped,
 // as NCrystal splits the cfg-string), else null.
-// The length (1/Å) of the wave vector at the end of the direction of a
-// sound velocity: 2π/d of the planes of the smallest whole multiple of the
-// end (reciprocal lattice units), divided by that multiple.
-function directionEnd(
+// The length (1/Å) of the wave vector at a reduced wave vector of 1 along
+// the direction of a sound velocity: 2π/d of the planes of the smallest
+// whole multiple of its vector (reciprocal lattice units), divided by that
+// multiple.
+function directionUnit(
   core: Core,
   material: string,
   plot: SitePlot,
   s: DataSeries,
 ): number {
-  const end = plot.direction_ends[s.direction ?? ''] ?? [0, 0, 0];
+  const end = plot.direction_vectors[s.direction ?? ''] ?? [0, 0, 0];
   for (let m = 1; m <= 24; m++) {
     const hkl = end.map((v) => v * m);
     if (hkl.every((v) => Math.abs(v - Math.round(v)) < 1e-6)) {
@@ -377,7 +386,7 @@ function directionEnd(
     }
   }
   return fail(
-    `${material}: no whole multiple of the end of ${s.direction}: ${end.join(', ')}`,
+    `${material}: no whole multiple of the vector of ${s.direction}: ${end.join(', ')}`,
   );
 }
 

@@ -319,11 +319,11 @@ def test_zone_centre_and_sound_velocities( tmp_path, monkeypatch ):
         defs.DataRef( 'literature', 'author2000_g' ),
         defs.DataRef( 'literature', 'author2000_v' ) ],
                          directions = [ 'Gamma-Z' ],
-                         direction_ends = { 'Gamma-Z' : [ 0, 0, 0.5 ] } )
+                         direction_vectors = { 'Gamma-Z' : [ 0, 0, 1 ] } )
     m = defs.MaterialDef( 'Al_sg225.ncmat', [ plot ] )
     sitedata.write( [ m ], out )
     p, = json.loads( ( out / 'Al_sg225.ncmat.json' ).read_text() )['plots']
-    assert p['direction_ends'] == { 'Gamma-Z' : [ 0, 0, 0.5 ] }
+    assert p['direction_vectors'] == { 'Gamma-Z' : [ 0, 0, 1 ] }
     g, v = ( d['series'][0] for d in p['datasets'] )
     assert ( g['direction'], g['method'], g['x'] ) == ( 'Gamma', 'Raman',
                                                         [ 0 ] )
@@ -332,10 +332,10 @@ def test_zone_centre_and_sound_velocities( tmp_path, monkeypatch ):
     assert ( v['direction'], v['branch'], v['x'] ) == ( 'Gamma-Z', 'LA', [] )
     assert v['y'] == pytest.approx( [ 6.582119569 ] )
     for directions, ends, msg in [
-            ( [ 'Gamma-Z' ], {}, '"direction_ends" must give' ),
+            ( [ 'Gamma-Z' ], {}, '"direction_vectors" must give' ),
             ( [ 'Z-Gamma' ], { 'Z-Gamma' : [ 0, 0, 1 ] },
               '"Z-Gamma" must start at the zone centre' ) ]:
-        plot.directions, plot.direction_ends = directions, ends
+        plot.directions, plot.direction_vectors = directions, ends
         write( 'author2000_v', 'sound_velocity',
                { 'direction' : directions[0], 'branch' : 'LA',
                  'velocity_m_per_s' : 1000 } )

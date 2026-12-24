@@ -148,7 +148,7 @@ export interface DataSeries {
   y_err: number[] | null;
   scale?: number;
   debye?: DebyePoints;
-  qend?: number;
+  qunit?: number;
 }
 
 export interface Dataset {
@@ -253,7 +253,7 @@ export interface ValidationPlot {
   // drawn, one after the other along the x-axis (a path), and the ends of
   // those with sound velocities (reciprocal lattice units).
   directions: string[];
-  direction_ends: Record<string, [number, number, number]>;
+  direction_vectors: Record<string, [number, number, number]>;
   // Of cfgs and extra_cfgs, in that order (in plots of each kind of atom,
   // for each kind in turn).
   curves: ValidationCurve[];
