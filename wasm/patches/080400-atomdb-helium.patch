@@ -1,0 +1,567 @@
+atomdb: helium scattering length 3.0982fm (Haun et al. 2020)
+
+The coherent scattering length of natural He was 3.26548fm, from
+sigma_coh=1.34b (Kaiser et al. 1979), and that of He4 was 3.26fm. Neutron
+interferometry on 4He gives 3.0982(25)fm (Haun et al. 2020,
+DOI:10.1103/PhysRevLett.124.012501). Total cross sections of He gas at
+0.2 to 6eV (Rorer et al. 1969) are 0.90 of the old values, as expected
+for the new one. Natural He differs from 4He only by its 3He (1.4e-6 of
+the atoms), by 4e-6fm, so both get the new value, which lowers He
+scattering cross sections by 10%. Reference logs of tests with He are
+updated.
+
+diff --git a/docs/changes_for_changelog.txt b/docs/changes_for_changelog.txt
+index 7e6d72e..ec8b2b2 100644
+--- a/docs/changes_for_changelog.txt
++++ b/docs/changes_for_changelog.txt
+@@ -288,6 +288,10 @@ CHANGELOG at release time.
+      * Set the incoherent cross section of xenon to 1.30b (was 1.16133b), so
+        that the bound scattering cross section matches the 4.344b measured by
+        Haddock et al. (2019). The old value came from a misread table.
++     * Set the coherent scattering length of helium (natural and He4) to
++       3.0982fm (was 3.26548fm and 3.26fm), as measured with neutron
++       interferometry by Haun et al. (2020). This lowers He scattering cross
++       sections by 10%, in agreement with total cross sections of He gas.
+ 
+ ### Build
+ 
+diff --git a/ncrystal_core/src/atomdb/NCAtomDB.cc b/ncrystal_core/src/atomdb/NCAtomDB.cc
+index 47814e9..d65588b 100644
+--- a/ncrystal_core/src/atomdb/NCAtomDB.cc
++++ b/ncrystal_core/src/atomdb/NCAtomDB.cc
+@@ -88,6 +88,7 @@ namespace NCRYSTAL_NAMESPACE {
+                                              this->A() );
+         }
+         void modifyIncXS(double newval) { m_inc_xs = newval; }//for fixing Xenon
++        void modifyCohSL(ScatLenFM newval) { m_coh_sl = newval; }//for fixing Helium
+         std::string getAtomDBLine() const {
+           std::ostringstream ss;
+           ss << elementZToName(Z());
+@@ -658,6 +659,18 @@ std::vector<NC::AtomDB::internal::Entry> NC::AtomDB::internal::setupDBValues()
+   nc_assert( itXenon!=result.end() && itXenon->Z()==54 && itXenon->A() == 0);
+   itXenon->modifyIncXS(1.30);
+ 
++  //Fix 3) Helium: b_coh=3.26548fm in the table is from sigma_coh=1.34b
++  //(Kaiser et al. 1979). Neutron interferometry on 4He gives 3.0982(25)fm
++  //(Haun et al. 2020, DOI:10.1103/PhysRevLett.124.012501), which also
++  //agrees with total cross sections of He gas. Natural He differs from 4He
++  //by 1.4e-6 x (5.74-3.10)fm = 4e-6fm (from its 3He), far below the
++  //uncertainty, so both get the new value:
++  for ( unsigned A : { 0u, 4u } ) {
++    auto it = std::lower_bound(result.begin(),result.end(),AtomDBKey(2,A));
++    nc_assert( it!=result.end() && it->Z()==2 && it->A()==A );
++    it->modifyCohSL(ScatLenFM{3.0982});
++  }
++
+   //Note: Calcium values are as in the table (b_coh=4.70fm). An earlier fix
+   //raised them to 5.795fm, based on DOI:10.1016/j.nima.2019.02.072, but all
+   //direct measurements of b_coh (e.g. diffraction of CaF2) give 4.6-4.9fm.
+diff --git a/tests/scripts/atomdbpy.log b/tests/scripts/atomdbpy.log
+index 0b703ae..1af2559 100644
+--- a/tests/scripts/atomdbpy.log
++++ b/tests/scripts/atomdbpy.log
+@@ -6,12 +6,12 @@ H2(cohSL=6.671fm cohXS=5.59232barn incXS=2.05barn absXS=0.000519barn mass=2.0141
+ '2.01410177811u 6.671fm 2.05b 0.000519b'
+ H3(cohSL=4.792fm cohXS=2.88565barn incXS=0.14barn absXS=0barn mass=3.01605amu Z=1 A=3)
+ '3.01604928199u 4.792fm 0.14b 0b'
+-He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026amu Z=2)
+-'4.0026018729265u 3.26548fm 0b 0.00747b'
++He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026amu Z=2)
++'4.0026018729265u 3.0982fm 0b 0.00747b'
+ He3(cohSL=5.74fm cohXS=4.14032barn incXS=1.6barn absXS=5333barn mass=3.01603amu Z=2 A=3)
+ '3.01602932265u 5.74fm 1.6b 5333b'
+-He4(cohSL=3.26fm cohXS=1.3355barn incXS=0barn absXS=0barn mass=4.0026amu Z=2 A=4)
+-'4.00260325413u 3.26fm 0b 0b'
++He4(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0barn mass=4.0026amu Z=2 A=4)
++'4.00260325413u 3.0982fm 0b 0b'
+ Li(cohSL=-1.9fm cohXS=0.453646barn incXS=0.92barn absXS=70.5barn mass=6.94094amu Z=3)
+ '6.94093739547u -1.9fm 0.92b 70.5b'
+ Li6(cohSL=2fm cohXS=0.502655barn incXS=0.46barn absXS=940barn mass=6.01512amu Z=3 A=6)
+@@ -1048,21 +1048,21 @@ He + b10 (case-insensitive): ['He', 'He3', 'He4', 'B10']
+ Li: ['Li', 'Li6', 'Li7']
+ where: ['Cd', 'Sm', 'Eu', 'Gd']
+ ==> text table:
+-LABEL  Z   A             MASS    COHSL     COHXS  INCOHXS    SCATXS    ABSXS
+------  -  --  ---------------  -------  --------  -------  --------  -------
+-He     2   0  4.0026018729265  3.26548  1.339997        0  1.339997  0.00747
+-He3    2   3    3.01602932265     5.74     4.140      1.6      5.74     5333
+-He4    2   4    4.00260325413     3.26     1.336        0     1.336        0
+-B10    5  10     10.012936862     -0.1     0.001        3       3.0     3835
++LABEL  Z   A             MASS   COHSL    COHXS  INCOHXS   SCATXS    ABSXS
++-----  -  --  ---------------  ------  -------  -------  -------  -------
++He     2   0  4.0026018729265  3.0982  1.20623        0  1.20623  0.00747
++He3    2   3    3.01602932265    5.74    4.140      1.6     5.74     5333
++He4    2   4    4.00260325413  3.0982  1.20623        0  1.20623        0
++B10    5  10     10.012936862    -0.1    0.001        3      3.0     3835
+ ==> json:
+ [{'Z': 2,
+   'A': 0,
+   'label': 'He',
+   'mass': 4.0026018729,
+-  'cohsl': 3.26548,
+-  'cohxs': 1.3399972911,
++  'cohsl': 3.0982,
++  'cohxs': 1.2062262162,
+   'incohxs': 0.0,
+-  'scatxs': 1.3399972911,
++  'scatxs': 1.2062262162,
+   'absxs': 0.00747},
+  {'Z': 2,
+   'A': 3,
+@@ -1077,10 +1077,10 @@ B10    5  10     10.012936862     -0.1     0.001        3       3.0     3835
+   'A': 4,
+   'label': 'He4',
+   'mass': 4.0026032541,
+-  'cohsl': 3.26,
+-  'cohxs': 1.3355036034,
++  'cohsl': 3.0982,
++  'cohxs': 1.2062262162,
+   'incohxs': 0.0,
+-  'scatxs': 1.3355036034,
++  'scatxs': 1.2062262162,
+   'absxs': 0.0},
+  {'Z': 5,
+   'A': 10,
+@@ -1092,16 +1092,16 @@ B10    5  10     10.012936862     -0.1     0.001        3       3.0     3835
+   'scatxs': 3.0012566371,
+   'absxs': 3835.0}]
+ ==> atomdb_lines():
+-He    4.0026018729265u 3.26548fm      0b 0.00747b
+-He3     3.01602932265u    5.74fm    1.6b    5333b
+-He4     4.00260325413u    3.26fm      0b       0b
+-N15    15.00010889894u    6.44fm   5e-5b  2.4e-5b
+-In113   112.904060448u    5.39fm 3.7e-5b      12b
+-Gd157    156.92396787u   -1.14fm    394b  259000b
++He    4.0026018729265u 3.0982fm      0b 0.00747b
++He3     3.01602932265u   5.74fm    1.6b    5333b
++He4     4.00260325413u 3.0982fm      0b       0b
++N15    15.00010889894u   6.44fm   5e-5b  2.4e-5b
++In113   112.904060448u   5.39fm 3.7e-5b      12b
++Gd157    156.92396787u  -1.14fm    394b  259000b
+ ==> atomdb_lines(align=False):
+-He 4.0026018729265u 3.26548fm 0b 0.00747b
++He 4.0026018729265u 3.0982fm 0b 0.00747b
+ He3 3.01602932265u 5.74fm 1.6b 5333b
+-He4 4.00260325413u 3.26fm 0b 0b
++He4 4.00260325413u 3.0982fm 0b 0b
+ N15 15.00010889894u 6.44fm 5e-5b 2.4e-5b
+ atomdb_lines roundtrip OK for 348 entries
+ Caught expected NCBadInput('Invalid property "foo" in condition "foo > 1" (must be one of: Z, A, mass, cohsl, cohxs, incohxs, scatxs, absxs)')
+diff --git a/tests/scripts/browseapi.log b/tests/scripts/browseapi.log
+index a231ca1..ebf868a 100644
+--- a/tests/scripts/browseapi.log
++++ b/tests/scripts/browseapi.log
+@@ -1,13 +1,13 @@
+ Properties: ['elements', 'nelements', 'formula', 'mass', 'cohsl', 'cohxs', 'incohxs', 'scatxs', 'absxs', 'density', 'numdens', 'state', 'crystal', 'crystalsystem', 'sg', 'npositions', 'braggthreshold', 'vdos', 'vdosdebye', 'scatknl', 'freegas', 'sterile', 'nphases']
+ ==> Entries:
+   DataEntry(virtual::Al_sg225.ncmat) name='Al_sg225.ncmat' factory='virtual' comments=('------------------', ' Helium gas.', ' Second line.', '', ' Other paragraph.')
+-     props: PhysicsProps(elements={'He'}, nelements=1, formula='He', mass=4.0026, cohsl=3.26548, cohxs=1.34, incohxs=0, scatxs=0.854857, absxs=0.00747, density=0.0005, numdens=7.52278e-05, state='gas', crystal=no, crystalsystem=None, sg=None, npositions=None, braggthreshold=None, vdos=no, vdosdebye=no, scatknl=no, freegas=yes, sterile=no, nphases=1)
++     props: PhysicsProps(elements={'He'}, nelements=1, formula='He', mass=4.0026, cohsl=3.0982, cohxs=1.20623, incohxs=0, scatxs=0.769518, absxs=0.00747, density=0.0005, numdens=7.52278e-05, state='gas', crystal=no, crystalsystem=None, sg=None, npositions=None, braggthreshold=None, vdos=no, vdosdebye=no, scatknl=no, freegas=yes, sterile=no, nphases=1)
+   DataEntry(virtual::broken.ncmat) name='broken.ncmat' factory='virtual' comments=()
+      ERROR '"broken.ncmat": invalid density value in line 3'
+   DataEntry(virtual::crystal.ncmat) name='crystal.ncmat' factory='virtual' comments=('', 'A small Al crystal.', '', 'Mentions Togo.')
+      props: PhysicsProps(elements={'Al'}, nelements=1, formula='Al', mass=26.9815, cohsl=3.449, cohxs=1.49485, incohxs=0.0082, scatxs=1.39667, absxs=0.231, density=2.69865, numdens=0.0602324, state='solid', crystal=yes, crystalsystem='cubic', sg=225, npositions=4, braggthreshold=4.67605, vdos=no, vdosdebye=yes, scatknl=no, freegas=no, sterile=no, nphases=1)
+   DataEntry(virtual::gas.ncmat) name='gas.ncmat' factory='virtual' comments=('------------------', ' Helium gas.', ' Second line.', '', ' Other paragraph.')
+-     props: PhysicsProps(elements={'He'}, nelements=1, formula='He', mass=4.0026, cohsl=3.26548, cohxs=1.34, incohxs=0, scatxs=0.854857, absxs=0.00747, density=0.0005, numdens=7.52278e-05, state='gas', crystal=no, crystalsystem=None, sg=None, npositions=None, braggthreshold=None, vdos=no, vdosdebye=no, scatknl=no, freegas=yes, sterile=no, nphases=1)
++     props: PhysicsProps(elements={'He'}, nelements=1, formula='He', mass=4.0026, cohsl=3.0982, cohxs=1.20623, incohxs=0, scatxs=0.769518, absxs=0.00747, density=0.0005, numdens=7.52278e-05, state='gas', crystal=no, crystalsystem=None, sg=None, npositions=None, braggthreshold=None, vdos=no, vdosdebye=no, scatknl=no, freegas=yes, sterile=no, nphases=1)
+ Caught expected AttributeError('PhysicsProps has no attribute "foo"')
+ Entries OK
+ Al_sg225: DataBrowser(2 entries) ['virtual::Al_sg225.ncmat', 'stdlib::Al_sg225.ncmat']
+diff --git a/tests/scripts/browsedbquery.log b/tests/scripts/browsedbquery.log
+index 6c52056..360c55c 100644
+--- a/tests/scripts/browsedbquery.log
++++ b/tests/scripts/browsedbquery.log
+@@ -11,7 +11,7 @@ Overview queries OK
+   'comments': ['', ''],
+   'info': {'composition': [[2, [[0, 1.0]]]],
+            'xsect_absorption': 0.00747,
+-           'xsect_free': 0.85485737033,
++           'xsect_free': 0.76951750431,
+            'density': 0.0005,
+            'numberdensity': 7.522782611e-05,
+            'temperature': 293.15,
+@@ -21,8 +21,8 @@ Overview queries OK
+            'npositions_unitcell': None,
+            'dyninfo_types': ['freegas'],
+            'braggthreshold': None,
+-           'cohsl': 3.26548,
+-           'xsect_coh': 1.3399972911,
++           'cohsl': 3.0982,
++           'xsect_coh': 1.2062262162,
+            'xsect_incoh': 0.0,
+            'mass': 4.0026018729,
+            'nphases': 1}},
+@@ -73,7 +73,7 @@ Overview queries OK
+   'comments': ['', ''],
+   'info': {'composition': [[2, [[0, 1.0]]]],
+            'xsect_absorption': 0.00747,
+-           'xsect_free': 0.85485737033,
++           'xsect_free': 0.76951750431,
+            'density': 0.0005,
+            'numberdensity': 7.522782611e-05,
+            'temperature': 293.15,
+@@ -83,8 +83,8 @@ Overview queries OK
+            'npositions_unitcell': None,
+            'dyninfo_types': ['freegas'],
+            'braggthreshold': None,
+-           'cohsl': 3.26548,
+-           'xsect_coh': 1.3399972911,
++           'cohsl': 3.0982,
++           'xsect_coh': 1.2062262162,
+            'xsect_incoh': 0.0,
+            'mass': 4.0026018729,
+            'nphases': 1}},
+diff --git a/tests/scripts/cliatomdb.log b/tests/scripts/cliatomdb.log
+index 5e58633..37215f3 100644
+--- a/tests/scripts/cliatomdb.log
++++ b/tests/scripts/cliatomdb.log
+@@ -70,12 +70,12 @@ examples:
+ Use --cond-help for the list of properties.
+ 
+ ============= CLI >>atomdb He b10<< =============
+-LABEL  Z   A             MASS    COHSL     COHXS  INCOHXS    SCATXS    ABSXS
+------  -  --  ---------------  -------  --------  -------  --------  -------
+-He     2   0  4.0026018729265  3.26548  1.339997        0  1.339997  0.00747
+-He3    2   3    3.01602932265     5.74     4.140      1.6      5.74     5333
+-He4    2   4    4.00260325413     3.26     1.336        0     1.336        0
+-B10    5  10     10.012936862     -0.1     0.001        3       3.0     3835
++LABEL  Z   A             MASS   COHSL    COHXS  INCOHXS   SCATXS    ABSXS
++-----  -  --  ---------------  ------  -------  -------  -------  -------
++He     2   0  4.0026018729265  3.0982  1.20623        0  1.20623  0.00747
++He3    2   3    3.01602932265    5.74    4.140      1.6     5.74     5333
++He4    2   4    4.00260325413  3.0982  1.20623        0  1.20623        0
++B10    5  10     10.012936862    -0.1    0.001        3      3.0     3835
+ ============= CLI >>atomdb 'absxs > 1000' A=0<< =============
+ LABEL   Z  A           MASS  COHSL  COHXS  INCOHXS  SCATXS  ABSXS
+ -----  --  -  -------------  -----  -----  -------  ------  -----
+@@ -138,10 +138,10 @@ Li7    3  7  7.01600343666  -2.22  0.619     0.78   1.399  0.0454
+ ]
+ ============= CLI >>atomdb He N15 --ncmat<< =============
+ @ATOMDB
+-  He  4.0026018729265u 3.26548fm    0b 0.00747b
+-  He3   3.01602932265u    5.74fm  1.6b    5333b
+-  He4   4.00260325413u    3.26fm    0b       0b
+-  N15  15.00010889894u    6.44fm 5e-5b  2.4e-5b
++  He  4.0026018729265u 3.0982fm    0b 0.00747b
++  He3   3.01602932265u   5.74fm  1.6b    5333b
++  He4   4.00260325413u 3.0982fm    0b       0b
++  N15  15.00010889894u   6.44fm 5e-5b  2.4e-5b
+ ============= CLI >>atomdb D T<< =============
+ LABEL  Z  A           MASS  COHSL   COHXS  INCOHXS  SCATXS     ABSXS
+ -----  -  -  -------------  -----  ------  -------  ------  --------
+@@ -151,11 +151,11 @@ H3     1  3  3.01604928199  4.792  2.8856     0.14   3.026         0
+ NCrystal: No matching entries found.
+ ============= CLI >>atomdb 'absxs > 1e9' -q<< =============
+ ============= CLI >>atomdb He --quiet<< =============
+-LABEL  Z  A             MASS    COHSL     COHXS  INCOHXS    SCATXS    ABSXS
+------  -  -  ---------------  -------  --------  -------  --------  -------
+-He     2  0  4.0026018729265  3.26548  1.339997        0  1.339997  0.00747
+-He3    2  3    3.01602932265     5.74     4.140      1.6      5.74     5333
+-He4    2  4    4.00260325413     3.26     1.336        0     1.336        0
++LABEL  Z  A             MASS   COHSL    COHXS  INCOHXS   SCATXS    ABSXS
++-----  -  -  ---------------  ------  -------  -------  -------  -------
++He     2  0  4.0026018729265  3.0982  1.20623        0  1.20623  0.00747
++He3    2  3    3.01602932265    5.74    4.140      1.6     5.74     5333
++He4    2  4    4.00260325413  3.0982  1.20623        0  1.20623        0
+ ============= CLI >>atomdb He B10<< =============
+   -> 6 lines of output
+ ============= CLI >>atomdb 'absxs>1000'<< =============
+diff --git a/tests/scripts/composer.log b/tests/scripts/composer.log
+index 21aa4cd..15812c4 100644
+--- a/tests/scripts/composer.log
++++ b/tests/scripts/composer.log
+@@ -39,14 +39,14 @@ Composition (by mole): 91% He 9% Ne
+ Composition (by mass): 66.7281% He 33.2719% Ne
+ ----------------------------------------------------------------------------------------------------
+ Atom data:
+-   He = He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2)
++   He = He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2)
+    Ne = Ne(cohSL=4.566fm cohXS=2.61988barn incXS=0.008barn absXS=0.039barn mass=20.1794u Z=10)
+ ----------------------------------------------------------------------------------------------------
+ Averaged quantities:
+    Atomic mass               : 5.45852u
+    Absorption XS at 2200m/s  : 0.0103077 barn
+-   Free scattering XS        : 0.992447 barn
+-   Scattering length density : 0.000871903 10^-6/Aa^2
++   Free scattering XS        : 0.914788 barn
++   Scattering length density : 0.000832665 10^-6/Aa^2
+ ----------------------------------------------------------------------------------------------------
+ Temperature : 293.15 kelvin
+ ----------------------------------------------------------------------------------------------------
+@@ -64,7 +64,7 @@ c_gas.load(doInfo=False,doAbsorption=False).dump() ::
+ >>> Scattering process (objects tree):
+ 
+ ProcComposition(2 components, isotropic)
+-   |-- 0.91 * FreeGas(sigma_free=0.854857barn;T=293.15K;M=4.0026u)
++   |-- 0.91 * FreeGas(sigma_free=0.769518barn;T=293.15K;M=4.0026u)
+    \-- 0.09 * FreeGas(sigma_free=2.38364barn;T=293.15K;M=20.1794u)
+ 
+ c_gas.load(doInfo=False,doScatter=False).dump() ::
+@@ -91,14 +91,14 @@ Composition (by mole): 91% He 9% Ne
+ Composition (by mass): 66.7281% He 33.2719% Ne
+ ----------------------------------------------------------------------------------------------------
+ Atom data:
+-   He = He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2)
++   He = He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2)
+    Ne = Ne(cohSL=4.566fm cohXS=2.61988barn incXS=0.008barn absXS=0.039barn mass=20.1794u Z=10)
+ ----------------------------------------------------------------------------------------------------
+ Averaged quantities:
+    Atomic mass               : 5.45852u
+    Absorption XS at 2200m/s  : 0.0103077 barn
+-   Free scattering XS        : 0.992447 barn
+-   Scattering length density : 0.000871903 10^-6/Aa^2
++   Free scattering XS        : 0.914788 barn
++   Scattering length density : 0.000832665 10^-6/Aa^2
+ ----------------------------------------------------------------------------------------------------
+ Temperature : 293.15 kelvin
+ ----------------------------------------------------------------------------------------------------
+@@ -113,17 +113,17 @@ Dynamic info for Ne (9%):
+ >>> Scattering process (objects tree):
+ 
+ ProcComposition(2 components, isotropic)
+-   |-- 0.91 * FreeGas(sigma_free=0.854857barn;T=293.15K;M=4.0026u)
++   |-- 0.91 * FreeGas(sigma_free=0.769518barn;T=293.15K;M=4.0026u)
+    \-- 0.09 * FreeGas(sigma_free=2.38364barn;T=293.15K;M=20.1794u)
+ 
+ >>> Absorption process (object tree):
+ 
+ AbsOOV(sigma_2200=0.0103077barn)
+ ProcComposition(2 components, isotropic)
+-   |-- 0.91 * FreeGas(sigma_free=0.854857barn;T=50K;M=4.0026u)
++   |-- 0.91 * FreeGas(sigma_free=0.769518barn;T=50K;M=4.0026u)
+    \-- 0.09 * FreeGas(sigma_free=2.38364barn;T=50K;M=20.1794u)
+ ProcComposition(2 components, isotropic)
+-   |-- 0.91 * FreeGas(sigma_free=0.854857barn;T=50K;M=4.0026u)
++   |-- 0.91 * FreeGas(sigma_free=0.769518barn;T=50K;M=4.0026u)
+    \-- 0.09 * FreeGas(sigma_free=2.38364barn;T=50K;M=20.1794u)
+ 
+ 
+diff --git a/tests/scripts/infohandle.log b/tests/scripts/infohandle.log
+index d2bbcab..21a9ef8 100644
+--- a/tests/scripts/infohandle.log
++++ b/tests/scripts/infohandle.log
+@@ -23,7 +23,7 @@ phases<0.4*Al_sg225.ncmat&0.6*Cu_sg225.ncmat>:
+    same as Info methods: True
+ gasmix::air:
+    basic phases: None density: 0.0012041520979269 numberdensity: 4.9845530370931e-05
+-   bulk: {stateofmatter: gas, temperature: 293.15, sld: 0.0042740226411035, xsect_absorption: 1.493354058417, xsect_free: 8.6482430494595}
++   bulk: {stateofmatter: gas, temperature: 293.15, sld: 0.004274022421662, xsect_absorption: 1.493354058417, xsect_free: 8.6482428248643}
+    braggthreshold: None
+    same as Info methods: True
+ LiquidWaterH2O_T293.6K.ncmat:
+diff --git a/tests/scripts/scatcomps.log b/tests/scripts/scatcomps.log
+index 11f8766..f6f8628 100644
+--- a/tests/scripts/scatcomps.log
++++ b/tests/scripts/scatcomps.log
+@@ -29,10 +29,10 @@ gasmix::He
+   detect: ['inelas']
+   check:
+     comps: ['inelas']  ok: True
+-    E=0.001eV total=2.55926b sum=2.55926b
+-    E=0.0253eV total=0.962322b sum=0.962322b
+-    E=0.1eV total=0.882068b sum=0.882068b
+-    E=1eV total=0.857578b sum=0.857578b
++    E=0.001eV total=2.30377b sum=2.30377b
++    E=0.0253eV total=0.866254b sum=0.866254b
++    E=0.1eV total=0.794011b sum=0.794011b
++    E=1eV total=0.771967b sum=0.771967b
+ void.ncmat
+   detect: []
+   check:
+diff --git a/tests/src/app_atomdata/test.log b/tests/src/app_atomdata/test.log
+index 21f0c8e..a0e1732 100644
+--- a/tests/src/app_atomdata/test.log
++++ b/tests/src/app_atomdata/test.log
+@@ -11,10 +11,10 @@ Ti50(cohSL=6.18fm cohXS=4.7994barn incXS=0barn absXS=0.179barn mass=49.9448u Z=2
+ Ti(cohSL=-3.438fm cohXS=1.48533barn incXS=2.87barn absXS=6.09barn mass=47.867u Z=22)
+ Ti{8.2%Ti46+7.4%Ti47+73.8%Ti48+5.4%Ti49+5.2%Ti50}(cohSL=-3.43664fm cohXS=1.48415barn incXS=2.8632barn absXS=6.08821barn mass=47.8684u Z=22)
+ H(cohSL=-3.739fm cohXS=1.75679barn incXS=80.26barn absXS=0.3326barn mass=1.00798u Z=1)
+-He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2)
++He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2)
+ Li(cohSL=-1.9fm cohXS=0.453646barn incXS=0.92barn absXS=70.5barn mass=6.94094u Z=3)
+ H(cohSL=-3.739fm cohXS=1.75679barn incXS=80.26barn absXS=0.3326barn mass=1.00798u Z=1)
+-He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2)
++He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2)
+ Li(cohSL=-1.9fm cohXS=0.453646barn incXS=0.92barn absXS=70.5barn mass=6.94094u Z=3)
+ H2(cohSL=6.671fm cohXS=5.59232barn incXS=2.05barn absXS=0.000519barn mass=2.0141u Z=1 A=2)
+ H2(cohSL=6.671fm cohXS=5.59232barn incXS=2.05barn absXS=0.000519barn mass=2.0141u Z=1 A=2)
+@@ -24,9 +24,9 @@ H(cohSL=-3.739fm cohXS=1.75679barn incXS=80.26barn absXS=0.3326barn mass=1.00798
+ H1(cohSL=-3.7406fm cohXS=1.7583barn incXS=80.27barn absXS=0.3326barn mass=1.00783u Z=1 A=1)
+ H2(cohSL=6.671fm cohXS=5.59232barn incXS=2.05barn absXS=0.000519barn mass=2.0141u Z=1 A=2)
+ H3(cohSL=4.792fm cohXS=2.88565barn incXS=0.14barn absXS=0barn mass=3.01605u Z=1 A=3)
+-He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2)
++He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2)
+ He3(cohSL=5.74fm cohXS=4.14032barn incXS=1.6barn absXS=5333barn mass=3.01603u Z=2 A=3)
+-He4(cohSL=3.26fm cohXS=1.3355barn incXS=0barn absXS=0barn mass=4.0026u Z=2 A=4)
++He4(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0barn mass=4.0026u Z=2 A=4)
+ Li(cohSL=-1.9fm cohXS=0.453646barn incXS=0.92barn absXS=70.5barn mass=6.94094u Z=3)
+ Li6(cohSL=2fm cohXS=0.502655barn incXS=0.46barn absXS=940barn mass=6.01512u Z=3 A=6)
+ Li7(cohSL=-2.22fm cohXS=0.619321barn incXS=0.78barn absXS=0.0454barn mass=7.016u Z=3 A=7)
+diff --git a/tests/src/app_capivitess/test.log b/tests/src/app_capivitess/test.log
+index a2e67ac..00801b8 100644
+--- a/tests/src/app_capivitess/test.log
++++ b/tests/src/app_capivitess/test.log
+@@ -26,11 +26,11 @@ Material gasmix::He/1bar:
+   Number density: 2.47074e-05 [1/Aa^3]
+   Density: 0.000164217 [g/cm3]
+   Component 0: He (Z=2, A=0) fraction=1 mass=4.0026
+-  Bound coh/inc/abs xs per atom: 1.34/0/0.00747 [barn]
+-  wl=0.5 Aa: xs=0.86317 barn, 1000 scatterings OK
+-  wl=1.8 Aa: xs=0.96254 barn, 1000 scatterings OK
+-  wl=4 Aa: xs=1.3437 barn, 1000 scatterings OK
+-  wl=10 Aa: xs=2.8047 barn, 1000 scatterings OK
++  Bound coh/inc/abs xs per atom: 1.20623/0/0.00747 [barn]
++  wl=0.5 Aa: xs=0.777 barn, 1000 scatterings OK
++  wl=1.8 Aa: xs=0.86645 barn, 1000 scatterings OK
++  wl=4 Aa: xs=1.2096 barn, 1000 scatterings OK
++  wl=10 Aa: xs=2.5247 barn, 1000 scatterings OK
+ Material stdlib::LiquidHeavyWaterD2O_T293.6K.ncmat:
+   State of matter: Liquid
+   No crystal structure
+diff --git a/tests/src/app_gasmix/test.log b/tests/src/app_gasmix/test.log
+index 43ddda5..94289c7 100644
+--- a/tests/src/app_gasmix/test.log
++++ b/tests/src/app_gasmix/test.log
+@@ -302,7 +302,7 @@ Testing: >>>air<<<
+   \-> flat composition: 4.520221527418413e-8*Xe+5.022468363798237e-7*Kr+2.6317734226302762e-6*He+4.098334184859361e-6*H+9.130847485385194e-6*Ne+0.00020782471842560723*C+0.004690985451787553*Ar+0.2108050511526851*O+0.7842797302729572*N
+   \-> atomdb: 
+        | H : H(cohSL=-3.739fm cohXS=1.75679barn incXS=80.26barn absXS=0.3326barn mass=1.00798u Z=1) <<STANDARD-ELEM-DATA>>
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | C : C(cohSL=6.646fm cohXS=5.55048barn incXS=0.001barn absXS=0.0035barn mass=12.011u Z=6) <<STANDARD-ELEM-DATA>>
+        | N : N(cohSL=9.36fm cohXS=11.0093barn incXS=0.5barn absXS=1.9barn mass=14.0068u Z=7) <<STANDARD-ELEM-DATA>>
+        | O : O(cohSL=5.803fm cohXS=4.2317barn incXS=0.0008barn absXS=0.00019barn mass=15.9993u Z=8) <<STANDARD-ELEM-DATA>>
+@@ -316,7 +316,7 @@ Testing: >>>air/C_is_C13<<<
+   \-> flat composition: 4.520221527418413e-8*Xe+5.022468363798237e-7*Kr+2.6317734226302762e-6*He+4.098334184859361e-6*H+9.130847485385194e-6*Ne+0.00020782471842560723*C+0.004690985451787553*Ar+0.2108050511526851*O+0.7842797302729572*N
+   \-> atomdb: 
+        | H : H(cohSL=-3.739fm cohXS=1.75679barn incXS=80.26barn absXS=0.3326barn mass=1.00798u Z=1) <<STANDARD-ELEM-DATA>>
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | C : C13(cohSL=6.19fm cohXS=4.81494barn incXS=0.034barn absXS=0.00137barn mass=13.0034u Z=6 A=13)
+        | N : N(cohSL=9.36fm cohXS=11.0093barn incXS=0.5barn absXS=1.9barn mass=14.0068u Z=7) <<STANDARD-ELEM-DATA>>
+        | O : O(cohSL=5.803fm cohXS=4.2317barn incXS=0.0008barn absXS=0.00019barn mass=15.9993u Z=8) <<STANDARD-ELEM-DATA>>
+@@ -330,7 +330,7 @@ Testing: >>>air/0.0relhumidity<<<
+   \-> flat composition: 4.520221527418413e-8*Xe+5.022468363798237e-7*Kr+2.6317734226302762e-6*He+4.098334184859361e-6*H+9.130847485385194e-6*Ne+0.00020782471842560723*C+0.004690985451787553*Ar+0.2108050511526851*O+0.7842797302729572*N
+   \-> atomdb: 
+        | H : H(cohSL=-3.739fm cohXS=1.75679barn incXS=80.26barn absXS=0.3326barn mass=1.00798u Z=1) <<STANDARD-ELEM-DATA>>
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | C : C(cohSL=6.646fm cohXS=5.55048barn incXS=0.001barn absXS=0.0035barn mass=12.011u Z=6) <<STANDARD-ELEM-DATA>>
+        | N : N(cohSL=9.36fm cohXS=11.0093barn incXS=0.5barn absXS=1.9barn mass=14.0068u Z=7) <<STANDARD-ELEM-DATA>>
+        | O : O(cohSL=5.803fm cohXS=4.2317barn incXS=0.0008barn absXS=0.00019barn mass=15.9993u Z=8) <<STANDARD-ELEM-DATA>>
+@@ -344,7 +344,7 @@ Testing: >>>air/0.50relhumidity<<<
+   \-> flat composition: 4.4420572556626563e-8*Xe+4.935619172958508e-7*Kr+2.586264446630258e-6*He+8.972955656438566e-6*Ne+0.0002042309857578501*C+0.004609868307543246*Ar+0.011532116119253682*H+0.21292382650208794*O+0.7707178608827643*N
+   \-> atomdb: 
+        | H : H(cohSL=-3.739fm cohXS=1.75679barn incXS=80.26barn absXS=0.3326barn mass=1.00798u Z=1) <<STANDARD-ELEM-DATA>>
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | C : C(cohSL=6.646fm cohXS=5.55048barn incXS=0.001barn absXS=0.0035barn mass=12.011u Z=6) <<STANDARD-ELEM-DATA>>
+        | N : N(cohSL=9.36fm cohXS=11.0093barn incXS=0.5barn absXS=1.9barn mass=14.0068u Z=7) <<STANDARD-ELEM-DATA>>
+        | O : O(cohSL=5.803fm cohXS=4.2317barn incXS=0.0008barn absXS=0.00019barn mass=15.9993u Z=8) <<STANDARD-ELEM-DATA>>
+@@ -358,7 +358,7 @@ Testing: >>>air/1.0relhumidity<<<
+   \-> flat composition: 4.364796874014027e-8*Xe+4.849774304460031e-7*Kr+2.541281735537056e-6*He+8.816889685508335e-6*Ne+0.0002006788109442516*C+0.0045296892003656684*Ar+0.022926824132522085*H+0.21501810037486302*O+0.7573128206844847*N
+   \-> atomdb: 
+        | H : H(cohSL=-3.739fm cohXS=1.75679barn incXS=80.26barn absXS=0.3326barn mass=1.00798u Z=1) <<STANDARD-ELEM-DATA>>
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | C : C(cohSL=6.646fm cohXS=5.55048barn incXS=0.001barn absXS=0.0035barn mass=12.011u Z=6) <<STANDARD-ELEM-DATA>>
+        | N : N(cohSL=9.36fm cohXS=11.0093barn incXS=0.5barn absXS=1.9barn mass=14.0068u Z=7) <<STANDARD-ELEM-DATA>>
+        | O : O(cohSL=5.803fm cohXS=4.2317barn incXS=0.0008barn absXS=0.00019barn mass=15.9993u Z=8) <<STANDARD-ELEM-DATA>>
+@@ -372,7 +372,7 @@ Testing: >>>air/0.0relhumidity/20C<<<
+   \-> flat composition: 4.520221527418413e-8*Xe+5.022468363798237e-7*Kr+2.6317734226302762e-6*He+4.098334184859361e-6*H+9.130847485385194e-6*Ne+0.00020782471842560723*C+0.004690985451787553*Ar+0.2108050511526851*O+0.7842797302729572*N
+   \-> atomdb: 
+        | H : H(cohSL=-3.739fm cohXS=1.75679barn incXS=80.26barn absXS=0.3326barn mass=1.00798u Z=1) <<STANDARD-ELEM-DATA>>
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | C : C(cohSL=6.646fm cohXS=5.55048barn incXS=0.001barn absXS=0.0035barn mass=12.011u Z=6) <<STANDARD-ELEM-DATA>>
+        | N : N(cohSL=9.36fm cohXS=11.0093barn incXS=0.5barn absXS=1.9barn mass=14.0068u Z=7) <<STANDARD-ELEM-DATA>>
+        | O : O(cohSL=5.803fm cohXS=4.2317barn incXS=0.0008barn absXS=0.00019barn mass=15.9993u Z=8) <<STANDARD-ELEM-DATA>>
+@@ -386,7 +386,7 @@ Testing: >>>air/0.8relhumidity/20C<<<
+   \-> flat composition: 4.39559356563325e-8*Xe+4.883992850703611e-7*Kr+2.5592122537686924e-6*He+8.879099002579166e-6*Ne+0.00020209474016926474*C+0.004561649322557174*Ar+0.01838478976396761*H+0.21418330373977298*O+0.762656191767056*N
+   \-> atomdb: 
+        | H : H(cohSL=-3.739fm cohXS=1.75679barn incXS=80.26barn absXS=0.3326barn mass=1.00798u Z=1) <<STANDARD-ELEM-DATA>>
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | C : C(cohSL=6.646fm cohXS=5.55048barn incXS=0.001barn absXS=0.0035barn mass=12.011u Z=6) <<STANDARD-ELEM-DATA>>
+        | N : N(cohSL=9.36fm cohXS=11.0093barn incXS=0.5barn absXS=1.9barn mass=14.0068u Z=7) <<STANDARD-ELEM-DATA>>
+        | O : O(cohSL=5.803fm cohXS=4.2317barn incXS=0.0008barn absXS=0.00019barn mass=15.9993u Z=8) <<STANDARD-ELEM-DATA>>
+@@ -400,7 +400,7 @@ Testing: >>>air/0.0relhumidity/80C<<<
+   \-> flat composition: 4.520221527418413e-8*Xe+5.022468363798237e-7*Kr+2.6317734226302762e-6*He+4.098334184859361e-6*H+9.130847485385194e-6*Ne+0.00020782471842560723*C+0.004690985451787553*Ar+0.2108050511526851*O+0.7842797302729572*N
+   \-> atomdb: 
+        | H : H(cohSL=-3.739fm cohXS=1.75679barn incXS=80.26barn absXS=0.3326barn mass=1.00798u Z=1) <<STANDARD-ELEM-DATA>>
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | C : C(cohSL=6.646fm cohXS=5.55048barn incXS=0.001barn absXS=0.0035barn mass=12.011u Z=6) <<STANDARD-ELEM-DATA>>
+        | N : N(cohSL=9.36fm cohXS=11.0093barn incXS=0.5barn absXS=1.9barn mass=14.0068u Z=7) <<STANDARD-ELEM-DATA>>
+        | O : O(cohSL=5.803fm cohXS=4.2317barn incXS=0.0008barn absXS=0.00019barn mass=15.9993u Z=8) <<STANDARD-ELEM-DATA>>
+@@ -414,7 +414,7 @@ Testing: >>>air/0.8relhumidity/80C<<<
+   \-> flat composition: 2.3770892200226955e-8*Xe+2.641210244469662e-7*Kr+1.3839941681021029e-6*He+4.801720224445845e-6*Ne+0.00010929063870591013*C+0.0024668903683346638*Ar+0.2688982924945578*O+0.3160828744867183*H+0.4124361784053743*N
+   \-> atomdb: 
+        | H : H(cohSL=-3.739fm cohXS=1.75679barn incXS=80.26barn absXS=0.3326barn mass=1.00798u Z=1) <<STANDARD-ELEM-DATA>>
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | C : C(cohSL=6.646fm cohXS=5.55048barn incXS=0.001barn absXS=0.0035barn mass=12.011u Z=6) <<STANDARD-ELEM-DATA>>
+        | N : N(cohSL=9.36fm cohXS=11.0093barn incXS=0.5barn absXS=1.9barn mass=14.0068u Z=7) <<STANDARD-ELEM-DATA>>
+        | O : O(cohSL=5.803fm cohXS=4.2317barn incXS=0.0008barn absXS=0.00019barn mass=15.9993u Z=8) <<STANDARD-ELEM-DATA>>
+@@ -427,42 +427,42 @@ Testing: >>>0.5xHe+0.5xAr<<<
+   \-> result: GasMixResult{T=293.15K, P=1atm, Rho=0.913532511654845kgm3;0.5xHe+0.5xAr}
+   \-> flat composition: 0.5*He+0.5*Ar
+   \-> atomdb: 
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | Ar : Ar(cohSL=1.909fm cohXS=0.457954barn incXS=0.225barn absXS=0.675barn mass=39.9477u Z=18) <<STANDARD-ELEM-DATA>>
+ Testing: >>>0.5xHe+0.5xAr/massfractions<<<
+   \-> reencoded: >>>0.5xHe+0.5xAr/massfractions<<<
+   \-> result: GasMixResult{T=293.15K, P=1atm, Rho=0.3024786999059633kgm3;0.09107117079646058xAr+0.9089288292035395xHe}
+   \-> flat composition: 0.09107117079646058*Ar+0.9089288292035395*He
+   \-> atomdb: 
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | Ar : Ar(cohSL=1.909fm cohXS=0.457954barn incXS=0.225barn absXS=0.675barn mass=39.9477u Z=18) <<STANDARD-ELEM-DATA>>
+ Testing: >>>0.5xAr+0.5xHe<<<
+   \-> reencoded: >>>0.5xAr+0.5xHe<<<
+   \-> result: GasMixResult{T=293.15K, P=1atm, Rho=0.913532511654845kgm3;0.5xHe+0.5xAr}
+   \-> flat composition: 0.5*He+0.5*Ar
+   \-> atomdb: 
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | Ar : Ar(cohSL=1.909fm cohXS=0.457954barn incXS=0.225barn absXS=0.675barn mass=39.9477u Z=18) <<STANDARD-ELEM-DATA>>
+ Testing: >>>0.5xAr+0.5xHe/massfractions<<<
+   \-> reencoded: >>>0.5xAr+0.5xHe/massfractions<<<
+   \-> result: GasMixResult{T=293.15K, P=1atm, Rho=0.3024786999059633kgm3;0.09107117079646058xAr+0.9089288292035395xHe}
+   \-> flat composition: 0.09107117079646058*Ar+0.9089288292035395*He
+   \-> atomdb: 
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | Ar : Ar(cohSL=1.909fm cohXS=0.457954barn incXS=0.225barn absXS=0.675barn mass=39.9477u Z=18) <<STANDARD-ELEM-DATA>>
+ Testing: >>>0.4xAr+0.5xHe+0.1xAr<<<
+   \-> reencoded: >>>0.4xAr+0.5xHe+0.1xAr<<<
+   \-> result: GasMixResult{T=293.15K, P=1atm, Rho=0.913532511654845kgm3;0.5xHe+0.5xAr}
+   \-> flat composition: 0.5*He+0.5*Ar
+   \-> atomdb: 
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | Ar : Ar(cohSL=1.909fm cohXS=0.457954barn incXS=0.225barn absXS=0.675barn mass=39.9477u Z=18) <<STANDARD-ELEM-DATA>>
+ Testing: >>>0.4xHe+0.5xAr+0.1xHe<<<
+   \-> reencoded: >>>0.4xHe+0.5xAr+0.1xHe<<<
+   \-> result: GasMixResult{T=293.15K, P=1atm, Rho=0.913532511654845kgm3;0.5xHe+0.5xAr}
+   \-> flat composition: 0.5*He+0.5*Ar
+   \-> atomdb: 
+-       | He : He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
++       | He : He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2) <<STANDARD-ELEM-DATA>>
+        | Ar : Ar(cohSL=1.909fm cohXS=0.457954barn incXS=0.225barn absXS=0.675barn mass=39.9477u Z=18) <<STANDARD-ELEM-DATA>>
+ Testing: >>>0.2xCO2+0.8xAr<<<
+   \-> reencoded: >>>0.2xCO2+0.8xAr<<<
+diff --git a/tests/src/app_loadsimple/test.log b/tests/src/app_loadsimple/test.log
+index 462d082..0aa4787 100644
+--- a/tests/src/app_loadsimple/test.log
++++ b/tests/src/app_loadsimple/test.log
+@@ -304,7 +304,7 @@ Composition (by mass): 0.00672434% H 7.23644e-05% He 0.0171479% C 75.4645% N 23.
+ ----------------------------------------------------------------------------------------------------
+ Atom data:
+    H  = H(cohSL=-3.739fm cohXS=1.75679barn incXS=80.26barn absXS=0.3326barn mass=1.00798u Z=1)
+-   He = He(cohSL=3.26548fm cohXS=1.34barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2)
++   He = He(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0.00747barn mass=4.0026u Z=2)
+    C  = C(cohSL=6.646fm cohXS=5.55048barn incXS=0.001barn absXS=0.0035barn mass=12.011u Z=6)
+    N  = N(cohSL=9.36fm cohXS=11.0093barn incXS=0.5barn absXS=1.9barn mass=14.0068u Z=7)
+    O  = O(cohSL=5.803fm cohXS=4.2317barn incXS=0.0008barn absXS=0.00019barn mass=15.9993u Z=8)
