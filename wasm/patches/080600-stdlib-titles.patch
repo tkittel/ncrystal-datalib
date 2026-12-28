@@ -1,0 +1,903 @@
+data: consistent titles of 48 standard data files
+
+The first comment line of a data file is shown as its description, e.g.
+on the website of the data library. Those of 48 standard data files
+(the ones not otherwise updated for release 5.0.0) now follow one form:
+the usual name of the material in sentence case, then in parentheses the
+formula, other and mineral names, the structure and the space group (or
+"amorphous solid", "gas at STP", "liquid at 293.6K"). This fixes the
+misspelt titles of ThO2 ("dixoide") and TlBr ("Thalium"), the run-on
+names of MgH2 and Lu2SiO5, the stray comma in those of BGO and KBr and
+the stray ")" in that of ZrO2_sg137, and the phase of ZrF4-beta_sg84
+(the tetragonal SG-84 structure is alpha-ZrF4). The titles of the two
+liquid waters were sentences running into their second line, and now
+end at the first, with the rest in a paragraph of its own. Reference
+logs of tests showing titles are updated.
+
+diff --git a/data/AcrylicGlass_C5O2H8.ncmat b/data/AcrylicGlass_C5O2H8.ncmat
+index 3fe8a09..62c15cf 100644
+--- a/data/AcrylicGlass_C5O2H8.ncmat
++++ b/data/AcrylicGlass_C5O2H8.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Polymethyl-methacrylate (PMMA).
++# Poly(methyl methacrylate) ((C5H8O2)n, PMMA, acrylic glass, amorphous solid)
+ #
+ # Also known as Acrylic (glass), Plexiglass, or Lucite.
+ #
+diff --git a/data/AgBr_sg225_SilverBromide.ncmat b/data/AgBr_sg225_SilverBromide.ncmat
+index 3b55b63..dab0423 100644
+--- a/data/AgBr_sg225_SilverBromide.ncmat
++++ b/data/AgBr_sg225_SilverBromide.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Silver Bromide (AgBr, cubic, SG-225 / Fm-3m)
++# Silver bromide (AgBr, bromargyrite, cubic, SG-225 / Fm-3m)
+ #
+ # Under usual conditions this phase exists from 0 to 705K.
+ #
+diff --git a/data/AlN_sg186_AluminumNitride.ncmat b/data/AlN_sg186_AluminumNitride.ncmat
+index 28fd447..acfa4e9 100644
+--- a/data/AlN_sg186_AluminumNitride.ncmat
++++ b/data/AlN_sg186_AluminumNitride.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Aluminum nitride (AlN, hexagonal, SG-186 / P6_3mc)
++# Aluminium nitride (AlN, hexagonal, SG-186 / P6_3mc)
+ #
+ # Under usual conditions this phase exists from 0 to 2770K.
+ #
+diff --git a/data/Ar_Gas_STP.ncmat b/data/Ar_Gas_STP.ncmat
+index 128fbf5..7c07dab 100644
+--- a/data/Ar_Gas_STP.ncmat
++++ b/data/Ar_Gas_STP.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Argon gas.
++# Argon (Ar, gas at STP)
+ #
+ # Noble gasses such as this one can be modelled realistically using the freegas
+ # model of NCrystal. The density is the value at STP (273.15K, 1atm) calculated
+diff --git a/data/BaF2_sg225_BariumFluoride.ncmat b/data/BaF2_sg225_BariumFluoride.ncmat
+index 3d6b50a..6bfe6cb 100644
+--- a/data/BaF2_sg225_BariumFluoride.ncmat
++++ b/data/BaF2_sg225_BariumFluoride.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Barium fluoride (BaF2, cubic, SG-225 / Fm-3m)
++# Barium fluoride (BaF2, frankdicksonite, cubic, SG-225 / Fm-3m)
+ #
+ # Under usual conditions this phase exists from 0 to 1640K.
+ #
+diff --git a/data/Be3N2_sg206_BerylliumNitride.ncmat b/data/Be3N2_sg206_BerylliumNitride.ncmat
+index d25bfa7..976c8be 100644
+--- a/data/Be3N2_sg206_BerylliumNitride.ncmat
++++ b/data/Be3N2_sg206_BerylliumNitride.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Alpha beryllium nitride (alpha-Be3N2, cubic, SG-206 / Ia-3)
++# Beryllium nitride (alpha-Be3N2, cubic, SG-206 / Ia-3)
+ #
+ # Under usual conditions this phase exists from 0 to 2470K.
+ #
+diff --git a/data/BeO_sg186.ncmat b/data/BeO_sg186.ncmat
+index df228c5..8574c44 100644
+--- a/data/BeO_sg186.ncmat
++++ b/data/BeO_sg186.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Beryllium Oxide (BeO, hexagonal, SG-186 / P6_3mc)
++# Beryllium oxide (BeO, bromellite, hexagonal, SG-186 / P6_3mc)
+ #
+ # Structure converted with ncrystal_onlinedb2ncmat from:
+ #
+diff --git a/data/Be_sg194.ncmat b/data/Be_sg194.ncmat
+index 16ac8ba..0f22320 100644
+--- a/data/Be_sg194.ncmat
++++ b/data/Be_sg194.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Beryllium
++# Beryllium (Be, hcp, hexagonal, SG-194 / P6_3/mmc)
+ #
+ # Crystal structure was converted from the cif file of the entry 0011165 in the AMCSD.
+ # Additional reference: Wyckoff R W G, Crystal Structures, vol. 1, p. 7-83, 1963.
+diff --git a/data/CaF2_sg225_CalciumFlouride.ncmat b/data/CaF2_sg225_CalciumFlouride.ncmat
+index f504cb5..95efe1b 100644
+--- a/data/CaF2_sg225_CalciumFlouride.ncmat
++++ b/data/CaF2_sg225_CalciumFlouride.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Calcium Fluoride (CaF2, cubic, SG-225 / Fm-3m)
++# Calcium fluoride (CaF2, fluorite, cubic, SG-225 / Fm-3m)
+ #
+ # Under usual conditions this phase exists from 0 to 1600K.
+ #
+diff --git a/data/CaH2_sg62_CalciumHydride.ncmat b/data/CaH2_sg62_CalciumHydride.ncmat
+index f25f0c4..6b0a4e5 100644
+--- a/data/CaH2_sg62_CalciumHydride.ncmat
++++ b/data/CaH2_sg62_CalciumHydride.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Calcium Hydride (CaH2, orthorhombic, SG-62 / Pnma)
++# Calcium hydride (CaH2, orthorhombic, SG-62 / Pnma)
+ #
+ # Under usual conditions this phase exists from 0 to 1200K.
+ #
+diff --git a/data/CaO_sg225_CalciumOxide.ncmat b/data/CaO_sg225_CalciumOxide.ncmat
+index d843e1d..7988de2 100644
+--- a/data/CaO_sg225_CalciumOxide.ncmat
++++ b/data/CaO_sg225_CalciumOxide.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Calcium oxide (CaO, cubic, SG-225 / Fm-3m)
++# Calcium oxide (CaO, lime, cubic, SG-225 / Fm-3m)
+ #
+ # Under usual conditions this phase exists from 0 to 2886K.
+ #
+diff --git a/data/CeO2_sg225_CeriumOxide.ncmat b/data/CeO2_sg225_CeriumOxide.ncmat
+index 3ccda11..0c205d9 100644
+--- a/data/CeO2_sg225_CeriumOxide.ncmat
++++ b/data/CeO2_sg225_CeriumOxide.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Cerium oxide (CeO2, cubic, SG-225 / Fm-3m)
++# Cerium dioxide (CeO2, ceria, cerianite, cubic, SG-225 / Fm-3m)
+ #
+ # Under usual conditions this phase exists from 0 to 2670K.
+ #
+diff --git a/data/Epoxy_Araldite506_C18H20O3.ncmat b/data/Epoxy_Araldite506_C18H20O3.ncmat
+index ff28d2d..1fef79f 100644
+--- a/data/Epoxy_Araldite506_C18H20O3.ncmat
++++ b/data/Epoxy_Araldite506_C18H20O3.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Epoxy resin (Araldite 506)
++# Epoxy resin ((C18H20O3)n, Araldite 506, amorphous solid)
+ #
+ # CAS number: 25068-38-6
+ #
+diff --git a/data/Ge3Bi4O12_sg220_BismuthGermanate.ncmat b/data/Ge3Bi4O12_sg220_BismuthGermanate.ncmat
+index cb35b93..ce629d8 100644
+--- a/data/Ge3Bi4O12_sg220_BismuthGermanate.ncmat
++++ b/data/Ge3Bi4O12_sg220_BismuthGermanate.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Bismuth germanate, (BGO, Ge3(BiO3)4, cubic, SG-220 / I-43d)
++# Bismuth germanate (Bi4Ge3O12, BGO, cubic, SG-220 / I-43d)
+ #
+ # Under usual conditions this phase exists from 0 to 1323K.
+ #
+diff --git a/data/He_Gas_STP.ncmat b/data/He_Gas_STP.ncmat
+index 8b150be..3e8c494 100644
+--- a/data/He_Gas_STP.ncmat
++++ b/data/He_Gas_STP.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Helium (aka "Helium-4" ) gas.
++# Helium (He, gas at STP)
+ #
+ # Noble gasses such as this one can be modelled realistically using the freegas
+ # model of NCrystal. The density is the value at STP (273.15K, 1atm) calculated
+diff --git a/data/KBr_sg225_PotassiumBromide.ncmat b/data/KBr_sg225_PotassiumBromide.ncmat
+index cb5d199..0748ec5 100644
+--- a/data/KBr_sg225_PotassiumBromide.ncmat
++++ b/data/KBr_sg225_PotassiumBromide.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Potassium Bromide, (KBr, cubic, SG-225 / Fm-3m)
++# Potassium bromide (KBr, cubic, SG-225 / Fm-3m)
+ #
+ # Under usual conditions this phase exists from 0 to 1000K.
+ #
+diff --git a/data/KF_sg225_PotassiumFlouride.ncmat b/data/KF_sg225_PotassiumFlouride.ncmat
+index df247f8..b7538e7 100644
+--- a/data/KF_sg225_PotassiumFlouride.ncmat
++++ b/data/KF_sg225_PotassiumFlouride.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Potassium Fluoride (KF, cubic, SG-225 / Fm-3m)
++# Potassium fluoride (KF, carobbiite, cubic, SG-225 / Fm-3m)
+ #
+ # Under usual conditions this phase exists from 0 to 1131K.
+ #
+diff --git a/data/Kapton_C22H10N2O5.ncmat b/data/Kapton_C22H10N2O5.ncmat
+index 3b7dfcb..a8be406 100644
+--- a/data/Kapton_C22H10N2O5.ncmat
++++ b/data/Kapton_C22H10N2O5.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Kapton polyimide film (HN type)
++# Kapton HN polyimide ((C22H10N2O5)n, amorphous solid)
+ #
+ # Chemical name: poly-oxydiphenylene-pyromellitimide
+ # Brand name: DuPont(tm) Kapton(R) HN (polyimide)
+diff --git a/data/Kr_Gas_STP.ncmat b/data/Kr_Gas_STP.ncmat
+index a737038..cf4c23c 100644
+--- a/data/Kr_Gas_STP.ncmat
++++ b/data/Kr_Gas_STP.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Krypton gas.
++# Krypton (Kr, gas at STP)
+ #
+ # Noble gasses such as this one can be modelled realistically using the freegas
+ # model of NCrystal. The density is the value at STP (273.15K, 1atm) calculated
+diff --git a/data/LiquidHeavyWaterD2O_T293.6K.ncmat b/data/LiquidHeavyWaterD2O_T293.6K.ncmat
+index 5b1967e..0473c84 100644
+--- a/data/LiquidHeavyWaterD2O_T293.6K.ncmat
++++ b/data/LiquidHeavyWaterD2O_T293.6K.ncmat
+@@ -1,9 +1,10 @@
+ NCMAT v8
+ #
+-# Heavy water (D2O) based on ENDF/B-VIII.0 scattering kernels by J.I. Marquez
+-# Damian, et. al. (see below for references). Please check the @DENSITY
+-# carefully below, as the density of liquid water depends on the material
+-# pressure.
++# Heavy water (D2O, liquid at 293.6K)
++#
++# Based on ENDF/B-VIII.0 scattering kernels by J.I. Marquez Damian,
++# et. al. (see below for references). Please check the @DENSITY carefully
++# below, as the density of liquid water depends on the material pressure.
+ #
+ # Notice: This NCMAT file is valid at T=293.6K only. Other files alternatively provide
+ # the same material at temperatures:
+diff --git a/data/LiquidWaterH2O_T293.6K.ncmat b/data/LiquidWaterH2O_T293.6K.ncmat
+index ce759fd..a3ae5f1 100644
+--- a/data/LiquidWaterH2O_T293.6K.ncmat
++++ b/data/LiquidWaterH2O_T293.6K.ncmat
+@@ -1,8 +1,10 @@
+ NCMAT v8
+ #
+-# Water (H2O) based on ENDF/B-VIII.0 scattering kernels by J.I. Marquez Damian,
+-# et. al. (see below for references). Please check the @DENSITY carefully below, as
+-# the density of liquid water depends on the material pressure.
++# Water (H2O, liquid at 293.6K)
++#
++# Based on ENDF/B-VIII.0 scattering kernels by J.I. Marquez Damian,
++# et. al. (see below for references). Please check the @DENSITY carefully
++# below, as the density of liquid water depends on the material pressure.
+ #
+ # Notice: This NCMAT file is valid at T=293.6K only. Other files alternatively provide
+ # the same material at temperatures:
+diff --git a/data/Lu2SiO5_sg15.ncmat b/data/Lu2SiO5_sg15.ncmat
+index 9613037..958b406 100644
+--- a/data/Lu2SiO5_sg15.ncmat
++++ b/data/Lu2SiO5_sg15.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# DilutetiumSiliconPentaoxide (Lu2SiO5, monoclinic, SG-15 / C2/c)
++# Lutetium oxyorthosilicate (Lu2SiO5, LSO, monoclinic, SG-15 / C2/c)
+ #
+ # Crystal structure taken from: Gustafsson, T., Klintenberg, M., Derenzo, S. E.,
+ # Weber, M. J., Thomas, J. O., Acta Crystallographica Section C, vol. 57,
+diff --git a/data/MgCO3_sg167_MagnesiumCarbonate.ncmat b/data/MgCO3_sg167_MagnesiumCarbonate.ncmat
+index 0887d99..6c793d0 100644
+--- a/data/MgCO3_sg167_MagnesiumCarbonate.ncmat
++++ b/data/MgCO3_sg167_MagnesiumCarbonate.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Magnesium carbonate (MgCO3, trigonal, SG-167 / R-3c)
++# Magnesium carbonate (MgCO3, magnesite, trigonal, SG-167 / R-3c)
+ #
+ # Under usual conditions this phase exists from 0 to 623K.
+ #
+diff --git a/data/MgH2_sg136_MagnesiumHydride.ncmat b/data/MgH2_sg136_MagnesiumHydride.ncmat
+index cd72f57..af70f15 100644
+--- a/data/MgH2_sg136_MagnesiumHydride.ncmat
++++ b/data/MgH2_sg136_MagnesiumHydride.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# MagnesiumHydride (MgH2, tetragonal, SG-136 / P4_2/mnm)
++# Magnesium hydride (MgH2, tetragonal, SG-136 / P4_2/mnm)
+ #
+ # Under usual conditions this phase exists from 0 to 600K.
+ #
+diff --git a/data/NaBr_sg225_SodiumBromide.ncmat b/data/NaBr_sg225_SodiumBromide.ncmat
+index e534869..35c0862 100644
+--- a/data/NaBr_sg225_SodiumBromide.ncmat
++++ b/data/NaBr_sg225_SodiumBromide.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Sodium Bromide (NaBr, cubic, SG-225 / Fm-3m)
++# Sodium bromide (NaBr, cubic, SG-225 / Fm-3m)
+ #
+ # Under usual conditions this phase exists from 0 to 1020K.
+ #
+diff --git a/data/NaCl_sg225_SodiumChloride.ncmat b/data/NaCl_sg225_SodiumChloride.ncmat
+index 0b356c4..aa55090 100644
+--- a/data/NaCl_sg225_SodiumChloride.ncmat
++++ b/data/NaCl_sg225_SodiumChloride.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Sodium Chloride  (NaCl, cubic, SG-225 / Fm-3m)
++# Sodium chloride (NaCl, halite, cubic, SG-225 / Fm-3m)
+ #
+ # Under usual conditions this phase exists from 0 to 1000K.
+ #
+diff --git a/data/Ne_Gas_STP.ncmat b/data/Ne_Gas_STP.ncmat
+index 3546f61..c2b1510 100644
+--- a/data/Ne_Gas_STP.ncmat
++++ b/data/Ne_Gas_STP.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Neon gas.
++# Neon (Ne, gas at STP)
+ #
+ # Noble gasses such as this one can be modelled realistically using the freegas
+ # model of NCrystal. The density is the value at STP (273.15K, 1atm) calculated
+diff --git a/data/Nylon11_C11H21NO.ncmat b/data/Nylon11_C11H21NO.ncmat
+index bfcb761..34b851b 100644
+--- a/data/Nylon11_C11H21NO.ncmat
++++ b/data/Nylon11_C11H21NO.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Nylon 11 (also known as PA 11 or Rilsan). Polyamide.
++# Nylon 11 ((C11H21NO)n, PA 11, Rilsan, amorphous solid)
+ #
+ # CAS number: 25035-04-5
+ #
+diff --git a/data/Nylon12_C12H23NO.ncmat b/data/Nylon12_C12H23NO.ncmat
+index 04b2bb7..6972e1a 100644
+--- a/data/Nylon12_C12H23NO.ncmat
++++ b/data/Nylon12_C12H23NO.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Nylon 12 (also known as PA 2200 or PA 12). Polyamide.
++# Nylon 12 ((C12H23NO)n, PA 12, amorphous solid)
+ #
+ # https://en.wikipedia.org/wiki/Nylon_12
+ # https://www.azom.com/article.aspx?ArticleID=882
+diff --git a/data/Nylon610_C16H30N2O2.ncmat b/data/Nylon610_C16H30N2O2.ncmat
+index ba6d3bd..e020946 100644
+--- a/data/Nylon610_C16H30N2O2.ncmat
++++ b/data/Nylon610_C16H30N2O2.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Nylon 6,10 (PA 610). Polyamide.
++# Nylon 6,10 ((C16H30N2O2)n, PA 610, amorphous solid)
+ #
+ # CAS number: 9008-66-6
+ #
+diff --git a/data/Nylon66or6_C12H22N2O2.ncmat b/data/Nylon66or6_C12H22N2O2.ncmat
+index 84e1af5..8a30c0f 100644
+--- a/data/Nylon66or6_C12H22N2O2.ncmat
++++ b/data/Nylon66or6_C12H22N2O2.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Nylon 66 (aka "6,6", "6/6", or "6-6", PA 66). Polyamide.
++# Nylon 6,6 or 6 ((C12H22N2O2)n, PA 66, PA 6, amorphous solid)
+ #
+ # For the purposes of NCrystal, this material has composition and neutron
+ # scattering properties which are identical to Nylon6 (PA6), so this NCMAT file
+diff --git a/data/PEEK_C19H12O3.ncmat b/data/PEEK_C19H12O3.ncmat
+index 4cc73e1..faebba2 100644
+--- a/data/PEEK_C19H12O3.ncmat
++++ b/data/PEEK_C19H12O3.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Polyether-ether-ketone (PEEK). Thermoplastic polymer.
++# Polyether ether ketone ((C19H12O3)n, PEEK, amorphous solid)
+ #
+ # The chemical composition and density value is widely known and quoted across
+ # many sources, providing consistent information, although the density can vary
+diff --git a/data/PbS_sg225_LeadSulfide.ncmat b/data/PbS_sg225_LeadSulfide.ncmat
+index 6c83104..eea1cd9 100644
+--- a/data/PbS_sg225_LeadSulfide.ncmat
++++ b/data/PbS_sg225_LeadSulfide.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Lead sulfide (PbS, cubic, SG-225 / Fm-3m)
++# Lead sulfide (PbS, galena, cubic, SG-225 / Fm-3m)
+ #
+ # Valid temperatures for this structure are 0 to 1391 K.
+ #
+diff --git a/data/Polycarbonate_C16O3H14.ncmat b/data/Polycarbonate_C16O3H14.ncmat
+index 06dd8fc..d377088 100644
+--- a/data/Polycarbonate_C16O3H14.ncmat
++++ b/data/Polycarbonate_C16O3H14.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Polycarbonate (PC).
++# Polycarbonate ((C16H14O3)n, PC, amorphous solid)
+ #
+ # Specifically this is "Polycarbonate of bisphenol A", also known under the brand name "Lexan".
+ #
+diff --git a/data/Polyester_C10H8O4.ncmat b/data/Polyester_C10H8O4.ncmat
+index 10286e5..9226dad 100644
+--- a/data/Polyester_C10H8O4.ncmat
++++ b/data/Polyester_C10H8O4.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Polyester (PET, polyethylene terephthalate)
++# Polyethylene terephthalate ((C10H8O4)n, PET, polyester, amorphous solid)
+ #
+ # Note: This file concerns amorphous polyester, which is always transparent.
+ # Crystalline forms exist as well, and will often be white and with slighly
+diff --git a/data/Polyethylene_CH2.ncmat b/data/Polyethylene_CH2.ncmat
+index b1776a4..f5d97f8 100644
+--- a/data/Polyethylene_CH2.ncmat
++++ b/data/Polyethylene_CH2.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Polyethylene (PE).
++# Polyethylene ((CH2)n, PE, amorphous solid)
+ #
+ # Note: This file models amorphous polyethylene, and the density value has been
+ # set as 0.92, but could vary up to 5% in a given material.
+diff --git a/data/Polylactide_C3H4O2.ncmat b/data/Polylactide_C3H4O2.ncmat
+index bae1457..efe86ae 100644
+--- a/data/Polylactide_C3H4O2.ncmat
++++ b/data/Polylactide_C3H4O2.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Polylactide (PLA).
++# Polylactide ((C3H4O2)n, PLA, amorphous solid)
+ #
+ # Note: The density can vary by up to 10% depending on the actual material.
+ #
+diff --git a/data/Polypropylene_C3H6.ncmat b/data/Polypropylene_C3H6.ncmat
+index c46c680..9ab8f44 100644
+--- a/data/Polypropylene_C3H6.ncmat
++++ b/data/Polypropylene_C3H6.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Polypropylene (PP).
++# Polypropylene ((C3H6)n, PP, amorphous solid)
+ #
+ # Note: This file models amorphous polyethylene, and the density value has been
+ # set as 0.855, but could be up to 10% higher (esp. in a crystalline material).
+diff --git a/data/Rubber_C5H8.ncmat b/data/Rubber_C5H8.ncmat
+index 7608c10..6ea3d6f 100644
+--- a/data/Rubber_C5H8.ncmat
++++ b/data/Rubber_C5H8.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Rubber (polyisoprene, natural rubber)
++# Natural rubber ((C5H8)n, polyisoprene, amorphous solid)
+ #
+ # Density and structure taken from:
+ #
+diff --git a/data/SrH2_sg62_StrontiumHydride.ncmat b/data/SrH2_sg62_StrontiumHydride.ncmat
+index 343dcbb..d7f1a64 100644
+--- a/data/SrH2_sg62_StrontiumHydride.ncmat
++++ b/data/SrH2_sg62_StrontiumHydride.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Strontium Hydride (SrH2, orthorhombic, SG-62 / Pnma)
++# Strontium hydride (SrH2, orthorhombic, SG-62 / Pnma)
+ #
+ # Under usual conditions this phase exists from 0 to 1300K.
+ #
+diff --git a/data/Th3N4_sg166_ThoriumNitride.ncmat b/data/Th3N4_sg166_ThoriumNitride.ncmat
+index 5ad3041..038f538 100644
+--- a/data/Th3N4_sg166_ThoriumNitride.ncmat
++++ b/data/Th3N4_sg166_ThoriumNitride.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Thorium nitride (Th3N4, trigonal, SG-166 / R-3m)
++# Trithorium tetranitride (Th3N4, trigonal, SG-166 / R-3m)
+ #
+ # Under usual conditions this phase exists from 0 to 3093K.
+ #
+diff --git a/data/ThO2_sg225_ThoriumDioxide.ncmat b/data/ThO2_sg225_ThoriumDioxide.ncmat
+index e65f51c..667c386 100644
+--- a/data/ThO2_sg225_ThoriumDioxide.ncmat
++++ b/data/ThO2_sg225_ThoriumDioxide.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Thorium dixoide (ThO2, cubic, SG-225 / Fm-3m)
++# Thorium dioxide (ThO2, thoria, thorianite, cubic, SG-225 / Fm-3m)
+ #
+ # Under usual conditions this phase exists from 0 to 3620K.
+ #
+diff --git a/data/TlBr_sg221_ThaliumBromide.ncmat b/data/TlBr_sg221_ThaliumBromide.ncmat
+index b87984f..22591a6 100644
+--- a/data/TlBr_sg221_ThaliumBromide.ncmat
++++ b/data/TlBr_sg221_ThaliumBromide.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Thalium Bromide (TlBr, cubic, SG-221 / Pm-3m)
++# Thallium bromide (TlBr, cubic, SG-221 / Pm-3m)
+ #
+ # Valid temperatures for this structure are 0 to 733 K.
+ #
+diff --git a/data/Xe_Gas_STP.ncmat b/data/Xe_Gas_STP.ncmat
+index 6c90346..0c84983 100644
+--- a/data/Xe_Gas_STP.ncmat
++++ b/data/Xe_Gas_STP.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Xenon gas.
++# Xenon (Xe, gas at STP)
+ #
+ # Noble gasses such as this one can be modelled realistically using the freegas
+ # model of NCrystal. The density is the value at STP (273.15K, 1atm) calculated
+diff --git a/data/ZnF2_sg136_ZincFlouride.ncmat b/data/ZnF2_sg136_ZincFlouride.ncmat
+index 5fcbe70..3e2970c 100644
+--- a/data/ZnF2_sg136_ZincFlouride.ncmat
++++ b/data/ZnF2_sg136_ZincFlouride.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Zinc Fluoride (ZnF2, tetragonal, SG-136 / P4_2/mnm)
++# Zinc fluoride (ZnF2, tetragonal, SG-136 / P4_2/mnm)
+ #
+ # Valid temperatures for this structure are 0 to 1145 K.
+ #
+diff --git a/data/ZrF4-beta_sg84.ncmat b/data/ZrF4-beta_sg84.ncmat
+index f9a91ef..19fcf64 100644
+--- a/data/ZrF4-beta_sg84.ncmat
++++ b/data/ZrF4-beta_sg84.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Beta Zirconium tetrafluoride (beta-ZrF4, tetragonal, SG-84 / P4_2/m)
++# Alpha zirconium tetrafluoride (alpha-ZrF4, tetragonal, SG-84 / P4_2/m)
+ #
+ # Under usual conditions this phase exists from 773K to 1180K.
+ #
+diff --git a/data/ZrO2_sg137_Zirconia.ncmat b/data/ZrO2_sg137_Zirconia.ncmat
+index f00c35d..fc0a2e7 100644
+--- a/data/ZrO2_sg137_Zirconia.ncmat
++++ b/data/ZrO2_sg137_Zirconia.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Zirconium dioxide (ZrO2, Zirconia, tetragonal, SG-137 / P4_2/nmc))
++# Zirconium dioxide (ZrO2, zirconia, tetragonal, SG-137 / P4_2/nmc)
+ #
+ # Under usual conditions this phase exists from 1443K to 2643K.
+ #
+diff --git a/data/void.ncmat b/data/void.ncmat
+index 7c3b861..02c1b10 100644
+--- a/data/void.ncmat
++++ b/data/void.ncmat
+@@ -1,6 +1,6 @@
+ NCMAT v8
+ #
+-# Special void material with ~0 density and with vanishing cross sections.
++# Void (special material with ~0 density and vanishing cross sections)
+ #
+ # This is implemented redundantly using three different ways to disable
+ # interactions below. Either of the first two methods would be enough to
+diff --git a/docs/changes_for_changelog.txt b/docs/changes_for_changelog.txt
+index f899c0d..6b0134e 100644
+--- a/docs/changes_for_changelog.txt
++++ b/docs/changes_for_changelog.txt
+@@ -327,6 +327,11 @@ CHANGELOG at release time.
+      * CompositionUtils::createFullBreakdown accepts the new
+        KeepNaturalElements choice, which never splits natural elements into
+        isotopes.
++     * Consistent titles (the first comment line, shown as the description
++       of a file) for 48 standard data files: the usual name of the
++       material, then in parentheses the formula, other and mineral names,
++       structure and space group. Fixes misspelt and cut titles, and the
++       phase of ZrF4-beta_sg84.ncmat (alpha, not beta).
+ 
+ ### Thread safety, robustness and C API
+ 
+diff --git a/tests/scripts/n2endf_al.log b/tests/scripts/n2endf_al.log
+index 4bd4289..725b589 100644
+--- a/tests/scripts/n2endf_al.log
++++ b/tests/scripts/n2endf_al.log
+@@ -935,7 +935,7 @@ DUMPING endf dict begin
+               29 -> '                                                                  '
+               30 -> 'Comments from NCMAT file:                                         '
+               31 -> '                                                                  '
+-              32 -> 'Aluminum nitride (AlN, hexagonal, SG-186 / P6_3mc)                '
++              32 -> 'Aluminium nitride (AlN, hexagonal, SG-186 / P6_3mc)               '
+               33 -> '                                                                  '
+               34 -> 'Under usual conditions this phase exists from 0 to 2770K.         '
+               35 -> '                                                                  '
+@@ -1322,7 +1322,7 @@ DUMPING endf dict begin
+               29 -> '                                                                  '
+               30 -> 'Comments from NCMAT file:                                         '
+               31 -> '                                                                  '
+-              32 -> 'Aluminum nitride (AlN, hexagonal, SG-186 / P6_3mc)                '
++              32 -> 'Aluminium nitride (AlN, hexagonal, SG-186 / P6_3mc)               '
+               33 -> '                                                                  '
+               34 -> 'Under usual conditions this phase exists from 0 to 2770K.         '
+               35 -> '                                                                  '
+diff --git a/tests/scripts/n2endf_ch2.log b/tests/scripts/n2endf_ch2.log
+index 9b60dd8..8267689 100644
+--- a/tests/scripts/n2endf_ch2.log
++++ b/tests/scripts/n2endf_ch2.log
+@@ -77,7 +77,7 @@ DUMPING endf dict begin
+               28 -> '                                                                  '
+               29 -> 'Comments from NCMAT file:                                         '
+               30 -> '                                                                  '
+-              31 -> 'Polyethylene (PE).                                                '
++              31 -> 'Polyethylene ((CH2)n, PE, amorphous solid)                        '
+               32 -> '                                                                  '
+               33 -> 'Note: This file models amorphous polyethylene, and the density    '
+               34 -> 'value has been set as 0.92, but could vary up to 5% in a given    '
+@@ -315,7 +315,7 @@ DUMPING endf dict begin
+               28 -> '                                                                  '
+               29 -> 'Comments from NCMAT file:                                         '
+               30 -> '                                                                  '
+-              31 -> 'Polyethylene (PE).                                                '
++              31 -> 'Polyethylene ((CH2)n, PE, amorphous solid)                        '
+               32 -> '                                                                  '
+               33 -> 'Note: This file models amorphous polyethylene, and the density    '
+               34 -> 'value has been set as 0.92, but could vary up to 5% in a given    '
+diff --git a/tests/scripts/n2endf_pp.log b/tests/scripts/n2endf_pp.log
+index f2ada4d..24e5b12 100644
+--- a/tests/scripts/n2endf_pp.log
++++ b/tests/scripts/n2endf_pp.log
+@@ -77,7 +77,7 @@ DUMPING endf dict begin
+               28 -> '                                                                  '
+               29 -> 'Comments from NCMAT file:                                         '
+               30 -> '                                                                  '
+-              31 -> 'Polypropylene (PP).                                               '
++              31 -> 'Polypropylene ((C3H6)n, PP, amorphous solid)                      '
+               32 -> '                                                                  '
+               33 -> 'Note: This file models amorphous polyethylene, and the density    '
+               34 -> 'value has been set as 0.855, but could be up to 10% higher (esp.  '
+@@ -308,7 +308,7 @@ DUMPING endf dict begin
+               28 -> '                                                                  '
+               29 -> 'Comments from NCMAT file:                                         '
+               30 -> '                                                                  '
+-              31 -> 'Polypropylene (PP).                                               '
++              31 -> 'Polypropylene ((C3H6)n, PP, amorphous solid)                      '
+               32 -> '                                                                  '
+               33 -> 'Note: This file models amorphous polyethylene, and the density    '
+               34 -> 'value has been set as 0.855, but could be up to 10% higher (esp.  '
+diff --git a/tests/scripts/ncmat2cpp.log b/tests/scripts/ncmat2cpp.log
+index 000087b..76a25be 100644
+--- a/tests/scripts/ncmat2cpp.log
++++ b/tests/scripts/ncmat2cpp.log
+@@ -157,41 +157,41 @@ CPP>void registerData()
+ CPP>{
+ CPP>  {
+ CPP>    // File LiquidHeavyWaterD2O_T293.6K.ncmat (too large for string literals)
+-CPP>    static const std::array<std::uint8_t,1558137> rawdata {
+-CPP>      78,67,77,65,84,32,118,56,10,35,10,35,32,72,101,97,118,121,32,119,97,116,101,114,32,40,68,50,79,41,32,98,97,115,101,100,32,111,110,32,69,
+-CPP>      78,68,70,47,66,45,86,73,73,73,46,48,32,115,99,97,116,116,101,114,105,110,103,32,107,101,114,110,101,108,115,32,98,121,32,74,46,73,46,32,
+-CPP>      77,97,114,113,117,101,122,10,35,32,68,97,109,105,97,110,44,32,101,116,46,32,97,108,46,32,40,115,101,101,32,98,101,108,111,119,32,102,111,
+-CPP>      114,32,114,101,102,101,114,101,110,99,101,115,41,46,32,80,108,101,97,115,101,32,99,104,101,99,107,32,116,104,101,32,64,68,69,78,83,73,84,
+-CPP>      89,10,35,32,99,97,114,101,102,117,108,108,121,32,98,101,108,111,119,44,32,97,115,32,116,104,101,32,100,101,110,115,105,116,121,32,111,102,
+-CPP>      32,108,105,113,117,105,100,32,119,97,116,101,114,32,100,101,112,101,110,100,115,32,111,110,32,116,104,101,32,109,97,116,101,114,105,97,
+-CPP>      108,10,35,32,112,114,101,115,115,117,114,101,46,10,35,10,35,32,78,111,116,105,99,101,58,32,84,104,105,115,32,78,67,77,65,84,32,102,105,
+-CPP>      108,101,32,105,115,32,118,97,108,105,100,32,97,116,32,84,61,50,57,51,46,54,75,32,111,110,108,121,46,32,79,116,104,101,114,32,102,105,108,
+-CPP>      101,115,32,97,108,116,101,114,110,97,116,105,118,101,108,121,32,112,114,111,118,105,100,101,10,35,32,116,104,101,32,115,97,109,101,32,109,
+-CPP>      97,116,101,114,105,97,108,32,97,116,32,116,101,109,112,101,114,97,116,117,114,101,115,58,10,35,10,35,32,32,32,32,32,32,32,50,56,51,46,54,
+-CPP>      75,32,51,48,48,46,48,75,32,51,50,51,46,54,75,32,51,53,48,46,48,75,32,51,55,51,46,54,75,32,52,48,48,46,48,75,32,52,50,51,46,54,75,10,35,
+-CPP>      32,32,32,32,32,32,32,52,53,48,46,48,75,32,52,55,51,46,54,75,32,53,48,48,46,48,75,32,53,50,51,46,54,75,32,53,53,48,46,48,75,32,53,55,51,
+-CPP>      46,54,75,32,54,48,48,46,48,75,10,35,32,32,32,32,32,32,32,54,50,51,46,54,75,10,35,10,35,32,73,110,32,99,97,115,101,32,121,111,117,114,32,
+-CPP>      108,111,99,97,108,32,105,110,115,116,97,108,108,97,116,105,111,110,32,100,111,101,115,32,110,111,116,32,112,114,111,118,105,100,101,32,
+-CPP>      97,108,108,32,116,104,101,115,101,32,102,105,108,101,115,44,32,116,104,101,121,32,99,97,110,32,98,101,10,35,32,100,111,119,110,108,111,
+-CPP>      97,100,101,100,32,102,114,111,109,58,32,104,116,116,112,115,58,47,47,103,105,116,104,117,98,46,99,111,109,47,109,99,116,111,111,108,115,
+-CPP>      47,110,99,114,121,115,116,97,108,45,101,120,116,114,97,47,116,114,101,101,47,72,69,65,68,47,100,97,116,97,10,35,10,64,83,84,65,84,69,79,
+-CPP>      <<<SNIPPED 35155 LINES, MD5=2d30078cab91bc90f6dd900a21f97a09>>>
+-CPP>      46,49,52,56,49,54,101,45,51,55,10,32,32,52,46,48,55,56,53,55,101,45,51,55,32,53,46,50,52,56,54,52,101,45,51,55,32,54,46,55,48,54,55,51,
+-CPP>      101,45,51,55,32,56,46,53,49,49,54,56,101,45,51,55,32,49,46,48,55,51,49,50,101,45,51,54,32,49,46,51,52,52,49,56,101,45,51,54,32,49,46,54,
+-CPP>      55,50,57,54,101,45,51,54,10,32,32,50,46,48,54,57,51,53,101,45,51,54,32,50,46,53,52,51,54,101,45,51,54,32,51,46,49,48,55,50,53,101,45,51,
+-CPP>      54,32,51,46,55,55,50,57,55,101,45,51,54,32,52,46,53,53,52,51,49,101,45,51,54,32,48,114,51,55,57,32,50,46,54,57,49,50,52,101,45,51,56,32,
+-CPP>      51,46,54,49,51,53,50,101,45,51,56,10,32,32,52,46,56,49,53,48,56,101,45,51,56,32,54,46,51,54,56,55,50,101,45,51,56,32,56,46,51,54,50,54,
+-CPP>      49,101,45,51,56,32,49,46,48,57,48,50,54,101,45,51,55,32,49,46,52,49,50,48,53,101,45,51,55,32,49,46,56,49,53,54,49,101,45,51,55,32,50,46,
+-CPP>      51,49,56,54,49,101,45,51,55,10,32,32,50,46,57,52,49,52,101,45,51,55,32,51,46,55,48,55,49,55,101,45,51,55,32,52,46,54,52,50,52,101,45,51,
+-CPP>      55,32,53,46,55,55,56,48,54,101,45,51,55,32,55,46,49,52,53,55,56,101,45,51,55,32,56,46,55,56,50,53,52,101,45,51,55,32,49,46,48,55,50,57,
+-CPP>      50,101,45,51,54,10,32,32,49,46,51,48,50,57,56,101,45,51,54,32,48,114,51,56,51,32,50,46,50,49,48,48,54,101,45,51,56,32,50,46,56,57,57,53,
+-CPP>      55,101,45,51,56,32,51,46,55,55,57,56,101,45,51,56,32,52,46,56,57,48,49,51,101,45,51,56,32,54,46,50,56,51,52,54,101,45,51,56,32,56,46,48,
+-CPP>      50,48,52,101,45,51,56,10,32,32,49,46,48,49,55,48,57,101,45,51,55,32,49,46,50,56,49,53,51,101,45,51,55,32,49,46,54,48,53,48,51,101,45,51,
+-CPP>      55,32,49,46,57,57,55,49,53,101,45,51,55,32,50,46,52,54,57,52,56,101,45,51,55,32,51,46,48,51,53,48,49,101,45,51,55,32,51,46,55,48,55,57,
+-CPP>      55,101,45,51,55,10,32,32,48,114,51,56,56,32,50,46,49,55,53,51,57,101,45,51,56,32,50,46,55,55,53,52,55,101,45,51,56,32,51,46,53,49,56,51,
+-CPP>      50,101,45,51,56,32,52,46,52,51,51,57,49,101,45,51,56,32,53,46,53,53,48,56,50,101,45,51,56,32,54,46,57,48,53,52,49,101,45,51,56,32,56,46,
+-CPP>      53,51,56,56,49,101,45,51,56,10,32,32,49,46,48,52,57,54,52,101,45,51,55,32,48,114,51,57,52,32,50,46,51,56,52,57,101,45,51,56,32,50,46,57,
+-CPP>      52,56,56,52,101,45,51,56,10,0};
++CPP>    static const std::array<std::uint8_t,1558157> rawdata {
++CPP>      78,67,77,65,84,32,118,56,10,35,10,35,32,72,101,97,118,121,32,119,97,116,101,114,32,40,68,50,79,44,32,108,105,113,117,105,100,32,97,116,
++CPP>      32,50,57,51,46,54,75,41,10,35,10,35,32,66,97,115,101,100,32,111,110,32,69,78,68,70,47,66,45,86,73,73,73,46,48,32,115,99,97,116,116,101,
++CPP>      114,105,110,103,32,107,101,114,110,101,108,115,32,98,121,32,74,46,73,46,32,77,97,114,113,117,101,122,32,68,97,109,105,97,110,44,10,35,32,
++CPP>      101,116,46,32,97,108,46,32,40,115,101,101,32,98,101,108,111,119,32,102,111,114,32,114,101,102,101,114,101,110,99,101,115,41,46,32,80,108,
++CPP>      101,97,115,101,32,99,104,101,99,107,32,116,104,101,32,64,68,69,78,83,73,84,89,32,99,97,114,101,102,117,108,108,121,10,35,32,98,101,108,
++CPP>      111,119,44,32,97,115,32,116,104,101,32,100,101,110,115,105,116,121,32,111,102,32,108,105,113,117,105,100,32,119,97,116,101,114,32,100,101,
++CPP>      112,101,110,100,115,32,111,110,32,116,104,101,32,109,97,116,101,114,105,97,108,32,112,114,101,115,115,117,114,101,46,10,35,10,35,32,78,
++CPP>      111,116,105,99,101,58,32,84,104,105,115,32,78,67,77,65,84,32,102,105,108,101,32,105,115,32,118,97,108,105,100,32,97,116,32,84,61,50,57,
++CPP>      51,46,54,75,32,111,110,108,121,46,32,79,116,104,101,114,32,102,105,108,101,115,32,97,108,116,101,114,110,97,116,105,118,101,108,121,32,
++CPP>      112,114,111,118,105,100,101,10,35,32,116,104,101,32,115,97,109,101,32,109,97,116,101,114,105,97,108,32,97,116,32,116,101,109,112,101,114,
++CPP>      97,116,117,114,101,115,58,10,35,10,35,32,32,32,32,32,32,32,50,56,51,46,54,75,32,51,48,48,46,48,75,32,51,50,51,46,54,75,32,51,53,48,46,48,
++CPP>      75,32,51,55,51,46,54,75,32,52,48,48,46,48,75,32,52,50,51,46,54,75,10,35,32,32,32,32,32,32,32,52,53,48,46,48,75,32,52,55,51,46,54,75,32,
++CPP>      53,48,48,46,48,75,32,53,50,51,46,54,75,32,53,53,48,46,48,75,32,53,55,51,46,54,75,32,54,48,48,46,48,75,10,35,32,32,32,32,32,32,32,54,50,
++CPP>      51,46,54,75,10,35,10,35,32,73,110,32,99,97,115,101,32,121,111,117,114,32,108,111,99,97,108,32,105,110,115,116,97,108,108,97,116,105,111,
++CPP>      110,32,100,111,101,115,32,110,111,116,32,112,114,111,118,105,100,101,32,97,108,108,32,116,104,101,115,101,32,102,105,108,101,115,44,32,
++CPP>      116,104,101,121,32,99,97,110,32,98,101,10,35,32,100,111,119,110,108,111,97,100,101,100,32,102,114,111,109,58,32,104,116,116,112,115,58,
++CPP>      47,47,103,105,116,104,117,98,46,99,111,109,47,109,99,116,111,111,108,115,47,110,99,114,121,115,116,97,108,45,101,120,116,114,97,47,116,
++CPP>      <<<SNIPPED 35155 LINES, MD5=95135cfde47a546e77656c6d8262ea16>>>
++CPP>      45,51,55,32,50,46,52,49,50,56,55,101,45,51,55,32,51,46,49,52,56,49,54,101,45,51,55,10,32,32,52,46,48,55,56,53,55,101,45,51,55,32,53,46,
++CPP>      50,52,56,54,52,101,45,51,55,32,54,46,55,48,54,55,51,101,45,51,55,32,56,46,53,49,49,54,56,101,45,51,55,32,49,46,48,55,51,49,50,101,45,51,
++CPP>      54,32,49,46,51,52,52,49,56,101,45,51,54,32,49,46,54,55,50,57,54,101,45,51,54,10,32,32,50,46,48,54,57,51,53,101,45,51,54,32,50,46,53,52,
++CPP>      51,54,101,45,51,54,32,51,46,49,48,55,50,53,101,45,51,54,32,51,46,55,55,50,57,55,101,45,51,54,32,52,46,53,53,52,51,49,101,45,51,54,32,48,
++CPP>      114,51,55,57,32,50,46,54,57,49,50,52,101,45,51,56,32,51,46,54,49,51,53,50,101,45,51,56,10,32,32,52,46,56,49,53,48,56,101,45,51,56,32,54,
++CPP>      46,51,54,56,55,50,101,45,51,56,32,56,46,51,54,50,54,49,101,45,51,56,32,49,46,48,57,48,50,54,101,45,51,55,32,49,46,52,49,50,48,53,101,45,
++CPP>      51,55,32,49,46,56,49,53,54,49,101,45,51,55,32,50,46,51,49,56,54,49,101,45,51,55,10,32,32,50,46,57,52,49,52,101,45,51,55,32,51,46,55,48,
++CPP>      55,49,55,101,45,51,55,32,52,46,54,52,50,52,101,45,51,55,32,53,46,55,55,56,48,54,101,45,51,55,32,55,46,49,52,53,55,56,101,45,51,55,32,56,
++CPP>      46,55,56,50,53,52,101,45,51,55,32,49,46,48,55,50,57,50,101,45,51,54,10,32,32,49,46,51,48,50,57,56,101,45,51,54,32,48,114,51,56,51,32,50,
++CPP>      46,50,49,48,48,54,101,45,51,56,32,50,46,56,57,57,53,55,101,45,51,56,32,51,46,55,55,57,56,101,45,51,56,32,52,46,56,57,48,49,51,101,45,51,
++CPP>      56,32,54,46,50,56,51,52,54,101,45,51,56,32,56,46,48,50,48,52,101,45,51,56,10,32,32,49,46,48,49,55,48,57,101,45,51,55,32,49,46,50,56,49,
++CPP>      53,51,101,45,51,55,32,49,46,54,48,53,48,51,101,45,51,55,32,49,46,57,57,55,49,53,101,45,51,55,32,50,46,52,54,57,52,56,101,45,51,55,32,51,
++CPP>      46,48,51,53,48,49,101,45,51,55,32,51,46,55,48,55,57,55,101,45,51,55,10,32,32,48,114,51,56,56,32,50,46,49,55,53,51,57,101,45,51,56,32,50,
++CPP>      46,55,55,53,52,55,101,45,51,56,32,51,46,53,49,56,51,50,101,45,51,56,32,52,46,52,51,51,57,49,101,45,51,56,32,53,46,53,53,48,56,50,101,45,
++CPP>      51,56,32,54,46,57,48,53,52,49,101,45,51,56,32,56,46,53,51,56,56,49,101,45,51,56,10,32,32,49,46,48,52,57,54,52,101,45,51,55,32,48,114,51,
++CPP>      57,52,32,50,46,51,56,52,57,101,45,51,56,32,50,46,57,52,56,56,52,101,45,51,56,10,0};
+ CPP>    const char * textdata = (const char*)(&rawdata[0]);
+ CPP>    ::NCRYSTAL_NAMESPACE::registerInMemoryStaticFileData("LiquidHeavyWaterD2O_T293.6K.ncmat",textdata);
+ CPP>  }
+@@ -235,48 +235,48 @@ CPP>    ::NCRYSTAL_NAMESPACE::registerInMemoryStaticFileData("Al_sg225.ncmat",te
+ CPP>  }
+ CPP>  {
+ CPP>    // File LiquidHeavyWaterD2O_T293.6K.ncmat (compact form without comments) (too large for string literals)
+-CPP>    static const std::array<std::uint8_t,1558137> rawdata {
+-CPP>      78,67,77,65,84,32,118,56,10,35,10,35,32,72,101,97,118,121,32,119,97,116,101,114,32,40,68,50,79,41,32,98,97,115,101,100,32,111,110,32,69,
+-CPP>      78,68,70,47,66,45,86,73,73,73,46,48,32,115,99,97,116,116,101,114,105,110,103,32,107,101,114,110,101,108,115,32,98,121,32,74,46,73,46,32,
+-CPP>      77,97,114,113,117,101,122,10,35,32,68,97,109,105,97,110,44,32,101,116,46,32,97,108,46,32,40,115,101,101,32,98,101,108,111,119,32,102,111,
+-CPP>      114,32,114,101,102,101,114,101,110,99,101,115,41,46,32,80,108,101,97,115,101,32,99,104,101,99,107,32,116,104,101,32,64,68,69,78,83,73,84,
+-CPP>      89,10,35,32,99,97,114,101,102,117,108,108,121,32,98,101,108,111,119,44,32,97,115,32,116,104,101,32,100,101,110,115,105,116,121,32,111,102,
+-CPP>      32,108,105,113,117,105,100,32,119,97,116,101,114,32,100,101,112,101,110,100,115,32,111,110,32,116,104,101,32,109,97,116,101,114,105,97,
+-CPP>      108,10,35,32,112,114,101,115,115,117,114,101,46,10,35,10,35,32,78,111,116,105,99,101,58,32,84,104,105,115,32,78,67,77,65,84,32,102,105,
+-CPP>      108,101,32,105,115,32,118,97,108,105,100,32,97,116,32,84,61,50,57,51,46,54,75,32,111,110,108,121,46,32,79,116,104,101,114,32,102,105,108,
+-CPP>      101,115,32,97,108,116,101,114,110,97,116,105,118,101,108,121,32,112,114,111,118,105,100,101,10,35,32,116,104,101,32,115,97,109,101,32,109,
+-CPP>      97,116,101,114,105,97,108,32,97,116,32,116,101,109,112,101,114,97,116,117,114,101,115,58,10,35,10,35,32,32,32,32,32,32,32,50,56,51,46,54,
+-CPP>      75,32,51,48,48,46,48,75,32,51,50,51,46,54,75,32,51,53,48,46,48,75,32,51,55,51,46,54,75,32,52,48,48,46,48,75,32,52,50,51,46,54,75,10,35,
+-CPP>      32,32,32,32,32,32,32,52,53,48,46,48,75,32,52,55,51,46,54,75,32,53,48,48,46,48,75,32,53,50,51,46,54,75,32,53,53,48,46,48,75,32,53,55,51,
+-CPP>      46,54,75,32,54,48,48,46,48,75,10,35,32,32,32,32,32,32,32,54,50,51,46,54,75,10,35,10,35,32,73,110,32,99,97,115,101,32,121,111,117,114,32,
+-CPP>      108,111,99,97,108,32,105,110,115,116,97,108,108,97,116,105,111,110,32,100,111,101,115,32,110,111,116,32,112,114,111,118,105,100,101,32,
+-CPP>      97,108,108,32,116,104,101,115,101,32,102,105,108,101,115,44,32,116,104,101,121,32,99,97,110,32,98,101,10,35,32,100,111,119,110,108,111,
+-CPP>      97,100,101,100,32,102,114,111,109,58,32,104,116,116,112,115,58,47,47,103,105,116,104,117,98,46,99,111,109,47,109,99,116,111,111,108,115,
+-CPP>      47,110,99,114,121,115,116,97,108,45,101,120,116,114,97,47,116,114,101,101,47,72,69,65,68,47,100,97,116,97,10,35,10,64,83,84,65,84,69,79,
+-CPP>      70,77,65,84,84,69,82,10,32,32,108,105,113,117,105,100,10,64,68,69,78,83,73,84,89,10,32,32,35,78,66,58,32,68,101,110,115,105,116,121,32,
+-CPP>      100,101,112,101,110,100,115,32,111,110,32,112,114,101,115,115,117,114,101,32,40,118,97,108,117,101,32,104,101,114,101,32,112,114,111,118,
+-CPP>      105,100,101,100,32,98,121,32,101,110,103,105,110,101,101,114,105,110,103,116,111,111,108,98,111,120,46,99,111,109,41,58,10,32,32,49,46,
+-CPP>      49,48,53,50,54,32,103,95,112,101,114,95,99,109,51,32,35,40,97,116,32,49,97,116,109,32,112,114,101,115,115,117,114,101,41,10,64,68,89,78,
+-CPP>      73,78,70,79,10,32,32,35,32,83,99,97,116,116,101,114,105,110,103,32,107,101,114,110,101,108,32,102,111,114,32,68,32,64,32,50,57,51,46,54,
+-CPP>      75,32,101,120,116,114,97,99,116,101,100,32,102,114,111,109,32,116,115,108,45,68,105,110,68,50,79,46,101,110,100,102,10,32,32,35,10,32,32,
+-CPP>      35,32,70,111,114,32,114,101,102,101,114,101,110,99,101,32,116,104,101,32,100,101,115,99,114,105,112,116,105,111,110,32,101,109,98,101,100,
+-CPP>      <<<SNIPPED 35148 LINES, MD5=ac1dbb53d4366df8ab3cca922a3350a1>>>
+-CPP>      46,49,52,56,49,54,101,45,51,55,10,32,32,52,46,48,55,56,53,55,101,45,51,55,32,53,46,50,52,56,54,52,101,45,51,55,32,54,46,55,48,54,55,51,
+-CPP>      101,45,51,55,32,56,46,53,49,49,54,56,101,45,51,55,32,49,46,48,55,51,49,50,101,45,51,54,32,49,46,51,52,52,49,56,101,45,51,54,32,49,46,54,
+-CPP>      55,50,57,54,101,45,51,54,10,32,32,50,46,48,54,57,51,53,101,45,51,54,32,50,46,53,52,51,54,101,45,51,54,32,51,46,49,48,55,50,53,101,45,51,
+-CPP>      54,32,51,46,55,55,50,57,55,101,45,51,54,32,52,46,53,53,52,51,49,101,45,51,54,32,48,114,51,55,57,32,50,46,54,57,49,50,52,101,45,51,56,32,
+-CPP>      51,46,54,49,51,53,50,101,45,51,56,10,32,32,52,46,56,49,53,48,56,101,45,51,56,32,54,46,51,54,56,55,50,101,45,51,56,32,56,46,51,54,50,54,
+-CPP>      49,101,45,51,56,32,49,46,48,57,48,50,54,101,45,51,55,32,49,46,52,49,50,48,53,101,45,51,55,32,49,46,56,49,53,54,49,101,45,51,55,32,50,46,
+-CPP>      51,49,56,54,49,101,45,51,55,10,32,32,50,46,57,52,49,52,101,45,51,55,32,51,46,55,48,55,49,55,101,45,51,55,32,52,46,54,52,50,52,101,45,51,
+-CPP>      55,32,53,46,55,55,56,48,54,101,45,51,55,32,55,46,49,52,53,55,56,101,45,51,55,32,56,46,55,56,50,53,52,101,45,51,55,32,49,46,48,55,50,57,
+-CPP>      50,101,45,51,54,10,32,32,49,46,51,48,50,57,56,101,45,51,54,32,48,114,51,56,51,32,50,46,50,49,48,48,54,101,45,51,56,32,50,46,56,57,57,53,
+-CPP>      55,101,45,51,56,32,51,46,55,55,57,56,101,45,51,56,32,52,46,56,57,48,49,51,101,45,51,56,32,54,46,50,56,51,52,54,101,45,51,56,32,56,46,48,
+-CPP>      50,48,52,101,45,51,56,10,32,32,49,46,48,49,55,48,57,101,45,51,55,32,49,46,50,56,49,53,51,101,45,51,55,32,49,46,54,48,53,48,51,101,45,51,
+-CPP>      55,32,49,46,57,57,55,49,53,101,45,51,55,32,50,46,52,54,57,52,56,101,45,51,55,32,51,46,48,51,53,48,49,101,45,51,55,32,51,46,55,48,55,57,
+-CPP>      55,101,45,51,55,10,32,32,48,114,51,56,56,32,50,46,49,55,53,51,57,101,45,51,56,32,50,46,55,55,53,52,55,101,45,51,56,32,51,46,53,49,56,51,
+-CPP>      50,101,45,51,56,32,52,46,52,51,51,57,49,101,45,51,56,32,53,46,53,53,48,56,50,101,45,51,56,32,54,46,57,48,53,52,49,101,45,51,56,32,56,46,
+-CPP>      53,51,56,56,49,101,45,51,56,10,32,32,49,46,48,52,57,54,52,101,45,51,55,32,48,114,51,57,52,32,50,46,51,56,52,57,101,45,51,56,32,50,46,57,
+-CPP>      52,56,56,52,101,45,51,56,10,0};
++CPP>    static const std::array<std::uint8_t,1558157> rawdata {
++CPP>      78,67,77,65,84,32,118,56,10,35,10,35,32,72,101,97,118,121,32,119,97,116,101,114,32,40,68,50,79,44,32,108,105,113,117,105,100,32,97,116,
++CPP>      32,50,57,51,46,54,75,41,10,35,10,35,32,66,97,115,101,100,32,111,110,32,69,78,68,70,47,66,45,86,73,73,73,46,48,32,115,99,97,116,116,101,
++CPP>      114,105,110,103,32,107,101,114,110,101,108,115,32,98,121,32,74,46,73,46,32,77,97,114,113,117,101,122,32,68,97,109,105,97,110,44,10,35,32,
++CPP>      101,116,46,32,97,108,46,32,40,115,101,101,32,98,101,108,111,119,32,102,111,114,32,114,101,102,101,114,101,110,99,101,115,41,46,32,80,108,
++CPP>      101,97,115,101,32,99,104,101,99,107,32,116,104,101,32,64,68,69,78,83,73,84,89,32,99,97,114,101,102,117,108,108,121,10,35,32,98,101,108,
++CPP>      111,119,44,32,97,115,32,116,104,101,32,100,101,110,115,105,116,121,32,111,102,32,108,105,113,117,105,100,32,119,97,116,101,114,32,100,101,
++CPP>      112,101,110,100,115,32,111,110,32,116,104,101,32,109,97,116,101,114,105,97,108,32,112,114,101,115,115,117,114,101,46,10,35,10,35,32,78,
++CPP>      111,116,105,99,101,58,32,84,104,105,115,32,78,67,77,65,84,32,102,105,108,101,32,105,115,32,118,97,108,105,100,32,97,116,32,84,61,50,57,
++CPP>      51,46,54,75,32,111,110,108,121,46,32,79,116,104,101,114,32,102,105,108,101,115,32,97,108,116,101,114,110,97,116,105,118,101,108,121,32,
++CPP>      112,114,111,118,105,100,101,10,35,32,116,104,101,32,115,97,109,101,32,109,97,116,101,114,105,97,108,32,97,116,32,116,101,109,112,101,114,
++CPP>      97,116,117,114,101,115,58,10,35,10,35,32,32,32,32,32,32,32,50,56,51,46,54,75,32,51,48,48,46,48,75,32,51,50,51,46,54,75,32,51,53,48,46,48,
++CPP>      75,32,51,55,51,46,54,75,32,52,48,48,46,48,75,32,52,50,51,46,54,75,10,35,32,32,32,32,32,32,32,52,53,48,46,48,75,32,52,55,51,46,54,75,32,
++CPP>      53,48,48,46,48,75,32,53,50,51,46,54,75,32,53,53,48,46,48,75,32,53,55,51,46,54,75,32,54,48,48,46,48,75,10,35,32,32,32,32,32,32,32,54,50,
++CPP>      51,46,54,75,10,35,10,35,32,73,110,32,99,97,115,101,32,121,111,117,114,32,108,111,99,97,108,32,105,110,115,116,97,108,108,97,116,105,111,
++CPP>      110,32,100,111,101,115,32,110,111,116,32,112,114,111,118,105,100,101,32,97,108,108,32,116,104,101,115,101,32,102,105,108,101,115,44,32,
++CPP>      116,104,101,121,32,99,97,110,32,98,101,10,35,32,100,111,119,110,108,111,97,100,101,100,32,102,114,111,109,58,32,104,116,116,112,115,58,
++CPP>      47,47,103,105,116,104,117,98,46,99,111,109,47,109,99,116,111,111,108,115,47,110,99,114,121,115,116,97,108,45,101,120,116,114,97,47,116,
++CPP>      114,101,101,47,72,69,65,68,47,100,97,116,97,10,35,10,64,83,84,65,84,69,79,70,77,65,84,84,69,82,10,32,32,108,105,113,117,105,100,10,64,68,
++CPP>      69,78,83,73,84,89,10,32,32,35,78,66,58,32,68,101,110,115,105,116,121,32,100,101,112,101,110,100,115,32,111,110,32,112,114,101,115,115,117,
++CPP>      114,101,32,40,118,97,108,117,101,32,104,101,114,101,32,112,114,111,118,105,100,101,100,32,98,121,32,101,110,103,105,110,101,101,114,105,
++CPP>      110,103,116,111,111,108,98,111,120,46,99,111,109,41,58,10,32,32,49,46,49,48,53,50,54,32,103,95,112,101,114,95,99,109,51,32,35,40,97,116,
++CPP>      32,49,97,116,109,32,112,114,101,115,115,117,114,101,41,10,64,68,89,78,73,78,70,79,10,32,32,35,32,83,99,97,116,116,101,114,105,110,103,32,
++CPP>      107,101,114,110,101,108,32,102,111,114,32,68,32,64,32,50,57,51,46,54,75,32,101,120,116,114,97,99,116,101,100,32,102,114,111,109,32,116,
++CPP>      115,108,45,68,105,110,68,50,79,46,101,110,100,102,10,32,32,35,10,32,32,35,32,70,111,114,32,114,101,102,101,114,101,110,99,101,32,116,104,
++CPP>      <<<SNIPPED 35148 LINES, MD5=4b2a16e02d88ada4220b31115161b76f>>>
++CPP>      45,51,55,32,50,46,52,49,50,56,55,101,45,51,55,32,51,46,49,52,56,49,54,101,45,51,55,10,32,32,52,46,48,55,56,53,55,101,45,51,55,32,53,46,
++CPP>      50,52,56,54,52,101,45,51,55,32,54,46,55,48,54,55,51,101,45,51,55,32,56,46,53,49,49,54,56,101,45,51,55,32,49,46,48,55,51,49,50,101,45,51,
++CPP>      54,32,49,46,51,52,52,49,56,101,45,51,54,32,49,46,54,55,50,57,54,101,45,51,54,10,32,32,50,46,48,54,57,51,53,101,45,51,54,32,50,46,53,52,
++CPP>      51,54,101,45,51,54,32,51,46,49,48,55,50,53,101,45,51,54,32,51,46,55,55,50,57,55,101,45,51,54,32,52,46,53,53,52,51,49,101,45,51,54,32,48,
++CPP>      114,51,55,57,32,50,46,54,57,49,50,52,101,45,51,56,32,51,46,54,49,51,53,50,101,45,51,56,10,32,32,52,46,56,49,53,48,56,101,45,51,56,32,54,
++CPP>      46,51,54,56,55,50,101,45,51,56,32,56,46,51,54,50,54,49,101,45,51,56,32,49,46,48,57,48,50,54,101,45,51,55,32,49,46,52,49,50,48,53,101,45,
++CPP>      51,55,32,49,46,56,49,53,54,49,101,45,51,55,32,50,46,51,49,56,54,49,101,45,51,55,10,32,32,50,46,57,52,49,52,101,45,51,55,32,51,46,55,48,
++CPP>      55,49,55,101,45,51,55,32,52,46,54,52,50,52,101,45,51,55,32,53,46,55,55,56,48,54,101,45,51,55,32,55,46,49,52,53,55,56,101,45,51,55,32,56,
++CPP>      46,55,56,50,53,52,101,45,51,55,32,49,46,48,55,50,57,50,101,45,51,54,10,32,32,49,46,51,48,50,57,56,101,45,51,54,32,48,114,51,56,51,32,50,
++CPP>      46,50,49,48,48,54,101,45,51,56,32,50,46,56,57,57,53,55,101,45,51,56,32,51,46,55,55,57,56,101,45,51,56,32,52,46,56,57,48,49,51,101,45,51,
++CPP>      56,32,54,46,50,56,51,52,54,101,45,51,56,32,56,46,48,50,48,52,101,45,51,56,10,32,32,49,46,48,49,55,48,57,101,45,51,55,32,49,46,50,56,49,
++CPP>      53,51,101,45,51,55,32,49,46,54,48,53,48,51,101,45,51,55,32,49,46,57,57,55,49,53,101,45,51,55,32,50,46,52,54,57,52,56,101,45,51,55,32,51,
++CPP>      46,48,51,53,48,49,101,45,51,55,32,51,46,55,48,55,57,55,101,45,51,55,10,32,32,48,114,51,56,56,32,50,46,49,55,53,51,57,101,45,51,56,32,50,
++CPP>      46,55,55,53,52,55,101,45,51,56,32,51,46,53,49,56,51,50,101,45,51,56,32,52,46,52,51,51,57,49,101,45,51,56,32,53,46,53,53,48,56,50,101,45,
++CPP>      51,56,32,54,46,57,48,53,52,49,101,45,51,56,32,56,46,53,51,56,56,49,101,45,51,56,10,32,32,49,46,48,52,57,54,52,101,45,51,55,32,48,114,51,
++CPP>      57,52,32,50,46,51,56,52,57,101,45,51,56,32,50,46,57,52,56,56,52,101,45,51,56,10,0};
+ CPP>    const char * textdata = (const char*)(&rawdata[0]);
+ CPP>    ::NCRYSTAL_NAMESPACE::registerInMemoryStaticFileData("LiquidHeavyWaterD2O_T293.6K.ncmat",textdata);
+ CPP>  }
+diff --git a/tests/scripts/ncmat2hkl.log b/tests/scripts/ncmat2hkl.log
+index 9127ef4..1c62d65 100644
+--- a/tests/scripts/ncmat2hkl.log
++++ b/tests/scripts/ncmat2hkl.log
+@@ -2231,7 +2231,7 @@ res>#
+ res># orighdr : Original file had the following comments at the top:
+ res># orighdr :
+ res># orighdr : #
+-res># orighdr : # Magnesium carbonate (MgCO3, trigonal, SG-167 / R-3c)
++res># orighdr : # Magnesium carbonate (MgCO3, magnesite, trigonal, SG-167 / R-3c)
+ res># orighdr : #
+ res># orighdr : # Under usual conditions this phase exists from 0 to 623K.
+ res># orighdr : #
+@@ -2462,7 +2462,7 @@ res>#
+ res># orighdr : Original file had the following comments at the top:
+ res># orighdr :
+ res># orighdr : #
+-res># orighdr : # Magnesium carbonate (MgCO3, trigonal, SG-167 / R-3c)
++res># orighdr : # Magnesium carbonate (MgCO3, magnesite, trigonal, SG-167 / R-3c)
+ res># orighdr : #
+ res># orighdr : # Under usual conditions this phase exists from 0 to 623K.
+ res># orighdr : #
+diff --git a/tests/scripts/ncmat2hkl2.log b/tests/scripts/ncmat2hkl2.log
+index b9b5146..e37d770 100644
+--- a/tests/scripts/ncmat2hkl2.log
++++ b/tests/scripts/ncmat2hkl2.log
+@@ -2538,7 +2538,7 @@ Space group setting preserved by laz: 167:h
+ # orighdr : Original file had the following comments at the top:
+ # orighdr :
+ # orighdr : #
+-# orighdr : # Magnesium carbonate (MgCO3, trigonal, SG-167 / R-3c)
++# orighdr : # Magnesium carbonate (MgCO3, magnesite, trigonal, SG-167 / R-3c)
+ # orighdr : #
+ # orighdr : # Under usual conditions this phase exists from 0 to 623K.
+ # orighdr : #
+@@ -2900,7 +2900,7 @@ Space group setting preserved by lau: 167:h
+ # orighdr : Original file had the following comments at the top:
+ # orighdr :
+ # orighdr : #
+-# orighdr : # Magnesium carbonate (MgCO3, trigonal, SG-167 / R-3c)
++# orighdr : # Magnesium carbonate (MgCO3, magnesite, trigonal, SG-167 / R-3c)
+ # orighdr : #
+ # orighdr : # Under usual conditions this phase exists from 0 to 623K.
+ # orighdr : #
