@@ -1,0 +1,160 @@
+atomdb: beryllium absorption 8.3mb
+
+The absorption cross section of natural Be (and Be9) was 7.6(8)mb, whose
+source can not be traced (older values scatter from 6.0 to 10.2mb). The
+three precise measurements of the 9Be capture itself, which impurities in
+the sample can not affect, give 8.30(12)mb: Conneely et al. 1986
+(DOI:10.1016/0168-9002(86)91026-0), Firestone and Revay 2016
+(DOI:10.1103/PhysRevC.93.054306) and Wallner et al. 2019
+(DOI:10.1103/PhysRevC.99.015804). Absorption is 1/v (no resonance below
+622keV). This raises the total cross section of cold Be below the Bragg
+cut-off (as in Be filters) by 7-9%. Reference logs of tests with Be are
+updated.
+
+diff --git a/docs/changes_for_changelog.txt b/docs/changes_for_changelog.txt
+index ec8b2b2..f899c0d 100644
+--- a/docs/changes_for_changelog.txt
++++ b/docs/changes_for_changelog.txt
+@@ -292,6 +292,10 @@ CHANGELOG at release time.
+        3.0982fm (was 3.26548fm and 3.26fm), as measured with neutron
+        interferometry by Haun et al. (2020). This lowers He scattering cross
+        sections by 10%, in agreement with total cross sections of He gas.
++     * Set the absorption cross section of beryllium (natural and Be9) to
++       8.3mb (was 7.6mb), from modern measurements of the 9Be capture cross
++       section. This raises the total cross section of cold Be below the
++       Bragg cut-off (as in Be filters) by 7-9%.
+ 
+ ### Build
+ 
+diff --git a/ncrystal_core/src/atomdb/NCAtomDB.cc b/ncrystal_core/src/atomdb/NCAtomDB.cc
+index d65588b..5c3a2e7 100644
+--- a/ncrystal_core/src/atomdb/NCAtomDB.cc
++++ b/ncrystal_core/src/atomdb/NCAtomDB.cc
+@@ -89,6 +89,7 @@ namespace NCRYSTAL_NAMESPACE {
+         }
+         void modifyIncXS(double newval) { m_inc_xs = newval; }//for fixing Xenon
+         void modifyCohSL(ScatLenFM newval) { m_coh_sl = newval; }//for fixing Helium
++        void modifyAbsXS(double newval) { m_abs_xs = newval; }//for fixing Beryllium
+         std::string getAtomDBLine() const {
+           std::ostringstream ss;
+           ss << elementZToName(Z());
+@@ -671,6 +672,18 @@ std::vector<NC::AtomDB::internal::Entry> NC::AtomDB::internal::setupDBValues()
+     it->modifyCohSL(ScatLenFM{3.0982});
+   }
+ 
++  //Fix 4) Beryllium: sigma_abs=7.6(8)mb in the table. The three precise
++  //measurements of the 9Be capture itself, which impurities in the sample
++  //can not affect, give 8.30(12)mb: Conneely et al. 1986
++  //(DOI:10.1016/0168-9002(86)91026-0), Firestone and Revay 2016
++  //(DOI:10.1103/PhysRevC.93.054306) and Wallner et al. 2019
++  //(DOI:10.1103/PhysRevC.99.015804). Natural Be is 9Be:
++  for ( unsigned A : { 0u, 9u } ) {
++    auto it = std::lower_bound(result.begin(),result.end(),AtomDBKey(4,A));
++    nc_assert( it!=result.end() && it->Z()==4 && it->A()==A );
++    it->modifyAbsXS(0.0083);
++  }
++
+   //Note: Calcium values are as in the table (b_coh=4.70fm). An earlier fix
+   //raised them to 5.795fm, based on DOI:10.1016/j.nima.2019.02.072, but all
+   //direct measurements of b_coh (e.g. diffraction of CaF2) give 4.6-4.9fm.
+diff --git a/tests/scripts/atomdbpy.log b/tests/scripts/atomdbpy.log
+index 1af2559..ab65b4d 100644
+--- a/tests/scripts/atomdbpy.log
++++ b/tests/scripts/atomdbpy.log
+@@ -18,10 +18,10 @@ Li6(cohSL=2fm cohXS=0.502655barn incXS=0.46barn absXS=940barn mass=6.01512amu Z=
+ '6.01512288742u 2fm 0.46b 940b'
+ Li7(cohSL=-2.22fm cohXS=0.619321barn incXS=0.78barn absXS=0.0454barn mass=7.016amu Z=3 A=7)
+ '7.01600343666u -2.22fm 0.78b 0.0454b'
+-Be(cohSL=7.79fm cohXS=7.62579barn incXS=0.0018barn absXS=0.0076barn mass=9.01218amu Z=4)
+-'9.012183066u 7.79fm 0.0018b 0.0076b'
+-Be9(cohSL=7.79fm cohXS=7.62579barn incXS=0.0018barn absXS=0.0076barn mass=9.01218amu Z=4 A=9)
+-'9.012183066u 7.79fm 0.0018b 0.0076b'
++Be(cohSL=7.79fm cohXS=7.62579barn incXS=0.0018barn absXS=0.0083barn mass=9.01218amu Z=4)
++'9.012183066u 7.79fm 0.0018b 0.0083b'
++Be9(cohSL=7.79fm cohXS=7.62579barn incXS=0.0018barn absXS=0.0083barn mass=9.01218amu Z=4 A=9)
++'9.012183066u 7.79fm 0.0018b 0.0083b'
+ B(cohSL=5.3fm cohXS=3.52989barn incXS=1.7barn absXS=767barn mass=10.81amu Z=5)
+ '10.8100315052u 5.3fm 1.7b 767b'
+ B10(cohSL=-0.1fm cohXS=0.00125664barn incXS=3barn absXS=3835barn mass=10.0129amu Z=5 A=10)
+diff --git a/tests/scripts/isomacroxstable.log b/tests/scripts/isomacroxstable.log
+index e139377..b2af2bd 100644
+--- a/tests/scripts/isomacroxstable.log
++++ b/tests/scripts/isomacroxstable.log
+@@ -29,7 +29,7 @@ stdlib::Al_sg225.ncmat;inelas=0
+ stdlib::Be_sg194.ncmat;temp=80K
+    ndiscontinuities=770 tol=0.0001 wlmax=500 maxrelerr<tol: OK
+    processes: AbsOOV ElIncScatter PowderBragg SABScatter
+-   first: (0 Aa, 0.760456/cm) last: (500 Aa, 0.306573/cm)
++   first: (0 Aa, 0.760456/cm) last: (500 Aa, 0.330565/cm)
+ stdlib::Polyethylene_CH2.ncmat
+    ndiscontinuities=0 tol=0.0001 wlmax=500 maxrelerr<tol: OK
+    processes: AbsOOV ElIncScatter SABScatter
+@@ -41,7 +41,7 @@ stdlib::Al_sg225.ncmat;knllux=3
+ stdlib::Be_sg194.ncmat;temp=80K;knllux=3
+    ndiscontinuities=770 tol=0.0001 wlmax=500 maxrelerr<tol: OK
+    processes: AbsOOV ElIncScatter PowderBragg SABScatter
+-   first: (0 Aa, 0.760456/cm) last: (500 Aa, 0.306573/cm)
++   first: (0 Aa, 0.760456/cm) last: (500 Aa, 0.330565/cm)
+ stdlib::Polyethylene_CH2.ncmat;knllux=3
+    ndiscontinuities=0 tol=0.0001 wlmax=500 maxrelerr<tol: OK
+    processes: AbsOOV ElIncScatter SABScatter
+diff --git a/tests/scripts/isomacroxstable_api.log b/tests/scripts/isomacroxstable_api.log
+index 4cec272..02b20a8 100644
+--- a/tests/scripts/isomacroxstable_api.log
++++ b/tests/scripts/isomacroxstable_api.log
+@@ -1,5 +1,5 @@
+ stdlib::Al_sg225.ncmat: npts=161 xsect(0)=0.0841247/cm xsect(4 Aa)=0.137469/cm xsect(1000 Aa, extrapolated)=8.88427/cm: OK
+-stdlib::Be_sg194.ncmat;temp=80K: npts=624 xsect(0)=0.760456/cm xsect(4 Aa)=0.00299843/cm xsect(1000 Aa, extrapolated)=0.612919/cm: OK
++stdlib::Be_sg194.ncmat;temp=80K: npts=624 xsect(0)=0.760456/cm xsect(4 Aa)=0.00319036/cm xsect(1000 Aa, extrapolated)=0.660903/cm: OK
+ stdlib::Polyethylene_CH2.ncmat: npts=43 xsect(0)=1.80525/cm xsect(4 Aa)=6.87424/cm xsect(1000 Aa, extrapolated)=249.067/cm: OK
+ stdlib::void.ncmat: npts=2 xsect(0)=0/cm xsect(4 Aa)=0/cm xsect(1000 Aa, extrapolated)=0/cm: OK
+ Caught expected ValueError('assignment destination is read-only')
+diff --git a/tests/scripts/plot.log b/tests/scripts/plot.log
+index 360591a..b71f248 100644
+--- a/tests/scripts/plot.log
++++ b/tests/scripts/plot.log
+@@ -319,7 +319,7 @@ CALLING ResultOf[plt.gca(..)].set_xlabel('Neutron wavelength (angstrom)')
+ CALLING ResultOf[plt.gca(..)].set_ylabel('Cross section per atom (barn)')
+ CALLING ResultOf[plt.gca(..)].set_ylim(0.0,None)
+ CALLING ResultOf[plt.gca(..)].set_xlim(0.0,5.61)
+-CALLING ResultOf[plt.gca(..)].plot(['0.0', '0.000951', '0.0019', '...', '4.75', '4.75', '4.75'],['0.0', '4.02e-06', '8.04e-06', '...', '0.0218', '0.0218', '0.0219'],color='#FAA43A',label='stdlib::Be_sg194.ncmat;coh_elas=0;inelas=0;sans=0')
++CALLING ResultOf[plt.gca(..)].plot(['0.0', '0.000951', '0.0019', '...', '4.75', '4.75', '4.75'],['0.0', '4.39e-06', '8.78e-06', '...', '0.0237', '0.0237', '0.0237'],color='#FAA43A',label='stdlib::Be_sg194.ncmat;coh_elas=0;inelas=0;sans=0')
+ CALLING ResultOf[plt.gca(..)].set_xlabel('Neutron wavelength (angstrom)')
+ CALLING ResultOf[plt.gca(..)].set_ylabel('Cross section per atom (barn)')
+ CALLING ResultOf[plt.gca(..)].set_ylim(0.0,None)
+diff --git a/tests/src/app_atomdata/test.log b/tests/src/app_atomdata/test.log
+index a0e1732..34510fa 100644
+--- a/tests/src/app_atomdata/test.log
++++ b/tests/src/app_atomdata/test.log
+@@ -30,8 +30,8 @@ He4(cohSL=3.0982fm cohXS=1.20623barn incXS=0barn absXS=0barn mass=4.0026u Z=2 A=
+ Li(cohSL=-1.9fm cohXS=0.453646barn incXS=0.92barn absXS=70.5barn mass=6.94094u Z=3)
+ Li6(cohSL=2fm cohXS=0.502655barn incXS=0.46barn absXS=940barn mass=6.01512u Z=3 A=6)
+ Li7(cohSL=-2.22fm cohXS=0.619321barn incXS=0.78barn absXS=0.0454barn mass=7.016u Z=3 A=7)
+-Be(cohSL=7.79fm cohXS=7.62579barn incXS=0.0018barn absXS=0.0076barn mass=9.01218u Z=4)
+-Be9(cohSL=7.79fm cohXS=7.62579barn incXS=0.0018barn absXS=0.0076barn mass=9.01218u Z=4 A=9)
++Be(cohSL=7.79fm cohXS=7.62579barn incXS=0.0018barn absXS=0.0083barn mass=9.01218u Z=4)
++Be9(cohSL=7.79fm cohXS=7.62579barn incXS=0.0018barn absXS=0.0083barn mass=9.01218u Z=4 A=9)
+ B(cohSL=5.3fm cohXS=3.52989barn incXS=1.7barn absXS=767barn mass=10.81u Z=5)
+ B10(cohSL=-0.1fm cohXS=0.00125664barn incXS=3barn absXS=3835barn mass=10.0129u Z=5 A=10)
+ B11(cohSL=6.65fm cohXS=5.55716barn incXS=0.21barn absXS=0.0055barn mass=11.0093u Z=5 A=11)
+diff --git a/tests/src/app_capiisomacroxstable/test.log b/tests/src/app_capiisomacroxstable/test.log
+index c267fe1..fa31f6c 100644
+--- a/tests/src/app_capiisomacroxstable/test.log
++++ b/tests/src/app_capiisomacroxstable/test.log
+@@ -1,4 +1,4 @@
+ Be 80K: 624 points, macroxs(0) = 0.7605/cm
+-  last Bragg edge at 3.9605 Aa: 0.2091/cm -> 0.002979/cm
++  last Bragg edge at 3.9605 Aa: 0.2093/cm -> 0.003169/cm
+ Expected error: ncrystal_isomacroxstable: no options are supported by this NCrystal installation (got "foo=1")
+ Expected error: IsoMacroXSTable: only isotropic materials are supported
+diff --git a/tests/src/app_laterelease/test.log b/tests/src/app_laterelease/test.log
+index 406c27f..e6d3c87 100644
+--- a/tests/src/app_laterelease/test.log
++++ b/tests/src/app_laterelease/test.log
+@@ -1,5 +1,5 @@
+ Al_sg225.ncmat: absorption 0.232377 barn at 25meV
+-Be_sg194.ncmat;temp=100K: absorption 0.00764529 barn at 25meV
++Be_sg194.ncmat;temp=100K: absorption 0.00834946 barn at 25meV
+ void.ncmat: absorption 0 barn at 25meV
+ Polyethylene_CH2.ncmat: absorption 0.224228 barn at 25meV
+ Ge_sg227.ncmat;mos=40arcsec;dir1=@crys_hkl:5,1,1@lab:0,0,1;dir2=@crys_hkl:0,-1,1@lab:0,1,0: absorption 2.21311 barn at 25meV
