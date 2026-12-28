@@ -1,0 +1,124 @@
+tests: app_fillhkl removes the space group also with uij
+
+Several tests in app_fillhkl (grouping into families, the |F|^2 cut,
+the estimated list size and the memory limit) remove the space group of
+stdlib files and call calculateHKLPlanes directly. With uij on a site
+this hits the assertion that uij need the space group (they can not be
+applied at the positions without it), which is correct: NCMAT data and
+Info objects with uij always have one. So data files with uij (Al2O3 in
+the standard library of release 5.0.0) made the test crash. Without
+space group, these tests now give the atoms their isotropic msd only, as
+what they test does not depend on the uij.
+
+diff --git a/tests/src/app_fillhkl/main.cc b/tests/src/app_fillhkl/main.cc
+index 9a75d6f..c8c59fc 100644
+--- a/tests/src/app_fillhkl/main.cc
++++ b/tests/src/app_fillhkl/main.cc
+@@ -52,6 +52,21 @@ namespace {
+     ss << f.rdbuf();
+     NC::DataSources::registerInMemoryFileData( name, ss.str() );
+   }
++
++  //The atoms of an Info object for calculateHKLPlanes without space group.
++  //Without a space group, uij can not be applied at the positions, so the
++  //atoms get their isotropic msd only (the tests removing the space group do
++  //not depend on the uij):
++  NC::AtomInfoList atomsWithoutUij( const NC::Info& info )
++  {
++    NC::AtomInfoList atoms;
++    for ( auto& ai : info.getAtomInfos() ) {
++      NC::AtomInfo::AtomPositions pos = ai.unitCellPositions();
++      atoms.emplace_back( ai.indexedAtomData(), std::move(pos),
++                          ai.debyeTemp(), ai.msd(), ai.occupancy() );
++    }
++    return atoms;
++  }
+ }
+ 
+ ////////////////////////////////////////////////////////////////////////////////
+@@ -175,12 +190,13 @@ namespace {
+   {
+     NC::StructureInfo si = info.getStructureInfo();
+     si.spacegroup = 0;
++    const NC::AtomInfoList atoms = atomsWithoutUij( info );
+     NC::FillHKLCfg cfg;
+     cfg.dcutoff = dcutoff;
+     cfg.max_buffered_points = nbuf;
+     cfg.merge_tolerance = merge_tolerance;
+     FamMap res;
+-    const auto l = NC::calculateHKLPlanes( si, info.getAtomInfos(), cfg );
++    const auto l = NC::calculateHKLPlanes( si, atoms, cfg );
+     nc_assert_always( l.type() == NC::HKLInfoType::ExplicitHKLs );
+     for ( auto i : NC::ncrange( l.size() ) ) {
+       const NC::HKLInfo& e = l[i];
+@@ -687,8 +703,12 @@ namespace {
+   {
+     auto info = NC::FactImpl::createInfo( cfgstr );
+     NC::StructureInfo si = info->getStructureInfo();
+-    if ( dropsg )
++    NC::AtomInfoList atoms_nouij;
++    if ( dropsg ) {
+       si.spacegroup = 0;
++      atoms_nouij = atomsWithoutUij( *info );
++    }
++    const auto& atoms = dropsg ? atoms_nouij : info->getAtomInfos();
+     NC::FillHKLCfg cfg;
+     cfg.dcutoff = info->hklDLower();
+     cfg.fsqcut_fraction = 0.0;
+@@ -699,9 +719,9 @@ namespace {
+         s += e.multiplicity * e.dspacing * e.fsquared;
+       return s;
+     };
+-    const auto lall = NC::calculateHKLPlanes( si, info->getAtomInfos(), cfg );
++    const auto lall = NC::calculateHKLPlanes( si, atoms, cfg );
+     cfg.fsqcut_fraction = fraction;
+-    const auto lcut = NC::calculateHKLPlanes( si, info->getAtomInfos(), cfg );
++    const auto lcut = NC::calculateHKLPlanes( si, atoms, cfg );
+     const double omitted = 1.0 - sum( lcut ) / sum( lall );
+     std::cout << cfgstr << ( dropsg ? " (without space group)" : "" )
+               << " fraction=" << fraction << ": " << lcut.size() << " of "
+@@ -742,11 +762,15 @@ namespace test_estimate {
+   {
+     auto info = NC::FactImpl::createInfo( cfgstr );
+     NC::StructureInfo si = info->getStructureInfo();
+-    if ( dropsg )
++    NC::AtomInfoList atoms_nouij;
++    if ( dropsg ) {
+       si.spacegroup = 0;
++      atoms_nouij = atomsWithoutUij( *info );
++    }
++    const auto& atoms = dropsg ? atoms_nouij : info->getAtomInfos();
+     NC::FillHKLCfg cfg;
+     cfg.dcutoff = info->hklDLower();
+-    const auto l = NC::calculateHKLPlanes( si, info->getAtomInfos(), cfg );
++    const auto l = NC::calculateHKLPlanes( si, atoms, cfg );
+     const auto est = NC::estimateHKLList( si, cfg.dcutoff );
+     const double ratio = est.nfamilies / static_cast<double>( l.size() );
+     std::cout << cfgstr << ( dropsg ? " (without space group)" : "" )
+@@ -765,11 +789,15 @@ namespace test_estimate {
+   {
+     auto info = NC::FactImpl::createInfo( cfgstr );
+     NC::StructureInfo si = info->getStructureInfo();
+-    if ( dropsg )
++    NC::AtomInfoList atoms_nouij;
++    if ( dropsg ) {
+       si.spacegroup = 0;
++      atoms_nouij = atomsWithoutUij( *info );
++    }
++    const auto& atoms = dropsg ? atoms_nouij : info->getAtomInfos();
+     NC::FillHKLCfg cfg;
+     cfg.dcutoff = info->hklDLower();
+-    const auto l = NC::calculateHKLPlanes( si, info->getAtomInfos(), cfg );
++    const auto l = NC::calculateHKLPlanes( si, atoms, cfg );
+     std::size_t nmembers = 0;
+     if ( dropsg )
+       for ( auto i : NC::ncrange( l.size() ) )
+@@ -777,7 +805,7 @@ namespace test_estimate {
+     cfg.max_bytes = 0.5 * ( 48.0 * l.size() + 16.0 * nmembers );
+     bool caught = false;
+     try {
+-      NC::calculateHKLPlanes( si, info->getAtomInfos(), cfg );
++      NC::calculateHKLPlanes( si, atoms, cfg );
+     } catch ( NC::Error::CalcError& e ) {
+       caught = true;
+       std::cout << cfgstr << ( dropsg ? " (without space group)" : "" )
