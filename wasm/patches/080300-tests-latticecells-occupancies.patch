@@ -1,0 +1,42 @@
+tests: latticecells weights atoms by their site occupancies
+
+check_cell compared the density, the number density and the structure
+factors of its independent reference calculation with all positions at
+full weight, so it failed for data files with partly occupied sites
+(e.g. KOH with H at occupancy 1/2 in the standard library of release
+5.0.0). All three now weight each atom by its occupancy, as NCrystal
+does. The check that the number of positions matches the structure info
+is kept.
+
+diff --git a/tests/pypath/NCTestUtils/latticecells.py b/tests/pypath/NCTestUtils/latticecells.py
+index 3c533204..8938bb9b 100644
+--- a/tests/pypath/NCTestUtils/latticecells.py
++++ b/tests/pypath/NCTestUtils/latticecells.py
+@@ -150,9 +150,10 @@ def position_betas( info ):
+ 
+ def ref_planes( info, dcut ):
+     #Independent calculation of d-spacings and structure factors (in barn,
+-    #including Debye-Waller factors) of all planes with d>=dcut.
++    #including Debye-Waller factors and site occupancies) of all planes with
++    #d>=dcut.
+     G = metric_tensor( *cellpars_of( info.structure_info ) )
+-    atoms = [ ( ai.atomData.coherentScatLen(), ai.msd, p, beta )
++    atoms = [ ( ai.occupancy*ai.atomData.coherentScatLen(), ai.msd, p, beta )
+               for ai, betas in zip( info.atominfos, position_betas( info ) )
+               for p, beta in zip( ai.positions, betas ) ]
+     out = {}
+@@ -184,9 +185,11 @@ def check_cell( name, info, dcut ):
+     si = info.structure_info
+     V = math.sqrt( np.linalg.det( metric_tensor( *cellpars_of(si) ) ) )
+     assert abs( si['volume']/V - 1.0 ) < 1e-12, (name,si['volume'],V)
+-    natoms = sum( len(ai.positions) for ai in info.atominfos )
+-    assert natoms == si['n_positions']
+-    mass = sum( ai.atomData.averageMassAMU()*len(ai.positions)
++    assert si['n_positions'] == sum( len(ai.positions)
++                                     for ai in info.atominfos )
++    #Average numbers of atoms (positions weighted by occupancies):
++    natoms = sum( ai.occupancy*len(ai.positions) for ai in info.atominfos )
++    mass = sum( ai.occupancy*ai.atomData.averageMassAMU()*len(ai.positions)
+                 for ai in info.atominfos )
+     amu_per_aa3_in_gcm3 = 1.66053906660
+     assert abs( info.density/(mass*amu_per_aa3_in_gcm3/V) - 1.0 ) < 1e-6
