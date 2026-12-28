@@ -1,0 +1,86 @@
+uij: errors name the site, wrong space group is BadInput
+
+Errors about anisotropic displacements named the atom by its element
+only, which is ambiguous when an element is in several AtomInfo objects
+(display labels such as Fe(a) and Fe(b) do not exist yet when the unit
+cell is validated). They now name a site by element and position, as
+the other errors about sites do.
+
+calculateHKLPlanes asserted that every position with uij is the image
+of a site under the space group. With a space group that does not fit
+the structure (as in the symmetry self-check of app_fillhkl), this
+failed an assertion instead of raising the BadInput that the self-check
+expects. It is now a BadInput naming the position.
+
+diff --git a/ncrystal_core/src/extd_utils/NCFillHKL.cc b/ncrystal_core/src/extd_utils/NCFillHKL.cc
+index 78e234a1..4ef1aebb 100644
+--- a/ncrystal_core/src/extd_utils/NCFillHKL.cc
++++ b/ncrystal_core/src/extd_utils/NCFillHKL.cc
+@@ -344,7 +344,14 @@ namespace NCRYSTAL_NAMESPACE {
+           if ( u.has_value() )
+             break;
+         }
+-        nc_assert_always( u.has_value() );
++        if ( !u.has_value() ) {
++          const std::string elem = ai.atomData().description(false);
++          NCRYSTAL_THROW2(BadInput,"Crystal structure is not consistent"
++                          " with space group "<<si.spacegroup<<" (no "<<elem
++                          <<" site with uij maps onto the "<<elem
++                          <<" position ("<<fmt(p[0])<<", "<<fmt(p[1])<<", "
++                          <<fmt(p[2])<<"))");
++        }
+         res.push_back( u.value() );
+       }
+       return res;
+diff --git a/ncrystal_core/src/infobld/NCInfoBldStructure.cc b/ncrystal_core/src/infobld/NCInfoBldStructure.cc
+index e36b9c73..b42417cb 100644
+--- a/ncrystal_core/src/infobld/NCInfoBldStructure.cc
++++ b/ncrystal_core/src/infobld/NCInfoBldStructure.cc
+@@ -358,16 +358,27 @@ namespace NCRYSTAL_NAMESPACE {
+                                          { return s.uij.has_value(); } );
+         if ( nuij == 0 )
+           return;
+-        const std::string elem = ai.atomData().description(false);
+-        if ( static_cast<std::size_t>( nuij ) != sites.size() )
++        if ( static_cast<std::size_t>( nuij ) != sites.size() ) {
++          auto it = std::find_if( sites.begin(), sites.end(),
++                                  []( const AtomInfo::Site& s )
++                                  { return !s.uij.has_value(); } );
++          nc_assert_always( it != sites.end() );
+           NCRYSTAL_THROW2(BadInput,"Anisotropic displacements (uij) are"
+-                          " given for some but not all sites of "<<elem);
++                          " given for some but not all sites of "
++                          <<ai.atomData().description(false)<<" (none for the"
++                          " site "<<details::posDescr( ai, it->position )<<")");
++        }
++        //The atom is named by its first site (the element alone is ambiguous
++        //when it is in several AtomInfo objects):
++        const std::string first = details::posDescr( ai,
++                                                     sites.front().position );
+         if ( !ai.msd().has_value() )
+-          NCRYSTAL_THROW2(BadInput,"Anisotropic displacements (uij) of "
+-                          <<elem<<" require a mean-squared-displacement");
++          NCRYSTAL_THROW2(BadInput,"Anisotropic displacements (uij) of the"
++                          " site "<<first<<" require a"
++                          " mean-squared-displacement");
+         if ( si.spacegroup == 0 )
+-          NCRYSTAL_THROW2(BadInput,"Anisotropic displacements (uij) of "
+-                          <<elem<<" require a space group");
++          NCRYSTAL_THROW2(BadInput,"Anisotropic displacements (uij) of the"
++                          " site "<<first<<" require a space group");
+         const SGSymmetry& sym
+           = SGSymmetry::get( InfoUtils::getSpaceGroupFromStructureInfo( si ) );
+         const auto metric = UijUtils::cellMetric( si.lattice_a, si.lattice_b,
+diff --git a/tests/scripts/uij.log b/tests/scripts/uij.log
+index d975c734..4f95046f 100644
+--- a/tests/scripts/uij.log
++++ b/tests/scripts/uij.log
+@@ -8,7 +8,7 @@ Mg x2 uij: (0.0200641, 0.0200641, 0.0200641, 0.010032, 0, 0)
+ Zn x2 uij: (0.00991111, 0.00991111, 0.0297333, 0.00495556, 0, 0)
+ Not positive definite: The uij values of the site Al at (0, 0, 0) do not form a positive definite matrix
+ Not positive definite: The uij values of the site Al at (0, 0, 0) do not form a positive definite matrix
+-Only some sites: Anisotropic displacements (uij) are given for some but not all sites of Al
++Only some sites: Anisotropic displacements (uij) are given for some but not all sites of Al (none for the site Al at (0.5, 0.5, 0.5))
+ Too few numbers: "uijtest15.ncmat": wrong number of data entries after element name "Al" in line 8 (expected three numbers, optionally followed by "uij" and six numbers)
+ Bad keyword: "uijtest16.ncmat": expected the keyword "uij" instead of "uji" after the position of element "Al" in line 8
+ Bad number: "uijtest17.ncmat": invalid uij value "abc" for element "Al" in line 8
