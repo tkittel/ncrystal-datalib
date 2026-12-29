@@ -21,8 +21,10 @@
 // Runs a script of this folder (TypeScript using the sources of the
 // website), named as the argument.
 
+import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
 
-await runnerImport(new URL(`./${process.argv[2]}`, import.meta.url).pathname, {
-  configFile: false,
-});
+await runnerImport(
+  fileURLToPath(new URL(`./${process.argv[2]}`, import.meta.url)),
+  { configFile: false },
+);

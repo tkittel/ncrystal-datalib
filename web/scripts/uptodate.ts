@@ -18,11 +18,23 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-// Whether a file written at build time is newer than all it is made from
-// (in folders: all files in them, but those of folders named "generated",
-// which hold what is written).
+// What the scripts of this folder share.
 
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, utimesSync } from 'node:fs';
+import type { Core } from '../src/engine/core';
+import { testCore } from '../src/engine/testcore';
+
+// A new core which can use plugins, with their data files.
+export function pluginCore(): Promise<Core> {
+  const plugins = new URL('../public/plugins/', import.meta.url);
+  return testCore({
+    pluginData: (plugin: string, file: string) =>
+      readFileSync(new URL(`${plugin}/${file}`, plugins), 'utf8'),
+    // (NCrystal warns of some data files)
+    print: () => {},
+    printErr: () => {},
+  });
+}
 
 function mtime(u: URL): number | undefined {
   const stat = statSync(u, { throwIfNoEntry: false });
@@ -39,7 +51,22 @@ function mtime(u: URL): number | undefined {
   );
 }
 
+const outdated: URL[] = [];
+process.on('exit', () => {
+  const start = performance.timeOrigin;
+  for (const out of outdated)
+    if ((mtime(out) ?? 0) > start) utimesSync(out, start / 1000, start / 1000);
+});
+
+// Whether a file written at build time is newer than all it is made from
+// (in folders: all files in them, but those of folders named "generated",
+// which hold what is written). If not, the caller writes it, and it then gets
+// the time at which the script was started, so that what is edited meanwhile
+// counts as newer.
 export function upToDate(out: URL, inputs: URL[]): boolean {
   const written = mtime(out);
-  return !!written && inputs.every((u) => (mtime(u) ?? Infinity) < written);
+  if (written && inputs.every((u) => (mtime(u) ?? Infinity) < written))
+    return true;
+  outdated.push(out);
+  return false;
 }

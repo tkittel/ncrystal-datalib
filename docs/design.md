@@ -295,10 +295,16 @@ Short record of what has been decided, and why. Details live in the code.
   its own, the module is linked with as many as will link together, and
   the module is then run (with node) to see that they can all be switched
   on with NCrystal still working for an ordinary material, and that each
-  passes the test functions which it comes with. All JavaScript the module
-  can call is imported by it, so a plugin which makes it import more (by
-  `EM_JS`, `EM_ASM`, `emscripten_run_script`, ...) is left out: its code
-  would run in the browsers of all users. A plugin which fails at
+  passes the test functions which it comes with. A plugin must not bring
+  JavaScript, which would run in the browsers of all users. Emscripten takes
+  it from object files (`EM_JS`, `EM_ASM`, ...), also for functions which are
+  never called, so a plugin is left out if its compiled code has any. It is
+  also left out if the JavaScript of the module linked with it differs from
+  that of the module without plugins (but for short names, order and the
+  amount of static data), whatever the reason. The time for all plugins
+  together is limited (`_time_in_total` in `build.py`), so that slow ones do
+  not use up that of the CI job. The module must first work without plugins,
+  else the build stops. A plugin which fails at
   any of this, which can not be fetched, or whose entry in the database
   makes no sense, is left out with a note of why, shown on the website and
   as a warning of the build.
@@ -314,7 +320,7 @@ Short record of what has been decided, and why. Details live in the code.
   must give an SPDX id, own tests must pass within 30 s, the compiled code
   must call none of the functions in `_forbidden_calls` of `build.py`
   (files not read through NCrystal, other programs, the network, loading
-  libraries, system calls), semgrep must find nothing of what
+  libraries, system calls), semgrep must find nothing, in any file, of what
   `wasm/plugins_semgrep.yml` forbids (JavaScript, inline assembly,
   downloads in CMake). NCrystal's `plugindb.yml` runs it through
   `devel/bin/ncrystal-ci --plugins`.

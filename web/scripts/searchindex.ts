@@ -23,13 +23,12 @@
 // the plugins, as NCrystal finds on loading it (see model/search.ts). Run by
 // run.mjs, and only when the module or this code changed since.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import type { SearchFacts } from '../src/data/searchindex';
 import type { BrowsedEntry } from '../src/engine/api';
-import { testCore } from '../src/engine/testcore';
 import { usablePlugins } from '../src/model/plugins';
 import { searchFacts } from '../src/model/search';
-import { upToDate } from './uptodate';
+import { pluginCore, upToDate } from './uptodate';
 
 const web = new URL('../', import.meta.url);
 const generated = new URL('src/engine/generated/', web);
@@ -46,14 +45,6 @@ if (upToDate(out, inputs)) {
 } else {
   // Each plugin in a module of its own, and the library in one without
   // plugins, so that no plugin can change what is found of the others.
-  const start = () =>
-    testCore({
-      pluginData: (plugin: string, file: string) =>
-        readFileSync(new URL(`public/plugins/${plugin}/${file}`, web), 'utf8'),
-      // (NCrystal warns of some data files)
-      print: () => {},
-      printErr: () => {},
-    });
   const index: Record<string, SearchFacts> = {};
   const add = (entries: BrowsedEntry[]) => {
     for (const e of entries) {
@@ -64,13 +55,19 @@ if (upToDate(out, inputs)) {
       else console.warn(`searchindex: ${name} left out: ${e.error}`);
     }
   };
-  const core = await start();
-  add(core.browse('stdlib'));
+  const core = await pluginCore();
+  const stdlib = core.browse('stdlib');
+  const bad = stdlib.filter((e) => !e.info);
+  if (bad.length)
+    throw new Error(
+      `searchindex: NCrystal can not load ${bad.map((e) => `${e.fullkey} (${e.error})`).join(', ')}`,
+    );
+  add(stdlib);
   // Each plugin in a core of its own, with only the plugins it needs, so
   // that one plugin can not change what is told of the files of others.
   const plugins = core.buildInfo().plugins;
   for (const p of plugins.filter((p) => !p.problem)) {
-    const own = await start();
+    const own = await pluginCore();
     // (the build keeps only plugins which can be switched on)
     own.usePlugins(usablePlugins(plugins, [p.name]));
     const prefix = `plugins::${p.name}/`;

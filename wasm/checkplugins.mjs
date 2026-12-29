@@ -21,7 +21,7 @@
 // Tries out the WebAssembly module with plugins switched on, for build.py:
 //
 //   node checkplugins.mjs <path to ncrystal.mjs> <path to JSON file>
-//                         [--test] [<name of plugin> ...]
+//                         (--test | --start=<file>) [<name of plugin> ...]
 //
 // The JSON file tells whether each plugin has code, and where its data files
 // are: { <name of plugin>: { code: <bool>, files: { <name of file>: <path> } } }.
@@ -32,22 +32,34 @@
 // components (as by comp=...) which add up to the total scattering (by
 // NCrystal's ["util","scatcomps","check",...] query, as NCrystal's own
 // checks of plugins do), and an absorption process, at lux=1 to save time.
-// The time taken by each data file is shown. Without --test,
-// NCrystal must still work for a material of its standard data library:
-// plugins take part in how all materials are set up, so a faulty one can
-// break those too. Ends with success if all of that went well. A plugin
+// The time taken by each data file is shown. With --start, NCrystal must
+// still work for that material of its standard data library: plugins take
+// part in how all materials are set up, so a faulty one can break those too.
+// Ends with success if all of that went well, and else with a last line
+// "checkplugins: ..." on stderr which tells why not. A plugin
 // which fails here would otherwise fail in the browsers of those who use
 // the website.
 
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const [modulePath, filesPath, ...rest] = process.argv.slice(2);
-if (!modulePath || !filesPath) throw new Error('Too few arguments');
-const mode = rest[0]?.startsWith('--') ? rest[0] : null;
-if (![null, '--test'].includes(mode)) throw new Error(`Unknown option ${mode}`);
-const plugins = mode ? rest.slice(1) : rest;
+const [modulePath, filesPath, option, ...plugins] = process.argv.slice(2);
+const startFile = option?.match(/^--start=(.+)$/)?.[1];
+if (!startFile && option !== '--test') throw new Error('Wrong arguments');
 const files = JSON.parse(readFileSync(filesPath, 'utf8'));
+
+function end(msg) {
+  console.error(`checkplugins: ${msg.replace(/\s+/g, ' ').trim()}`);
+  process.exit(1);
+}
+
+// What is being done, for when it crashes (e.g. on a trap of WebAssembly).
+let doing = 'Starting the module';
+process.on('uncaughtException', (e) => {
+  console.error(e);
+  // (exceptions of C++ have no message)
+  end(`${doing} crashed: ${e?.message || e?.name || e}`);
+});
 
 const { default: createModule } = await import(pathToFileURL(modulePath).href);
 const mod = await createModule({
@@ -60,8 +72,7 @@ mod._ncrystal_sethaltonerror(0);
 mod._ncrystal_setquietonerror(1);
 
 function fail(what, msg = mod.UTF8ToString(mod._ncweb_error()) || '?') {
-  console.error(`checkplugins: ${what} failed: ${msg}`);
-  process.exit(1);
+  end(`${what} failed: ${msg}`);
 }
 
 // NCrystal query (strings, plus arrays of numbers for the queries taking
@@ -104,7 +115,10 @@ function query(items, arrays = [], failOnError = true) {
   const res = JSON.parse(mod.UTF8ToString(rptr));
   mod._ncrystal_dealloc_string(rptr);
   if (res.error && failOnError)
-    fail('A calculation with these plugins', res.error.message);
+    fail(
+      `A calculation${plugins.length ? ' with these plugins' : ''}`,
+      res.error.message,
+    );
   return res.error ? { error: res.error.message } : res.result;
 }
 
@@ -114,6 +128,7 @@ function eachFile(name, fn) {
   for (const file of Object.keys(files[name]?.files ?? {})) {
     const key = `plugins::${name}/${file}`;
     const start = performance.now();
+    doing = `Checking ${key}`;
     fn(key);
     const seconds = ((performance.now() - start) / 1000).toFixed(1);
     console.log(`checkplugins: ${key} took ${seconds} s`);
@@ -121,6 +136,7 @@ function eachFile(name, fn) {
 }
 
 for (const name of plugins) {
+  doing = `Plugin ${name}`;
   const nameptr = mod.stringToNewUTF8(name);
   const filesptr = mod.stringToNewUTF8(
     Object.keys(files[name]?.files ?? {}).join('\n'),
@@ -132,8 +148,9 @@ for (const name of plugins) {
   mod._free(filesptr);
 }
 
-if (mode === '--test') {
+if (option === '--test') {
   for (const name of plugins.filter((p) => files[p]?.code)) {
+    doing = `A test function of plugin ${name}`;
     const nameptr = mod.stringToNewUTF8(name);
     const n = mod._ncweb_plugin_test(nameptr);
     mod._free(nameptr);
@@ -164,8 +181,9 @@ if (mode === '--test') {
   });
   console.log(`checkplugins: the data files of ${name} load`);
 } else {
-  // Cross sections of aluminium at 2 and 5 Aa:
-  const cfg = query(['createhandle', 'matcfg', 'stdlib::Al_sg225.ncmat']);
+  // Cross sections at 2 and 5 Aa:
+  doing = `A calculation for ${startFile}`;
+  const cfg = query(['createhandle', 'matcfg', `stdlib::${startFile}`]);
   const sc = query(['createhandle', 'scatter', cfg]);
   const scatter = query(
     ['processhandle', sc, 'xsect'],
@@ -173,9 +191,12 @@ if (mode === '--test') {
   );
   query(['handle', 'release', sc]);
   query(['handle', 'release', cfg]);
-  if (!scatter.every((xs) => Number.isFinite(xs) && xs > 0)) {
-    console.error(`checkplugins: unexpected cross sections: ${scatter}`);
-    process.exit(1);
+  if (
+    !scatter.every(
+      (xs) => Number.isFinite(xs) && (xs > 0 || startFile === 'void.ncmat'),
+    )
+  ) {
+    end(`unexpected cross sections: ${scatter}`);
   }
   console.log(`checkplugins: fine with ${plugins.length} plugins`);
 }

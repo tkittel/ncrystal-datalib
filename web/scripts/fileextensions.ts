@@ -23,9 +23,8 @@
 
 import { writeFileSync } from 'node:fs';
 import type { FileExtensions } from '../src/data/fileextensions';
-import { testCore } from '../src/engine/testcore';
 import { usablePlugins } from '../src/model/plugins';
-import { upToDate } from './uptodate';
+import { pluginCore, upToDate } from './uptodate';
 
 const web = new URL('../', import.meta.url);
 const generated = new URL('src/engine/generated/', web);
@@ -41,12 +40,11 @@ if (upToDate(out, inputs)) {
   console.log('fileextensions: up to date');
 } else {
   // (a core for each plugin, as plugins can not be switched off again)
-  const start = () => testCore({ print: () => {}, printErr: () => {} });
-  const core = await start();
+  const core = await pluginCore();
   const result: FileExtensions = { base: core.fileExtensions(), plugins: {} };
   const plugins = core.buildInfo().plugins;
   for (const p of plugins.filter((p) => !p.problem)) {
-    const own = await start();
+    const own = await pluginCore();
     // (the build keeps only plugins which can be switched on)
     own.usePlugins(usablePlugins(plugins, [p.name]));
     const added = own.fileExtensions().filter((x) => !result.base.includes(x));

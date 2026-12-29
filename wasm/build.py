@@ -50,10 +50,12 @@ import argparse
 import concurrent.futures
 import hashlib
 import json
+import math
 import os
 import pathlib
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -64,9 +66,21 @@ import yaml
 wasmdir = pathlib.Path(__file__).resolve().parent
 reporoot = wasmdir.parent
 
-def run( *cmd, cwd = None ):
-    print( '==>', ' '.join( str(e) for e in cmd ), flush = True )
-    subprocess.run( [ str(e) for e in cmd ], cwd = cwd, check = True )
+def run( *cmd, cwd = None, timeout = None ):
+    cmd = [ str(e) for e in cmd ]
+    print( '==>', ' '.join( cmd ), flush = True )
+    if timeout is None:
+        subprocess.run( cmd, cwd = cwd, check = True )
+        return
+    # (in a process group, so that what it started is stopped with it)
+    with subprocess.Popen( cmd, cwd = cwd, start_new_session = True ) as p:
+        try:
+            code = p.wait( timeout )
+        except BaseException:
+            os.killpg( p.pid, signal.SIGKILL )
+            raise
+    if code:
+        raise subprocess.CalledProcessError( code, cmd )
 
 def warn( msg ):
     # (shown with the run on GitHub, where the output is rarely read)
@@ -171,52 +185,81 @@ def check_emscripten( expected ):
     return found
 
 def fetch_ncrystal( repo, ref, target ):
-    # Shallow fetch which works for branches, tags and commit IDs alike.
-    if target.exists():
-        shutil.rmtree( target )
-    target.mkdir( parents = True )
-    run( 'git', 'init', '-q', cwd = target )
-    run( 'git', 'fetch', '-q', '--depth', '1', repo, ref, cwd = target )
-    run( 'git', 'checkout', '-q', 'FETCH_HEAD', cwd = target )
+    if not fetch_repo( repo, ref, target ):
+        raise SystemExit( f'ERROR: NCrystal ({ref} of {repo}) could not be'
+                          ' fetched' )
 
 def find_patches():
     return sorted( wasmdir.joinpath('patches').glob('*.patch') )
 
 def apply_patches( src ):
     for patch in find_patches():
-        run( 'git', 'apply', patch, cwd = src )
+        try:
+            run( 'git', 'apply', patch, cwd = src )
+        except subprocess.CalledProcessError:
+            raise SystemExit( f'ERROR: {patch.name} does not apply to the'
+                              ' NCrystal sources (if they include it now,'
+                              ' remove it from wasm/patches/)' ) from None
 
 def check_patches_applied( src ):
-    # A patch is applied if it can be taken out again. (git apply ignores
-    # files outside of a repository which it is run in, so none above the
-    # sources counts)
-    env = dict( os.environ, GIT_CEILING_DIRECTORIES = str( src.parent ) )
-    for patch in find_patches():
-        cmd = [ 'git', 'apply', '--reverse', '--check', str(patch) ]
-        res = subprocess.run( cmd, cwd = src, capture_output = True,
-                              env = env, check = False )
-        if res.returncode:
-            raise SystemExit( f'ERROR: The sources in {src} do not include'
-                              f' {patch.name}. If it is not part of NCrystal'
-                              ' there yet, it can be added by running in'
-                              f' that directory: git apply {patch}' )
+    # A patch is applied if it can be taken out again, after those which come
+    # after it. This is tried on a copy of the files which they change.
+    patches = find_patches()
+    with tempfile.TemporaryDirectory() as tmp:
+        for patch in patches:
+            for line in capture( 'git', 'apply', '--numstat', '-z',
+                                 patch ).split('\0'):
+                name = line.split('\t')[-1]
+                if name and src.joinpath( name ).is_file():
+                    copy = pathlib.Path( tmp, name )
+                    copy.parent.mkdir( parents = True, exist_ok = True )
+                    shutil.copy( src / name, copy )
+        # (git apply ignores files outside of a repository which it is run
+        # in, so none above the copy counts)
+        env = dict( os.environ,
+                    GIT_CEILING_DIRECTORIES = str( pathlib.Path(tmp).parent ) )
+        missing = [ p for p in reversed( patches ) if subprocess.run(
+            [ 'git', 'apply', '--reverse', str(p) ], cwd = tmp, env = env,
+            capture_output = True, check = False ).returncode ][::-1]
+    if missing:
+        raise SystemExit( f'ERROR: The sources in {src} do not include '
+                          + ', '.join( p.name for p in missing )
+                          + '. What is not part of NCrystal there yet can be'
+                          ' added by running in that directory: git apply '
+                          + ' '.join( str(p) for p in missing ) )
+
+def hash_of_sources( src ):
+    # Of all that the NCrystal library is built from.
+    digest = hashlib.sha256()
+    for f in sorted( [ *src.joinpath('ncrystal_core').rglob('*'),
+                       *src.joinpath('data').rglob('*'),
+                       src / 'ncrystal_python' / 'src' / 'NCrystal'
+                       / '_ncmat2cpp_impl.py' ] ):
+        if f.is_file():
+            data = f.read_bytes()
+            digest.update( f'{f.relative_to(src)}\0{len(data)}\0'.encode() )
+            digest.update( data )
+    return digest.hexdigest()
 
 def cmake_configure( srcdir, blddir, *cfgargs ):
     run( 'emcmake', 'cmake', '-S', srcdir, '-B', blddir,
          '-DCMAKE_BUILD_TYPE=Release', *cfgargs )
 
-def cmake_build( blddir, jobs, *targets, keep_going = False ):
+def cmake_build( blddir, jobs, *targets, keep_going = False, timeout = None ):
     ninja = blddir.joinpath('build.ninja').exists()
     run( 'cmake', '--build', blddir, '--parallel',
          *( [ jobs ] if jobs else [] ),
          *( [ '--target', *targets ] if targets else [] ),
-         *( [ '--', '-k0' if ninja else '-k' ] if keep_going else [] ) )
+         *( [ '--', '-k0' if ninja else '-k' ] if keep_going else [] ),
+         timeout = timeout )
 
-def builds( blddir, jobs, *targets, keep_going = False ):
-    # Whether the targets can be built (errors are printed, but do not stop).
+def builds( blddir, jobs, *targets, keep_going = False, timeout = None ):
+    # Whether the targets can be built, in time (errors are printed, but do
+    # not stop).
     try:
-        cmake_build( blddir, jobs, *targets, keep_going = keep_going )
-    except subprocess.CalledProcessError:
+        cmake_build( blddir, jobs, *targets, keep_going = keep_going,
+                     timeout = timeout )
+    except ( subprocess.CalledProcessError, subprocess.TimeoutExpired ):
         return False
     return True
 
@@ -258,6 +301,7 @@ class Plugin:
             # (it becomes part of the names of C functions and of files)
             self.problem = 'Its name can not be used here'
         elif ( not re.fullmatch( r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', key )
+               or { '.', '..' } & set( key.split('/') )
                or '..' in ( self.subdir or '' ).split('/') ):
             self.problem = 'The plugin database does not tell where it is'
         elif not isinstance( needs, list ):
@@ -480,19 +524,27 @@ def inspect_plugin( p ):
     if not p.code and not p.files:
         p.problem = 'It has neither code nor data files'
 
-def starts( blddir, plugins, mode = None, timeout = 60 ):
-    # Whether the module just built works with these plugins switched on,
-    # or with a mode, whether their own test functions then pass and the
-    # data files of the last one load, with scattering components which add
-    # up ('test'), see checkplugins.mjs. Gives None if so, and else why not.
-    # Without node this can not be told, and is taken to be so. With a
-    # mode, each data file of the last one adds 10 s to the time allowed.
+_no_time_left = 'the time for all plugins is used up'
+
+def starts( blddir, plugins, option = '--test', timeout = 60,
+            deadline = math.inf ):
+    # Whether the module just built works with these plugins switched on: with
+    # --test, whether their own test functions pass and the data files of the
+    # last one load, with scattering components which add up, and with
+    # --start=<file of the standard data library>, whether that material works
+    # (see checkplugins.mjs). Gives None if so, and else why not. Without node
+    # this can not be told, and is taken to be so. With --test, each data file
+    # of the last one adds 10 s to the time allowed, which ends at the
+    # deadline (in the time of time.monotonic) in any case.
     node = os.environ.get('EMSDK_NODE') or shutil.which('node')
     if not node:
         warn( 'The plugins were not tried out, as node was not found' )
         return None
-    if mode:
+    if option == '--test':
         timeout += 10 * len( plugins[-1].files )
+    left = deadline - time.monotonic()
+    if left <= 0:
+        return _no_time_left
     # (a file of its own, as several can run at once)
     with tempfile.NamedTemporaryFile( 'w', suffix = '.json', dir = blddir,
                                       delete = False ) as fh:
@@ -501,43 +553,57 @@ def starts( blddir, plugins, mode = None, timeout = 60 ):
                      for p in plugins }, fh )
     files = pathlib.Path( fh.name )
     cmd = [ node, str( wasmdir / 'checkplugins.mjs' ),
-            str( blddir / 'ncrystal.mjs' ), str( files ),
-            *( [ f'--{mode}' ] if mode else [] ), *( p.name for p in plugins ) ]
+            str( blddir / 'ncrystal.mjs' ), str( files ), option,
+            *( p.name for p in plugins ) ]
     print( '==>', ' '.join( cmd ), flush = True )
     try:
-        res = subprocess.run( cmd, check = False, timeout = timeout,
-                              stderr = subprocess.PIPE, text = True )
+        res = subprocess.run( cmd, check = False,
+                              timeout = min( timeout, left ),
+                              stderr = subprocess.PIPE, text = True,
+                              errors = 'replace' )
     except subprocess.TimeoutExpired:
-        return f'it takes over {timeout} s'
+        return ( f'it takes over {timeout} s' if timeout <= left
+                 else _no_time_left )
     finally:
         files.unlink()
     if not res.returncode:
         return None
-    # (the last line tells what failed)
     print( res.stderr, end = '', flush = True )
-    lines = ( res.stderr or '' ).strip().splitlines()
-    return lines[-1].removeprefix('checkplugins: ') if lines else 'it fails'
+    return why_failed( res.returncode, res.stderr )
 
-def imports_from_js( wasmfile ):
-    # The number of imports of a WebAssembly module: functions, memories,
-    # tables and globals, which all come from its JavaScript.
-    data = wasmfile.read_bytes()
-    def leb128( i ):
-        value = shift = 0
-        while True:
-            byte = data[i]
-            i += 1
-            value |= ( byte & 0x7f ) << shift
-            shift += 7
-            if byte < 0x80:
-                return value, i
-    i = 8  # (after the magic number and version)
-    while i < len( data ):
-        section, ( size, i ) = data[i], leb128( i + 1 )
-        if section == 2:
-            return leb128( i )[0]
-        i += size
-    return 0
+def why_failed( code, stderr ):
+    # Why checkplugins.mjs failed: as it told, or else (if node itself was
+    # stopped) as far as can be seen.
+    lines = stderr.splitlines()
+    for start in ( 'checkplugins: ', 'FATAL ERROR: ' ):
+        found = [ line for line in lines if line.startswith( start ) ]
+        if found:
+            return found[-1].removeprefix('checkplugins: ')
+    return ( f'it was stopped by signal {-code}' if code < 0
+             else f'it ended with exit code {code}' )
+
+# Names of data segments and symbols from which Emscripten takes JavaScript
+# (EM_JS, EM_ASM, EM_JS_DEPS, embind), see its tools/extract_metadata.py.
+_js_names = re.compile( r'^\s*Name: ((?:__(?:start|stop)_)?'
+                        r'em_(?:js|asm|lib_deps|embind)\b'
+                        r'|__em_(?:js|lib_deps)_\S*)', re.MULTILINE )
+
+def js_in_object( path ):
+    # The name of something in an object file (or archive) from which
+    # Emscripten takes JavaScript, else None.
+    readobj = pathlib.Path( capture( 'em-config', 'LLVM_ROOT' ),
+                            'llvm-readobj' )
+    m = _js_names.search( capture( readobj, '--sections', '--symbols', path ) )
+    return m and m.group(1)
+
+def comparable_js( text ):
+    # The JavaScript of a module as a list of its parts, without what also
+    # differs between modules with the same JavaScript: the amount of static
+    # data, the short names of imports and exports, and their order.
+    text = re.sub( r'\b\d{5,}\b', 'N', text )
+    text = re.sub( r'\bwasmExports\["\w{1,3}"\]', 'wasmExports[]', text )
+    text = re.sub( r'([{,])\w{1,3}:', r'\1:', text )
+    return sorted( re.split( r'[;{}]', text ) )
 
 # Functions which plugins must not call, by what calling them means. C++
 # names are demangled, and matched up to the first "(" or "<".
@@ -571,6 +637,21 @@ def forbidden_call( symbol ):
             return what
     return None
 
+def objects_of( plugin, blddir ):
+    # Its compiled code.
+    return sorted( blddir.joinpath( 'CMakeFiles', f'ncwebplugin_{plugin.name}'
+                                    '.dir' ).rglob('*.o') )
+
+def check_js_in_objects( plugins, blddir ):
+    # Leaves out the plugins which bring JavaScript of their own.
+    for p in plugins:
+        for obj in objects_of( p, blddir ):
+            found = js_in_object( obj )
+            if found:
+                p.problem = ( f'Its code has JavaScript in it ({found} in'
+                              f' {obj.name.removesuffix(".o")})' )
+                break
+
 def check_calls( plugins, blddir ):
     # Leaves out the plugins with code which call functions they must not:
     # their compiled code tells, however the sources are written.
@@ -580,8 +661,7 @@ def check_calls( plugins, blddir ):
     for p in plugins:
         if p.problem or not p.code:
             continue
-        objdir = blddir / 'CMakeFiles' / f'ncwebplugin_{p.name}.dir'
-        for obj in sorted( objdir.rglob('*.o') ):
+        for obj in objects_of( p, blddir ):
             out = capture( nm, '--undefined-only', '--just-symbol-name',
                            '-C', obj )
             found = [ ( w, sym ) for sym in out.splitlines()
@@ -594,9 +674,19 @@ def check_calls( plugins, blddir ):
 
 def check_with_semgrep( plugins, workdir ):
     # Leaves out the plugins with code in which semgrep finds what the rules
-    # in plugins_semgrep.yml forbid. Their sources are copied without hidden
-    # files (so that no .semgrepignore of theirs counts), and an empty
-    # .semgrepignore stands for the default one, which leaves out more.
+    # in plugins_semgrep.yml forbid. It must see all files, as the compiler can
+    # include any: so they are copied (but for the data of git) with ".src"
+    # added to their names (so that none is an ignore file), as UTF-8 and with
+    # an empty line on top (else those not in UTF-8, or which start like
+    # binary files, are left out). An empty .semgrepignore stands for the
+    # default one, which leaves out more.
+    def copy( src, dst ):
+        data = pathlib.Path( src ).read_bytes()
+        try:
+            data.decode()
+        except UnicodeDecodeError:
+            data = data.decode( 'latin-1' ).encode()
+        pathlib.Path( dst + '.src' ).write_bytes( b'\n' + data )
     checked = [ p for p in plugins if p.code and not p.problem ]
     if workdir.exists():
         shutil.rmtree( workdir )
@@ -604,13 +694,14 @@ def check_with_semgrep( plugins, workdir ):
     workdir.joinpath('.semgrepignore').touch()
     for p in checked:
         shutil.copytree( p.dir, workdir / p.name, symlinks = True,
-                         ignore = lambda _, names: [ n for n in names
-                                                     if n.startswith('.') ] )
+                         ignore = shutil.ignore_patterns('.git'),
+                         copy_function = copy )
     if not shutil.which('semgrep'):
         raise SystemExit( 'ERROR: semgrep not found' )
     cmd = [ 'semgrep', 'scan', '--config',
             str( wasmdir / 'plugins_semgrep.yml' ),
             '--metrics=off', '--disable-version-check', '--no-git-ignore',
+            '--disable-nosem',
             '--max-target-bytes=0', '--quiet', '--json', '.' ]
     print( '==>', ' '.join( cmd ), flush = True )
     res = subprocess.run( cmd, cwd = workdir, capture_output = True,
@@ -628,33 +719,51 @@ def check_with_semgrep( plugins, workdir ):
         name, _, path = r['path'].partition('/')
         p = byname[name]
         if not p.problem:
-            p.problem = ( f'{r["extra"]["message"]} ({path} line'
-                          f' {r["start"]["line"]})' )
+            p.problem = ( f'{r["extra"]["message"]}'
+                          f' ({path.removesuffix(".src")} line'
+                          f' {r["start"]["line"] - 1})' )
 
-def largest_working( plugins, works ):
-    # The plugins which work together: all of them if they do, and else
-    # those found by adding one at a time and keeping what works.
-    if works( plugins ):
-        return list( plugins )
-    kept = []
+def failing( plugins, problem_of, deadline = math.inf ):
+    # The plugins which fail, and why. None do if all work together, and else
+    # those are found by adding one at a time to those which work (until the
+    # deadline). problem_of gives None for plugins which work together.
+    why = problem_of( plugins )
+    if why is None:
+        return {}
+    if len( plugins ) == 1:
+        return { plugins[0] : why }
+    kept, out = [], {}
     for p in plugins:
-        if works( [ *kept, p ] ):
+        why = ( f'It was not tried, as {_no_time_left}'
+                if time.monotonic() > deadline else problem_of( [ *kept, p ] ) )
+        if why is None:
             kept.append( p )
-    return kept
+        else:
+            out[p] = why
+    return out
 
 def test_timeout( strict ):
     # The time (s) allowed for the test functions of a plugin, besides that
     # for its data files (see starts).
     return 30 if strict else 60
 
-def build_module( plugins, bld, jobs, prefix, strict = False ):
+# The time (s) allowed for all plugins together, so that slow ones do not use
+# up that of the CI job: until all are linked, and in total. (Usually about 50 s
+# and 210 s there, and the rest of the job takes about 5 of its 15 minutes.)
+_time_to_link = 180
+_time_in_total = 480
+
+def build_module( plugins, bld, jobs, prefix, strict = False,
+                  material = 'Al_sg225.ncmat' ):
     # Builds the module with the code of as many plugins as possible: a
-    # plugin whose code does not compile, link or start, which adds
-    # JavaScript, or which does not pass its own test functions and the
-    # checks of its data files (in time), is left out. With strict, also
-    # one which calls functions it must not, and the time for tests is
-    # shorter.
+    # plugin is left out if its code does not compile, link or start, if it
+    # brings JavaScript, or if it does not pass its own test functions and the
+    # checks of its data files (in time). With strict, also if it calls
+    # functions it must not, and the time for tests is shorter. The material
+    # is one in the module, to see that it works.
     blddir = bld / 'ncweb_bld'
+    candidates = []
+    js = None
     def configure( candidates, linked ):
         cmake_configure( wasmdir, blddir,
                          f'-DNCrystal_DIR={prefix}/lib/cmake/NCrystal',
@@ -662,106 +771,87 @@ def build_module( plugins, bld, jobs, prefix, strict = False ):
                                                         for p in candidates ),
                          '-DNCWEB_PLUGINS_LINKED=' + ';'.join( p.name for p
                                                                in linked ) )
-    def configures( candidates ):
+    def setup_problem( candidates ):
         try:
             configure( candidates, [] )
         except subprocess.CalledProcessError:
-            return False
-        return True
-    def links( linked ):
+            return 'Its code could not be set up for building'
+        return None
+    def module_problem( linked ):
+        # Builds the module with these plugins.
         configure( candidates, linked )
-        return builds( blddir, jobs )
-    def leave_out( dropped, problem ):
-        for p in dropped:
-            p.problem = problem
+        if not builds( blddir, jobs, timeout = 90 if linked else None ):
+            return 'Its code could not be linked for the web'
+        # (whatever way it got in, and before any of it is run)
+        if linked and js != js_of_module():
+            return 'Its code changes the JavaScript of the web module'
+        why = starts( blddir, linked, f'--start={material}' )
+        return why and f'Its code does not start in the web module: {why}'
+    def js_of_module():
+        return comparable_js( ( blddir / 'ncrystal.mjs' ).read_text() )
+    def left( some ):
         leave_out_unmet( plugins )
+        return [ p for p in some if not p.problem ]
+    def keep_working( some, problem_of ):
+        # Ends with a call of problem_of for just those which are kept.
+        while found := failing( some, problem_of, start + _time_to_link ):
+            for p, why in found.items():
+                p.problem = why
+            some = left( some )
+        return some
 
-    leave_out_unmet( plugins )
-    wanted = [ p for p in plugins if p.code and not p.problem ]
-    candidates = largest_working( wanted, configures )
-    leave_out( [ p for p in wanted if p not in candidates ],
-               'Its code could not be set up for building' )
-    configure( candidates, [] )
+    # First without plugins, as they are not to blame if that fails.
+    why = module_problem( [] )
+    if why:
+        raise SystemExit( 'ERROR: The web module does not work, already'
+                          f' without plugins. {why}' )
+    js = js_of_module()
+
+    start = time.monotonic()
+    candidates = keep_working( left( p for p in plugins if p.code ),
+                               setup_problem )
     # (all at once, past failures, and then one at a time to find those
     # which fail, which then only redoes what failed)
     targets = [ f'ncwebplugin_{p.name}' for p in candidates ]
     if targets:
-        builds( blddir, jobs, *targets, keep_going = True )
-    compiled = [ p for p, t in zip( candidates, targets, strict = True )
-                 if builds( blddir, jobs, t ) ]
-    leave_out( [ p for p in candidates if p not in compiled ],
-               'Its code could not be compiled for the web' )
+        builds( blddir, jobs, *targets, keep_going = True, timeout = 90 )
+    for p, t in zip( candidates, targets, strict = True ):
+        if not builds( blddir, jobs, t, timeout = 20 ):
+            p.problem = 'Its code could not be compiled for the web (in time)'
     # (also those which need one left out are not linked)
-    compiled = [ p for p in compiled if not p.problem ]
+    linked = left( candidates )
+    check_js_in_objects( linked, blddir )
     if strict:
-        check_calls( compiled, blddir )
-        leave_out_unmet( plugins )
-        compiled = [ p for p in compiled if not p.problem ]
-    linked = largest_working( compiled, links )
-    leave_out( [ p for p in compiled if p not in linked ],
-               'Its code could not be linked for the web' )
-    linked = [ p for p in linked if not p.problem ]
-    # All JavaScript which the module can call is imported by it, so plugins
-    # must not add imports. (EM_JS, EM_ASM, emscripten_run_script and the
-    # like all do, and plugins can not add options to the linking.)
-    if not links( [] ):
-        raise SystemExit( 'ERROR: The module could not be linked' )
-    allowed = imports_from_js( blddir / 'ncrystal.wasm' )
-    clean = largest_working( linked, lambda used: links( used ) and
-                             imports_from_js( blddir / 'ncrystal.wasm' )
-                             <= allowed )
-    leave_out( [ p for p in linked if p not in clean ],
-               'Its code adds JavaScript to the web module' )
-    linked = [ p for p in clean if not p.problem ]
+        check_calls( linked, blddir )
+    linked = left( linked )
+    passed = []
     while True:
-        # (the last build above need not have been of these)
-        configure( candidates, linked )
-        cmake_build( blddir, jobs )
-        started = largest_working( linked, lambda used:
-                                   starts( blddir, used ) is None )
-        problem = 'Its code does not start in the web module'
-        if started == linked:
-            # (each on its own, as when it is the only plugin in use, and
-            # several at once)
-            with concurrent.futures.ThreadPoolExecutor(
-                    os.cpu_count() ) as pool:
-                why = dict( zip( linked, pool.map(
-                    lambda p: starts( blddir, switched_on( p, plugins ),
-                                      'test', test_timeout( strict ) ),
-                    linked ), strict = True ) )
-            started = [ p for p in linked if why[p] is None ]
-            problem = None
-        if started == linked:
+        linked = keep_working( linked, module_problem )
+        # Each on its own, as when it is the only plugin in use, and several
+        # at once. (Those which passed need not do so again when others are
+        # left out of the module.)
+        tested = [ p for p in plugins if not p.problem and p not in passed ]
+        with concurrent.futures.ThreadPoolExecutor( os.cpu_count() ) as pool:
+            found = list( pool.map(
+                lambda p: starts( blddir, switched_on( p, plugins ),
+                                  timeout = test_timeout( strict ),
+                                  deadline = start + _time_in_total ),
+                tested ) )
+        for p, why in zip( tested, found, strict = True ):
+            if why:
+                p.problem = ( 'Its own test or the checks of its data files'
+                              f' do not pass in the web module: {why}' )
+            else:
+                passed.append( p )
+        if not any( found ):
             break
-        for p in linked:
-            if p not in started:
-                leave_out( [ p ], problem or (
-                    'Its own test or the checks of its data files do not'
-                    f' pass in the web module: {why[p]}' ) )
-        linked = [ p for p in started if not p.problem ]
+        linked = left( linked )
 
 def switched_on( plugin, plugins ):
     # The plugins switched on to use one: those it needs and then itself, in
     # the order of the database (as on the website, which has those needed
     # first).
     return [ q for q in plugins if q in with_needs( plugin, plugins ) ]
-
-def check_data_files( plugins, blddir, strict = False ):
-    # Leaves out plugins without code whose data files do not load, or have
-    # scattering components which do not add up (those of plugins with code
-    # are checked with their test functions, see build_module).
-    checked = [ p for p in plugins
-                if not p.code and p.files and not p.problem ]
-    with concurrent.futures.ThreadPoolExecutor( os.cpu_count() ) as pool:
-        why = list( pool.map( lambda p: starts( blddir,
-                                                switched_on( p, plugins ),
-                                                'test',
-                                                test_timeout( strict ) ),
-                              checked ) )
-    for p, w in zip( checked, why, strict = True ):
-        if w:
-            p.problem = f'Its data files do not pass the checks: {w}'
-
 
 def write_plugin_data( plugins, outdir ):
     # Data files are fetched by the website one at a time, when needed. The
@@ -817,6 +907,7 @@ def main():
                           'emscripten' : emversion,
                           'src' : str(src) if args.src else None,
                           'only' : args.only,
+                          'hash' : hash_of_sources( src ),
                           'patches' : { p.name : hashlib.sha256(
                               p.read_bytes() ).hexdigest()
                                         for p in find_patches() } } )
@@ -855,10 +946,8 @@ def main():
     fetch_plugins( plugins, src, repo, commit, bld / 'plugins_src' )
     if args.strict:
         check_with_semgrep( plugins, bld / 'semgrep' )
-    build_module( plugins, bld, args.jobs, prefix, strict = args.strict )
-    leave_out_unmet( plugins )
-    check_data_files( plugins, bld / 'ncweb_bld', strict = args.strict )
-    leave_out_unmet( plugins )
+    build_module( plugins, bld, args.jobs, prefix, strict = args.strict,
+                  **( { 'material' : args.only[0] } if args.only else {} ) )
     write_plugin_data( plugins, reporoot / 'web' / 'public' / 'plugins' )
     write_readme( args.only, reporoot / 'web' / 'public' )
 

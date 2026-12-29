@@ -19,11 +19,14 @@
 ##                                                                            ##
 ################################################################################
 
-"""Tests of how wasm/build.py reads plugins (the building itself is tested by
-the tests of the website, which use the module)."""
+"""Tests of wasm/build.py, mostly of how it reads and checks plugins (the
+module as a whole is tested by the tests of the website, which use it)."""
 
 import importlib.util
 import pathlib
+import shutil
+import subprocess
+import time
 
 import pytest
 
@@ -151,6 +154,12 @@ NoRepo:
   description: Something.
 BadRepo:
   github_repo_key: "someone/some/../../other"
+DotsAsName:
+  github_repo_key: "someone/.."
+DotAsName:
+  github_repo_key: "someone/."
+DotsAsOwner:
+  github_repo_key: "../some"
 Outside:
   github_repo_key: "someone/some"
   repo_subdir: "../elsewhere"
@@ -161,7 +170,8 @@ Fine:
 """ )
     found = { p.name : p for p in build.read_plugin_database( tmp_path ) }
     assert 'name' in found['Bad-Name'].problem
-    for name in ( 'NoRepo', 'BadRepo', 'Outside', 'JustText' ):
+    for name in ( 'NoRepo', 'BadRepo', 'DotsAsName', 'DotAsName',
+                  'DotsAsOwner', 'Outside', 'JustText' ):
         assert 'does not tell where' in found[name].problem
     assert found['Fine'].problem is None
     assert found['Fine'].subdir == 'a/b'
@@ -199,16 +209,151 @@ def test_plugin_without_code_or_data( build, tmp_path ):
     build.inspect_plugin( data )
     assert 'neither code nor data' in data.problem
 
-def test_largest_working( build ):
-    # All if they work together, else those which work when added in turn:
+def test_failing( build ):
+    # None if all work together, else those which fail when added in turn:
     tried = []
-    def works( names ):
+    def problem_of( names ):
         tried.append( list(names) )
-        return 'b' not in names and not { 'c', 'd' } <= set( names )
-    assert build.largest_working( [ 'a', 'c' ], works ) == [ 'a', 'c' ]
+        bad = 'b' in names or { 'c', 'd' } <= set( names )
+        return f'{names[-1]} is bad' if bad else None
+    assert build.failing( [ 'a', 'c' ], problem_of ) == {}
     assert tried == [ [ 'a', 'c' ] ]
-    assert build.largest_working( list('abcde'), works ) == list('ace')
-    assert build.largest_working( [], works ) == []
+    assert build.failing( list('abcde'), problem_of ) == {
+        'b' : 'b is bad', 'd' : 'd is bad' }
+    tried.clear()
+    assert build.failing( [ 'b' ], problem_of ) == { 'b' : 'b is bad' }
+    assert tried == [ [ 'b' ] ]
+    # Nothing more is tried once the time is up:
+    out = build.failing( [ 'a', 'b' ], problem_of, time.monotonic() - 1 )
+    assert list( out ) == [ 'a', 'b' ]
+    assert 'time for all plugins' in out['a']
+
+def test_run_with_timeout( build, tmp_path ):
+    # What the command started is stopped with it:
+    start = time.monotonic()
+    with pytest.raises( subprocess.TimeoutExpired ):
+        build.run( 'sh', '-c', '(sleep 2; touch late) & wait',
+                   cwd = tmp_path, timeout = 0.5 )
+    assert time.monotonic() - start < 1.8
+    time.sleep( 2 )
+    assert not ( tmp_path / 'late' ).exists()
+    build.run( 'true', timeout = 10 )
+    with pytest.raises( subprocess.CalledProcessError ):
+        build.run( 'false', timeout = 10 )
+
+def fake_build( build, monkeypatch, tmp_path, problems, js = None ):
+    # build_module with nothing really built: problems has those told by
+    # starts, by option and plugin, and js the JavaScript added by plugins.
+    linked, tried = [], []
+    def configure( _src, blddir, *args ):
+        names = args[-1].split('=',1)[1].split(';')
+        linked[:] = [ n for n in names if n ]
+        write( blddir / 'ncrystal.mjs', 'f();' + ''.join(
+            ( js or {} ).get( n, '' ) for n in linked ) )
+    def starts( _blddir, plugins, option = '--test', **_ ):
+        tried.append( ( option, [ p.name for p in plugins ] ) )
+        return next( ( problems[ ( option, n ) ]
+                       for n in [ None, *( p.name for p in plugins ) ]
+                       if ( option, n ) in problems ), None )
+    monkeypatch.setattr( build, 'cmake_configure', configure )
+    monkeypatch.setattr( build, 'builds', lambda *_, **__: True )
+    monkeypatch.setattr( build, 'starts', starts )
+    plugins = [ build.Plugin( n, { 'github_repo_key': 'someone/x' } )
+                for n in ( 'A', 'B', 'C', 'Data' ) ]
+    for p in plugins:
+        p.code = p.name != 'Data'
+    build.build_module( plugins, tmp_path, 1, tmp_path )
+    return { p.name : p.problem for p in plugins }, linked, tried
+
+_start = '--start=Al_sg225.ncmat'
+
+def test_build_module( build, tmp_path, monkeypatch ):
+    found, linked, tried = fake_build(
+        build, monkeypatch, tmp_path,
+        { ( _start, 'A' ) : 'broken', ( '--test', 'C' ) : 'slow' } )
+    assert found['A'] == 'Its code does not start in the web module: broken'
+    assert found['C'].endswith( 'do not pass in the web module: slow' )
+    assert found['B'] is None and found['Data'] is None
+    assert linked == [ 'B' ]
+    # (first without plugins, and those which passed are tested only once)
+    assert tried[0] == ( _start, [] )
+    assert tried.count( ( '--test', [ 'B' ] ) ) == 1
+
+def test_plugins_changing_javascript( build, tmp_path, monkeypatch ):
+    found, linked, _ = fake_build( build, monkeypatch, tmp_path, {},
+                                   js = { 'B' : 'alert(1);' } )
+    assert 'JavaScript' in found['B']
+    assert linked == [ 'A', 'C' ]
+
+def test_module_which_does_not_start( build, tmp_path, monkeypatch ):
+    # (the plugins are not to blame)
+    with pytest.raises( SystemExit, match = r'without plugins.*: broken' ):
+        fake_build( build, monkeypatch, tmp_path,
+                    { ( _start, None ) : 'broken' } )
+
+def commit( repo, **files ):
+    git = [ 'git', '-c', 'user.name=x', '-c', 'user.email=x@example.org' ]
+    if not ( repo / '.git' ).exists():
+        subprocess.run( [ *git, 'init', '-q', repo ], check = True )
+    for name, text in files.items():
+        write( repo / name, text )
+    subprocess.run( [ *git, 'add', '.' ], cwd = repo, check = True )
+    subprocess.run( [ *git, 'commit', '-q', '-m', 'x' ], cwd = repo,
+                    check = True )
+
+def make_patches( build, monkeypatch, tmp_path, *texts ):
+    # Patches which each take file f from one text to the next. Gives the
+    # sources with all of them.
+    repo = tmp_path / 'src'
+    commit( repo, f = texts[0] )
+    for i, text in enumerate( texts[1:] ):
+        write( repo / 'f', text )
+        write( tmp_path / 'wasm' / 'patches' / f'{i+1}.patch', subprocess.run(
+            [ 'git', 'diff' ], cwd = repo, check = True,
+            capture_output = True, text = True ).stdout )
+        commit( repo )
+    monkeypatch.setattr( build, 'wasmdir', tmp_path / 'wasm' )
+    return repo
+
+def test_patches( build, tmp_path, monkeypatch ):
+    # (which change the same and neighbouring lines)
+    texts = [ 'a\nb\nc\n', 'a\nB\nc\n', 'a\nBB\nc\n', 'a\nBB\nC\n' ]
+    src = make_patches( build, monkeypatch, tmp_path, *texts )
+    build.check_patches_applied( src )
+    assert ( src / 'f' ).read_text() == texts[-1]
+    # Those which are missing are named, in the order to apply them:
+    write( src / 'f', texts[1] )
+    with pytest.raises( SystemExit ) as e:
+        build.check_patches_applied( src )
+    assert 'include 2.patch, 3.patch.' in str( e.value )
+    write( src / 'f', texts[0] )
+    build.apply_patches( src )
+    assert ( src / 'f' ).read_text() == texts[-1]
+    with pytest.raises( SystemExit, match = r'1\.patch does not apply' ):
+        build.apply_patches( src )
+
+def test_fetch_ncrystal( build, tmp_path, monkeypatch ):
+    commit( tmp_path / 'repo', f = 'text' )
+    build.fetch_ncrystal( str( tmp_path / 'repo' ), 'HEAD', tmp_path / 'out' )
+    assert ( tmp_path / 'out' / 'f' ).read_text() == 'text'
+    waits = []
+    monkeypatch.setattr( build.time, 'sleep', waits.append )
+    with pytest.raises( SystemExit, match = r'nosuch.*not be fetched' ):
+        build.fetch_ncrystal( str( tmp_path / 'repo' ), 'nosuch',
+                              tmp_path / 'out' )
+    assert len( waits ) == 2
+
+def test_hash_of_sources( build, tmp_path ):
+    write( tmp_path / 'ncrystal_core' / 'src' / 'a.cc', 'a' )
+    write( tmp_path / 'data' / 'a.ncmat', 'a' )
+    first = build.hash_of_sources( tmp_path )
+    # (examples are not part of the library)
+    write( tmp_path / 'examples' / 'plugin' / 'a.cc', 'a' )
+    assert build.hash_of_sources( tmp_path ) == first
+    write( tmp_path / 'data' / 'a.ncmat', 'b' )
+    second = build.hash_of_sources( tmp_path )
+    write( tmp_path / 'ncrystal_core' / 'src' / 'b.cc' )
+    assert len( { first, second, build.hash_of_sources( tmp_path ) } ) == 3
 
 def test_data_and_licence_for_the_website( build, tmp_path ):
     code, data = plugins( build, tmp_path )
@@ -241,11 +386,16 @@ def test_trying_out_plugins( build, tmp_path, monkeypatch ):
             stderr = 'Something.\ncheckplugins: A test failed: why\n' )
     monkeypatch.setenv( 'EMSDK_NODE', 'node' )
     monkeypatch.setattr( build.subprocess, 'run', fakerun )
-    assert build.starts( tmp_path, [ p ] ) is None
-    assert build.starts( tmp_path, [ p ], 'test' ) == 'A test failed: why'
+    assert build.starts( tmp_path, [ p ], _start ) is None
+    assert build.starts( tmp_path, [ p ] ) == 'A test failed: why'
     # (with 10 s more for each data file)
-    assert build.starts( tmp_path, [ p ], 'test',
+    assert build.starts( tmp_path, [ p ],
                          timeout = 20 ) == 'it takes over 30 s'
+    # (unless the time for all plugins ends before)
+    for left in ( 5, -5 ):
+        assert build.starts( tmp_path, [ p ], deadline = time.monotonic()
+                             + left ) == build._no_time_left
+    assert len( cmds ) == 4
     assert cmds[0][-1] == 'WithCode'
     assert cmds[1][-2:] == [ '--test', 'WithCode' ]
     assert files[0] == { 'WithCode': { 'code': False,
@@ -348,14 +498,77 @@ def test_needs_first( build ):
     # (also with needs in a circle, each plugin once)
     assert order == [ 'B', 'C', 'A', 'E', 'D' ]
 
-def test_imports_from_js( build, tmp_path ):
-    # (a module with a type section, then an import section of 2 entries)
-    f = tmp_path / 'm.wasm'
-    f.write_bytes( b'\0asm\1\0\0\0' + bytes( [ 1, 4, 1, 0x60, 0, 0 ] )
-                   + bytes( [ 2, 1, 2 ] ) )
-    assert build.imports_from_js( f ) == 2
-    f.write_bytes( b'\0asm\1\0\0\0' )
-    assert build.imports_from_js( f ) == 0
+# Tests with Emscripten are skipped where it is not activated.
+needs_emcc = pytest.mark.skipif( not shutil.which('emcc'),
+                                 reason = 'emcc not found' )
+
+_em = '#include <emscripten.h>\n'
+_clean_code = 'int g( int x ) { static int a[50000]; return a[x]++; }'
+
+@needs_emcc
+@pytest.mark.parametrize( 'code, found', [
+    ( _clean_code, None ),
+    ( 'extern "C" int em_js_like( int x ) { return x; }', None ),
+    ( _em + 'EM_JS( void, never_called, (), { alert(1); } );',
+      '__em_js__never_called' ),
+    ( _em + 'int g( int x ) { return EM_ASM_INT( { return $0; }, x ); }',
+      'em_asm' ),
+    ( _em + 'EM_JS_DEPS( some, "$ccall" );', '__em_lib_deps_some' ),
+    # (without the macros)
+    ( '__attribute__((used)) char x[] asm("__em_js__f") = "()<::>{}";',
+      '__em_js__f' ),
+    ( '__attribute__((used,section("em_js"))) char x[] = "()<::>{}";',
+      'em_js' ),
+    ( '__attribute__((used)) char x[] asm("__start_em_asm") = "alert(1)";',
+      '__start_em_asm' ) ] )
+def test_js_in_object( build, tmp_path, code, found ):
+    write( tmp_path / 'a.cc', code )
+    subprocess.run( [ 'em++', '-c', 'a.cc' ], cwd = tmp_path, check = True )
+    res = build.js_in_object( tmp_path / 'a.o' )
+    assert ( res is None ) if found is None else res in ( found, 'em_js',
+                                                          'em_lib_deps' )
+
+@needs_emcc
+def test_comparable_js( build, tmp_path ):
+    def js( *codes ):
+        # (linked like the module, see CMakeLists.txt)
+        srcs = []
+        for i, code in enumerate( codes ):
+            srcs.append( f'{i}.cc' )
+            write( tmp_path / srcs[-1], code )
+        subprocess.run( [ 'em++', '-O3', '-fwasm-exceptions', '-sMODULARIZE',
+                          '-sEXPORT_ES6', '-sALLOW_MEMORY_GROWTH',
+                          '-sEXPORTED_FUNCTIONS=_malloc,_free,_f',
+                          '-sEXPORTED_RUNTIME_METHODS=UTF8ToString,HEAPF64',
+                          *srcs, '-o', 'm.mjs' ], cwd = tmp_path, check = True )
+        return build.comparable_js( ( tmp_path / 'm.mjs' ).read_text() )
+    main = ( '#include <cstdio>\nint g( int );\n'
+             'extern "C" int f() { return std::puts("a") + g(1); }' )
+    base = js( main, 'int g( int x ) { return x; }' )
+    assert js( _clean_code, main ) == base
+    # (code put after the body of a function which is never called)
+    assert js( main, _em + _clean_code
+               + 'EM_JS( void, h, (), { } alert(1); { } );' ) != base
+    assert js( main, _em + 'int g( int ) {'
+               ' emscripten_run_script( "alert(1)" ); return 1; }' ) != base
+
+def test_why_failed( build ):
+    crash = '\nRuntimeError: unreachable\n    at x\n\nNode.js v24.1.0\n'
+    why = 'checkplugins: A test function of plugin X crashed: unreachable'
+    assert build.why_failed( 1, crash + why ) == why.split( ': ', 1 )[1]
+    assert build.why_failed( 1, why + crash ) == why.split( ': ', 1 )[1]
+    assert build.why_failed( -6, 'x\nFATAL ERROR: Out of memory\n y\n' ) == (
+        'FATAL ERROR: Out of memory' )
+    assert build.why_failed( -11, '' ) == 'it was stopped by signal 11'
+    assert build.why_failed( 1, crash ) == 'it ended with exit code 1'
+
+@pytest.mark.skipif( not shutil.which('node'), reason = 'node not found' )
+def test_crash_in_checkplugins( build, tmp_path ):
+    write( tmp_path / 'ncrystal.mjs', 'export default () => {'
+           ' throw new WebAssembly.RuntimeError("unreachable\\nhere"); };' )
+    for option in ( '--test', _start ):
+        assert build.starts( tmp_path, [ build.Plugin( 'X', {} ) ], option
+                            ) == 'Starting the module crashed: unreachable here'
 
 def test_semgrep( build, tmp_path ):
     if not build.shutil.which('semgrep'):
@@ -370,13 +583,31 @@ def test_semgrep( build, tmp_path ):
         p.dir, p.code = tmp_path / 'src' / name, True
         write( p.dir / 'src' / 'NCThing.cc', code )
         found.append( p )
-    # (a .semgrepignore of the plugin does not count)
-    write( tmp_path / 'src' / 'Hidden' / '.semgrepignore', '*\n' )
+    # (ignore files and comments of the plugin do not count)
+    for name in ( '.semgrepignore', '.gitignore' ):
+        write( tmp_path / 'src' / 'Hidden' / name, '*\n' )
+    # All files count, as the compiler can include any:
+    asm = 'void f() { asm("nop"); } // nosemgrep'
+    others = ( '.hidden.hh', '.dir/a.hh', 'README', 'a.txt', 'a.gif',
+               'tests/a.min.js', '.semgrepignore', 'latin1.hh' )
+    for i, name in enumerate( others ):
+        p = build.Plugin( f'Other{i}', { 'github_repo_key': 'someone/x' } )
+        p.dir, p.code = tmp_path / 'src' / p.name, True
+        write( p.dir / name, 'GIF89a\n' + asm )
+        if name == 'latin1.hh':
+            ( p.dir / name ).write_bytes( b'// \xe9\n' + asm.encode() )
+        found.append( p )
+    p = build.Plugin( 'CMake', { 'github_repo_key': 'someone/x' } )
+    p.dir, p.code = tmp_path / 'src' / 'CMake', True
+    write( p.dir / 'CMakeLists.txt', 'FetchContent_Declare( x )' )
+    found.append( p )
     build.check_with_semgrep( found, tmp_path / 'work' )
     assert [ p.problem for p in found ] == [
         None, 'Embeds or runs JavaScript (src/NCThing.cc line 1)',
         'Has inline assembly (src/NCThing.cc line 1)',
-        'Has inline assembly (src/NCThing.cc line 1)' ]
+        'Has inline assembly (src/NCThing.cc line 1)',
+        *( f'Has inline assembly ({name} line 2)' for name in others ),
+        'Downloads in its CMake files (CMakeLists.txt line 1)' ]
 
 def test_strict_entries( build ):
     p = build.Plugin( 'X', { 'github_repo_key': 'someone/x',
