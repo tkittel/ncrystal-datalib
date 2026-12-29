@@ -179,7 +179,7 @@ function Result({
     !!cfg && ((signal) => engine.materialInfo(cfg, { maxPlanes: 0 }, signal)),
     [engine, cfg],
   );
-  if (check.error) problem = `NCrystal can not use it: ${check.error}`;
+  if (check.error) problem = `NCrystal cannot use it: ${check.error}`;
   const ready = check.value !== undefined;
   return (
     <div class="result">
@@ -253,7 +253,7 @@ function VibrationFields({
             checked={value.byMsd}
             onChange={() => set({ byMsd: true })}
           />
-          Mean-squared displacement (msd)
+          Mean squared displacement (msd)
         </label>
       </fieldset>
       {value.byMsd ? (
@@ -330,7 +330,7 @@ function SolidForm({ engine, onSelect }: Props) {
       >
         <summary>Atom vibrations (optional)</summary>
         <p class="hint">
-          A Debye temperature or a mean-squared displacement (msd, the same as
+          A Debye temperature or a mean squared displacement (msd, the same as
           Uiso in CIF files) describes how the atoms vibrate. Without one,
           NCrystal uses a Debye temperature of 300 K.
         </p>

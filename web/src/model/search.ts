@@ -117,11 +117,17 @@ function conditionValue(key: Condition['key'], typed: string) {
   return atomSymbol(v);
 }
 
+// The spellings of a word (in lower case), if the name of an element.
+export const spellings = (word: string): string[] =>
+  Object.values(names).find((ns) => ns.includes(word)) ?? [word];
+
 // The symbol of an element or isotope, typed in any case, or by the name
 // of the element ("al", "b10", "d", "boron").
 function atomSymbol(typed: string): string | undefined {
   for (const [symbol, ns] of Object.entries(names))
     if (symbol.toLowerCase() === typed || ns.includes(typed)) return symbol;
+  if (typed === 'h2') return 'D';
+  if (typed === 'h3') return 'T';
   const m = /^([a-z]{1,2})(\d+)$/.exec(typed);
   const element = m && atomSymbol(m[1] ?? '');
   return element && elementOf(element) === element

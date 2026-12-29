@@ -53,7 +53,7 @@ export function phasesCfg(
     const cfg = p.cfg.trim();
     if (!cfg) return { problem: `Phase ${i + 1} has no cfg-string.` };
     if (nested.has(cfg))
-      return { problem: `Phase ${i + 1} can not itself have phases.` };
+      return { problem: `Phase ${i + 1} cannot itself have phases.` };
     const density = densities?.get(cfg);
     if (typeof density === 'string')
       return { problem: `Phase ${i + 1}: ${density}` };

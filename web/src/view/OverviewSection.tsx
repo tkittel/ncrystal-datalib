@@ -31,12 +31,14 @@ import {
   composition,
   dynamicsSummary,
   formatPercent,
+  hasDynamics,
   keyFacts,
   structureSummary,
   unitCellScene,
 } from '../model/matinfo';
 import type { CellScene } from '../model/unitcell';
 import { type ScatterComponent, type XVar, xsPlot } from '../model/xsplot';
+import { OrientedNote } from './OrientedNote';
 import { PlotView } from './PlotView';
 import { kindRgb, UnitCellView } from './UnitCellView';
 import type { View } from './urlstate';
@@ -52,6 +54,8 @@ interface Props {
   components: ScatterComponent[];
   // Whether all parts of the scattering are among them.
   complete: boolean;
+  // Whether the cross sections depend on the direction of the neutrons.
+  oriented: boolean;
   xvar: XVar;
   onXVar: (xvar: XVar) => void;
   // The entry of the data file in the library, if the cfg-string has one.
@@ -104,7 +108,7 @@ export function OverviewSection(props: Props) {
         <div class="hero-text">
           <h2>
             {(entry && materialTitle(entry.comments)) ||
-              'Material of a cfg-string'}
+              quoted(cfg.length > 40 ? `${cfg.slice(0, 38)}…` : cfg)}
           </h2>
           {error && (
             <p class="status" data-state="error">{`Error: ${error}`}</p>
@@ -121,9 +125,11 @@ export function OverviewSection(props: Props) {
                 {structure ?? 'The unit cell and lattice planes.'}
               </Card>
             )}
-            <Card view="dynamics" title="Dynamics" href={href}>
-              {dynamics ?? 'Phonon spectra and scattering kernels.'}
-            </Card>
+            {(!info || hasDynamics(info)) && (
+              <Card view="dynamics" title="Dynamics" href={href}>
+                {dynamics ?? 'Phonon densities of states and kernels.'}
+              </Card>
+            )}
             {props.validation && (
               <Card view="validation" title="Validation" href={href}>
                 Total cross sections compared with measurements.
@@ -161,17 +167,21 @@ export function OverviewSection(props: Props) {
               <XVarChoice value={xvar} onChange={props.onXVar} />
             </div>
             {/* (all of the plot leads to the larger one) */}
-            <a
-              class="xs-link"
-              href={href('xs')}
-              title="The cross sections in a larger plot"
-            >
-              <PlotView
-                spec={plot}
-                testid="xs-plot"
-                partial={!props.complete}
-              />
-            </a>
+            {props.oriented ? (
+              <OrientedNote />
+            ) : (
+              <a
+                class="xs-link"
+                href={href('xs')}
+                title="The cross sections in a larger plot"
+              >
+                <PlotView
+                  spec={plot}
+                  testid="xs-plot"
+                  partial={!props.complete}
+                />
+              </a>
+            )}
           </div>
         </div>
       </div>
@@ -198,9 +208,12 @@ function Facts({ info }: { info: MaterialInfo }) {
   return (
     <dl class="facts" data-testid="facts">
       {keyFacts(info).map((f) => (
-        <div key={f.label} title={f.note}>
+        <div key={f.label}>
           <dt>{f.label}</dt>
-          <dd>{f.value}</dd>
+          <dd>
+            {f.value}
+            {f.note && <small>{f.note}</small>}
+          </dd>
         </div>
       ))}
     </dl>

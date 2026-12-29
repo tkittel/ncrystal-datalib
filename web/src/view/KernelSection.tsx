@@ -22,6 +22,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Engine, MaterialInfo } from '../engine/api';
 import {
   defaultEnergies,
+  energiesValid,
   type KernelColours,
   kernelColours,
   kernelEntries,
@@ -139,6 +140,7 @@ export function KernelSection({ engine, cfg, info }: Props) {
           <input
             spellcheck={false}
             value={energyText}
+            aria-invalid={!energiesValid(energyText)}
             onInput={(ev) => setEnergyText(ev.currentTarget.value)}
           />
         </label>

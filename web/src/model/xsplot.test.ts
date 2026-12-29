@@ -157,11 +157,11 @@ test('plot comparing cfg-strings', () => {
     'energy',
     false,
   );
-  expect(scatter.title).toBe('Al_sg225.ncmat: scattering cross section');
+  expect(scatter.title).toBe('"Al_sg225.ncmat": scattering cross section');
   expect(scatter.y.label).toBe('Scattering cross section (barn per atom)');
   expect(scatter.curves.map((c) => c.label)).toEqual([
     'no further parameters',
-    'temp=100',
+    '"temp=100"',
   ]);
   expect(Array.from(scatter.curves[1]?.y ?? [])).toEqual([1, 4]);
   expect(scatter.legend).toBe('inside');
@@ -189,7 +189,7 @@ test('plot comparing cfg-strings', () => {
     true,
   );
   expect(some.curves.map((c) => [c.label, c.colour])).toEqual([
-    ['temp=100', 4],
+    ['"temp=100"', 4],
   ]);
 });
 
@@ -205,7 +205,7 @@ test('axes as chosen', () => {
     curves: [],
   };
   expect(withAxisChoices(spec, noAxisChoices)).toBe(spec);
-  // A range at first goes with its scale, and a logarithmic axis can not
+  // A range at first goes with its scale, and a logarithmic axis cannot
   // have ends at or below zero:
   const log = withAxisChoices(spec, { x: { scale: 'log' }, y: {} });
   expect(log.x).toEqual({ label: 'x', scale: 'log' });
@@ -215,4 +215,14 @@ test('axes as chosen', () => {
   });
   expect(ranged.x).toEqual({ label: 'x', scale: 'log', range: [null, 5] });
   expect(ranged.y).toEqual({ label: 'y', scale: 'linear', range: [null, 3] });
+  // Ends which would turn an axis round follow the data:
+  const curve = { label: 'c', x: [1, 10], y: [2, 20], style: 'line' as const };
+  const turned = withAxisChoices(
+    { ...spec, curves: [curve], keepZoom: 'k' },
+    { x: { range: [100, null] }, y: { range: [5, 1] } },
+  );
+  expect(turned.x.range).toEqual([null, null]);
+  expect(turned.y.range).toEqual([null, null]);
+  // A zoom is not kept across a choice:
+  expect(turned.keepZoom).not.toBe('k');
 });

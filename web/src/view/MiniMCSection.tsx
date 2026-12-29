@@ -91,12 +91,13 @@ export function MiniMCSection({ cfg, shown, createEngine }: Props) {
 
   // A simulation of another material is of no use, and neither is one for
   // a page which is no longer shown:
+  const ranFor = useRef<string | undefined>(undefined);
   useEffect(() => {
     setResult(undefined);
     setError(undefined);
+    ranFor.current = undefined;
     return stop;
   }, [cfg]);
-  const ranFor = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!shown || ranFor.current === cfg) return;
     ranFor.current = cfg;

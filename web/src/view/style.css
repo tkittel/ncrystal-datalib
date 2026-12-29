@@ -515,11 +515,6 @@ button.link {
   font-weight: 600;
 }
 
-.cellparams dt[title] {
-  text-decoration: underline dotted;
-  cursor: help;
-}
-
 .cellparams dd {
   margin: 0;
   white-space: pre-line;
@@ -1417,8 +1412,11 @@ ul.sources {
   background: var(--plotarea);
 }
 
-.overview .facts div[title] {
-  cursor: help;
+.overview .facts small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: normal;
 }
 
 .overview .facts dt {
@@ -1651,7 +1649,7 @@ ul.sources {
   font: inherit;
 }
 
-.plotcontrols input[aria-invalid="true"] {
+input[aria-invalid="true"] {
   border-color: var(--error);
   outline-color: var(--error);
 }

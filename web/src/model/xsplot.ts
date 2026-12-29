@@ -22,6 +22,7 @@
 
 import type { CfgTokens, CrossSections } from '../engine/api';
 import { cfgText } from './cfgparams';
+import { quoted } from './materials';
 import type { Axis, PlotSpec } from './plot';
 import { ekin2wl } from './units';
 
@@ -108,22 +109,53 @@ export const hasAxisChoices = (c: AxisChoices) =>
   [c.x, c.y].some((a) => a.scale || a.range);
 
 // An axis as chosen. Its range at first is only kept with its scale, and
-// ends a logarithmic axis can not have follow the data.
-function chosenAxis(axis: Axis, choice: AxisChoice): Axis {
+// ends a logarithmic axis cannot have follow the data.
+function chosenAxis(
+  axis: Axis,
+  choice: AxisChoice,
+  values: ArrayLike<number>[],
+): Axis {
   const scale = choice.scale ?? axis.scale;
   const range = choice.range ?? (scale === axis.scale ? axis.range : undefined);
   const end = (v: number | null) =>
     v === null || !Number.isFinite(v) || (scale === 'log' && v <= 0) ? null : v;
   const { range: _, ...rest } = axis;
-  return range
-    ? { ...rest, scale, range: [end(range[0]), end(range[1])] }
-    : { ...rest, scale };
+  if (!range) return { ...rest, scale };
+  let [lo, hi] = [end(range[0]), end(range[1])];
+  // (an end beyond all values, or the other end, would turn the axis round)
+  let [min, max] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  for (const vs of values)
+    for (let i = 0; i < vs.length; i++) {
+      const v = end(vs[i] ?? null);
+      if (v !== null) [min, max] = [Math.min(min, v), Math.max(max, v)];
+    }
+  if (lo !== null && hi !== null && lo >= hi) lo = hi = null;
+  else if (min <= max) {
+    if (lo !== null && hi === null && lo >= max) lo = null;
+    else if (hi !== null && lo === null && hi <= min) hi = null;
+  }
+  return { ...rest, scale, range: [lo, hi] };
 }
 
-// A plot with the axes as chosen.
+// A plot with the axes as chosen. The zoom is not kept across a new choice.
 export function withAxisChoices(spec: PlotSpec, c: AxisChoices): PlotSpec {
   if (!hasAxisChoices(c)) return spec;
-  return { ...spec, x: chosenAxis(spec.x, c.x), y: chosenAxis(spec.y, c.y) };
+  return {
+    ...spec,
+    x: chosenAxis(
+      spec.x,
+      c.x,
+      spec.curves.map((v) => v.x),
+    ),
+    y: chosenAxis(
+      spec.y,
+      c.y,
+      spec.curves.map((v) => v.y),
+    ),
+    ...(spec.keepZoom && {
+      keepZoom: `${spec.keepZoom} ${JSON.stringify(c)}`,
+    }),
+  };
 }
 
 function xValues(xs: CrossSections, xvar: XVar): Float64Array {
@@ -226,7 +258,7 @@ export function comparisonPlot(
       ? []
       : [
           {
-            label: rest[i] || 'no further parameters',
+            label: rest[i] ? quoted(rest[i]) : 'no further parameters',
             x: xValues(xs, xvar),
             y: absorption ? totalXs(xs) : xs.scatter,
             style: 'line' as const,
@@ -235,7 +267,7 @@ export function comparisonPlot(
         ],
   );
   return {
-    title: common ? `${common}: ${what.toLowerCase()}` : what,
+    title: common ? `${quoted(common)}: ${what.toLowerCase()}` : what,
     ...xsAxes(
       xvar,
       lines[0]?.x ?? [],

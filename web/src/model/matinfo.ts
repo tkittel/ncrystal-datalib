@@ -404,6 +404,15 @@ export function structureSummary(info: MaterialInfo): string | undefined {
     return `${crystals} of the ${info.phases.length} phases are crystals.`;
 }
 
+// Whether there is anything to show of the dynamics (phonon densities of
+// states or kernels), in the material or a phase of it.
+export const hasDynamics = (info: MaterialInfo): boolean =>
+  [info, ...info.phases.map((p) => p.info)].some((i) =>
+    i.dynamics.some((d) =>
+      ['vdos', 'vdosdebye', 'scatknl'].includes(d.dynamics.model),
+    ),
+  );
+
 // What the inelastic scattering is calculated from, in one line.
 export function dynamicsSummary(info: MaterialInfo): string | undefined {
   const all = [info, ...info.phases.map((p) => p.info)].flatMap(

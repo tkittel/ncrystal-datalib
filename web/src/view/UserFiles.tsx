@@ -120,7 +120,7 @@ export function UserFiles({ engine, selected, onSelect }: Props) {
               type="button"
               class="remove"
               aria-label={`Remove ${f.name}`}
-              onClick={() => removeUserFile(f.name)}
+              onClick={() => removeUserFile(engine, f.name)}
             >
               Remove
             </button>

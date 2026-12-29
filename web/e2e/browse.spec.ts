@@ -431,6 +431,20 @@ test('the same value typed again gives the same', async ({ page }) => {
   await expect(dcutoff).toHaveValue('-1');
 });
 
+test('going through the parameters changes nothing', async ({ page }) => {
+  await page.goto('./#cfg=Al_sg225.ncmat%3Bcoh_elas%3Dfalse');
+  const cfg = page.getByTestId('cfg-input');
+  const panel = page.getByTestId('cfg-params');
+  await panel.locator('summary').first().click();
+  await expect(
+    panel.getByLabel('coh_elas (incl. Bragg diffraction)'),
+  ).not.toBeChecked();
+  await panel.getByLabel('temp', { exact: true }).focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+  await expect(cfg).toHaveValue('Al_sg225.ncmat;coh_elas=false');
+  await expect(panel.locator('.problem')).toHaveCount(0);
+});
+
 test('values typed are kept as typed', async ({ page }) => {
   await page.goto('./#cfg=Al_sg225.ncmat');
   const cfg = page.getByTestId('cfg-input');

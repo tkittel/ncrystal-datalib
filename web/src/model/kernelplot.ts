@@ -108,6 +108,10 @@ export function parseEnergies(text: string): number[] {
     .slice(0, 8);
 }
 
+// Whether all of the text is used.
+export const energiesValid = (text: string) =>
+  parseEnergies(text).length === text.split(/[\s,;]+/).filter(Boolean).length;
+
 // The kinematic limit in a kernel: alpha and beta along it, for a neutron
 // energy of e (in units of kT). It runs from the largest
 // beta at backward scattering, by the lowest beta there is (-e, where the

@@ -49,7 +49,7 @@ export interface Quantity<Unit extends string> {
 }
 
 // How the atoms of a solid vibrate: a Debye temperature (K), or a
-// mean-squared displacement (msd, Å²) at a temperature (K).
+// mean squared displacement (msd, Å²) at a temperature (K).
 export type Vibration =
   | { debyeTemperature: number }
   | { msd: number; at: number };
@@ -195,7 +195,7 @@ export function gasMixCfg(spec: GasMixSpec): string {
   if (spec.temperature) cfg += `/${temperature(spec.temperature)}`;
   const humidity = spec.relativeHumidity ?? 0;
   if (!(humidity >= 0 && humidity <= 1))
-    throw new Error('The relative humidity must be from 0 to 100%');
+    throw new Error('The relative humidity must be from 0 to 100 %');
   if (humidity > 0) cfg += `/${humidity}relhumidity`;
   return cfg;
 }

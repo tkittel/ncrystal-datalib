@@ -218,9 +218,13 @@ test('values', () => {
   expect(typedValue(temp, '  ')).toBeNull();
   expect(typedValue(temp, '-1')).toBeNull();
   const flag = param('coh_elas', 'boolean', '1');
-  expect(isEnabled(flag, undefined)).toBe(true);
-  expect(isEnabled(flag, '0')).toBe(false);
-  expect(isEnabled(param('x', 'boolean', '0'), undefined)).toBe(false);
+  const enabled = (cfg: string) =>
+    isEnabled(decodedValue(core.decodeCfg(cfg), flag));
+  expect(enabled('Al_sg225.ncmat')).toBe(true);
+  for (const v of ['1', 'true'])
+    expect(enabled(`Al_sg225.ncmat;coh_elas=${v}`)).toBe(true);
+  for (const v of ['0', 'false'])
+    expect(enabled(`Al_sg225.ncmat;coh_elas=${v}`)).toBe(false);
 });
 
 test('descriptions', () => {

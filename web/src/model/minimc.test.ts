@@ -62,14 +62,15 @@ const result: MiniMCResult = {
 
 test('scenario strings', () => {
   expect(scenarioString('', '1e5')).toBe('1e5 times');
+  expect(scenarioString('"1.8Aa"', '1e5')).toBe('1.8Aa 1e5 times');
   expect(scenarioString(' 1.8Aa on 1cm slab ', '1e6')).toBe(
     '1.8Aa on 1cm slab 1e6 times',
   );
 });
 
 test('texts', () => {
-  expect(withAngstrom('1.8Aa and 1/Aa, but not Aaa')).toBe(
-    '1.8Å and 1/Å, but not Aaa',
+  expect(withAngstrom('1.80000001Aa and 1/Aa, but not Aaa')).toBe(
+    '1.8 Å and 1/Å, but not Aaa',
   );
   expect(quantityLabel(tally)).toBe('Wavelength (Å)');
   expect(quantityLabel({ ...tally, unit: '' })).toBe('Wavelength');
@@ -86,7 +87,7 @@ test('summary', () => {
 test('plot', () => {
   const spec = miniMCPlot(result, tally, true);
   expect(spec.title).toBe(
-    '"X.ncmat;comp=o\'neill": 1.8Å neutrons on a sphere with radius 5mm',
+    '"X.ncmat;comp=o\'neill": 1.8 Å neutrons on a sphere with radius 5mm',
   );
   expect(spec.x.label).toBe('Wavelength (Å)');
   expect(spec.y).toMatchObject({ scale: 'log', range: [10, 140] });
@@ -104,9 +105,9 @@ test('plot', () => {
   // The parts stacked from the bottom, as in ncrystal_minimc, with the
   // total on top as points:
   expect(spec.curves.map((c) => c.label)).toEqual([
-    'Scattered several times, not always elastically (5%)',
-    'Scattered once, elastically (20%)',
-    'Not scattered (70%)',
+    'Scattered several times, not always elastically (5 %)',
+    'Scattered once, elastically (20 %)',
+    'Not scattered (70 %)',
     'All neutrons leaving the sample',
   ]);
   expect(spec.curves.map((c) => c.style)).toEqual([

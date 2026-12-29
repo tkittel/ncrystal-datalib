@@ -97,10 +97,10 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
         capacity at that temperature. A material as in the Debye model would
         give a horizontal line: the view shows how a spectrum differs from that
         model, and differences which the heat capacities compress. It is only
-        shown where a 1% change of the heat capacity changes it by at most 3%
-        (up to about half the Debye temperature): towards the classical limit,
-        small differences give large ones. Measured points without an apparent
-        Debye temperature over all of their error bar are left out.
+        shown where a 1&nbsp;% change of the heat capacity changes it by at most
+        3&nbsp;% (up to about half the Debye temperature): towards the classical
+        limit, small differences give large ones. Measured points without an
+        apparent Debye temperature over all of their error bar are left out.
       </p>
       <h4>Reading the plot</h4>
       <p>
@@ -136,9 +136,9 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
       <h4>Apparent Debye temperature</h4>
       <p>
         The Debye temperature for which the Debye model gives the same entropy
-        at that temperature. It is only shown where a 1% change of the entropy
-        changes it by at most 3%. Measured points without an apparent Debye
-        temperature over all of their error bar are left out.
+        at that temperature. It is only shown where a 1&nbsp;% change of the
+        entropy changes it by at most 3&nbsp;%. Measured points without an
+        apparent Debye temperature over all of their error bar are left out.
       </p>
       <h4>Reading the plot</h4>
       <p>
@@ -171,7 +171,7 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
         Where the motion of the atoms is harmonic: anharmonic effects increase
         the displacements at high temperatures. Values from diffraction can
         include static disorder of the sample and errors of the structure
-        refinement, and are often uncertain by 10% or more. At the lowest
+        refinement, and are often uncertain by 10&nbsp;% or more. At the lowest
         temperatures, the displacements approach those of the zero-point motion,
         not zero.
       </p>

@@ -84,11 +84,10 @@ function onKey(ev: KeyboardEvent) {
   if (ev.shiftKey || ev.defaultPrevented) return;
   const t = ev.target as HTMLElement | null;
   // (not where the key moves a text cursor or changes a value)
-  const typing =
-    'input:not([type="checkbox"]):not([type="radio"]):not([type="button"])';
+  const typing = 'input:not([type="checkbox"]):not([type="button"])';
   if (t?.closest(`${typing}, textarea, select, [contenteditable]`)) return;
-  while (zoomed.length && !zoomed[zoomed.length - 1]?.isConnected) zoomed.pop();
-  const el = zoomed[zoomed.length - 1];
+  // (a plot in a view not shown has no size)
+  const el = [...zoomed].reverse().find((z) => z.offsetWidth > 0);
   if (!el) return;
   ev.preventDefault();
   zoomBack(el);
@@ -181,6 +180,7 @@ export function PlotView({
     observer.observe(el);
     return () => {
       observer.disconnect();
+      noteZoom(el, 0);
       removePlot(el);
     };
   }, []);

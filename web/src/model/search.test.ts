@@ -96,7 +96,9 @@ test('materials meeting conditions', () => {
   const glass: SearchFacts = { ...glassy, crystal: false, atoms: ['Si', 'O'] };
   const ok = (f: SearchFacts, search: string) =>
     parseSearch(search).conditions.every((c) => meets(f, c));
-  expect(ok(heavyWater, 'is:liquid has:D has:H has:hydrogen has:O')).toBe(true);
+  expect(
+    ok(heavyWater, 'is:liquid has:D has:H2 has:H has:hydrogen has:O'),
+  ).toBe(true);
   for (const s of ['is:crystal', 'is:solid', 'has:H10'])
     expect(ok(heavyWater, s)).toBe(false);
   expect(ok(al, 'is:crystal is:element system:cubic sg:225 has:Al')).toBe(true);

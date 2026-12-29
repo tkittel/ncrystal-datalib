@@ -63,7 +63,7 @@ export function Tabs<T extends string>(props: {
     const [b, t] = [bar.getBoundingClientRect(), tab.getBoundingClientRect()];
     if (t.left < b.left) bar.scrollLeft -= b.left - t.left;
     else if (t.right > b.right) bar.scrollLeft += t.right - b.right;
-  }, [prefix, selected]);
+  }, [prefix, selected, tabs.map((t) => t.value).join()]);
   // (not the arrow keys, as the left one zooms back in plots)
   const keys: Record<string, () => void> = {
     Home: () => go(0),

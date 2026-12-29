@@ -54,6 +54,8 @@ test('empty search keeps all', () => {
 
 test('words must all match, in name, description or comments', () => {
   expect(names('al')).toEqual(['Al_sg225.ncmat', 'Al2O3_sg167_Corundum.ncmat']);
+  // (the names of elements in all their spellings)
+  expect(names('aluminum')).toEqual(['Al_sg225.ncmat']);
   expect(names('AL fcc')).toEqual(['Al_sg225.ncmat']);
   expect(names('foil sg194')).toEqual(['Be_sg194.ncmat']);
   expect(names('nosuch')).toEqual([]);

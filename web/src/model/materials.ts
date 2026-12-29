@@ -22,7 +22,7 @@
 
 import type { SearchFacts } from '../data/searchindex';
 import type { DecodedCfg, MaterialEntry } from '../engine/api';
-import { meets, parseSearch } from './search';
+import { meets, parseSearch, spellings } from './search';
 
 // An entry found by a search. If some of the words searched for are only
 // in the comments of the data file, the first line having one is given.
@@ -56,10 +56,11 @@ export function searchMaterials(
     let score = 1;
     let context: string | undefined;
     for (const word of words) {
-      if (name.includes(word)) score += foundIn.name;
-      else if (description.includes(word)) score += foundIn.description;
+      const within = (t: string) => spellings(word).some((w) => t.includes(w));
+      if (within(name)) score += foundIn.name;
+      else if (within(description)) score += foundIn.description;
       else {
-        const line = entry.comments.find((c) => c.toLowerCase().includes(word));
+        const line = entry.comments.find((c) => within(c.toLowerCase()));
         if (line === undefined) {
           score = 0;
           break;
@@ -126,3 +127,10 @@ export function materialTitle(comments: string[]): string {
 export function quoted(cfg: string): string {
   return `"${cfg}"`;
 }
+
+// The text typed, without such quotes around it.
+export const unquoted = (text: string) =>
+  text
+    .trim()
+    .replace(/^"([^"]*)"$/, '$1')
+    .trim();

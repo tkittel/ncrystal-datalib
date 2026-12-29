@@ -256,7 +256,7 @@ function Vdos({ info, cfg }: { info: MaterialInfo; cfg: string }) {
   if (!hasVdos(info)) return null;
   return (
     <>
-      <h3>Phonon spectra</h3>
+      <h3>Phonon density of states (VDOS)</h3>
       <p class="hint">
         The density of vibrational states of each kind of atom (also known as
         VDOS), from which the inelastic scattering is calculated. Each curve is

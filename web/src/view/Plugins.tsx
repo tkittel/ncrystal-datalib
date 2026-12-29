@@ -112,7 +112,7 @@ export function Plugins(props: Props) {
                 <span class="name">{p.name}</span>
               </label>
               <span class="offer">
-                {p.problem ? 'can not be used here' : pluginOffer(p)}
+                {p.problem ? 'cannot be used here' : pluginOffer(p)}
                 {!p.problem &&
                   p.needs.length > 0 &&
                   `, needs ${p.needs.join(', ')}`}

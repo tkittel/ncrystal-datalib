@@ -18,7 +18,7 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fileExtensions } from '../data/fileextensions';
 import { type DataFileSummary, loadValidationIndex } from '../data/validation';
 import type {
@@ -29,7 +29,7 @@ import type {
   StoppableEngine,
 } from '../engine/api';
 import { libraryCfg, libraryName } from '../model/materials';
-import { structureSummary } from '../model/matinfo';
+import { hasDynamics, structureSummary } from '../model/matinfo';
 import { pluginEntries, pluginsOfCfg, usablePlugins } from '../model/plugins';
 import { noAxisChoices } from '../model/xsplot';
 import { About } from './About';
@@ -78,6 +78,8 @@ const tabs = [
   { value: 'files', label: 'Upload' },
 ] as const;
 type Tab = (typeof tabs)[number]['value'];
+
+const siteTitle = document.title;
 
 const infoParts: InfoPart[] = ['composition', 'structure', 'dynamics', 'data'];
 
@@ -150,6 +152,14 @@ export function App({ engine, createEngine }: Props) {
     setUrl({ xvar: o.xvar, axes: o.axes });
   };
   const [tab, setTab] = useState<Tab>('library');
+  // Shows a tab of the side, which can be out of sight (on phones):
+  const side = useRef<HTMLElement>(null);
+  const showTab = (t: Tab) => {
+    setTab(t);
+    const top = side.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0 || top > window.innerHeight)
+      side.current?.scrollIntoView({ block: 'start' });
+  };
   // Counts the requests to put the focus on the search for materials:
   const [searchFocus, setSearchFocus] = useState(0);
   // The plugin last asked to be shown under Plugins (counted, so that the
@@ -200,7 +210,6 @@ export function App({ engine, createEngine }: Props) {
 
   // (the data files of plugins are listed with the plugins instead, and
   // found by searches, whether their plugin is in use or not)
-  const libraryMaterials = materials;
   const pluginMaterials = useMemo(
     () => pluginEntries(info?.plugins ?? []),
     [info],
@@ -215,10 +224,15 @@ export function App({ engine, createEngine }: Props) {
   );
   const decoded = decodedCall.value;
   const material = (decoded && libraryName(decoded)) ?? '';
+  useEffect(() => {
+    document.title = cfg ? `${cfg} - ${siteTitle}` : siteTitle;
+  }, [cfg]);
   // The views on offer, of which the first is shown if the one asked for
   // is not among them:
-  const hasValidation = validated.has(material);
-  const summary = summaries[material];
+  // (not for a file of the user with the name of one in the library)
+  const own = !!decoded && ownFile(userFiles, decoded);
+  const hasValidation = !own && validated.has(material);
+  const summary = own ? undefined : summaries[material];
   // (offered until known)
   const { value: matInfo } = useEngineCall(
     !!cfg && ((signal) => engine.materialInfo(cfg, { maxPlanes: 0 }, signal)),
@@ -226,10 +240,12 @@ export function App({ engine, createEngine }: Props) {
     true,
   );
   const hasStructure = !matInfo || structureSummary(matInfo) !== undefined;
+  const dynamic = !matInfo || hasDynamics(matInfo);
   const offered = mainViews.filter(
     (v) =>
       (v.value !== 'validation' || hasValidation) &&
-      (v.value !== 'structure' || hasStructure),
+      (v.value !== 'structure' || hasStructure) &&
+      (v.value !== 'dynamics' || dynamic),
   );
   const current = offered.some((v) => v.value === view) ? view : defaultView;
 
@@ -271,6 +287,7 @@ export function App({ engine, createEngine }: Props) {
     xs: xs.xs,
     components: xs.components,
     complete: xs.complete,
+    oriented: xs.oriented,
   };
 
   return (
@@ -279,12 +296,12 @@ export function App({ engine, createEngine }: Props) {
         info={info}
         onHome={() => setUrl({ cfg: undefined, view: defaultView })}
       />
-      <aside class="sidebar">
+      <aside class="sidebar" ref={side}>
         <Tabs prefix="side" tabs={[...tabs]} selected={tab} onSelect={setTab} />
         {/* (all kept, so that what was typed in them stays) */}
         <div {...panelProps('side', 'library')} hidden={tab !== 'library'}>
           <MaterialList
-            materials={libraryMaterials}
+            materials={materials}
             selected={material}
             validated={validated}
             onSelect={(name) => setCfg(libraryCfg(name))}
@@ -299,7 +316,7 @@ export function App({ engine, createEngine }: Props) {
               })
             }
             onCompose={(kind) => {
-              setTab('compose');
+              showTab('compose');
               setComposeAsked((a) => ({ kind, n: (a?.n ?? 0) + 1 }));
             }}
             focusSearch={searchFocus}
@@ -367,7 +384,7 @@ export function App({ engine, createEngine }: Props) {
                   return;
                 }
                 if ('tab' in go) {
-                  setTab(go.tab);
+                  showTab(go.tab);
                   if (go.tab === 'library') setSearchFocus((n) => n + 1);
                   return;
                 }
@@ -416,7 +433,7 @@ export function App({ engine, createEngine }: Props) {
             <PluginWarning
               plugins={cfgPlugins}
               onShow={(name) => {
-                setTab('plugins');
+                showTab('plugins');
                 setPluginShown((n) => ({ name, n: (n?.n ?? 0) + 1 }));
               }}
             />

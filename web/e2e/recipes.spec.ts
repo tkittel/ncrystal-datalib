@@ -38,6 +38,16 @@ test('recipes lead to materials, and back', async ({ page }) => {
   await page.goBack();
   await expect(recipes).toBeVisible();
 
+  // Single crystals, whose cross sections depend on the direction:
+  await recipes
+    .getByRole('button', { name: /graphite/i })
+    .first()
+    .click();
+  await expect(page.getByTestId('oriented')).toBeVisible();
+  await expect(page.getByTestId('unitcell-preview')).toBeVisible();
+  await page.goBack();
+  await expect(recipes).toBeVisible();
+
   // On a phone:
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./');

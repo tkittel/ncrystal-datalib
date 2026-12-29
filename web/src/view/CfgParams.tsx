@@ -156,11 +156,13 @@ export function CfgParams({ engine, cfg, onChange, open }: Props) {
   );
   const row = (p: CfgParam) => (
     <ParamRow
-      key={`${p.name}=${params.get(p.name)}`}
+      key={p.name}
       param={p}
       value={params.get(p.name)}
       decoded={
-        luxParts.includes(p.name) ? decodedValue(shown.decoded, p) : undefined
+        luxParts.includes(p.name) || p.type === 'boolean'
+          ? decodedValue(shown.decoded, p)
+          : undefined
       }
       lux={
         p.name === 'lux'
@@ -211,7 +213,7 @@ interface RowProps {
   // The value in the cfg-string, if the parameter is set there.
   value: string | undefined;
   // The value NCrystal decodes, for those set by others (shown when not
-  // set itself).
+  // set itself) and for boolean ones.
   decoded?: string | undefined;
   // For lux: the value NCrystal decodes (or the values it sets as text),
   // and the levels offered.
@@ -222,10 +224,13 @@ interface RowProps {
 
 function ParamRow({ param, value, decoded, lux, problem, onChange }: RowProps) {
   const [draft, setDraft] = useState(value ?? '');
+  useEffect(() => setDraft(value ?? ''), [value]);
+  // (leaving a field as it was changes nothing)
+  const commit = () =>
+    (draft !== (value ?? '') || problem) && onChange(typedValue(param, draft));
   const [first, rest] = splitDescription(param.description);
   const id = `param-${param.name}`;
   const flag = param.type === 'boolean';
-  const enabled = isEnabled(param, value);
   const toggle = switches[param.name];
   const on = !toggle?.offValues.includes(value ?? '');
   const field = (
@@ -240,9 +245,9 @@ function ParamRow({ param, value, decoded, lux, problem, onChange }: RowProps) {
       }
       value={on ? draft : ''}
       onInput={(ev) => setDraft(ev.currentTarget.value)}
-      onBlur={() => onChange(typedValue(param, draft))}
+      onBlur={commit}
       onKeyDown={(ev) => {
-        if (ev.key === 'Enter') onChange(typedValue(param, draft));
+        if (ev.key === 'Enter') commit();
       }}
     />
   );
@@ -261,10 +266,14 @@ function ParamRow({ param, value, decoded, lux, problem, onChange }: RowProps) {
         <input
           id={id}
           type="checkbox"
-          checked={enabled}
-          onChange={(ev) =>
-            onChange(typedValue(param, ev.currentTarget.checked ? '1' : '0'))
-          }
+          checked={isEnabled(decoded)}
+          // (where the phases differ)
+          indeterminate={decoded === undefined}
+          onChange={(ev) => {
+            const v = ev.currentTarget.checked ? '1' : '0';
+            // (one which the phases set is set for all of them)
+            onChange(value === undefined ? v : typedValue(param, v));
+          }}
         />
       ) : toggle ? (
         <span class="switch">

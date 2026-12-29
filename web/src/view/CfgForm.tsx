@@ -20,6 +20,7 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import type { Engine } from '../engine/api';
+import { unquoted } from '../model/materials';
 import { editablePhases, type Phase } from '../model/phases';
 import { CopyButton } from './CopyButton';
 import { useEngineCall } from './useengine';
@@ -41,7 +42,7 @@ export function CfgForm(props: Props) {
   const [draft, setDraft] = useState(cfg ?? '');
   useEffect(() => setDraft(cfg ?? ''), [cfg]);
   const { value: tokens } = useEngineCall(
-    !!draft.trim() && ((signal) => engine.tokeniseCfg(draft, signal)),
+    !!draft.trim() && ((signal) => engine.tokeniseCfg(unquoted(draft), signal)),
     [engine, draft],
   );
   const phases = tokens && editablePhases(tokens);
@@ -50,7 +51,7 @@ export function CfgForm(props: Props) {
       class="cfg"
       onSubmit={(ev) => {
         ev.preventDefault();
-        onCfg(draft.trim() || undefined);
+        onCfg(unquoted(draft) || undefined);
       }}
     >
       <label for="cfg">cfg-string</label>
@@ -77,7 +78,7 @@ export function CfgForm(props: Props) {
           type="button"
           title="Add the cfg-string to a material of several phases"
           disabled={!draft.trim()}
-          onClick={() => onAddPhase({ cfg: draft.trim(), fraction: '0' })}
+          onClick={() => onAddPhase({ cfg: unquoted(draft), fraction: '0' })}
         >
           Add as a phase
         </button>

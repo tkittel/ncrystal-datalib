@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from '@playwright/test';
-import { drawn, redrawn } from './helpers';
+import { drawn, plotParts, redrawn } from './helpers';
 
 test('cfg-strings can be copied', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -54,7 +54,7 @@ test('curves of several cfg-strings can be compared', async ({ page }) => {
   await expect(plot).toContainText('temp=600');
   await expect(plot).toContainText('no further parameters');
   await expect(plot).toContainText(
-    'stdlib::Al_sg225.ncmat: total cross section',
+    '"stdlib::Al_sg225.ncmat": total cross section',
   );
   await expect(plot).not.toContainText('Coherent elastic scattering');
   await page.getByLabel('Include absorption').uncheck();
@@ -116,7 +116,22 @@ test('scales and ranges of the axes can be chosen', async ({ page }) => {
   await expect(controls.getByLabel('x to')).toHaveValue('5');
   await expect(controls.getByLabel('log y')).toBeChecked();
 
-  // Numbers a logarithmic axis can not have are refused:
+  // A choice after zooming is shown, rather than the zoomed part:
+  const box = await plotParts(plot).area.boundingBox();
+  if (!box) throw new Error('no plot');
+  const at = (f: number) => [box.x + f * box.width, box.y + f * box.height];
+  const [x0 = 0, y0 = 0] = at(0.3);
+  const [x1 = 0, y1 = 0] = at(0.6);
+  await page.mouse.move(x0, y0);
+  await page.mouse.down();
+  await page.mouse.move(x1, y1, { steps: 5 });
+  await page.mouse.up();
+  await expect(controls.getByLabel('x to')).not.toHaveValue('5');
+  await redrawn(plot, () => controls.getByLabel('log y').uncheck());
+  await redrawn(plot, () => controls.getByLabel('log y').check());
+  await expect(controls.getByLabel('x to')).toHaveValue('5');
+
+  // Numbers a logarithmic axis cannot have are refused:
   const from = controls.getByLabel('y from');
   await from.fill('-1');
   await from.press('Enter');

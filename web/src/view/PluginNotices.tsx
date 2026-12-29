@@ -42,7 +42,7 @@ export function MissingPlugins(props: {
         <strong>{missing.join(', ')}</strong>, which{' '}
         {plural(missing, 'is', 'are')} not in use.{' '}
         {unavailable.length > 0 &&
-          `This site can not use ${unavailable.join(', ')}.`}
+          `This site cannot use ${unavailable.join(', ')}.`}
       </p>
       {enable.length > 0 && (
         <button
@@ -79,7 +79,7 @@ export function PluginWarning(props: {
     <p class="warning" data-testid="plugin-warning">
       <strong>Warning:</strong> this cfg-string needs the{' '}
       {plural(plugins, 'plugin', 'plugins')}{' '}
-      {plugins.map((name, i) => [i > 0 && ', ', link(name, name)])} installed.
+      {plugins.map((name, i) => [i > 0 && ', ', link(name, name)])} enabled.
     </p>
   );
 }

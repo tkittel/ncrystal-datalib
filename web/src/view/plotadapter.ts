@@ -371,6 +371,10 @@ const legendRoomFont = 16;
 
 // Narrower plots (px) have a legend asked for beside them below them.
 const besideMinWidth = 600;
+// The same for a legend inside, where it would cover the curves.
+const insideMinWidth = 500;
+
+const touch = () => matchMedia('(pointer: coarse)').matches;
 
 // The font of texts (Plotly's), and the sizes (px) of titles, in plots and
 // small ones, and of legends.
@@ -420,11 +424,22 @@ function titleLayout(el: HTMLElement): Partial<Layout> {
   const size = small ? titleSize.small : titleSize.plot;
   const lines = wrapped(text, el.clientWidth - 20, size);
   const more = Math.max(0, lines.length - 1) * Math.ceil(1.3 * size);
+  // (the mode bar, which always shows on touch screens, goes above it)
+  const bar = !small && touch();
   return {
-    title: { text: lines.join('<br>'), font: { size } },
+    title: {
+      text: lines.join('<br>'),
+      font: { size },
+      ...(bar && {
+        yref: 'paper',
+        y: 1,
+        yanchor: 'bottom',
+        pad: { b: 12 + more },
+      }),
+    },
     margin: small
       ? { t: 30 + more, r: 10, l: 60, b: 45 }
-      : { t: 50 + more, r: 20 },
+      : { t: (bar ? 75 : 50) + more, r: 20 },
   };
 }
 
@@ -537,10 +552,10 @@ async function draw(
     ...perCurve.flatMap((d, i) => (below.includes(i) ? [] : d.map(() => i))),
   ];
   if (spec.field) traces.push(colourScale(spec.field, theme));
-  const legend =
-    spec.legend === 'beside' && el.clientWidth < besideMinWidth
-      ? 'below'
-      : spec.legend;
+  const narrow =
+    el.clientWidth <
+    (spec.legend === 'beside' ? besideMinWidth : insideMinWidth);
+  const legend = narrow ? 'below' : spec.legend;
   // (lines left free in the title of the legend)
   const room = spec.legendRoom
     ? {
@@ -598,8 +613,7 @@ async function draw(
     : { displaylogo: false };
   // On touch screens, a swipe over a plot scrolls the page: zooming is
   // then chosen in the mode bar.
-  if (!spec.small && matchMedia('(pointer: coarse)').matches)
-    layout.dragmode = false;
+  if (!spec.small && touch()) layout.dragmode = false;
   const kept = zoomStates.get(el);
   // (only a view zoomed to: otherwise the new plot is shown as a whole)
   const keep =

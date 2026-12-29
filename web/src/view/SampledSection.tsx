@@ -31,7 +31,9 @@ import {
   sampledPlot,
   sampledSpectra,
 } from '../model/sampled';
+import { isOriented } from './crosssections';
 import { alphaBeta, ColourChoice } from './KernelSection';
+import { OrientedNote } from './OrientedNote';
 import { PlotView } from './PlotView';
 import { useEngineCall } from './useengine';
 
@@ -74,7 +76,7 @@ export function SampledSection({ engine, cfg }: Props) {
   const [elastic, setElastic] = useState<ElasticShown>('none');
   // (the number of scatterings sampled, as a power of ten)
   const [nexp, setNexp] = useState(5);
-  // (sampling starts once the typing pauses, as it can not be stopped once
+  // (sampling starts once the typing pauses, as it cannot be stopped once
   // started; an energy which is not valid keeps the last valid one, so that
   // its plots stay, and the page with them)
   const [settledText, setSettledText] = useState(energyText);
@@ -92,7 +94,7 @@ export function SampledSection({ engine, cfg }: Props) {
   // (elastic scatterings are left out afterwards, so that the material is
   // the same as elsewhere, which plugins can be slow to set up)
   const key = `${cfg} ${energy} ${n}`;
-  const { value: s, error } = useEngineCall(
+  const { value: found, error } = useEngineCall(
     materialTemperature !== undefined &&
       ((signal) => {
         const ekin = energy / 1000;
@@ -106,10 +108,16 @@ export function SampledSection({ engine, cfg }: Props) {
             xs: xs.scatter[0] ?? 0,
             ...found,
           }),
+          async (e) => {
+            if (await isOriented(engine, cfg, signal))
+              return 'oriented' as const;
+            throw e;
+          },
         );
       }),
     [engine, key],
   );
+  const s = found === 'oriented' ? undefined : found;
   const title = `${s?.energy} meV neutrons in ${quoted(cfg)}`;
   const kernel = useMemo(
     () =>
@@ -193,7 +201,8 @@ export function SampledSection({ engine, cfg }: Props) {
         </p>
       )}
       {error && <p class="status" data-state="error">{`Error: ${error}`}</p>}
-      {!error && (
+      {found === 'oriented' && <OrientedNote />}
+      {!error && found !== 'oriented' && (
         <>
           <PlotView spec={kernel} testid="sampled-kernel" />
           {kernel && (

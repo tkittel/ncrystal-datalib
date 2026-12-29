@@ -164,7 +164,7 @@ test('plugins of a cfg-string', () => {
       extensions,
     ),
   ).toEqual(['B']);
-  // Data files of plugins not in use, which NCrystal can not decode:
+  // Data files of plugins not in use, which NCrystal cannot decode:
   const cfg = 'phases<0.5*Al_sg225.ncmat&0.5*plugins::AB/y.ncmat>';
   expect(pluginsOfCfg(core.tokeniseCfg(cfg), undefined, plugins)).toEqual([
     'AB',

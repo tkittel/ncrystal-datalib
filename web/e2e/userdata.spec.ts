@@ -88,6 +88,11 @@ test('data files of the user', async ({ page }) => {
   await expect(list).toHaveCount(1);
   await page.getByRole('button', { name: 'Remove my_made-up.ncmat' }).click();
   await expect(list).toHaveCount(0);
+  // (NCrystal has it no longer)
+  await expect(page.getByTestId('status')).toHaveAttribute(
+    'data-state',
+    'error',
+  );
 
   // Files of other formats which NCrystal reads, told by their names:
   await expect(input).toHaveAttribute('accept', /\.cif/);
@@ -108,6 +113,54 @@ test('data files of the user', async ({ page }) => {
   await expect(page.getByTestId('cfg-input')).toHaveValue('Al.CIF');
   await page.getByRole('tab', { name: 'Cross sections' }).click();
   await expect(plot).toContainText('Al.CIF');
+});
+
+test('files of the user named as one of the library', async ({
+  page,
+  context,
+}) => {
+  await page.goto('./#cfg=Al_sg225.ncmat&view=structure');
+  const props = page.getByTestId('cell-parameters');
+  await expect(props).toContainText('= 4.04958 Å');
+  await expect(page.getByRole('tab', { name: 'Validation' })).toBeVisible();
+  const other = await context.newPage();
+  await other.goto('./#cfg=Cu_sg225.ncmat');
+  await other.getByRole('tab', { name: 'Upload' }).click();
+  await other.getByTestId('userfile-input').setInputFiles({
+    name: 'Al_sg225.ncmat',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(
+      [
+        'NCMAT v7',
+        '@CELL',
+        '  cubic 4.5',
+        '@SPACEGROUP',
+        '  225',
+        '@ATOMPOSITIONS',
+        '  Al 0 0 0',
+        '  Al 0 1/2 1/2',
+        '  Al 1/2 0 1/2',
+        '  Al 1/2 1/2 0',
+        '@DYNINFO',
+        '  element Al',
+        '  fraction 1',
+        '  type vdosdebye',
+        '  debye_temp 410',
+        '',
+      ].join('\n'),
+    ),
+  });
+  await expect(other.getByTestId('userfile-list')).toContainText('Al_sg225');
+  // It is shown in its place, in all tabs of the browser, without the
+  // validation of that of the library:
+  await expect(page.getByRole('tab', { name: 'Validation' })).toHaveCount(0);
+  await expect(props).toContainText('= 4.5 Å');
+  await page.reload();
+  await expect(props).toContainText('= 4.5 Å');
+  await expect(page.getByRole('tab', { name: 'Validation' })).toHaveCount(0);
+  await other.getByRole('button', { name: 'Remove Al_sg225.ncmat' }).click();
+  await expect(props).toContainText('= 4.04958 Å');
+  await expect(page.getByRole('tab', { name: 'Validation' })).toBeVisible();
 });
 
 test('plugins of NCrystal', async ({ page }) => {
@@ -164,7 +217,7 @@ test('plugins of NCrystal', async ({ page }) => {
   await expect(cfg).toHaveValue('plugins::DummyDataPlugin/dummy.ncmat');
   await expect(file).toHaveClass(/selected/);
   await expect(page.getByTestId('plugin-warning')).toHaveText(
-    'Warning: this cfg-string needs the plugin DummyDataPlugin installed.',
+    'Warning: this cfg-string needs the plugin DummyDataPlugin enabled.',
   );
   await page
     .getByTestId('plugin-warning')

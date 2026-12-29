@@ -87,7 +87,7 @@ test('cfg-string of phases', () => {
       { cfg: `phases<1*${al}>`, fraction: '0.5' },
       { cfg: al, fraction: '0.5' },
     ]),
-  ).toEqual({ problem: 'Phase 1 can not itself have phases.' });
+  ).toEqual({ problem: 'Phase 1 cannot itself have phases.' });
 });
 
 test('densities wanted for fractions by mass', () => {

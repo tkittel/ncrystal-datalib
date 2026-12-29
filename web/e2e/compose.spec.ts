@@ -58,7 +58,7 @@ test('materials can be composed from a formula', async ({ page }) => {
   await expect(show).toBeEnabled();
   // What only NCrystal can tell:
   await component.nth(0).fill('Xx');
-  await expect(composer).toContainText('NCrystal can not use it');
+  await expect(composer).toContainText('NCrystal cannot use it');
   await expect(show).toBeDisabled();
 
   // A free gas is rarely what is wanted:
@@ -72,7 +72,7 @@ test('materials can be composed from a formula', async ({ page }) => {
   await composer.getByLabel('Density').fill('2.52');
   await expect(composed).toHaveText('"solid::B4C/2.52gcm3"');
   await composer.getByText('Atom vibrations (optional)').click();
-  await composer.getByLabel('Mean-squared displacement (msd)').check();
+  await composer.getByLabel('Mean squared displacement (msd)').check();
   await composer.getByLabel('msd (Å²)').fill('0.01');
   await expect(composer).toContainText('temperature of the msd');
   await expect(show).toBeDisabled();
@@ -81,7 +81,7 @@ test('materials can be composed from a formula', async ({ page }) => {
   await composer.getByLabel('Each element separately').check();
   await expect(composed).toHaveText('"solid::B4C/2.52gcm3"');
   const boron = composer.getByTestId('vibrations-B');
-  await boron.getByLabel('Mean-squared displacement (msd)').check();
+  await boron.getByLabel('Mean squared displacement (msd)').check();
   await boron.getByLabel('msd (Å²)').fill('0.004');
   await boron.getByLabel('at temperature (K)').fill('300');
   await composer

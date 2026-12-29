@@ -38,10 +38,24 @@ export interface XsResults {
   components: ScatterComponent[];
   complete: boolean;
   busy: boolean;
+  // Whether there are none as they depend on the direction of the neutrons:
+  oriented: boolean;
   // Why there are no cross sections, or why some part is missing.
   error?: string;
   partsError?: string;
 }
+
+// Whether the scattering of a cfg-string depends on the direction of the
+// neutrons, as asked when its cross sections could not be calculated.
+export const isOriented = (
+  engine: Engine,
+  cfg: string,
+  signal?: AbortSignal,
+): Promise<boolean> =>
+  engine.process(cfg, 'scatter', signal).then(
+    (p) => p.oriented,
+    () => false,
+  );
 
 // Cross sections of a cfg-string, when needed. Plugins can take long to set
 // up a material, and the engine does one thing at a time, so the parts of
@@ -59,6 +73,7 @@ export function useCrossSections(
   const [total, setTotal] = useState<{ key: string; xs: CrossSections }>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string>();
+  const [orientedKey, setOrientedKey] = useState<string>();
   // The last results found (also when what is shown went elsewhere since),
   // which are not calculated again:
   const lastTotal = useRef<{ key: string; xs: CrossSections }>(undefined);
@@ -95,9 +110,13 @@ export function useCrossSections(
         setTotal(lastTotal.current);
         setBusy(false);
       },
-      (e: Error) => {
+      async (e: Error) => {
+        const oriented =
+          !abort.signal.aborted &&
+          (await isOriented(engine, cfg, abort.signal));
         if (abort.signal.aborted) return;
-        setError(e.message);
+        if (oriented) setOrientedKey(key);
+        else setError(e.message);
         setBusy(false);
       },
     );
@@ -142,6 +161,7 @@ export function useCrossSections(
     components: wrong ? [] : found,
     complete: all || !!mine?.error,
     busy,
+    oriented: orientedKey === key,
     ...(error && { error }),
     ...(partsError && { partsError }),
   };

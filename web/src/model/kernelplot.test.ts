@@ -23,6 +23,7 @@ import type { Kernel, MaterialInfo } from '../engine/api';
 import { logScale, rankScale } from './colourscale';
 import {
   defaultEnergies,
+  energiesValid,
   type KernelPlotOptions,
   kernelEntries,
   kernelPlot,
@@ -47,6 +48,12 @@ test('energies typed', () => {
   expect(parseEnergies('1, 25.3;200  1e3')).toEqual([1, 25.3, 200, 1000]);
   expect(parseEnergies('0, -1, x, 5,')).toEqual([5]);
   expect(parseEnergies('')).toEqual([]);
+  expect(['', '1, 5,', '1 x', '0'].map(energiesValid)).toEqual([
+    true,
+    true,
+    false,
+    false,
+  ]);
   // (at most 8)
   expect(parseEnergies('1 2 3 4 5 6 7 8 9')).toHaveLength(8);
 });

@@ -41,7 +41,7 @@ test('simulations of neutrons on a sample', async ({ page }) => {
   await run.click();
   await expect(command).toContainText('1.8Aa pencil');
   await expect(section.getByTestId('minimc-summary')).toContainText(
-    /^1\.8Å neutrons on a sphere with radius 5mm: [\d.]+% left the sample without being scattered/,
+    /^1\.8 Å neutrons on a sphere with radius 5mm: [\d.]+ % left the sample without being scattered/,
   );
   await expect(plot).toContainText('Scattering angle (degree)');
   await expect(plot).toContainText('Scattered once, elastically');
@@ -196,6 +196,22 @@ test('editing the energy of single scatterings keeps the page in place', async (
     '5 meV neutrons',
   );
   expect(Math.abs((await top()) - before)).toBeLessThan(1);
+});
+
+test('no result of another material is left behind', async ({ page }) => {
+  await page.goto('./#cfg=Al_sg225.ncmat&view=sim');
+  const plot = page.getByTestId('minimc-plot');
+  await expect(plot).toContainText('Al_sg225.ncmat');
+  const input = page.getByTestId('cfg-input');
+  for (const cfg of ['Cu_sg225.ncmat', 'Al_sg225.ncmat']) {
+    await page.getByRole('tab', { name: 'Cross sections' }).click();
+    // (quotes around it are taken as those it is shown with)
+    await input.fill(`"${cfg}"`);
+    await input.press('Enter');
+    await expect(input).toHaveValue(cfg);
+    await page.getByRole('tab', { name: 'Simulation' }).click();
+    await expect(plot).toContainText(cfg);
+  }
 });
 
 test('long titles are wrapped on phones', async ({ page }) => {

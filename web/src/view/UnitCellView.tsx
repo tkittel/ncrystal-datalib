@@ -500,8 +500,11 @@ export function Crystal({ rows }: { rows: InfoRow[] }) {
     <dl class="cellparams" data-testid="cell-parameters">
       {rows.map((r) => (
         <Fragment key={r.label}>
-          <dt title={r.note}>{r.label}</dt>
-          <dd>{r.value}</dd>
+          <dt>{r.label}</dt>
+          <dd>
+            {r.value}
+            {r.note && <small>{` (${r.note})`}</small>}
+          </dd>
         </Fragment>
       ))}
     </dl>

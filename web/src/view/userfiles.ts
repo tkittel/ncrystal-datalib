@@ -70,13 +70,28 @@ function changed(next: UserFile[]) {
   notify();
 }
 
-// Makes the files kept from earlier visits available to NCrystal.
+// Makes the files kept from earlier visits available to NCrystal, and those
+// added or removed in other tabs of the browser from then on.
 export function restoreUserFiles(engine: Engine): void {
-  for (const f of files)
+  const register = (f: UserFile) =>
     engine.registerData(f.name, f.text).catch((e: Error) => {
       failed = [...failed, `${f.name} could not be used again: ${e.message}`];
       notify();
     });
+  for (const f of files) register(f);
+  window.addEventListener('storage', (ev) => {
+    // (no key: all is cleared)
+    if (ev.key !== storageKey && ev.key !== null) return;
+    const before = files;
+    files = read();
+    for (const f of before)
+      if (!files.some((n) => n.name === f.name)) engine.unregisterData(f.name);
+    for (const f of files)
+      if (!before.some((o) => o.name === f.name && o.text === f.text))
+        register(f);
+    version++;
+    notify();
+  });
 }
 
 // Adds a file, in place of any earlier one of that name.
@@ -88,8 +103,8 @@ export async function addUserFile(
   changed([...files.filter((f) => f.name !== file.name), file]);
 }
 
-// Forgets a file. NCrystal still has it until the page is loaded again.
-export function removeUserFile(name: string): void {
+export function removeUserFile(engine: Engine, name: string): void {
+  engine.unregisterData(name);
   changed(files.filter((f) => f.name !== name));
 }
 

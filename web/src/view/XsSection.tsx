@@ -37,6 +37,7 @@ import {
 } from '../model/xsplot';
 import { CopyButton } from './CopyButton';
 import { ekinGrid } from './crosssections';
+import { OrientedNote } from './OrientedNote';
 import { PlotView } from './PlotView';
 import type { PlotRanges } from './plotadapter';
 import { useEngineCall } from './useengine';
@@ -60,6 +61,8 @@ interface Props {
   components: ScatterComponent[];
   // Whether all parts of the scattering are among them.
   complete: boolean;
+  // Whether the cross sections depend on the direction of the neutrons.
+  oriented: boolean;
   // The cfg-strings whose curves are kept for comparison.
   kept: string[];
   onKept: (kept: string[]) => void;
@@ -93,22 +96,37 @@ export function XsSection(props: Props) {
     engine,
     of: new Map<string, Compared | { error: string }>(),
   });
-  const started = useRef({ engine, cfgs: new Set<string>() });
+  // (each cancelled when dropped, and all with the view)
+  const started = useRef({ engine, of: new Map<string, AbortController>() });
+  useEffect(
+    () => () => {
+      for (const a of started.current.of.values()) a.abort();
+      started.current.of.clear();
+    },
+    [engine],
+  );
   useEffect(() => {
     if (started.current.engine !== engine)
-      started.current = { engine, cfgs: new Set() };
-    const { cfgs } = started.current;
+      started.current = { engine, of: new Map() };
+    const { of } = started.current;
+    for (const [k, a] of of)
+      if (!kept.includes(k)) {
+        a.abort();
+        of.delete(k);
+      }
     for (const k of kept) {
-      if (cfgs.has(k)) continue;
-      cfgs.add(k);
+      if (of.has(k)) continue;
+      const abort = new AbortController();
+      of.set(k, abort);
       const done = (r: Compared | { error: string }) =>
+        abort.signal.aborted ||
         setResults((now) => {
           const of = now.engine === engine ? now.of : new Map();
           return { engine, of: new Map(of).set(k, r) };
         });
       Promise.all([
-        cache.current.get(k) ?? engine.crossSections(k, ekinGrid),
-        standardParts(engine, k),
+        cache.current.get(k) ?? engine.crossSections(k, ekinGrid, abort.signal),
+        standardParts(engine, k, abort.signal),
       ]).then(
         ([res, tokens]) => {
           cache.current.set(k, res);
@@ -196,7 +214,7 @@ export function XsSection(props: Props) {
         <button
           type="button"
           data-testid="keep"
-          disabled={kept.includes(cfg)}
+          disabled={kept.includes(cfg) || props.oriented}
           onClick={() => props.onKept([...kept, cfg])}
         >
           Keep cfg-string for comparison
@@ -254,61 +272,64 @@ export function XsSection(props: Props) {
           {`Error in ${quoted(e.cfg)}: ${e.message}`}
         </p>
       ))}
-      <PlotView
-        spec={plot}
-        testid="xs-plot"
-        partial={comparing ? pending.length > 0 : !props.complete}
-        legendControls={
-          <>
-            {comparing && pending.length > 0 && (
-              <span class="pending" data-testid="pending">
-                {`Calculating ${pending.length} more...`}
-              </span>
-            )}
-            <label class="check">
-              <input
-                type="checkbox"
-                checked={absorption}
-                onChange={(e) =>
-                  props.onOptions({
-                    ...options,
-                    absorption: e.currentTarget.checked,
-                  })
-                }
-              />
-              Include absorption
-            </label>
-          </>
-        }
-        onRanges={setRanges}
-        changed={hasAxisChoices(axes) || xvar !== defaultXVar}
-        onReset={() =>
-          props.onOptions({
-            ...options,
-            xvar: defaultXVar,
-            axes: noAxisChoices,
-          })
-        }
-        controls={
-          plot && (
+      {props.oriented && <OrientedNote />}
+      {(comparing || !props.oriented) && (
+        <PlotView
+          spec={plot}
+          testid="xs-plot"
+          partial={comparing ? pending.length > 0 : !props.complete}
+          legendControls={
             <>
-              <XVarChoice
-                value={options.xvar}
-                onChange={(xvar) =>
-                  props.onOptions({ ...options, xvar, axes: noAxisChoices })
-                }
-              />
-              <AxesControls
-                x={plot.x}
-                y={plot.y}
-                ranges={ranges}
-                choices={axes}
-                onChange={(a) => props.onOptions({ ...options, axes: a })}
-              />
+              {comparing && pending.length > 0 && (
+                <span class="pending" data-testid="pending">
+                  {`Calculating ${pending.length} more...`}
+                </span>
+              )}
+              <label class="check">
+                <input
+                  type="checkbox"
+                  checked={absorption}
+                  onChange={(e) =>
+                    props.onOptions({
+                      ...options,
+                      absorption: e.currentTarget.checked,
+                    })
+                  }
+                />
+                Include absorption
+              </label>
             </>
-          )
-        }
-      />
+          }
+          onRanges={setRanges}
+          changed={hasAxisChoices(axes) || xvar !== defaultXVar}
+          onReset={() =>
+            props.onOptions({
+              ...options,
+              xvar: defaultXVar,
+              axes: noAxisChoices,
+            })
+          }
+          controls={
+            plot && (
+              <>
+                <XVarChoice
+                  value={options.xvar}
+                  onChange={(xvar) =>
+                    props.onOptions({ ...options, xvar, axes: noAxisChoices })
+                  }
+                />
+                <AxesControls
+                  x={plot.x}
+                  y={plot.y}
+                  ranges={ranges}
+                  choices={axes}
+                  onChange={(a) => props.onOptions({ ...options, axes: a })}
+                />
+              </>
+            )
+          }
+        />
+      )}
     </>
   );
 }

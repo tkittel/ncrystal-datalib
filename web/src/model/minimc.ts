@@ -21,7 +21,8 @@
 // MiniMC simulations: what to ask for, and how to show the results.
 
 import type { Histogram, MiniMCResult, MiniMCTally } from '../engine/api';
-import { quoted } from './materials';
+import { quoted, unquoted } from './materials';
+import { formatNumber } from './matinfo';
 import type { Curve, PlotSpec } from './plot';
 
 // The quantities offered, by their names in NCrystal: scattering angle,
@@ -44,12 +45,17 @@ export const scenarioExamples = [
 // The scenario for NCrystal: a scenario typed by the user (empty for an
 // automatic choice), with the number of neutrons added.
 export function scenarioString(scenario: string, count: NeutronCount): string {
-  return `${scenario.trim()} ${count} times`.trim();
+  return `${unquoted(scenario)} ${count} times`.trim();
 }
 
-// Texts from NCrystal write the unit angstrom as "Aa".
+// Texts from NCrystal write the unit angstrom as "Aa", right after values
+// (with all their digits).
 export function withAngstrom(text: string): string {
-  return text.replace(/Aa\b/g, 'Å');
+  return text
+    .replace(/(\d[\d.]*(?:e[+-]?\d+)?)Aa\b/g, (_, v) => {
+      return `${formatNumber(Number(v))} Å`;
+    })
+    .replace(/Aa\b/g, 'Å');
 }
 
 // The parts of the neutrons leaving the sample, from the bottom of the
@@ -116,9 +122,9 @@ function edges({ xmin, xmax, content }: Histogram): number[] {
 // Contents as steps, with a point at each bin edge.
 const steps = (content: number[]) => [...content, content.at(-1) ?? 0];
 
-// A share as a percentage, e.g. "12.3%".
+// A share as a percentage, e.g. "12.3 %".
 export const percent = (fraction: number) =>
-  `${+(100 * fraction).toPrecision(fraction < 0.1 ? 2 : 3)}%`;
+  `${+(100 * fraction).toPrecision(fraction < 0.1 ? 2 : 3)} %`;
 
 // Range of a logarithmic axis for bin contents: up to six decades below
 // the highest bin (a few neutrons of very low weight can be far below).

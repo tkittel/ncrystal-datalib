@@ -251,9 +251,9 @@ export function typedValue(param: CfgParam, text: string): string | null {
   return value === '' || value === param.defaultValue ? null : value;
 }
 
-// Whether a boolean parameter is enabled, given its value (if set).
-export function isEnabled(param: CfgParam, value: string | undefined): boolean {
-  return (value ?? param.defaultValue) === '1';
+// Whether a boolean parameter is enabled, given its decoded value.
+export function isEnabled(decoded: string | undefined): boolean {
+  return decoded === 'true' || decoded === '1';
 }
 
 // A description split into its first sentence and the rest.
