@@ -315,6 +315,23 @@ def test_dos_increasing( datadir ):
         with pytest.raises( DataError, match = r'series 1: .*increasing' ):
             literature.load( 'author2000_al' )
 
+def test_gdos( datadir ):
+    good = { 'xs' : 'total', 'fwhm_meV' : [ 1.5, 0.02 ], 'q_invAA' : [ 4, 0 ],
+             'energy_meV' : [ 5, 10 ], 'gdos' : [ 0.1, 0.3 ] }
+    write( datadir, changed( quantity = 'gdos', series = [ good ] ) )
+    s, = literature.series( literature.load( 'author2000_al' ) )
+    assert ( s.x, s.y ) == ( [ 5, 10 ], [ 0.1, 0.3 ] )
+    assert s.gdos == { 'xs' : 'total', 'fwhm' : [ 1.5, 0.02 ],
+                       'q' : [ 4, 0 ] }
+    for change, msg in [ ( { 'xs' : 'coherent' }, 'invalid "xs"' ),
+                         ( { 'fwhm_meV' : [ 1 ] }, 'invalid "fwhm_meV"' ),
+                         ( { 'q_invAA' : None }, 'invalid "q_invAA"' ),
+                         ( { 'energy_meV' : [ 10, 5 ] }, 'increasing' ) ]:
+        write( datadir, changed( quantity = 'gdos',
+                                 series = [ good | change ] ) )
+        with pytest.raises( DataError, match = msg ):
+            literature.load( 'author2000_al' )
+
 def test_repeated_keys( datadir ):
     text = json.dumps( good ).replace( '"xs_barn": [4]',
                                        '"xs_barn": [4], "xs_barn": [5]' )

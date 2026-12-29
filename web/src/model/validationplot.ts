@@ -24,6 +24,7 @@ import type {
   DataFile,
   DataSeries,
   Dataset,
+  GDOSParams,
   PlotKind,
   ValidationCurve,
   ValidationPlot,
@@ -164,16 +165,34 @@ export function uijLabel(s: {
   return `${s.site ?? ''}${at} ${s.component ?? ''}`;
 }
 
+// The parameters of a neutron-weighted density of states, e.g. "GDOS
+// (total, FWHM 1.5 + 0.02E meV, Q 4 Å⁻¹)", without those which are 0.
+export function gdosLabel({ xs, fwhm, q }: GDOSParams): string {
+  const linear = (name: string, [a, b]: [number, number], unit: string) => {
+    if (!a && !b) return '';
+    const slope = `${Math.abs(b)}E`;
+    const text = !b
+      ? `${a}`
+      : a
+        ? `${a} ${b < 0 ? '−' : '+'} ${slope}`
+        : `${b < 0 ? '−' : ''}${slope}`;
+    return `${name} ${text} ${unit}`;
+  };
+  const parts = [xs, linear('FWHM', fwhm, 'meV'), linear('Q', q, 'Å⁻¹')];
+  return `GDOS (${parts.filter(Boolean).join(', ')})`;
+}
+
 // Labels of the series of a data set, e.g. "A.Author et al. (1960), 300 K",
 // with the target or kind of atom where given, and whether an electronic
 // contribution was subtracted.
-export function seriesLabels(dataset: Dataset): string[] {
+export function seriesLabels(dataset: Dataset, label = gdosLabel): string[] {
   return dataset.series.map((s) =>
     [
       withCalculated(dataset),
       dataset.target ?? '',
       dataset.element ?? '',
       s.site === null ? '' : uijLabel(s),
+      s.gdos ? label(s.gdos) : '',
       s.temperature === null ? '' : temperatureLabel(s.temperature),
       dataset.note,
       dataset.gamma?.[1] ? 'electronic γT subtracted' : '',
@@ -367,8 +386,20 @@ export function validationPlotSpec(
   const own = plot.curves
     .map((c, i) => ({ ...c, colour: i }))
     .filter((c) => all || !extra.has(c.cfg));
+  // (neutron-weighted densities of states without their parameters, unless
+  // there are several: these are given with the sources)
+  const weighted = new Set(
+    plot.datasets.flatMap((d) =>
+      d.series.flatMap((s) => (s.gdos ? gdosLabel(s.gdos) : [])),
+    ),
+  );
+  const gdos = (g: GDOSParams) => (weighted.size > 1 ? gdosLabel(g) : 'GDOS');
+  const kindOf = (c: ValidationCurve) =>
+    c.element && weighted.size === 1 && weighted.has(c.element)
+      ? 'GDOS'
+      : c.element;
   const label = (c: ValidationCurve, cfg: string) =>
-    `${quoted(cfg)}${c.element ? ` ${c.element}` : ''}`;
+    `${quoted(cfg)}${c.element ? ` ${kindOf(c)}` : ''}`;
   const curveY = (c: ValidationCurve) =>
     debye ? withGaps(c.debye ?? []) : c.y;
   // (densities of states below the first tabulated point thin and dashed)
@@ -458,7 +489,7 @@ export function validationPlotSpec(
   // a legend entry for each data set)
   const path = plot.kind === 'dispersion' ? dispersionPath(plot) : undefined;
   const points: Curve[] = plot.datasets.flatMap((dataset, j) => {
-    const labels = seriesLabels(dataset);
+    const labels = seriesLabels(dataset, gdos);
     const setColour = next;
     let listed = false;
     // (values which are not measured as open points, or as lines where

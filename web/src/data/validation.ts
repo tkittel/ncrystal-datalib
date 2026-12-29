@@ -74,8 +74,9 @@ export interface DataSource {
 //   constant) against temperatures (K);
 // - msd: mean squared displacements of each kind of atom along a direction
 //   (square angstrom) against temperatures (K);
-// - vdos: the phonon spectrum of each kind of atom (arbitrary units)
-//   against energies (meV);
+// - vdos: the phonon spectrum of each kind of atom, or that of all atoms as
+//   weighted in neutron scattering (arbitrary units), against energies
+//   (meV);
 // - dispersion: data only, phonon energies (meV) against the reduced wave
 //   vector along directions (see ValidationPlot), with energies at the zone
 //   centre and sound velocities;
@@ -105,6 +106,7 @@ export type Quantity =
   | 'msd'
   | 'debye_waller_b'
   | 'dos'
+  | 'gdos'
   | 'dispersion'
   | 'sound_velocity'
   | 'uij';
@@ -117,6 +119,16 @@ export interface DebyePoints {
   y: (number | null)[];
   low: (number | null)[];
   high: (number | null)[];
+}
+
+// What a neutron-weighted density of states (GDOS) is calculated with: the
+// kind of cross section weighting the atoms, and the FWHM of the energy
+// resolution (meV) and the momentum transfer (1/Å), each as [a, b] for
+// a + bE at energy E (meV).
+export interface GDOSParams {
+  xs: 'total' | 'incoherent';
+  fwhm: [number, number];
+  q: [number, number];
 }
 
 // Measured values (y, with uncertainties if known) at points x, in the units
@@ -142,6 +154,8 @@ export interface DataSeries {
   site: string | null;
   position: [number, number, number] | null;
   component: string | null;
+  // Neutron-weighted densities of states only (else null).
+  gdos: GDOSParams | null;
   extra: boolean;
   x: number[];
   y: number[];
@@ -187,7 +201,8 @@ export interface Dataset {
 }
 
 // A curve of NCrystal for a cfg-string (and for one kind of atom, in plots
-// of each, or a site and component in uij plots, see uijLabel), in the
+// of each, or a site and component in uij plots, see uijLabel, or the
+// parameters of a neutron-weighted density of states, see gdosLabel), in the
 // units of the plot, with the temperature (K) set in the
 // cfg-string, if it sets one (see cfgTemperature). For heat capacities and
 // entropies, the apparent Debye temperatures (K), where meaningful.

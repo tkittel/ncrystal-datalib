@@ -23,6 +23,7 @@ import type {
   DataFile,
   DataSeries,
   Dataset,
+  GDOSParams,
   ValidationPlot,
   VDOSData,
 } from '../data/validation';
@@ -33,6 +34,7 @@ import {
   braggEdges,
   cfgTemperature,
   datasetLabel,
+  gdosLabel,
   hasExtras,
   hasOld,
   linearGrid,
@@ -126,6 +128,7 @@ const plot: ValidationPlot = {
           site: null,
           position: null,
           component: null,
+          gdos: null,
           extra: false,
           x: [0.01],
           y: [2],
@@ -139,6 +142,7 @@ const plot: ValidationPlot = {
           site: null,
           position: null,
           component: null,
+          gdos: null,
           extra: true,
           x: [0.02],
           y: [3],
@@ -385,6 +389,7 @@ const heat: ValidationPlot = {
           site: null,
           position: null,
           component: null,
+          gdos: null,
           extra: false,
           x: [100, 290],
           y: [1.1, 2.9],
@@ -479,6 +484,7 @@ test('curves and measurements of each kind of atom', () => {
             site: null,
             position: null,
             component: null,
+            gdos: null,
             extra: false,
             x: [100],
             y: [1],
@@ -495,6 +501,57 @@ test('curves and measurements of each kind of atom', () => {
     ['A.Author et al. (1960), Al, powder', 3],
   ]);
   expect(spec.y.label).toBe('Mean squared displacement (Å²)');
+});
+
+test('labels of neutron-weighted densities of states', () => {
+  const label = (fwhm: [number, number], q: [number, number]) =>
+    gdosLabel({ xs: 'incoherent', fwhm, q });
+  expect(label([0, 0], [0, 0])).toBe('GDOS (incoherent)');
+  expect(label([1.5, 0], [0, 0.1])).toBe(
+    'GDOS (incoherent, FWHM 1.5 meV, Q 0.1E Å⁻¹)',
+  );
+  expect(label([3, -0.02], [4, 0])).toBe(
+    'GDOS (incoherent, FWHM 3 − 0.02E meV, Q 4 Å⁻¹)',
+  );
+});
+
+test('parameters of neutron-weighted densities of states, if several', () => {
+  const set = plot.datasets[0] as Dataset;
+  const one = { xs: 'total' as const, fwhm: [2, 0], q: [0, 0] } as GDOSParams;
+  const other: GDOSParams = { ...one, xs: 'incoherent' };
+  const labels = (params: GDOSParams[]) =>
+    validationPlotSpec(
+      'X.ncmat',
+      {
+        ...plot,
+        kind: 'vdos',
+        cfgs: ['X.ncmat'],
+        extra_cfgs: [],
+        curves: params.map((g) => ({
+          ...curve('X.ncmat', null, [1, 2]),
+          element: gdosLabel(g),
+        })),
+        datasets: params.map((gdos) => ({
+          ...set,
+          quantity: 'gdos',
+          note: '',
+          series: set.series
+            .slice(0, 1)
+            .map((s) => ({ ...s, temperature: null, extra: false, gdos })),
+        })),
+      },
+      false,
+    ).curves.map((c) => c.label);
+  expect(labels([one])).toEqual([
+    '"X.ncmat" GDOS',
+    'A.Author et al. (1960), GDOS',
+  ]);
+  expect(labels([one, other])).toEqual([
+    '"X.ncmat" GDOS (total, FWHM 2 meV)',
+    '"X.ncmat" GDOS (incoherent, FWHM 2 meV)',
+    'A.Author et al. (1960), GDOS (total, FWHM 2 meV)',
+    'A.Author et al. (1960), GDOS (incoherent, FWHM 2 meV)',
+  ]);
 });
 
 test('measured densities of states are scaled', () => {
@@ -521,6 +578,7 @@ test('measured densities of states are scaled', () => {
             site: null,
             position: null,
             component: null,
+            gdos: null,
             extra: false,
             x: [10, 20],
             y: [4, 6],
@@ -585,6 +643,7 @@ test('calculated data, curves of data files and from phonon spectra', () => {
             site: null,
             position: null,
             component: null,
+            gdos: null,
             extra: false,
             x: [100],
             y: [1],
@@ -728,6 +787,7 @@ test('phonon dispersions along a path of directions', () => {
     site: null,
     position: null,
     component: null,
+    gdos: null,
     extra: false,
     x,
     y,

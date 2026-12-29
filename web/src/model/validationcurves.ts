@@ -28,6 +28,7 @@ import {
   type Dataset,
   type DebyePoints,
   type FromVDOS,
+  type GDOSParams,
   isThermoKind,
   type MadeOfSeries,
   type SitePlots,
@@ -42,6 +43,7 @@ import {
   areaBetween,
   braggEdges,
   cfgTemperature,
+  gdosLabel,
   linearGrid,
   thinned,
   uijLabel,
@@ -79,6 +81,8 @@ export function temperatureGrid(lo: number, hi: number): number[] {
     );
   });
 }
+// The number of points of neutron-weighted densities of states.
+const gdosPoints = 600;
 // The number of points of densities of states below the first tabulated
 // one.
 const lowPoints = 30;
@@ -132,6 +136,17 @@ function uijOfData(plot: SitePlot): DataSeries[] {
   const all = plot.datasets.flatMap((d) => d.series);
   return all.filter(
     (s, i) => all.findIndex((o) => uijLabel(o) === uijLabel(s)) === i,
+  );
+}
+
+// The parameters of the neutron-weighted densities of states of the data of
+// a plot (one of each).
+function gdosOfData(plot: SitePlot): GDOSParams[] {
+  const all = plot.datasets.flatMap((d) =>
+    d.series.flatMap((s) => s.gdos ?? []),
+  );
+  return all.filter(
+    (g, i) => all.findIndex((o) => gdosLabel(o) === gdosLabel(g)) === i,
   );
 }
 
@@ -240,11 +255,35 @@ export function curves(
           y: a.msd.map((m) => sig(m, 6)),
         }));
       }
-      case 'vdos':
+      case 'vdos': {
+        const atoms = core.atomVDOS(cfg);
+        // Those of all atoms as weighted in the data (in meV, with unit
+        // area, up to where their broadening ends):
+        const top = 1000 * Math.max(0, ...atoms.flatMap((a) => a.energy));
+        const weighted = gdosOfData(plot).map((g) => {
+          const end = top + 1.5 * Math.max(0, g.fwhm[0] + g.fwhm[1] * top);
+          const x = linearGrid(0, end, gdosPoints);
+          const y = core.gdos(
+            cfg,
+            x.map((e) => e / 1000),
+            g.xs,
+            [g.fwhm[0] / 1000, g.fwhm[1]],
+            [g.q[0], 1000 * g.q[1]],
+          );
+          return {
+            ...curve,
+            element: gdosLabel(g),
+            x: x.map((e) => sig(e, 6)),
+            y: y.map((d) => sig(d / 1000, 6)),
+          };
+        });
+        // Those of each kind of atom, unless all data is of all atoms:
+        if (weighted.length && plot.datasets.every((d) => !d.element))
+          return weighted;
         // (in meV, with unit area, with the density below the first
         // tabulated point as NCrystal takes it, proportional to the square
         // of the energy: see the NCMAT format)
-        return core.atomVDOS(cfg).map((a) => {
+        const each = atoms.map((a) => {
           const [e0 = 0, d0 = 0] = [a.energy[0], a.density[0]];
           const below = linearGrid(0, e0, lowPoints).slice(0, -1);
           const x = [...below, ...a.energy].map((e) => 1000 * e);
@@ -258,6 +297,8 @@ export function curves(
             tabulated: below.length,
           };
         });
+        return [...each, ...weighted];
+      }
       case 'uij': {
         const ts = temps();
         const tokens = core.tokeniseCfg(cfg);
@@ -333,7 +374,7 @@ export function madeOfData(
           ? { qunit: directionUnit(core, material, plot, s) }
           : {};
       case 'vdos': {
-        const c = atomCurve(d.element);
+        const c = atomCurve(s.gdos ? gdosLabel(s.gdos) : d.element);
         const [lo, hi] = [s.x[0] ?? 0, s.x.at(-1) ?? 0];
         const area = areaBetween(s.x, s.y, lo, hi);
         if (!(area > 0))

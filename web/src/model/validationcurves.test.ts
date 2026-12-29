@@ -76,6 +76,7 @@ const dataset = (
       site: null,
       position: null,
       component: null,
+      gdos: null,
       extra: false,
       x,
       y,
@@ -209,6 +210,62 @@ test('densities of states, with measured ones scaled to them', () => {
   const made = madeOfData(core, 'Al_sg225.ncmat', p, [c])[0]?.[0];
   expect(made?.scale).toBeGreaterThan(0.4);
   expect(made?.scale).toBeLessThan(0.6);
+});
+
+test('neutron-weighted densities of states, with the parameters of the data', () => {
+  const g = {
+    xs: 'total' as const,
+    fwhm: [2, 0.02] as [number, number],
+    q: [3, 0.05] as [number, number],
+  };
+  const x = Array.from({ length: 40 }, (_, i) => 5 + 2 * i);
+  const weighted = (gdos: typeof g, y: number[]): Dataset => {
+    const d = dataset(null, x, y);
+    return { ...d, series: d.series.map((s) => ({ ...s, gdos })) };
+  };
+  const flat = x.map(() => 1);
+  const p = plot('vdos', [corundum], [weighted(g, flat), weighted(g, flat)]);
+  const made = curves(core, p, corundum);
+  // (one curve, of all atoms)
+  expect(made.map((c) => c.element)).toEqual([
+    'GDOS (total, FWHM 2 + 0.02E meV, Q 3 + 0.05E Å⁻¹)',
+  ]);
+  const [c] = made;
+  if (!c) throw new Error('no curve');
+  expect(areaBetween(c.x, c.y, -Infinity, Infinity)).toBeCloseTo(1, 4);
+  // (down to nearly nothing at the end, and as NCrystal gives it, in its
+  // units)
+  expect(c.y.at(-1)).toBeLessThan(0.01 * Math.max(...c.y));
+  const ratio = core
+    .gdos(corundum, [0.03, 0.06], 'total', [0.002, 0.02], [3, 50])
+    .reduce((a, b) => b / a);
+  const at = (e: number) => areaBetween(c.x, c.y, e - 0.01, e + 0.01) / 0.02;
+  expect(at(60) / at(30)).toBeCloseTo(ratio, 2);
+  // Data is scaled to the area of its curve:
+  const half = plot(
+    'vdos',
+    [corundum],
+    [
+      weighted(
+        g,
+        x.map((e) => 0.5 * at(e)),
+      ),
+    ],
+  );
+  expect(
+    madeOfData(core, 'X', half, curves(core, half, corundum))[0]?.[0]?.scale,
+  ).toBeCloseTo(2, 1);
+  // With data of a kind of atom also the curves of each:
+  const both = plot(
+    'vdos',
+    [corundum],
+    [dataset('Al', x, flat), weighted(g, flat)],
+  );
+  expect(curves(core, both, corundum).map((c) => c.element)).toEqual([
+    'O',
+    'Al',
+    made[0]?.element,
+  ]);
 });
 
 test('failures of NCrystal are errors', () => {

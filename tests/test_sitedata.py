@@ -360,6 +360,26 @@ def test_uij( tmp_path, monkeypatch ):
     assert ( s['site'], s['position'], s['component'], s['y'] ) == (
         'F', [ 0.3, 0.3, 0 ], 'U33', [ 0.01 ] )
 
+def test_gdos( tmp_path, monkeypatch ):
+    # Of all atoms, while other densities of states are of one kind of atom:
+    monkeypatch.setattr( literature, 'literature_dir', tmp_path )
+    def write( quantity, series ):
+        ( tmp_path / 'author2000_x.json' ).write_text( json.dumps( _record(
+            quantity, { 'energy_meV' : [ 1, 2 ] } | series ) ) )
+    def dataset( element ):
+        return sitedata._dataset( 'vdos', defs.DataRef(
+            'literature', 'author2000_x', element = element ) )
+    write( 'gdos', { 'xs' : 'total', 'fwhm_meV' : [ 1, 0 ],
+                     'q_invAA' : [ 0, 0 ], 'gdos' : [ 1, 2 ] } )
+    s, = dataset( '' )['series']
+    assert s['gdos'] == { 'xs' : 'total', 'fwhm' : [ 1, 0 ], 'q' : [ 0, 0 ] }
+    with pytest.raises( DataError, match = 'not for data of "gdos"' ):
+        dataset( 'Al' )
+    write( 'dos', { 'dos' : [ 1, 2 ] } )
+    assert dataset( 'Al' )['series'][0]['gdos'] is None
+    with pytest.raises( DataError, match = 'needed for data of "dos"' ):
+        dataset( '' )
+
 def test_exfor_dataset( monkeypatch ):
     record = exfor.load( '11782004' )
     d = sitedata._dataset( 'total_xs', defs.DataRef( 'exfor', '11782004' ) )

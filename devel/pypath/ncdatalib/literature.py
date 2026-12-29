@@ -65,8 +65,8 @@ underscores, e.g. first author, year and material):
 - "series" has one item per sample temperature (or, for quantities measured
   against the temperature, usually just one). "temperature_K" and the
   uncertainties can be left out if not known.
-- Uncertainties can not be negative. The energies of "dos" must increase
-  strictly, as must the points of data drawn as a line (see "line" in
+- Uncertainties can not be negative. The energies of "dos" and "gdos" must
+  increase strictly, as must the points of data drawn as a line (see "line" in
   validation/README.md).
 - Values are kept as published, e.g. per molecule. Conversion to values per
   atom is done where the data is used ("divide_by" in validation/).
@@ -95,6 +95,15 @@ underscores, e.g. first author, year and material):
   (relative to the normalised reciprocal axes). "site" is the element (or
   label of the atoms), with the fractional coordinates of a position of the
   site ("position": [x, y, z]) if it has several sites.
+- "gdos": neutron-weighted (generalised) phonon density of states, of all
+  atoms of the material together, with what is needed to calculate the same:
+    {"xs": "total", "fwhm_meV": [1.5, 0.02], "q_invAA": [4, 0.05],
+     "energy_meV": [5, 10], "gdos": [0.1, 0.3], "gdos_err": [0.01, 0.02]}
+  "xs" is the kind of scattering cross section by which the atoms are
+  weighted ("total" or "incoherent"). "fwhm_meV" is the energy resolution
+  [a, b], with FWHM = a + b E at energy E (meV), and "q_invAA" the momentum
+  transfer [a, b], with Q = a + b E, for the Debye-Waller factor (both 0 if
+  already corrected for). "origin" must say where these come from.
 - "calculated" (optional, false if left out): true for values which are not
   measured (e.g. from DFT or other codes), shown as such.
 
@@ -127,6 +136,9 @@ _meV_per_invcm = _meV_per_THz * 299792458e2 * 1e-12
 # been obtained ("method"):
 methods = { 'dispersion' : ( 'Raman', 'IR', 'neutron' ),
             'sound_velocity' : ( 'elastic constants', 'ultrasound' ) }
+
+# The kinds of cross sections which weight the atoms of a "gdos" ("xs"):
+gdos_xs = ( 'total', 'incoherent' )
 
 uij_components = ( 'U11', 'U22', 'U33', 'U12', 'U13', 'U23' )
 
@@ -163,6 +175,8 @@ quantities = {
                                  True ),
     # Phonon density of states (arbitrary units) against energy (meV):
     'dos' : Quantity( 'energy_meV', 'dos', 'dos_err' ),
+    # Neutron-weighted density of states, likewise:
+    'gdos' : Quantity( 'energy_meV', 'gdos', 'gdos_err' ),
     # Phonon dispersion: phonon energies (meV) against the reduced wave
     # vector along a direction:
     'dispersion' : Quantity( 'xi', 'energy_meV', 'energy_err_meV',
@@ -328,7 +342,7 @@ def _check_series( name, s ):
                    from_zero = q.x_from_zero )
     if direction == 'Gamma' and any( xs ):
         raise DataError( '"xi" must be 0 along "Gamma"' )
-    if name == 'dos' and not strictly_increasing( xs ):
+    if name in ( 'dos', 'gdos' ) and not strictly_increasing( xs ):
         raise DataError( f'"{q.x}" must be strictly increasing' )
     _numbers( s, y, len( xs ) )
     _numbers( s, y_err, len( xs ), optional = True, from_zero = True )
@@ -357,6 +371,12 @@ def _series_fields( name, s ):
             raise DataError( f'invalid "method": "{method}"' )
         if name == 'dispersion' and direction != 'Gamma':
             raise DataError( '"method" is only for energies along "Gamma"' )
+    if name == 'gdos':
+        if s.pop( 'xs', None ) not in gdos_xs:
+            raise DataError( 'missing or invalid "xs" (one of: '
+                             + ', '.join( gdos_xs ) + ')' )
+        for key in ( 'fwhm_meV', 'q_invAA' ):
+            _numbers( s, key, 2 )
     if name == 'uij':
         provenance.text( s, 'site' )
         if s.pop( 'component', None ) not in uij_components:
@@ -412,7 +432,10 @@ def series( record ):
                        method = s.get('method'),
                        site = s.get('site'),
                        position = s.get('position'),
-                       component = s.get('component') )
+                       component = s.get('component'),
+                       gdos = ( { 'xs' : s['xs'], 'fwhm' : s['fwhm_meV'],
+                                  'q' : s['q_invAA'] }
+                                if 'xs' in s else None ) )
     return [ one( s ) for s in record['series'] ]
 
 def describe( record ):

@@ -112,6 +112,12 @@ def data_quantity( kind, ref, directions = () ):
     if quantity not in defs.plot_kinds[kind].quantities:
         raise DataError( f'{ref.id} has data of "{quantity}", which is not'
                          f' shown in plots of kind "{kind}"' )
+    rules = defs.plot_kinds[kind]
+    if rules.of_all_atoms and bool( ref.element ) == (
+            quantity in rules.of_all_atoms ):
+        raise DataError( f'{ref.id}: "element" is '
+                         + ( 'not for' if ref.element else 'needed for' )
+                         + f' data of "{quantity}"' )
     return quantity
 
 def check_directions( plot ):
@@ -175,6 +181,7 @@ def _dataset( kind, ref, matdef = None, directions = () ):
             'site' : s.site,
             'position' : s.position,
             'component' : s.component,
+            'gdos' : s.gdos,
             'extra' : ref.extra or ref.is_extra_temperature( s.temperature ),
             'x' : _rounded( s.x ),
             'y' : _rounded( y ),

@@ -70,7 +70,7 @@ def test_check_data( monkeypatch, files, needed, cached, problems ):
 
 class Series:
     def __init__( self, temperature ):
-        self.temperature = temperature
+        self.temperature, self.gdos = temperature, None
 
 class Shown:
     # A source of data sets "nT", with n series at temperatures T, T+100, ...
@@ -145,6 +145,20 @@ def test_shown_per_atom( monkeypatch ):
     # (one curve without data)
     assert cli._shown( defs.PlotDef( kind = 'vdos', cfg = [ '' ],
                                      data = [] ) ) == 1
+
+def test_shown_gdos( monkeypatch ):
+    # A curve for each cfg and set of parameters of the data:
+    class Weighted:
+        def load( self, dataid ):
+            return dataid
+        def series( self, _record ):
+            return [ normalise.Series( None, [ 1 ], [ 1 ], None, gdos = {
+                         'xs' : xs, 'fwhm' : [ 1, 0 ], 'q' : [ 0, 0 ] } )
+                     for xs in ( 'total', 'total', 'incoherent' ) ]
+    monkeypatch.setattr( defs, 'sources', { 'test' : Weighted() } )
+    plot = defs.PlotDef( kind = 'vdos', cfg = [ '', 'temp=1K' ],
+                         data = [ defs.DataRef( 'test', 'x' ) ] )
+    assert cli._shown( plot ) == 2 * 2 + 3
 
 def test_messages_say_where( monkeypatch ):
     monkeypatch.setattr( defs, 'sources', { 'test' : Shown() } )

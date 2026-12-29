@@ -46,8 +46,10 @@ class PlotKind:
     # Against the temperature: xmin and xmax are needed, as the range of the
     # curves:
     against_temperature : bool = False
-    # Of each kind of atom, with data of one of them, its "element":
+    # Of each kind of atom, with data of one of them, its "element" (but not
+    # with data of the quantities of all atoms together):
     per_atom : bool = False
+    of_all_atoms : tuple = ()
     # Whether data can be per molecule or formula unit ("divide_by"):
     divisible : bool = False
     # Of thermodynamic quantities per atom, from measurements in J/(K mol),
@@ -77,8 +79,10 @@ plot_kinds = {
     'msd' : PlotKind( ( 'msd', 'debye_waller_b' ), against_temperature = True,
                       per_atom = True, from_vdos = True,
                       curve_key = lambda d, _s : d.element ),
-    'vdos' : PlotKind( ( 'dos', ), per_atom = True, data_optional = True,
-                       curve_key = lambda d, _s : d.element ),
+    'vdos' : PlotKind( ( 'dos', 'gdos' ), per_atom = True,
+                       of_all_atoms = ( 'gdos', ), data_optional = True,
+                       curve_key = lambda d, s : ( d.element,
+                                                   str( s.gdos ) ) ),
     'dispersion' : PlotKind( ( 'dispersion', 'sound_velocity' ),
                              data_only = True, directions = True ),
     'uij' : PlotKind( ( 'uij', ), against_temperature = True,
@@ -259,7 +263,8 @@ def _gamma( table ):
 def _check_kind( kind, ref ):
     # The fields of a data set which only some kinds of plots have.
     rules = plot_kinds[kind]
-    if rules.per_atom != bool( ref.element ):
+    # (where it depends on the quantity, see sitedata.data_quantity)
+    if rules.per_atom != bool( ref.element ) and not rules.of_all_atoms:
         raise DataError( '"element" is needed in plots of the kinds '
                          + _kinds_with( 'per_atom' ) + ', and only there' )
     if not rules.divisible and ref.divide_by != 1:

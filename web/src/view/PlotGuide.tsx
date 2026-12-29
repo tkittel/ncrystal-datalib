@@ -188,18 +188,18 @@ const guides: Record<ValidationPlot['kind'], ComponentChildren> = {
       <p>
         The phonon density of states (VDOS) of each kind of atom, as NCrystal
         uses it, with unit area. Points: measured densities of states, scaled to
-        the same area as the curve of their kind of atom over the energies
-        measured.
+        the same area as their curve over the energies measured.
       </p>
       <h4>What it tests</h4>
       <p>Directly the input of the inelastic scattering of the data file.</p>
       <h4>Where curves and data should agree</h4>
       <p>
-        Measured spectra are often generalised densities of states: the kinds of
-        atoms weighted by their scattering cross sections over their masses,
-        with contributions of several phonons and the resolution of the
-        instrument. Then only materials with one kind of atom compare directly.
-        Only the shapes are compared.
+        Neutron-weighted densities of states (GDOS) are compared with the same
+        from NCrystal: the kinds of atoms weighted by their scattering cross
+        sections (total or incoherent) over their masses, with the resolution
+        (FWHM) of the measurement and the Debye–Waller factors at its momentum
+        transfer Q, but without contributions of several phonons. Only the
+        shapes are compared.
       </p>
       <h4>Reading the plot</h4>
       <p>

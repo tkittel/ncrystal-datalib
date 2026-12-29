@@ -33,6 +33,7 @@ import type {
 } from '../data/validation';
 import {
   datasetTemperatures,
+  gdosLabel,
   soundVelocity,
   vdosOfLabel,
   withCalculated,
@@ -222,6 +223,11 @@ function Entry({
 
 function Details({ dataset }: { dataset: Dataset }) {
   const temps = datasetTemperatures(dataset);
+  const gdos = [
+    ...new Set(
+      dataset.series.flatMap((s) => (s.gdos ? gdosLabel(s.gdos) : [])),
+    ),
+  ];
   return (
     <Entry
       title={withCalculated(dataset)}
@@ -243,6 +249,7 @@ function Details({ dataset }: { dataset: Dataset }) {
         )}
       {dataset.target && row('Target', dataset.target)}
       {dataset.element && row('Atoms', dataset.element)}
+      {gdos.length > 0 && row('Compared with', gdos.join('; '))}
       {dataset.quantity === 'sound_velocity' &&
         row(
           'Sound velocities',
@@ -273,6 +280,7 @@ const conversions: Partial<Record<Quantity, string>> = {
   debye_waller_b:
     'Debye–Waller factors B converted to mean squared displacements along a direction, with B = 8π²⟨u²⟩.',
   dos: 'Scaled to the area of the curve of NCrystal over the energies measured.',
+  gdos: 'Scaled to the area of the curve of NCrystal over the energies measured.',
   sound_velocity:
     'Drawn as E = ħvq, with q from the lattice of the material at the end of the direction.',
 };

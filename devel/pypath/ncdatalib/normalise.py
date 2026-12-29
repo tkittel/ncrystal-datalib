@@ -76,7 +76,10 @@ class Series:
     branch (e.g. "A1 2"), and how they were measured (method). Sound
     velocities have one value and no x. Anisotropic displacements have the
     site (an element or label, with a position of it if given) and the
-    component (e.g. "U11")."""
+    component (e.g. "U11"). Neutron-weighted densities of states have what
+    they are calculated with (gdos): the kind of cross section ("xs"), and
+    the resolution ("fwhm", meV) and momentum transfer ("q", 1/angstrom) as
+    [a, b] for a + b E at energy E (meV)."""
     temperature : float | None
     x : list
     y : list
@@ -87,6 +90,7 @@ class Series:
     site : str | None = None
     position : list | None = None
     component : str | None = None
+    gdos : dict | None = None
 
 # Isotopes which are the only one of their element in nature, so that a target
 # of one is the natural element:

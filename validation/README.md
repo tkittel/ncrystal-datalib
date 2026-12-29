@@ -56,7 +56,9 @@ A `[[plot]]` table defines one plot:
   - `"msd"`: mean squared displacements (along a direction) of each kind of
     atom, against the temperature, from the phonon spectra.
   - `"vdos"`: the phonon spectrum of each kind of atom, as NCrystal uses it,
-    against the phonon energy.
+    against the phonon energy. For data of quantity `gdos`, that of all
+    atoms as weighted in neutron scattering, with the parameters of the data
+    (without the curves of each kind of atom, if all data is such).
   - `"dispersion"`: data only (no `cfg`, `extra_cfg`, `xmin` or `xmax`):
     phonon energies against the reduced wave vector, along the directions
     of `directions`, drawn one after the other, with a legend entry
@@ -128,7 +130,8 @@ measured or calculated
   `heat_capacity`, `entropy`, `msd` or `debye_waller_b` (converted with
   B = 8π²⟨u²⟩),
   `dos` (scaled to the area of the curve of its kind of atom, over the
-  energies measured), `dispersion` (with optional labels of branches),
+  energies measured), `gdos` (likewise, of all atoms together),
+  `dispersion` (with optional labels of branches),
   `sound_velocity` (in `"dispersion"` plots) or `uij`.
 
 and can have:
@@ -140,7 +143,8 @@ and can have:
 - `extra_temperatures` (optional): temperatures (K) of the series of the data
   set shown on request, e.g. `[573, 673]`. Each must be that of a series.
   Not in plots against the temperature.
-- `element` (`"msd"` and `"vdos"` plots only, and needed there): the kind of
+- `element` (`"msd"` and `"vdos"` plots only, and needed there, except for
+  data of quantity `gdos`): the kind of
   atom of the material whose data it is, as named in the data file (e.g.
   `"Al"`).
 - `gamma` (`"heat_capacity"` and `"entropy"` plots only, optional): the
@@ -225,7 +229,8 @@ By default, a plot shows at most 6 curves and series of data;
 it counts:
 
 - the curves of each entry of `cfg`: one for each kind of atom of the data
-  in `"msd"` and `"vdos"` plots, one for each site and component of the data
+  in `"msd"` and `"vdos"` plots (and for each set of parameters of data of
+  quantity `gdos`), one for each site and component of the data
   in `"uij"` plots, else one;
 - as many again for each data file;
 - the curves from phonon spectra: one for each kind of atom in `"msd"`
