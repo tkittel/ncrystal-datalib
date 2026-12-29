@@ -1,0 +1,56 @@
+name: security
+
+# Weekly checks for known vulnerabilities in the packages which the website
+# ships (npm audit), and for security problems in the code here (CodeQL, whose
+# findings are listed under "Security" on GitHub). Apart from the other
+# workflows, so that findings never keep the website from being published.
+
+on:
+  schedule:
+    - cron: '17 3 * * 3'  # 03:17 every Wednesday
+  workflow_dispatch:
+  #(tests changes of this file)
+  push:
+    paths: [ '.github/workflows/security.yml' ]
+
+permissions:
+  contents: read
+
+jobs:
+
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: web/.nvmrc
+    #(from the lock file, nothing is installed)
+    - name: Check the packages of the website
+      working-directory: web
+      run: npm audit --omit=dev
+
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      #(to list the findings on GitHub)
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [ actions, javascript-typescript, python ]
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        languages: ${{ matrix.language }}
+    - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        category: ${{ matrix.language }}
