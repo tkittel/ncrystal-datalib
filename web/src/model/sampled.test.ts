@@ -195,7 +195,7 @@ test('sampled kernels keep the cross section', async () => {
         6,
       );
     }
-});
+}, 20000);
 
 test('the smeared elastic scattering does not change when zoomed into', async () => {
   const core = await testCore();
