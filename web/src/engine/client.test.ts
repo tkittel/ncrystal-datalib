@@ -198,7 +198,7 @@ test('a worker whose memory is full is replaced', async () => {
 
 test('data files replaced, turned down, and taken away again', async () => {
   const engine = client.createEngine();
-  const name = 'Al_sg225.ncmat';
+  const name = 'mine.ncmat';
   const other = text.replace(/^(\s*cubic).*$/m, '$1 5');
   expect(other).not.toBe(text);
   await engine.registerData(name, other);
@@ -207,8 +207,8 @@ test('data files replaced, turned down, and taken away again', async () => {
   const later = client.createEngine();
   await expect(later.dataText(name)).resolves.toBe(other);
   engine.unregisterData(name);
-  await expect(later.dataText(name)).resolves.toBe(text);
-  await expect(engine.dataText(name)).resolves.toBe(text);
+  await expect(later.dataText(name)).rejects.toThrow(/mine/);
+  await expect(engine.dataText(name)).rejects.toThrow(/mine/);
   engine.stop();
   later.stop();
 });

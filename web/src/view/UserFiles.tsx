@@ -128,11 +128,7 @@ export function UserFiles({ engine, selected, onSelect }: Props) {
         ))}
       </ul>
       {files.length > 0 && (
-        <p class="hint">
-          A file is used in cfg-strings by its name here. A file with the name
-          of one in the data library is used in its place, except where the
-          cfg-string asks for the library with <code>stdlib::</code>.
-        </p>
+        <p class="hint">A file is used in cfg-strings by its name here.</p>
       )}
     </div>
   );

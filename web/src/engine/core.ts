@@ -282,15 +282,11 @@ export class Core implements EngineCalls {
     const entries = this.#query(['util', 'browsedb', 'stdlib', 'cheap']);
     const describe = (comments: string[]) =>
       comments.find((line) => line.trim())?.trim() ?? '';
-    return (
-      (entries as BrowseEntry[])
-        // (also those hidden by files of the user with their names)
-        .map((e) => ({
-          name: e.name,
-          description: describe(e.comments),
-          comments: e.comments,
-        }))
-    );
+    return (entries as BrowseEntry[]).map((e) => ({
+      name: e.name,
+      description: describe(e.comments),
+      comments: e.comments,
+    }));
   }
 
   // The names of the plugins in use.
@@ -590,7 +586,13 @@ export class Core implements EngineCalls {
     };
   }
 
+  // Not with the name of a data file of the standard library, as NCrystal
+  // would then use it in place of that.
   registerData(name: string, text: string): void {
+    if (this.listMaterials().some((m) => m.name === name))
+      throw new Error(
+        `the standard library has a data file named ${name}: rename yours`,
+      );
     this.#query(['textdata', 'register', name, text]);
   }
 

@@ -115,52 +115,54 @@ test('data files of the user', async ({ page }) => {
   await expect(plot).toContainText('Al.CIF');
 });
 
-test('files of the user named as one of the library', async ({
-  page,
-  context,
-}) => {
+test('data files in several tabs of the browser', async ({ page, context }) => {
+  const file = (name: string, a: number) => ({
+    name,
+    mimeType: 'text/plain',
+    buffer: Buffer.from(
+      `NCMAT v7
+@CELL
+  cubic ${a}
+@SPACEGROUP
+  225
+@ATOMPOSITIONS
+  Al 0 0 0
+  Al 0 1/2 1/2
+  Al 1/2 0 1/2
+  Al 1/2 1/2 0
+@DYNINFO
+  element Al
+  fraction 1
+  type vdosdebye
+  debye_temp 410
+`,
+    ),
+  });
   await page.goto('./#cfg=Al_sg225.ncmat&view=structure');
   const props = page.getByTestId('cell-parameters');
   await expect(props).toContainText('= 4.04958 Å');
-  await expect(page.getByRole('tab', { name: 'Validation' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Upload' }).click();
+  const list = page.getByTestId('userfile-list').getByRole('listitem');
+
+  // Names of the standard library are not for files of the user:
+  const input = page.getByTestId('userfile-input');
+  await input.setInputFiles(file('Al_sg225.ncmat', 4.5));
+  await expect(page.locator('.userfiles')).toContainText('rename yours');
+  await expect(list).toHaveCount(0);
+  await expect(props).toContainText('= 4.04958 Å');
+
+  // Files are the same in all tabs:
   const other = await context.newPage();
   await other.goto('./#cfg=Cu_sg225.ncmat');
   await other.getByRole('tab', { name: 'Upload' }).click();
-  await other.getByTestId('userfile-input').setInputFiles({
-    name: 'Al_sg225.ncmat',
-    mimeType: 'text/plain',
-    buffer: Buffer.from(
-      [
-        'NCMAT v7',
-        '@CELL',
-        '  cubic 4.5',
-        '@SPACEGROUP',
-        '  225',
-        '@ATOMPOSITIONS',
-        '  Al 0 0 0',
-        '  Al 0 1/2 1/2',
-        '  Al 1/2 0 1/2',
-        '  Al 1/2 1/2 0',
-        '@DYNINFO',
-        '  element Al',
-        '  fraction 1',
-        '  type vdosdebye',
-        '  debye_temp 410',
-        '',
-      ].join('\n'),
-    ),
-  });
-  await expect(other.getByTestId('userfile-list')).toContainText('Al_sg225');
-  // It is shown in its place, in all tabs of the browser, without the
-  // validation of that of the library:
-  await expect(page.getByRole('tab', { name: 'Validation' })).toHaveCount(0);
+  await other
+    .getByTestId('userfile-input')
+    .setInputFiles(file('my_Al.ncmat', 4.5));
+  await expect(list).toHaveCount(1);
+  await list.getByRole('button', { name: 'my_Al.ncmat' }).first().click();
   await expect(props).toContainText('= 4.5 Å');
-  await page.reload();
-  await expect(props).toContainText('= 4.5 Å');
-  await expect(page.getByRole('tab', { name: 'Validation' })).toHaveCount(0);
-  await other.getByRole('button', { name: 'Remove Al_sg225.ncmat' }).click();
-  await expect(props).toContainText('= 4.04958 Å');
-  await expect(page.getByRole('tab', { name: 'Validation' })).toBeVisible();
+  await other.getByRole('button', { name: 'Remove my_Al.ncmat' }).click();
+  await expect(list).toHaveCount(0);
 });
 
 test('plugins of NCrystal', async ({ page }) => {

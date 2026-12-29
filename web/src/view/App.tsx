@@ -65,7 +65,7 @@ import {
   type View,
 } from './urlstate';
 import { useEngineCall } from './useengine';
-import { type UserFile, useUserFiles } from './userfiles';
+import { useUserFiles } from './userfiles';
 import { ValidationSection } from './ValidationSection';
 import { Welcome } from './Welcome';
 import { type XsOptions, XsSection } from './XsSection';
@@ -102,20 +102,14 @@ interface Props {
 }
 
 // The entry of the list of materials for the data file of a decoded
-// cfg-string, unless a file of the user takes its place.
+// cfg-string.
 function libraryEntry(
   materials: MaterialEntry[],
-  userFiles: UserFile[],
   cfg: DecodedCfg | undefined,
 ): MaterialEntry | undefined {
-  if (!cfg || ownFile(userFiles, cfg)) return undefined;
+  if (!cfg) return undefined;
   const name = libraryName(cfg);
   return materials.find((m) => m.name === name);
-}
-
-// Whether the data file of a decoded cfg-string is one of the user's.
-function ownFile(userFiles: UserFile[], cfg: DecodedCfg): boolean {
-  return !cfg.phases.length && userFiles.some((f) => f.name === cfg.dataName);
 }
 
 export function App({ engine, createEngine }: Props) {
@@ -178,9 +172,8 @@ export function App({ engine, createEngine }: Props) {
   const failed = (what: string) => (e: Error) =>
     setStartError(`Could not load ${what}: ${e.message}`);
   // Results are calculated again when the user's own data files change,
-  // as a file can take the place of one with the same name, and when the
-  // plugins in use change, which can add both physics and data files:
-  const { version: filesVersion, files: userFiles } = useUserFiles();
+  // and when the plugins in use change, which can add both physics and data files:
+  const { version: filesVersion } = useUserFiles();
   const pluginsUsed = plugins.join(' ');
   const dataVersion = `${filesVersion} ${pluginsUsed}`;
 
@@ -229,10 +222,8 @@ export function App({ engine, createEngine }: Props) {
   }, [cfg]);
   // The views on offer, of which the first is shown if the one asked for
   // is not among them:
-  // (not for a file of the user with the name of one in the library)
-  const own = !!decoded && ownFile(userFiles, decoded);
-  const hasValidation = !own && validated.has(material);
-  const summary = own ? undefined : summaries[material];
+  const hasValidation = validated.has(material);
+  const summary = summaries[material];
   // (offered until known)
   const { value: matInfo } = useEngineCall(
     !!cfg && ((signal) => engine.materialInfo(cfg, { maxPlanes: 0 }, signal)),
@@ -468,7 +459,7 @@ export function App({ engine, createEngine }: Props) {
               <OverviewSection
                 key={dataVersion}
                 {...xsProps}
-                entry={libraryEntry(materials, userFiles, decoded)}
+                entry={libraryEntry(materials, decoded)}
                 validation={hasValidation}
                 href={(v: View) => `#${formatHash({ ...url, view: v })}`}
                 xvar={xsOptions.xvar}
@@ -527,7 +518,7 @@ export function App({ engine, createEngine }: Props) {
                 engine={engine}
                 cfg={usable}
                 part={current as InfoPart}
-                entry={libraryEntry(materials, userFiles, decoded)}
+                entry={libraryEntry(materials, decoded)}
               />
             )}
           </div>

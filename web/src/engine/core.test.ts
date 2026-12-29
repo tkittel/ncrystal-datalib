@@ -866,15 +866,10 @@ test('data files can be registered', () => {
   // A file of the same name takes its place:
   core.registerData('mine.ncmat', text.replace(/cubic\s+[\d.]+/, 'cubic 5'));
   expect(core.materialInfo('mine.ncmat', options).structure?.a).toBe(5);
-  // The library is not affected by files with the names of its own:
-  core.registerData(
-    'Al_sg225.ncmat',
-    text.replace(/cubic\s+[\d.]+/, 'cubic 5'),
+  // But not of those of the standard library:
+  expect(() => core.registerData('Al_sg225.ncmat', text)).toThrow(
+    /rename yours/,
   );
-  expect(core.materialInfo('Al_sg225.ncmat', options).structure?.a).toBe(5);
-  expect(
-    core.materialInfo('stdlib::Al_sg225.ncmat', options).structure?.a,
-  ).toBeCloseTo(4.04958);
 });
 
 test('sampled scatterings', () => {
