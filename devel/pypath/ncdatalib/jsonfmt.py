@@ -58,6 +58,16 @@ def write_json( path, obj ):
 def _no_constant( name ):
     raise ValueError( f'{name} is not a number of JSON' )
 
+def no_repeats( pairs ):
+    """An object_pairs_hook of json.loads, for files edited by hand: repeated
+    keys (of which Python keeps the last) are errors."""
+    table = dict( pairs )
+    if len( table ) != len( pairs ):
+        keys = [ k for k, _ in pairs ]
+        repeated = sorted( k for k in table if keys.count( k ) > 1 )
+        raise ValueError( f'repeated keys: {repeated}' )
+    return table
+
 def strict_loads( text ):
     """As json.loads, but NaN and Infinity (which Python allows) are errors."""
     return json.loads( text, parse_constant = _no_constant )

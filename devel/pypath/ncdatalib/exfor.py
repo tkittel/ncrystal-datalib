@@ -35,11 +35,10 @@ updating. GitHub turns scheduled jobs off after 60 days without activity in
 a repository, so check now and then that it still runs.
 """
 
-import http.client
 import re
-import urllib.request
 
 from . import exfordict, normalise, provenance, terms
+from .download import download_json
 from .errors import DataError
 from .jsonfmt import strict_loads, write_json
 from .paths import exfor_dir
@@ -61,12 +60,7 @@ def browse_url( subent ):
 
 def download_entry( entry ):
     # The upstream data of an EXFOR entry.
-    url = _url.format( prefix = entry[:3], entry = entry )
-    try:
-        with urllib.request.urlopen( url, timeout = 60 ) as fh:
-            return strict_loads( fh.read() )
-    except ( OSError, ValueError, http.client.HTTPException ) as e:
-        raise DataError( f'Could not download {url}: {e}' ) from e
+    return download_json( _url.format( prefix = entry[:3], entry = entry ) )
 
 def extract( entrydata, subent ):
     # The parts of the upstream data of an entry which concern a subentry.
@@ -114,10 +108,10 @@ def load( subent ):
         raise DataError( f'{path.name}: {e}' ) from e
 
 def _extract_many( subents ):
-    # Downloads and extracts subentries, giving a dictionary subent -> record,
-    # with a DataError in place of the record where that failed. Each entry
-    # is only downloaded once.
-    entries, out = {}, {}
+    # Downloads and extracts subentries, giving pairs (subent,record) as they
+    # are ready, with a DataError in place of the record where that failed.
+    # Each entry is only downloaded once.
+    entries = {}
     for subent in sorted( subents ):
         check_id( subent )
         entry = subent[:5]
@@ -126,18 +120,18 @@ def _extract_many( subents ):
                 entries[entry] = download_entry( entry )
             except DataError as e:
                 entries[entry] = e
-        out[subent] = entries[entry]
-        if not isinstance( out[subent], DataError ):
+        record = entries[entry]
+        if not isinstance( record, DataError ):
             try:
-                out[subent] = extract( entries[entry], subent )
+                record = extract( record, subent )
             except DataError as e:
-                out[subent] = e
-    return out
+                record = e
+        yield subent, record
 
 def fetch( subents ):
     # Downloads the given subentries and writes them to the cache, only if
     # all of them could be downloaded.
-    records = _extract_many( subents )
+    records = dict( _extract_many( subents ) )
     failed = { str( r ) : None for r in records.values()
                if isinstance( r, DataError ) }
     if failed:
@@ -148,17 +142,18 @@ def fetch( subents ):
         print( f'Wrote {cache_path(subent).name}' )
 
 def check_upstream( subents ):
-    # Compares cached subentries with upstream. Returns a list of messages
-    # describing the differences and failures (empty if all is in sync).
-    problems = []
-    for subent, record in _extract_many( subents ).items():
+    # Compares cached subentries with upstream, giving a DataError for each
+    # difference and a DownloadError for each failed download, as found.
+    seen = set()
+    for subent, record in _extract_many( subents ):
         try:
             if isinstance( record, DataError ):
                 raise record
             cached = load( subent )
         except DataError as e:
-            if str( e ) not in problems:
-                problems.append( str( e ) )
+            if str( e ) not in seen:
+                seen.add( str( e ) )
+                yield e
             continue
         if cached == record:
             continue
@@ -167,16 +162,21 @@ def check_upstream( subents ):
         if cached[key] != record[key]:
             msg += ( f' (entry updated {record[key]},'
                      f' cache is from {cached[key]})' )
-        problems.append( msg )
-    return problems
+        yield DataError( msg )
 
 def series( record ):
     # The measurements of a cached subentry (a list of normalise.Series).
     return normalise.exfor_series( record )
 
 def calculated( record ):
-    # The EXFOR code of values which are not measured (e.g. "CALC"), or None.
-    return normalise.exfor_calculated( record )
+    # Text noting values which are not measured, with their EXFOR code (e.g.
+    # "calculated, EVAL"), or None.
+    code = normalise.exfor_calculated( record )
+    return f'calculated, {code}' if code else None
+
+def target( record ):
+    # The target if it is a single isotope (e.g. "Ba-138"), or None.
+    return normalise.exfor_target( record )
 
 def quantity( _record ):
     # (only total cross sections are taken from EXFOR)

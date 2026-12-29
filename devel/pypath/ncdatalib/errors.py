@@ -21,8 +21,21 @@
 
 """Error type for problems with data or definitions."""
 
+import contextlib
+
 class DataError( Exception ):
     pass
+
+class DownloadError( DataError ):
+    """A failure of the network or a server, not of the data."""
+
+@contextlib.contextmanager
+def within( where ):
+    """Prefixes the messages of problems found inside with where they are."""
+    try:
+        yield
+    except DataError as e:
+        raise DataError( f'{where}: {e}' ) from e
 
 def no_more( table, what ):
     """Fails if keys are left in a table of which the known ones were taken."""

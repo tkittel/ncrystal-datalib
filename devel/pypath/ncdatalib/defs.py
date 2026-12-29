@@ -25,36 +25,70 @@ There is one TOML file per material, named like the NCrystal data file but
 ending in .toml rather than .ncmat. See validation/README.md for the format.
 """
 
+import collections.abc
 import dataclasses
 import math
 import re
 import tomllib
 
 from . import exfor, literature
-from .errors import DataError, no_more
+from .errors import DataError, no_more, within
 from .paths import validation_dir
 
-# The kinds of plots, with the quantities of the data they show (see
-# literature.quantities):
-plot_kinds = { 'total_xs' : ( 'total_xs', ),
-               'heat_capacity' : ( 'heat_capacity', ),
-               'entropy' : ( 'entropy', ),
-               'msd' : ( 'msd', 'debye_waller_b' ),
-               'vdos' : ( 'dos', ),
-               'dispersion' : ( 'dispersion', 'sound_velocity' ),
-               'uij' : ( 'uij', ) }
+@dataclasses.dataclass( frozen = True )
+class PlotKind:
+    """The rules for a kind of plot."""
+    # The quantities of the data shown (see literature.quantities):
+    quantities : tuple
+    # Whether the y-axis is logarithmic (as in kinds in
+    # web/src/model/validationplot.ts):
+    log_y : bool = False
+    # Against the temperature: xmin and xmax are needed, as the range of the
+    # curves:
+    against_temperature : bool = False
+    # Of each kind of atom, with data of one of them, its "element":
+    per_atom : bool = False
+    # Whether data can be per molecule or formula unit ("divide_by"):
+    divisible : bool = False
+    # Of thermodynamic quantities per atom, from measurements in J/(K mol),
+    # with an electronic contribution gamma T:
+    thermodynamic : bool = False
+    # Whether there can be curves from densities of states ("from_vdos"):
+    from_vdos : bool = False
+    # Whether a plot can be without data:
+    data_optional : bool = False
+    # Data only (no curves of NCrystal, and so no "cfg"), with a legend entry
+    # for each data set:
+    data_only : bool = False
+    # Along directions of the wave vector ("directions"):
+    directions : bool = False
+    # What tells apart the curves of a cfg-string: one for each value which
+    # this has for the series (s) of the data sets (d):
+    curve_key : collections.abc.Callable = lambda _d, _s : None
 
-# Kinds of plots against the temperature (xmin and xmax are needed, as the
-# range of the curves), and those of each kind of atom (with data of one of
-# them, its "element"):
-against_temperature = ( 'heat_capacity', 'entropy', 'msd', 'uij' )
-per_atom = ( 'msd', 'vdos' )
-# Kinds of plots of thermodynamic quantities per atom, from measurements per
-# formula unit in J/(K mol), with an electronic contribution gamma T:
-thermodynamic = ( 'heat_capacity', 'entropy' )
+plot_kinds = {
+    'total_xs' : PlotKind( ( 'total_xs', ), log_y = True, divisible = True ),
+    'heat_capacity' : PlotKind( ( 'heat_capacity', ), log_y = True,
+                                against_temperature = True, divisible = True,
+                                thermodynamic = True, from_vdos = True ),
+    'entropy' : PlotKind( ( 'entropy', ), log_y = True,
+                          against_temperature = True, divisible = True,
+                          thermodynamic = True, from_vdos = True ),
+    'msd' : PlotKind( ( 'msd', 'debye_waller_b' ), against_temperature = True,
+                      per_atom = True, from_vdos = True,
+                      curve_key = lambda d, _s : d.element ),
+    'vdos' : PlotKind( ( 'dos', ), per_atom = True, data_optional = True,
+                       curve_key = lambda d, _s : d.element ),
+    'dispersion' : PlotKind( ( 'dispersion', 'sound_velocity' ),
+                             data_only = True, directions = True ),
+    'uij' : PlotKind( ( 'uij', ), against_temperature = True,
+                      curve_key = lambda _d, s : ( s.site, str( s.position ),
+                                                   s.component ) ),
+}
 
-# Kinds of plots with data only (no curves of NCrystal, and so no "cfg"):
-data_only = ( 'dispersion', )
+def _kinds_with( rule ):
+    # The names of the kinds of plots with a rule, for messages.
+    return ', '.join( k for k, v in plot_kinds.items() if getattr( v, rule ) )
 
 # The most curves and series of measured data shown by default in a plot,
 # and the most a plot can raise it to (with "max_shown"):
@@ -192,10 +226,10 @@ def _take( table, key, kind, default = None, *, required = False ):
         raise DataError( f'invalid value of "{key}"' )
     return value
 
-def _limits( table, axis ):
-    # The optional lower and upper limit of an axis (logarithmic).
+def _limits( table, axis, *, positive ):
+    # The optional lower and upper limit of an axis.
     lo, hi = ( _take( table, axis + m, float ) for m in ( 'min', 'max' ) )
-    if not all( v is None or v > 0 for v in ( lo, hi ) ):
+    if positive and not all( v is None or v > 0 for v in ( lo, hi ) ):
         raise DataError( f'"{axis}min" and "{axis}max" must be positive' )
     if None not in ( lo, hi ) and not lo < hi:
         raise DataError( f'"{axis}min" must be less than "{axis}max"' )
@@ -224,21 +258,22 @@ def _gamma( table ):
 
 def _check_kind( kind, ref ):
     # The fields of a data set which only some kinds of plots have.
-    if ( kind in per_atom ) != bool( ref.element ):
+    rules = plot_kinds[kind]
+    if rules.per_atom != bool( ref.element ):
         raise DataError( '"element" is needed in plots of the kinds '
-                         + ', '.join( per_atom ) + ', and only there' )
-    if kind not in ( 'total_xs', *thermodynamic ) and ref.divide_by != 1:
+                         + _kinds_with( 'per_atom' ) + ', and only there' )
+    if not rules.divisible and ref.divide_by != 1:
         raise DataError( f'"divide_by" in a plot of kind "{kind}"' )
-    if kind in against_temperature and ref.extra_temperatures:
+    if rules.against_temperature and ref.extra_temperatures:
         raise DataError( '"extra_temperatures" in a plot against the'
                          ' temperature' )
     gamma = ( ref.gamma, ref.gamma_reference, ref.gamma_reason )
-    if kind != 'dispersion' and ( ref.vdos_of_cfg is not None
+    if not rules.directions and ( ref.vdos_of_cfg is not None
                                   or ref.vdos_of_datafile
                                   or ref.branch_reason ):
         raise DataError( '"vdos_of_cfg", "vdos_of_datafile" and'
                          ' "branch_reason" are only for phonon dispersions' )
-    if kind not in thermodynamic:
+    if not rules.thermodynamic:
         if any( gamma ):
             raise DataError( '"gamma" and its fields are only for heat'
                              ' capacities and entropies' )
@@ -317,13 +352,24 @@ def _datafile( table ):
         literature.check_id( d.literature )
     return d
 
+def _each( what, func, tables ):
+    # The results of func for each table, numbered in messages.
+    out = []
+    for i, table in enumerate( tables, 1 ):
+        with within( f'{what} {i}' ):
+            out.append( func( table ) )
+    return out
+
 def _plotdef( table ):
-    xmin, xmax = _limits( table, 'x' )
-    ymin, ymax = _limits( table, 'y' )
     kind = _take( table, 'kind', str, required = True )
+    if kind not in plot_kinds:
+        raise DataError( f'unknown kind of plot: "{kind}"' )
+    rules = plot_kinds[kind]
+    xmin, xmax = _limits( table, 'x', positive = True )
+    ymin, ymax = _limits( table, 'y', positive = rules.log_y )
     plot = PlotDef( kind = kind,
                     cfg = _take( table, 'cfg', list, [],
-                                 required = kind not in data_only ),
+                                 required = not rules.data_only ),
                     data = _take( table, 'data', list, [] ),
                     title = _take( table, 'title', str, '' ),
                     comment = _take( table, 'comment', str, '' ),
@@ -344,15 +390,13 @@ def _plotdef( table ):
                          f' at most {highest_max_shown}' )
     if ( plot.max_shown is None ) != ( not plot.max_shown_reason ):
         raise DataError( '"max_shown" and "max_shown_reason" go together' )
-    if plot.kind not in plot_kinds:
-        raise DataError( f'unknown kind of plot: "{plot.kind}"' )
-    if plot.kind in data_only:
+    if rules.data_only:
         if plot.cfg or plot.extra_cfg or ( xmin, xmax ) != ( None, None ):
             raise DataError( f'"cfg", "extra_cfg", "xmin" and "xmax" in a'
                              f' plot of kind "{plot.kind}" (data only)' )
     elif not plot.cfg or not all( isinstance( c, str ) for c in plot.cfg ):
         raise DataError( '"cfg" must be a list of at least one text' )
-    if ( plot.kind == 'dispersion' ) != bool( plot.directions ):
+    if rules.directions != bool( plot.directions ):
         raise DataError( '"directions" is needed in plots of phonon'
                          ' dispersions, and only there' )
     if not all( isinstance( d, str ) and d for d in plot.directions ):
@@ -381,25 +425,31 @@ def _plotdef( table ):
         raise DataError( 'repeated entries in "cfg" and "extra_cfg"' )
     if not all( isinstance( d, dict ) for d in plot.data ):
         raise DataError( '"data" must be a list of tables' )
-    if not plot.data and plot.kind != 'vdos':
+    if not plot.data and not rules.data_optional:
         raise DataError( 'a plot needs at least one [[plot.data]] table'
-                         ' (only "vdos" plots can have none)' )
+                         f' (only "{_kinds_with( "data_optional" )}" plots'
+                         ' can have none)' )
     if bool( plot.data ) == bool( plot.no_data_reason ):
         raise DataError( 'a plot without [[plot.data]] needs'
                          ' "no_data_reason", and only then' )
-    if plot.kind in against_temperature and None in ( plot.xmin, plot.xmax ):
+    if rules.against_temperature and None in ( plot.xmin, plot.xmax ):
         raise DataError( '"xmin" and "xmax" (K) are needed: the range of'
                          ' temperatures' )
-    plot.data = [ _dataref( d ) for d in plot.data ]
+    def dataref( d ):
+        ref = _dataref( d )
+        _check_kind( kind, ref )
+        return ref
+    plot.data = _each( 'data', dataref, plot.data )
+    ids = [ ( d.source, d.id ) for d in plot.data ]
+    for i, ( _, dataid ) in enumerate( ids ):
+        if ids[i] in ids[:i]:
+            raise DataError( f'data {i+1}: "{dataid}" is already in the plot' )
     if not all( isinstance( f, dict ) for f in plot.from_vdos ):
         raise DataError( '"from_vdos" must be a list of tables' )
-    plot.from_vdos = [ _from_vdos( f ) for f in plot.from_vdos ]
-    with_vdos = ( *thermodynamic, 'msd' )
-    if plot.from_vdos and plot.kind not in with_vdos:
+    plot.from_vdos = _each( 'from_vdos', _from_vdos, plot.from_vdos )
+    if plot.from_vdos and not rules.from_vdos:
         raise DataError( '"from_vdos" is only for plots of the kinds '
-                         + ', '.join( with_vdos ) )
-    for ref in plot.data:
-        _check_kind( plot.kind, ref )
+                         + _kinds_with( 'from_vdos' ) )
     return plot
 
 summary_max_chars = 1000
@@ -430,7 +480,7 @@ def _summary( table ):
 def load_file( path ):
     """Loads the definitions of one material. Raises DataError if invalid."""
     try:
-        table = tomllib.loads( path.read_text() )
+        table = tomllib.loads( path.read_text( encoding = 'utf-8' ) )
         plots = _take( table, 'plot', list, required = True )
         datafiles = _take( table, 'datafile', list, [] )
         summary, summary_ncrystal = _summary( table )
@@ -440,20 +490,23 @@ def load_file( path ):
         if not all( isinstance( d, dict ) for d in datafiles ):
             raise DataError( '"datafile" must be a list of tables' )
         m = MaterialDef( material = path.stem + '.ncmat',
-                         plots = [ _plotdef( p ) for p in plots ],
-                         datafiles = [ _datafile( d ) for d in datafiles ],
+                         plots = _each( 'plot', _plotdef, plots ),
+                         datafiles = _each( 'datafile', _datafile,
+                                            datafiles ),
                          summary = summary,
                          summary_ncrystal = summary_ncrystal )
         names = [ d.file or d.literature for d in m.datafiles ]
         if len( set( names ) ) != len( names ):
             raise DataError( 'repeated [[datafile]]' )
-        for p in m.plots:
-            for d in p.data:
+        for i, p in enumerate( m.plots, 1 ):
+            for j, d in enumerate( p.data, 1 ):
                 if d.vdos_of_datafile and d.vdos_of_datafile not in names:
-                    raise DataError( f'"vdos_of_datafile": no [[datafile]]'
+                    raise DataError( f'plot {i}: data {j}: "vdos_of_datafile":'
+                                     f' no [[datafile]]'
                                      f' "{d.vdos_of_datafile}"' )
         return m
-    except ( DataError, tomllib.TOMLDecodeError ) as e:
+    except ( DataError, UnicodeDecodeError,
+             tomllib.TOMLDecodeError ) as e:
         raise DataError( f'{path.name}: {e}' ) from e
 
 def files():

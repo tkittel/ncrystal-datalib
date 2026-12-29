@@ -131,9 +131,15 @@ def test_internal_note( datadir ):
     ( reference( authors = 'A.Author' ), '"authors"' ),
     ( reference( year = '2000' ), '"year"' ),
     ( reference( doi = None ), '"doi" or "url"' ),
+    ( reference( doi = 'https://doi.org/10.1234/5678' ), 'invalid "doi"' ),
+    ( reference( doi = 'doi:10.1234/5678' ), 'invalid "doi"' ),
     ( reference( pages = '2-3' ), 'unknown keys in reference' ),
     ( series( xs_barn = [ 3.0 ] ), '"xs_barn"' ),
     ( series( xs_err_barn = [ 0.1 ] ), '"xs_err_barn"' ),
+    ( series( xs_err_barn = [ 0.1, -0.2 ] ), 'series 1: .*"xs_err_barn"' ),
+    ( changed( series = [ good['series'][1], { 'energy_eV' : [ 1 ] } ] ),
+      'series 2: .*"xs_barn"' ),
+    ( changed( series = [ 1 ] ), 'series 1: not a table' ),
     ( series( energy_eV = [ 0.001, 'x' ] ), '"energy_eV"' ),
     ( series( temperature_K = '77' ), '"temperature_K"' ),
     ( series( temperature_K = True ), '"temperature_K"' ),
@@ -276,6 +282,7 @@ def test_sound_velocity( datadir ):
               'invalid "branch"' ),
             ( la | { 'velocity_m_per_s' : [ 6800 ] }, 'invalid "velocity' ),
             ( la | { 'velocity_m_per_s' : -1 }, 'invalid "velocity' ),
+            ( la | { 'velocity_err_m_per_s' : -1 }, 'invalid "velocity_err' ),
             ( la | { 'method' : 'Raman' }, 'invalid "method"' ) ]:
         write( datadir, changed( quantity = 'sound_velocity',
                                  series = [ bad ] ) )
@@ -300,3 +307,17 @@ def test_uij( datadir ):
         write( datadir, changed( quantity = 'uij', series = [ bad ] ) )
         with pytest.raises( DataError, match = msg ):
             literature.load( 'author2000_al' )
+
+def test_dos_increasing( datadir ):
+    for energies in ( [ 2, 1 ], [ 1, 1 ] ):
+        write( datadir, changed( quantity = 'dos', series = [
+            { 'energy_meV' : energies, 'dos' : [ 1, 1 ] } ] ) )
+        with pytest.raises( DataError, match = r'series 1: .*increasing' ):
+            literature.load( 'author2000_al' )
+
+def test_repeated_keys( datadir ):
+    text = json.dumps( good ).replace( '"xs_barn": [4]',
+                                       '"xs_barn": [4], "xs_barn": [5]' )
+    ( datadir / 'author2000_al.json' ).write_text( text )
+    with pytest.raises( DataError, match = r"repeated keys: \['xs_barn'\]" ):
+        literature.load( 'author2000_al' )

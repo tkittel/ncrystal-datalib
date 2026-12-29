@@ -20,7 +20,7 @@
 
 import pytest
 from ncdatalib.errors import DataError
-from ncdatalib.normalise import exfor_calculated, exfor_series
+from ncdatalib.normalise import exfor_calculated, exfor_series, exfor_target
 
 def parsed( code ):
     # A reaction as in the cache, of a code of the form "(T(P),SF5,...)".
@@ -230,3 +230,14 @@ def test_calculated( reaction, code ):
                 reaction = reaction )
     assert exfor_series( r )[0].y == [ 2.0 ]
     assert exfor_calculated( r ) == code
+
+@pytest.mark.parametrize( 'target, name', [
+    ( '56-BA-138', 'Ba-138' ), ( '23-V-51', 'V-51' ), ( '1-H-2', 'H-2' ),
+    ( '56-BA-0', None ), ( '1-H-WTR', None ), ( '1-H-D2O', None ),
+    # (the only isotope in nature)
+    ( '13-AL-27', None ), ( '79-AU-197', None ),
+] )
+def test_target( target, name ):
+    r = record( [ 'EN', 'DATA' ], [ 'EV', 'B' ], [ [ 1.0 ], [ 2.0 ] ],
+                reaction = f'({target}(N,TOT),,SIG)' )
+    assert exfor_target( r ) == name

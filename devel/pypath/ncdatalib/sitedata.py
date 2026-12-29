@@ -56,11 +56,11 @@ def _rounded( values ):
     # Limited to 9 significant digits, for smaller files.
     return [ float( f'{v:.9g}' ) for v in values ]
 
-def _values( quantity, ref, s ):
+def _values( kind, quantity, ref, s ):
     # The values and uncertainties of a series (see the top of the file).
     y, err = s.y, s.y_err
     # (gamma T is the electronic heat capacity, and also the entropy)
-    if quantity in defs.thermodynamic:
+    if defs.plot_kinds[kind].thermodynamic:
         # Half the range of gamma is taken as its uncertainty:
         lo, hi = ref.gamma or ( 0.0, 0.0 )
         y = [ v - 0.5 * ( lo + hi ) * t
@@ -79,7 +79,8 @@ def _values( quantity, ref, s ):
 def data_quantity( kind, ref, directions = () ):
     """The quantity of a data set, which must be one of a kind of plot (and
     be calculated, to be drawn as a line or tied to phonon spectra), and
-    whose series must be along the directions given, where given."""
+    whose series must be along the directions given, where given, and with
+    increasing points if drawn as lines."""
     source = sources[ref.source]
     record = source.load( ref.id )
     if ref.line and not source.calculated( record ):
@@ -88,20 +89,27 @@ def data_quantity( kind, ref, directions = () ):
             source.calculated( record ) ):
         raise DataError( f'{ref.id}: "vdos_of_cfg" and "vdos_of_datafile"'
                          f' are only for calculated values' )
-    labelled = any( s.branch for s in source.series( record ) )
-    if bool( ref.branch_reason ) != bool( labelled and
-                                          source.calculated( record ) ):
-        raise DataError( f'{ref.id}: "branch_reason" is needed for'
-                         f' calculated values with labels of branches, and'
-                         f' only there' )
-    for s in source.series( record ):
-        if directions and s.direction not in ( *directions, 'Gamma' ):
-            raise DataError( f'{ref.id}: direction "{s.direction}", which is'
-                             f' not in "directions"' )
     quantity = source.quantity( record )
+    series = source.series( record )
+    labelled = bool( source.calculated( record )
+                     and any( s.branch for s in series ) )
+    # (sound velocities are always labelled: the reason is optional there)
+    if bool( ref.branch_reason ) != labelled and not (
+            labelled and quantity == 'sound_velocity' ):
+        raise DataError( f'{ref.id}: "branch_reason" is needed for'
+                         f' calculated phonon dispersions with labels of'
+                         f' branches, and only there' )
+    for i, s in enumerate( series, 1 ):
+        if directions and s.direction not in ( *directions, 'Gamma' ):
+            raise DataError( f'{ref.id}, series {i}: direction'
+                             f' "{s.direction}", which is not in'
+                             f' "directions"' )
+        if ref.line and not literature.strictly_increasing( s.x ):
+            raise DataError( f'{ref.id}, series {i}: the points of data drawn'
+                             f' as a line must be strictly increasing' )
     if quantity is None:
         raise DataError( f'{ref.id} is a data file, not data of a plot' )
-    if quantity not in defs.plot_kinds[kind]:
+    if quantity not in defs.plot_kinds[kind].quantities:
         raise DataError( f'{ref.id} has data of "{quantity}", which is not'
                          f' shown in plots of kind "{kind}"' )
     return quantity
@@ -158,7 +166,7 @@ def _dataset( kind, ref, matdef = None, directions = () ):
     series = []
     for s in sorted( source.series( record ),
                      key = lambda s : s.temperature or 0.0 ):
-        y, err = _values( quantity, ref, s )
+        y, err = _values( kind, quantity, ref, s )
         series.append( {
             'temperature' : s.temperature,
             'direction' : s.direction,
@@ -183,6 +191,7 @@ def _dataset( kind, ref, matdef = None, directions = () ):
         'quantity' : quantity,
         'divide_by' : ref.divide_by,
         'element' : ref.element or None,
+        'target' : source.target( record ),
         'gamma' : ref.gamma and list( ref.gamma ),
         'gamma_reference' : ref.gamma_reference,
         'gamma_reason' : ref.gamma_reason,

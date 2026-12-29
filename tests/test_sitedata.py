@@ -104,6 +104,8 @@ class Source:
         return 'total_xs'
     def calculated( self, _record ):
         return None
+    def target( self, _record ):
+        return None
 
 @pytest.mark.parametrize( 'authors, label', [
     ( [ 'A.Author' ], 'A.Author (1999)' ),
@@ -357,3 +359,37 @@ def test_uij( tmp_path, monkeypatch ):
     s, = p['datasets'][0]['series']
     assert ( s['site'], s['position'], s['component'], s['y'] ) == (
         'F', [ 0.3, 0.3, 0 ], 'U33', [ 0.01 ] )
+
+def test_exfor_dataset( monkeypatch ):
+    record = exfor.load( '11782004' )
+    d = sitedata._dataset( 'total_xs', defs.DataRef( 'exfor', '11782004' ) )
+    assert ( d['calculated'], d['target'] ) == ( None, None )
+    # The target if it is an isotope, and values which are not measured:
+    reaction, = record['reactions'].values()
+    reaction['children'][0].update( target = '56-BA-138', sf9 = 'EVAL' )
+    monkeypatch.setattr( exfor, 'load', lambda _id : record )
+    d = sitedata._dataset( 'total_xs', defs.DataRef( 'exfor', '11782004' ) )
+    assert ( d['calculated'], d['target'] ) == ( 'calculated, EVAL', 'Ba-138' )
+
+def test_calculated_sound_velocity( tmp_path, monkeypatch ):
+    # The labels of the branches need no reason:
+    monkeypatch.setattr( literature, 'literature_dir', tmp_path )
+    ( tmp_path / 'author2000_x.json' ).write_text( json.dumps( _record(
+        'sound_velocity', { 'direction' : 'Gamma-Z', 'branch' : 'LA',
+                            'velocity_m_per_s' : 1000 } )
+        | { 'calculated' : True } ) )
+    for reason in ( '', 'Checked.' ):
+        ref = defs.DataRef( 'literature', 'author2000_x',
+                            branch_reason = reason )
+        assert sitedata.data_quantity( 'dispersion', ref ) == 'sound_velocity'
+
+def test_line_increasing( tmp_path, monkeypatch ):
+    monkeypatch.setattr( literature, 'literature_dir', tmp_path )
+    ( tmp_path / 'author2000_x.json' ).write_text( json.dumps( _record(
+        'total_xs', { 'energy_eV' : [ 2, 1 ], 'xs_barn' : [ 1, 1 ] } )
+        | { 'calculated' : True } ) )
+    ref = defs.DataRef( 'literature', 'author2000_x' )
+    assert sitedata.data_quantity( 'total_xs', ref ) == 'total_xs'
+    ref.line = True
+    with pytest.raises( DataError, match = r'x, series 1: .*increasing' ):
+        sitedata.data_quantity( 'total_xs', ref )

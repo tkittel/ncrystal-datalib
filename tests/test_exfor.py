@@ -21,11 +21,12 @@
 import http.client
 import io
 import json
+import urllib.error
 import urllib.request
 
 import pytest
-from ncdatalib import exfor
-from ncdatalib.errors import DataError
+from ncdatalib import download, exfor
+from ncdatalib.errors import DataError, DownloadError
 from ncdatalib.jsonfmt import format_json
 
 entry = {
@@ -103,16 +104,18 @@ def test_upstream( tmp_path, monkeypatch ):
     upstream = json.loads( json.dumps( entry ) )
     monkeypatch.setattr( exfor, 'download_entry', lambda _entry : upstream )
     exfor.fetch( [ '12345002' ] )
-    assert exfor.check_upstream( [ '12345002' ] ) == []
+    assert list( exfor.check_upstream( [ '12345002' ] ) ) == []
     upstream['data_tables']['002']['data']['data'][1][0] = 4.0
     problem, = exfor.check_upstream( [ '12345002' ] )
-    assert '12345002 differs from upstream' in problem
-    assert 'updated' not in problem
+    assert '12345002 differs from upstream' in str( problem )
+    assert 'updated' not in str( problem )
     upstream['last_updated'] = '2021-01-01'
     problem, = exfor.check_upstream( [ '12345002' ] )
-    assert 'entry updated 2021-01-01, cache is from 2020-01-02' in problem
+    assert 'entry updated 2021-01-01, cache is from 2020-01-02' in str(
+        problem )
 
 def test_download_errors( monkeypatch ):
+    monkeypatch.setattr( download, '_pause_s', 0 )
     def reply( body ):
         def urlopen( *_args, **_kwargs ):
             if isinstance( body, Exception ):
@@ -124,8 +127,25 @@ def test_download_errors( monkeypatch ):
     for bad in ( b'<html>rate limited</html>', b'{"a":',
                  http.client.IncompleteRead( b'' ), OSError( 'no network' ) ):
         reply( bad )
-        with pytest.raises( DataError, match = r'Could not download.*12345' ):
+        with pytest.raises( DownloadError,
+                            match = r'Could not download.*12345' ):
             exfor.download_entry( '12345' )
+    # (a missing file is not a failure of the network)
+    reply( urllib.error.HTTPError( 'x', 404, 'Not Found', None, None ) )
+    with pytest.raises( DataError, match = 'No longer available' ) as e:
+        exfor.download_entry( '12345' )
+    assert not isinstance( e.value, DownloadError )
+
+def test_download_retries( monkeypatch ):
+    replies = [ OSError( 'reset' ), b'{"a":', b'{"a":1}' ]
+    def urlopen( *_args, **_kwargs ):
+        r = replies.pop( 0 )
+        if isinstance( r, Exception ):
+            raise r
+        return io.BytesIO( r )
+    monkeypatch.setattr( download, '_pause_s', 0 )
+    monkeypatch.setattr( urllib.request, 'urlopen', urlopen )
+    assert download.download_json( 'https://example.org/' ) == { 'a' : 1 }
 
 def test_malformed( tmp_path, monkeypatch ):
     bad = { k : v for k, v in entry.items() if k != 'bib_record' }
@@ -168,11 +188,12 @@ def test_upstream_failures( tmp_path, monkeypatch ):
     del upstream['data_tables']['002']
     def download( e ):
         if e == '54321':
-            raise DataError( 'Could not download 54321' )
+            raise DownloadError( 'Could not download 54321' )
         return upstream
     monkeypatch.setattr( exfor, 'download_entry', download )
     ( tmp_path / '54321002.json' ).write_text( '{}' )
     ( tmp_path / '54321003.json' ).write_text( '{}' )
-    assert exfor.check_upstream( exfor.cached_ids() ) == [
-        'No data table in EXFOR subentry 12345002',
-        'Could not download 54321' ]
+    assert [ ( type( p ), str( p ) )
+             for p in exfor.check_upstream( exfor.cached_ids() ) ] == [
+        ( DataError, 'No data table in EXFOR subentry 12345002' ),
+        ( DownloadError, 'Could not download 54321' ) ]

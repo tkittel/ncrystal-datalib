@@ -23,6 +23,7 @@
 
 import dataclasses
 import math
+import re
 
 from .errors import DataError
 
@@ -86,6 +87,13 @@ class Series:
     site : str | None = None
     position : list | None = None
     component : str | None = None
+
+# Isotopes which are the only one of their element in nature, so that a target
+# of one is the natural element:
+_one_isotope = { 'Be-9', 'F-19', 'Na-23', 'Al-27', 'P-31', 'Sc-45', 'Mn-55',
+                 'Co-59', 'As-75', 'Y-89', 'Nb-93', 'Rh-103', 'I-127',
+                 'Cs-133', 'Pr-141', 'Tb-159', 'Ho-165', 'Tm-169', 'Au-197',
+                 'Bi-209' }
 
 def _is_total_xs( reaction ):
     # Whether a reaction of the cache is a total cross section, which must
@@ -251,6 +259,16 @@ def exfor_series( record ):
     except ( KeyError, TypeError, ValueError, ZeroDivisionError ) as e:
         raise DataError( f'EXFOR subentry {record["subentry"]}: malformed'
                          f' data ({type(e).__name__}: {e})' ) from e
+
+def exfor_target( record ):
+    """The target of a cached subentry if it is a single isotope (e.g.
+    "Ba-138") and not the natural element, else None."""
+    # (e.g. "56-BA-138", "56-BA-0" for the natural element, or "1-H-WTR" for
+    # a compound)
+    code = record['reactions'][_pointer( record )]['children'][0]['target']
+    m = re.fullmatch( r'\d+-([A-Z]+)-([1-9]\d*)', code )
+    name = m and f'{m[1].capitalize()}-{m[2]}'
+    return None if name in _one_isotope else name
 
 def exfor_calculated( record ):
     """The EXFOR code (e.g. "CALC") of a cached subentry whose values are not

@@ -51,8 +51,8 @@ underscores, e.g. first author, year and material):
    ]
   }
 
-- "reference" needs "doi" or "url". It can only be left out with the terms
-  "personal-communication".
+- "reference" needs "doi" (not as a URL) or "url". It can only be left out
+  with the terms "personal-communication".
 - "terms" and "licence_stated_at" are as in provenance.json (see
   provenance.py).
 - "communication" notes that an author gave the values for use here. It is
@@ -65,6 +65,9 @@ underscores, e.g. first author, year and material):
 - "series" has one item per sample temperature (or, for quantities measured
   against the temperature, usually just one). "temperature_K" and the
   uncertainties can be left out if not known.
+- Uncertainties can not be negative. The energies of "dos" must increase
+  strictly, as must the points of data drawn as a line (see "line" in
+  validation/README.md).
 - Values are kept as published, e.g. per molecule. Conversion to values per
   atom is done where the data is used ("divide_by" in validation/).
 - "dispersion": a series per direction of the wave vector and branch (or
@@ -102,12 +105,14 @@ Instead of "quantity" and "series", a file can hold an NCrystal data file
 """
 
 import dataclasses
+import itertools
 import json
 import math
 import re
 
 from . import provenance, terms
-from .errors import DataError, no_more
+from .errors import DataError, no_more, within
+from .jsonfmt import no_repeats
 from .normalise import Series
 from .paths import literature_dir
 
@@ -186,6 +191,10 @@ def calculated( record ):
     # Text noting values which are not measured, or None.
     return 'calculated' if record.get( 'calculated' ) else None
 
+def target( _record ):
+    # (isotopes are only told apart in EXFOR)
+    return None
+
 def datafile( record ):
     # The text of the data file of a data set.
     return ''.join( f'{line}\n' for line in record['datafile']['lines'] )
@@ -201,10 +210,14 @@ def cache_path( dataid ):
 def cached_ids():
     return sorted( f.stem for f in literature_dir.glob('*.json') )
 
-def _is_number( v, *, positive = False ):
+def strictly_increasing( values ):
+    return all( a < b for a, b in itertools.pairwise( values ) )
+
+def _is_number( v, *, positive = False, from_zero = False ):
     # (bool is a subclass of int, but not a number here)
     return ( isinstance( v, ( int, float ) ) and not isinstance( v, bool )
-             and math.isfinite( v ) and ( v > 0 or not positive ) )
+             and math.isfinite( v ) and ( v > 0 or not positive )
+             and ( v >= 0 or not from_zero ) )
 
 def _numbers( table, key, n = None, *, optional = False, positive = False,
               from_zero = False ):
@@ -212,8 +225,8 @@ def _numbers( table, key, n = None, *, optional = False, positive = False,
     if value is None and optional:
         return None
     if not ( isinstance( value, list ) and value
-             and all( _is_number( v, positive = positive )
-                      and ( v >= 0 or not from_zero ) for v in value )
+             and all( _is_number( v, positive = positive,
+                                  from_zero = from_zero ) for v in value )
              and len( value ) == ( n or len( value ) ) ):
         raise DataError( f'missing or invalid "{key}"' )
     return [ float( v ) for v in value ]
@@ -227,8 +240,11 @@ def _reference( ref ):
     provenance.text( ref, 'title' )
     provenance.text( ref, 'publication' )
     _year( ref )
-    if not any( [ provenance.text( ref, 'doi', optional = True ),
-                  provenance.text( ref, 'url', optional = True ) ] ):
+    doi = provenance.text( ref, 'doi', optional = True )
+    if doi and not re.fullmatch( r'10\.\S+/\S+', doi ):
+        raise DataError( f'invalid "doi": "{doi}" (as "10.1234/5678", not as'
+                         ' a URL)' )
+    if not any( [ doi, provenance.text( ref, 'url', optional = True ) ] ):
         raise DataError( 'reference needs "doi" or "url"' )
     no_more( ref, 'reference' )
 
@@ -260,7 +276,8 @@ def load( dataid ):
     if not path.is_file():
         raise DataError( f'No literature data with ID "{dataid}"' )
     try:
-        data = json.loads( path.read_text() )
+        data = json.loads( path.read_text( encoding = 'utf-8' ),
+                           object_pairs_hook = no_repeats )
         rest = dict( data )
         if rest.pop( 'id', None ) != dataid:
             raise DataError( '"id" must be the name of the file' )
@@ -284,35 +301,45 @@ def load( dataid ):
         series = rest.pop( 'series', None )
         if not isinstance( series, list ) or not series:
             raise DataError( 'missing or invalid "series"' )
-        for s in map( dict, series ):
-            if not q.against_temperature:
-                t = s.pop( 'temperature_K', None )
-                if not ( t is None or _is_number( t, positive = True ) ):
-                    raise DataError( 'invalid "temperature_K"' )
-            direction = _series_fields( name, s )
-            y, y_err, _ = _y_names( q, s )
-            if not q.x:
-                _number( s, y, positive = True )
-                _number( s, y_err, optional = True )
-                no_more( s, 'series' )
-                continue
-            xs = _numbers( s, q.x, positive = not q.x_from_zero,
-                           from_zero = q.x_from_zero )
-            if direction == 'Gamma' and any( xs ):
-                raise DataError( '"xi" must be 0 along "Gamma"' )
-            _numbers( s, y, len( xs ) )
-            _numbers( s, y_err, len( xs ), optional = True )
-            no_more( s, 'series' )
+        for i, s in enumerate( series, 1 ):
+            with within( f'series {i}' ):
+                _check_series( name, s )
         no_more( rest, 'file' )
     except ( DataError, ValueError, TypeError, AttributeError ) as e:
         raise DataError( f'{path.name}: {e}' ) from e
     return data
 
-def _number( table, key, *, optional = False, positive = False ):
+def _check_series( name, s ):
+    if not isinstance( s, dict ):
+        raise DataError( 'not a table' )
+    s, q = dict( s ), quantities[name]
+    if not q.against_temperature:
+        t = s.pop( 'temperature_K', None )
+        if not ( t is None or _is_number( t, positive = True ) ):
+            raise DataError( 'invalid "temperature_K"' )
+    direction = _series_fields( name, s )
+    y, y_err, _ = _y_names( q, s )
+    if not q.x:
+        _number( s, y, positive = True )
+        _number( s, y_err, optional = True, from_zero = True )
+        no_more( s, 'series' )
+        return
+    xs = _numbers( s, q.x, positive = not q.x_from_zero,
+                   from_zero = q.x_from_zero )
+    if direction == 'Gamma' and any( xs ):
+        raise DataError( '"xi" must be 0 along "Gamma"' )
+    if name == 'dos' and not strictly_increasing( xs ):
+        raise DataError( f'"{q.x}" must be strictly increasing' )
+    _numbers( s, y, len( xs ) )
+    _numbers( s, y_err, len( xs ), optional = True, from_zero = True )
+    no_more( s, 'series' )
+
+def _number( table, key, *, optional = False, positive = False,
+             from_zero = False ):
     value = table.pop( key, None )
     if value is None and optional:
         return None
-    if not _is_number( value, positive = positive ):
+    if not _is_number( value, positive = positive, from_zero = from_zero ):
         raise DataError( f'missing or invalid "{key}"' )
     return float( value )
 

@@ -22,8 +22,8 @@ import json
 import tomllib
 
 import pytest
-from ncdatalib import cli, defs, literature, normalise
-from ncdatalib.errors import DataError
+from ncdatalib import cli, defs, exfor, exfordict, literature, normalise
+from ncdatalib.errors import DataError, DownloadError
 
 class Source:
     # A source of data with the given IDs in its cache, of which those
@@ -133,6 +133,73 @@ def test_shown_uij( monkeypatch ):
     plot = defs.PlotDef( kind = 'uij', cfg = [ '', 'temp=1K' ],
                          data = [ defs.DataRef( 'test', 'x' ) ] )
     assert cli._shown( plot ) == 2 * 3 + 3
+
+def test_shown_per_atom( monkeypatch ):
+    # A curve for each cfg and kind of atom of the data:
+    monkeypatch.setattr( defs, 'sources', { 'test' : Shown() } )
+    data = [ defs.DataRef( 'test', i, element = e )
+             for i, e in ( ( '1100', 'A' ), ( '1200', 'B' ), ( '1300', 'B' ) ) ]
+    for kind in ( 'msd', 'vdos' ):
+        plot = defs.PlotDef( kind = kind, cfg = [ '', 'temp=1K' ], data = data )
+        assert cli._shown( plot ) == 2 * 2 + 3
+    # (one curve without data)
+    assert cli._shown( defs.PlotDef( kind = 'vdos', cfg = [ '' ],
+                                     data = [] ) ) == 1
+
+def test_messages_say_where( monkeypatch ):
+    monkeypatch.setattr( defs, 'sources', { 'test' : Shown() } )
+    ref = defs.DataRef( 'test', '1100', extra_temperatures = ( 500, ) )
+    good = defs.PlotDef( kind = 'total_xs', cfg = [ '' ], data = [] )
+    bad = defs.PlotDef( kind = 'total_xs', cfg = [ '' ], data = [ ref ] )
+    with pytest.raises( DataError, match = r'^M\.ncmat: plot 2: data 1: ' ):
+        cli._check_extra_temperatures( defs.MaterialDef( 'M.ncmat',
+                                                         [ good, bad ] ) )
+
+def test_fetch_after_interruption( monkeypatch ):
+    # The names of the references are written if they are not complete, also
+    # when all data is there:
+    problems, fetched = [ 'missing' ], []
+    monkeypatch.setattr( defs, 'load_all', list )
+    monkeypatch.setattr( exfor, 'cached_ids', lambda : [ 'a' ] )
+    monkeypatch.setattr( exfor, 'load', lambda i : i )
+    monkeypatch.setattr( exfor, 'fetch', lambda _ids : None )
+    monkeypatch.setattr( exfordict, 'fetch', fetched.append )
+    monkeypatch.setattr( exfordict, 'check', lambda _records : problems )
+    cli._fetch( False )
+    assert fetched == [ [ 'a' ] ]
+    problems.clear()
+    cli._fetch( False )
+    assert fetched == [ [ 'a' ] ]
+    # (the file is not there at all)
+    def missing( _records ):
+        raise DataError( 'codes.json is missing' )
+    monkeypatch.setattr( exfordict, 'check', missing )
+    cli._fetch( False )
+    assert fetched == [ [ 'a' ], [ 'a' ] ]
+
+@pytest.mark.parametrize( 'differences, failures', [ ( 1, 0 ), ( 0, 1 ),
+                                                     ( 1, 1 ), ( 0, 0 ) ] )
+def test_upstream( monkeypatch, capsys, differences, failures ):
+    def dictionary( _records ):
+        if failures:
+            raise DownloadError( 'no dictionary' )
+        return []
+    monkeypatch.setattr( exfor, 'cached_ids', list )
+    monkeypatch.setattr( exfor, 'check_upstream', lambda _ids : iter(
+        [ DataError( 'a differs' ) ] * differences ) )
+    monkeypatch.setattr( exfordict, 'check_upstream', dictionary )
+    if not differences and not failures:
+        cli._upstream()
+        return
+    with pytest.raises( DataError ) as e:
+        cli._upstream()
+    assert ( '1 differences from upstream' in str( e.value ) ) == (
+        differences > 0 )
+    assert ( '1 downloads failed because of the network' in str( e.value )
+             ) == ( failures > 0 )
+    out = capsys.readouterr().out
+    assert ( 'a differs' in out, 'no dictionary' in out ) == (
+        differences > 0, failures > 0 )
 
 def test_vdos_and_datafiles( tmp_path, monkeypatch ):
     monkeypatch.setattr( literature, 'literature_dir', tmp_path )

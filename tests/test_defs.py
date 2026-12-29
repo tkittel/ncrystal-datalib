@@ -18,8 +18,11 @@
 ##                                                                            ##
 ################################################################################
 
+import pathlib
+import re
+
 import pytest
-from ncdatalib import defs
+from ncdatalib import defs, literature
 from ncdatalib.errors import DataError
 
 good = """
@@ -95,7 +98,9 @@ def test_cfgstr( cfg, full ):
     ( 'literature = "author2000_al"', 'note = "no source"', 'exactly one' ),
     ( '"author2000_al"', '"Author 2000"', 'Invalid ID' ),
     ( '"11782004"', '"1178200"', 'Invalid EXFOR subentry' ),
-    ( 'divide_by = 3', 'divide_by = 0', 'positive' ),
+    ( 'divide_by = 3', 'divide_by = 0', 'plot 1: data 1: .*positive' ),
+    ( 'literature = "author2000_al"', 'exfor = "11782004"',
+      'data 2: "11782004" is already in the plot' ),
     ( 'divide_by = 3', 'divide_by = true', 'invalid value of "divide_by"' ),
     ( 'divide_by = 3', 'divide_by = nan', 'invalid value of "divide_by"' ),
     ( '[293, 77.5]', '[293, 0]', 'invalid value of "extra_temperatures"' ),
@@ -359,3 +364,42 @@ summary_ncrystal = "4.4.7"
         assert old in text
         with pytest.raises( DataError, match = msg ):
             load( tmp_path, text.replace( old, new ) )
+
+def test_limits_of_linear_axes( tmp_path ):
+    # (logarithmic axes: see test_invalid)
+    for kind in ( 'msd', 'vdos', 'dispersion', 'uij' ):
+        text = dispersion if kind == 'dispersion' else f"""
+[[plot]]
+kind = "{kind}"
+cfg = [""]
+xmin = 10
+xmax = 300
+
+[[plot.data]]
+literature = "author2000_al"
+""" + ( '' if kind == 'uij' else 'element = "Al"\n' )
+        head = f'kind = "{kind}"\n'
+        p, = load( tmp_path, text.replace(
+            head, head + 'ymin = -0.5\nymax = 0\n' ) ).plots
+        assert ( p.ymin, p.ymax ) == ( -0.5, 0 )
+        with pytest.raises( DataError, match = '"ymin" must be less than' ):
+            load( tmp_path, text.replace(
+                head, head + 'ymin = 0\nymax = -0.5\n' ) )
+
+def test_not_utf8( tmp_path ):
+    path = tmp_path / 'Al_sg225.toml'
+    path.write_bytes( good.replace( 'A title', '\xc5' ).encode( 'latin-1' ) )
+    with pytest.raises( DataError, match = r'Al_sg225\.toml: .*utf-8' ):
+        defs.load_file( path )
+
+def test_same_as_website():
+    # The kinds of plots and quantities are those of the website:
+    path = ( pathlib.Path( __file__ ).parent.parent / 'web' / 'src' / 'data'
+             / 'validation.ts' )
+    def members( name ):
+        m = re.search( rf"export type {name} =((?:\s*\|?\s*'\w+')+);",
+                       path.read_text( encoding = 'utf-8' ) )
+        assert m, f'type {name} not found in {path}'
+        return set( re.findall( r'\w+', m[1] ) )
+    assert members( 'PlotKind' ) == set( defs.plot_kinds )
+    assert members( 'Quantity' ) == set( literature.quantities )

@@ -105,18 +105,21 @@ A `[[plot]]` table defines one plot:
 - `xmin`, `xmax`, `ymin`, `ymax`: limits of the axes, in the units of the
   plot (eV and barn, K and Boltzmann constants per atom, K and square
   angstrom, meV), all optional, except `xmin` and `xmax` in plots against
-  the temperature: the range of the curves. Without them, energies from 1e-5
+  the temperature: the range of the curves. They must be positive, except
+  `ymin` and `ymax` of kinds with a linear y-axis (`"msd"`, `"vdos"`,
+  `"dispersion"` and `"uij"`). Without them, energies from 1e-5
   to 10 eV are shown in `"total_xs"` plots, and other axes follow the curves
   and data.
 
-Each `[[plot.data]]` table adds one data set, measured or calculated
+Each `[[plot.data]]` table adds one data set (at most once per plot),
+measured or calculated
 (e.g. from DFT, other codes or evaluations, shown as open circles marked
 "(calculated)"), which is either of:
 
 - `exfor`: the ID of an EXFOR subentry with total neutron cross sections (8
   characters). The sample temperature is taken from EXFOR. Values which are
   not measured (EXFOR reaction codes with `CALC`, `EVAL`, `DERIV` or `RECOM`)
-  are shown as calculated, with the code.
+  are shown as calculated, with the code (e.g. "(calculated, EVAL)").
 - `literature`: the ID of a data set from a publication, kept in
   [`3rdparty/literature/`](../devel/pypath/ncdatalib/literature.py) (with
   `"calculated": true` for values which are not measured). Only for data
@@ -154,7 +157,8 @@ and can have:
 - `line` and `line_reason` (calculated values only, optional, together):
   `line = true` draws the values as a dotted line rather than as points,
   after checking that they are dense and without noise (sparse tables give
-  misleading corners), with a sentence on that check.
+  misleading corners), with a sentence on that check. The points of each
+  series must be strictly increasing.
 - `vdos_of_cfg` or `vdos_of_datafile` (calculated phonon dispersions only,
   optional): what has the phonon spectra which come from the same
   calculation: an entry as in `cfg` (e.g. `""` for the standard data
@@ -163,6 +167,7 @@ and can have:
 - `branch_reason` (calculated phonon dispersions with labels of branches,
   needed there, and only there): how the labels were matched to the
   published ones. Series with the same label are highlighted together.
+  Optional for sound velocities.
 
 Measurements on single crystals are best compared with a `bragg=0` curve,
 and a `note` saying so.
@@ -215,11 +220,19 @@ After adding a reference to new EXFOR data, download it to the cache in
 
 ## Many curves in one plot
 
-By default, a plot shows at most 6 curves and series of data (each entry
-of `cfg`, each series of the data sets, each curve from phonon spectra, and
-each data file for each entry of `cfg`, of those not shown on request only);
-`ncdatalibtool check` fails otherwise. Rather than raising the limit with
-`max_shown`, consider:
+By default, a plot shows at most 6 curves and series of data;
+`ncdatalibtool check` fails otherwise. Of those not shown on request only,
+it counts:
+
+- the curves of each entry of `cfg`: one for each kind of atom of the data
+  in `"msd"` and `"vdos"` plots, one for each site and component of the data
+  in `"uij"` plots, else one;
+- as many again for each data file;
+- the curves from phonon spectra: one for each kind of atom in `"msd"`
+  plots, else one for each `[[plot.from_vdos]]`;
+- each series of the data sets, but in `"dispersion"` plots each data set.
+
+Rather than raising the limit with `max_shown`, consider:
 
 - marking data sets or series `extra`, or entries `extra_cfg`: the default
   view should show where curves and data are expected to agree;

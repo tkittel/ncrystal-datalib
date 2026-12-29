@@ -32,10 +32,9 @@ check" checks that it holds exactly the codes used, and "ncdatalibtool
 upstream" that it is in sync with its source.
 """
 
-import http.client
 import re
-import urllib.request
 
+from .download import download_json
 from .errors import DataError
 from .jsonfmt import strict_loads, write_json
 from .paths import exfordict_file
@@ -90,11 +89,7 @@ def extract( upstream, used ):
     return out
 
 def download():
-    try:
-        with urllib.request.urlopen( _url, timeout = 60 ) as fh:
-            return strict_loads( fh.read() )
-    except ( OSError, ValueError, http.client.HTTPException ) as e:
-        raise DataError( f'Could not download {_url}: {e}' ) from e
+    return download_json( _url )
 
 def fetch( records ):
     """Writes the names of the codes used in the given EXFOR records."""
@@ -104,7 +99,7 @@ def fetch( records ):
 def load():
     if not exfordict_file.is_file():
         raise DataError( f'{exfordict_file.name} is missing (run'
-                         ' "ncdatalibtool fetch --update")' )
+                         ' "ncdatalibtool fetch")' )
     return strict_loads( exfordict_file.read_text() )
 
 def check( records ):

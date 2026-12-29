@@ -45,6 +45,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 
 try:
@@ -108,13 +109,25 @@ def git_apply( src, *args, check = True ):
                                capture_output = not check,
                                check = check ).returncode
 
+def patches_included( src, patches ):
+    # Those which the sources have already. Later patches can touch the same
+    # lines as earlier ones, so they are taken out of a scratch copy in
+    # descending order.
+    with tempfile.TemporaryDirectory( dir = src.parent ) as tmp:
+        scratch = pathlib.Path( tmp ) / 'src'
+        shutil.copytree( src, scratch, symlinks = True )
+        return [ p for p in reversed( patches )
+                 if git_apply( scratch, '--reverse', p, check = False ) ]
+
 def copy_with_patches( src, target ):
     if target.exists():
         shutil.rmtree( target )
     shutil.copytree( src, target, symlinks = True,
                      ignore = shutil.ignore_patterns('.git') )
-    for patch in sorted( ( reporoot / 'wasm' / 'patches' ).glob('*.patch') ):
-        if git_apply( target, '--check', '--reverse', patch, check = False ):
+    patches = sorted( ( reporoot / 'wasm' / 'patches' ).glob('*.patch') )
+    included = patches_included( target, patches )
+    for patch in patches:
+        if patch in included:
             print( f'Already in the sources: {patch.name}', flush = True )
         elif git_apply( target, '--check', patch, check = False ):
             print( f'Applying {patch.name}', flush = True )

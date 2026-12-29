@@ -417,8 +417,8 @@ Short record of what has been decided, and why. Details live in the code.
   are written at build time, so it can be improved without downloading
   anything again. That conversion is strict: data with columns, units or
   reaction codes it does not know is an error, rather than being shown
-  wrongly. Only measurements are accepted, not calculated or evaluated
-  values.
+  wrongly. Values which are not measured (e.g. calculated or evaluated
+  ones) are marked as such.
 - Files in `3rdparty/` are written atomically, and only after the data has
   been downloaded and checked, so a failure leaves them as they were. The
   data files of the website are only written where their contents change,
