@@ -1,0 +1,99 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Kittelmann <tkittel@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 12:58:28 +0000
+Subject: [PATCH] Keep fewer strong refs to scattering kernels in WebAssembly
+
+The caches of SABExtended objects, of the vdosdebye groups holding them, and of
+(multiphase) processes keep the last 10-20 objects used. With inelastic
+scattering, this can be about 6 MB for each kind of atom in each material. Keep
+only 5 in WebAssembly, where memory is scarce. Other builds are not affected.
+
+Assisted-by: claude-code:claude-opus-5.6
+---
+ .../NCrystal/internal/fact_utils/NCFactoryUtils.hh        | 8 ++++++++
+ ncrystal_core/src/dyninfoutils/NCVDOSDebyeGroup.cc        | 7 ++++++-
+ ncrystal_core/src/factories/NCFactImpl.cc                 | 4 ++--
+ ncrystal_core/src/sab/NCSABFactory.cc                     | 4 +---
+ 4 files changed, 17 insertions(+), 6 deletions(-)
+
+diff --git a/ncrystal_core/include/NCrystal/internal/fact_utils/NCFactoryUtils.hh b/ncrystal_core/include/NCrystal/internal/fact_utils/NCFactoryUtils.hh
+index 1a48e51..1ebcc4f 100644
+--- a/ncrystal_core/include/NCrystal/internal/fact_utils/NCFactoryUtils.hh
++++ b/ncrystal_core/include/NCrystal/internal/fact_utils/NCFactoryUtils.hh
+@@ -29,6 +29,14 @@ namespace NCRYSTAL_NAMESPACE {
+ 
+   constexpr unsigned CachedFactory_KeepAllStrongRefs = std::numeric_limits<unsigned>::max();
+ 
++  //Strong refs kept by the caches of objects which can be large (inelastic
++  //scattering kernels). Fewer in WebAssembly, where memory is scarce.
++#ifdef __wasm__
++  constexpr unsigned CachedFactory_NStrongRefsLargeObjects = 5;
++#else
++  constexpr unsigned CachedFactory_NStrongRefsLargeObjects = 20;
++#endif
++
+   template<class TKey>
+   struct CFB_Unthinned_t {
+     //Default key thinning strategy is to not actually do any thinning. If
+diff --git a/ncrystal_core/src/dyninfoutils/NCVDOSDebyeGroup.cc b/ncrystal_core/src/dyninfoutils/NCVDOSDebyeGroup.cc
+index 7a3ba2c..72d07e9 100644
+--- a/ncrystal_core/src/dyninfoutils/NCVDOSDebyeGroup.cc
++++ b/ncrystal_core/src/dyninfoutils/NCVDOSDebyeGroup.cc
+@@ -530,8 +530,13 @@ namespace NCRYSTAL_NAMESPACE {
+                                            std::move( cls ) );
+       }
+ 
++      constexpr unsigned vdg_nstrongrefs_kept
++        = ( CachedFactory_NStrongRefsLargeObjects < 10
++            ? CachedFactory_NStrongRefsLargeObjects : 10 );
++
+       class VDGFactory final
+-        : public CachedFactoryBase<VDGKey,VDOSDebyeGroupData,10> {
++        : public CachedFactoryBase<VDGKey,VDOSDebyeGroupData,
++                                   vdg_nstrongrefs_kept> {
+       public:
+         const char* factoryName() const final { return "VDOSDebyeGroupFactory"; }
+         std::string keyToString( const VDGKey& key ) const final
+diff --git a/ncrystal_core/src/factories/NCFactImpl.cc b/ncrystal_core/src/factories/NCFactImpl.cc
+index 274f7a4..f3b1627 100644
+--- a/ncrystal_core/src/factories/NCFactImpl.cc
++++ b/ncrystal_core/src/factories/NCFactImpl.cc
+@@ -565,7 +565,7 @@ namespace NCRYSTAL_NAMESPACE {
+ 
+       struct FactDefScatter {
+         static constexpr const char* name() { return "Scatter"; }
+-        constexpr static unsigned nstrongrefs_kept = 20;
++        constexpr static unsigned nstrongrefs_kept = CachedFactory_NStrongRefsLargeObjects;
+         using key_type = DBKey_ScatterRequest;
+         using produced_type = ProcImpl::Process;
+         using pubfactory_type = FactImpl::ScatterFactory;
+@@ -838,7 +838,7 @@ namespace NCRYSTAL_NAMESPACE {
+         std::vector<value_type> m_data;
+       };
+ 
+-      template<class TRequest, unsigned nstrongrefs_kept = 20>
++      template<class TRequest, unsigned nstrongrefs_kept = CachedFactory_NStrongRefsLargeObjects>
+       class MPProcCacheDB : public CachedFactoryBase<CfgLvlMPProc_Key<TRequest>,
+                                                      ProcImpl::Process,
+                                                      nstrongrefs_kept,
+diff --git a/ncrystal_core/src/sab/NCSABFactory.cc b/ncrystal_core/src/sab/NCSABFactory.cc
+index d78ba75..8af17bc 100644
+--- a/ncrystal_core/src/sab/NCSABFactory.cc
++++ b/ncrystal_core/src/sab/NCSABFactory.cc
+@@ -111,12 +111,10 @@ namespace NCRYSTAL_NAMESPACE {
+         }
+       };
+ 
+-      constexpr auto factSE_nstrongrefskept = 20;
+-
+       class SEFactory final
+         : public CachedFactoryBase<SECacheKey,
+                                    SAB::SABExtended,
+-                                   factSE_nstrongrefskept,
++                                   CachedFactory_NStrongRefsLargeObjects,
+                                    SECache_KeyThinner> {
+       public:
+         const char* factoryName() const override
+-- 
+2.43.0
+
