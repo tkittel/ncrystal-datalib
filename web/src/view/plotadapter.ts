@@ -430,7 +430,8 @@ function titleLayout(el: HTMLElement): Partial<Layout> {
     title: {
       text: lines.join('<br>'),
       font: { size },
-      ...(bar && {
+      // (just above the plot, however many lines)
+      ...(!small && {
         yref: 'paper',
         y: 1,
         yanchor: 'bottom',
