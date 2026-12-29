@@ -22,8 +22,9 @@
 // same thread (the module must have been built with wasm/build.py first).
 
 import { beforeAll, expect, test } from 'vitest';
+import { type Request, type Response, requestHandler } from './handler';
+import { NCrystalError } from './ncquery';
 import { testCore } from './testcore';
-import type { Request, Response } from './worker';
 
 // A worker answering one request at a time, in a later task, and keeping
 // a log of what it was asked.
@@ -31,33 +32,49 @@ class FakeWorker {
   static started: FakeWorker[] = [];
   // A method whose call traps, as a module whose memory is broken:
   static trap = '';
+  // A method which runs out of memory, for its next nfull calls:
+  static full = '';
+  static nfull = 0;
   log: string[] = [];
   onmessage?: (ev: { data: Response }) => void;
   onerror?: (ev: { message: string }) => void;
-  #core = testCore();
   #chain = Promise.resolve();
   #terminated = false;
+  // (the calls of the module are watched, and trap where asked for)
+  #answer = requestHandler(
+    testCore().then(
+      (core) =>
+        new Proxy(core, {
+          get: (target, method: string) => {
+            // (awaiting it asks for "then")
+            const fn = target[method as keyof typeof target] as unknown;
+            if (typeof fn !== 'function') return fn;
+            return (...args: unknown[]) => {
+              if (method === FakeWorker.trap)
+                throw new WebAssembly.RuntimeError('trap');
+              if (method === FakeWorker.full && FakeWorker.nfull-- > 0)
+                throw new NCrystalError('std::bad_alloc', 'memory error');
+              return fn.apply(target, args);
+            };
+          },
+        }),
+    ),
+    (data, transfer) => {
+      const sent = structuredClone(data, { transfer });
+      setTimeout(() => this.#terminated || this.onmessage?.({ data: sent }));
+    },
+    () => {
+      this.closed = true;
+    },
+  );
+  closed = false;
   constructor() {
     FakeWorker.started.push(this);
   }
-  postMessage({ id, method, args }: Request) {
-    this.log.push(method);
+  postMessage(request: Request) {
+    this.log.push(request.method);
     this.#chain = this.#chain.then(async () => {
-      const core = (await this.#core) as unknown as Record<
-        string,
-        (...a: unknown[]) => unknown
-      >;
-      let data: Response;
-      try {
-        if (method === FakeWorker.trap) throw new Error('trap');
-        data = { id, ok: true, result: core[method]?.(...args) };
-      } catch (e) {
-        if (method === FakeWorker.trap)
-          data = { id, ok: false, error: 'trap', fatal: 'state' };
-        else data = { id, ok: false, error: (e as Error).message };
-      }
-      await new Promise((r) => setTimeout(r));
-      if (!this.#terminated) this.onmessage?.({ data });
+      if (!this.closed && !this.#terminated) await this.#answer(request);
     });
   }
   terminate() {
@@ -144,4 +161,54 @@ test('a worker failing in its set-up is not replaced for ever', async () => {
   FakeWorker.trap = '';
   expect(FakeWorker.started.length - before).toBe(4);
   engine.stop();
+});
+
+test('nor is one failing on a data file', async () => {
+  const engine = client.createEngine();
+  await engine.registerData('traps.ncmat', text);
+  FakeWorker.trap = 'registerData';
+  const before = FakeWorker.started.length;
+  // (a new worker, which gets the file)
+  await engine.usePlugins(['DummyPlugin']).catch(() => {});
+  await expect(engine.normaliseCfg('Al_sg225.ncmat')).rejects.toThrow(
+    /again and again/,
+  );
+  FakeWorker.trap = '';
+  expect(FakeWorker.started.length - before).toBeLessThan(6);
+  engine.unregisterData('traps.ncmat');
+  await engine.usePlugins([]);
+  engine.stop();
+});
+
+test('a worker whose memory is full is replaced', async () => {
+  const engine = client.createEngine();
+  const before = FakeWorker.started.length;
+  FakeWorker.full = 'dump';
+  // (what was asked is asked once more)
+  FakeWorker.nfull = 1;
+  await expect(engine.dump('Al_sg225.ncmat', 0)).resolves.toContain('Al');
+  expect(FakeWorker.started.length).toBe(before + 1);
+  FakeWorker.nfull = 2;
+  await expect(engine.dump('Al_sg225.ncmat', 0)).rejects.toThrow(
+    /ran out of memory/,
+  );
+  await expect(engine.dump('Al_sg225.ncmat', 0)).resolves.toContain('Al');
+  engine.stop();
+});
+
+test('data files replaced, turned down, and taken away again', async () => {
+  const engine = client.createEngine();
+  const name = 'Al_sg225.ncmat';
+  const other = text.replace(/^(\s*cubic).*$/m, '$1 5');
+  expect(other).not.toBe(text);
+  await engine.registerData(name, other);
+  await expect(engine.registerData(name, 'NCMAT\0')).rejects.toThrow();
+  // (a new worker gets the last good one)
+  const later = client.createEngine();
+  await expect(later.dataText(name)).resolves.toBe(other);
+  engine.unregisterData(name);
+  await expect(later.dataText(name)).resolves.toBe(text);
+  await expect(engine.dataText(name)).resolves.toBe(text);
+  engine.stop();
+  later.stop();
 });

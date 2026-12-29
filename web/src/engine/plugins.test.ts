@@ -20,7 +20,7 @@
 
 // Tests of plugins, directly on the WebAssembly module (which must have been
 // built with wasm/build.py first). Each test has a module of its own, as
-// plugins can not be switched off. Only the example plugins of NCrystal
+// plugins cannot be switched off. Only the example plugins of NCrystal
 // itself are used, as others may be missing from a build (except where
 // noted, and then only if built).
 
@@ -54,7 +54,7 @@ test('the build knows the plugins of the database', () => {
   for (const p of info.plugins) {
     expect(p.description, p.name).not.toBe('');
     expect(p.repo, p.name).toMatch(/^https:\/\/github\.com\//);
-    // One which can not be used tells why, and has nothing to offer:
+    // One which cannot be used tells why, and has nothing to offer:
     if (p.problem) expect(p.code || p.files.length > 0, p.name).toBe(false);
     else expect(p.code || p.files.length > 0, p.name).toBe(true);
     for (const f of p.files)
@@ -91,7 +91,7 @@ test('a plugin with data only', async () => {
   expect(listed?.info).toBeTruthy();
 });
 
-test('data of a plugin which can not be had', async () => {
+test('data of a plugin which cannot be had', async () => {
   const core = await testCore({ pluginData: () => null });
   core.usePlugins(['DummyDataPlugin']);
   expect(() => core.crossSections(dummy, ekin)).toThrow(/dummy\.ncmat/);
@@ -108,7 +108,7 @@ test('a plugin with code', async () => {
   expect(xs.scatter[1]).toBe(0);
 });
 
-test('plugins are added, but can not be dropped', async () => {
+test('plugins are added, but cannot be dropped', async () => {
   const core = await makeCore();
   core.usePlugins([]);
   core.usePlugins(['DummyPlugin']);
@@ -116,8 +116,8 @@ test('plugins are added, but can not be dropped', async () => {
   core.usePlugins(['DummyDataPlugin', 'DummyPlugin']);
   expect(core.pluginsInUse()).toHaveLength(2);
   expect(() => core.usePlugins(['DummyPlugin'])).toThrow(/DummyDataPlugin/);
-  expect(() => core.usePlugins([])).toThrow(/can not be dropped/);
-  // Those which are not known or can not be used are passed over:
+  expect(() => core.usePlugins([])).toThrow(/cannot be dropped/);
+  // Those which are not known or cannot be used are passed over:
   const unusable = info.plugins.filter((p) => p.problem).map((p) => p.name);
   const all = ['DummyDataPlugin', 'DummyPlugin', 'NoSuchPlugin', ...unusable];
   core.usePlugins(all);
@@ -126,7 +126,7 @@ test('plugins are added, but can not be dropped', async () => {
 
 test('a plugin which fails does not keep others from being used', async () => {
   // (the build leaves out plugins which do not start, so one is made up
-  // here: the module does not have its code, and its data can not be had)
+  // here: the module does not have its code, and its data cannot be had)
   const broken = {
     ...(info.plugins.find((p) => p.name === 'DummyPlugin') as PluginInfo),
     name: 'Bad::Name',

@@ -193,14 +193,14 @@ export class NCQuery {
 
   #string(str: string): number {
     const ptr = this.#mod.stringToNewUTF8(str);
-    if (!ptr) throw new Error('Out of memory');
+    if (!ptr) throw new OutOfMemory();
     return ptr;
   }
 
   // Memory of the module (which gives 0 when it has no more).
   #alloc(nbytes: number): number {
     const ptr = this.#mod._malloc(nbytes);
-    if (!ptr && nbytes > 0) throw new Error('Out of memory');
+    if (!ptr && nbytes > 0) throw new OutOfMemory();
     return ptr;
   }
 }
@@ -272,14 +272,31 @@ export class HandleScope {
   }
 }
 
+// Whether the memory of the module is full.
+export function isOutOfMemory(e: unknown): boolean {
+  return (
+    (e instanceof NCrystalError && e.type === 'std::bad_alloc') ||
+    e instanceof OutOfMemory
+  );
+}
+
+export class OutOfMemory extends Error {
+  constructor() {
+    super('Out of memory');
+  }
+}
+
 // Whether the module stopped in the middle of a call (a trap, a C++
 // exception reaching JavaScript, or a stack overflow), after which its
-// state can not be trusted.
+// state cannot be trusted.
 export function isTrap(e: unknown): boolean {
   return (
     e instanceof WebAssembly.RuntimeError ||
     (typeof WebAssembly.Exception === 'function' &&
       e instanceof WebAssembly.Exception) ||
-    (e instanceof RangeError && /call stack/i.test(e.message))
+    // (Firefox has an InternalError for it)
+    (e instanceof Error &&
+      ['RangeError', 'InternalError'].includes(e.name) &&
+      /call stack|too much recursion/i.test(e.message))
   );
 }

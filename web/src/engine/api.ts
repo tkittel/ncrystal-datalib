@@ -103,7 +103,7 @@ export interface PluginInfo {
   licence: boolean;
   // The other plugins it needs, which are switched on along with it.
   needs: string[];
-  // Why it can not be used, if so (e.g. its code did not compile).
+  // Why it cannot be used, if so (e.g. its code did not compile).
   problem: string | null;
 }
 
@@ -435,9 +435,9 @@ export interface EngineCalls {
   // The scattering or absorption process of the material.
   process(cfgstr: string, kind: 'scatter' | 'absorption'): ProcessDescription;
   // Switches on the plugins named, which must be all that are wanted from
-  // now on. Names of plugins which are not known or can not be used are
+  // now on. Names of plugins which are not known or cannot be used are
   // passed over. If some fail to switch on, the others still are, and then
-  // an error names those which failed. A plugin which is on can not be
+  // an error names those which failed. A plugin which is on cannot be
   // switched off: that needs a new start of NCrystal. (The engine of
   // client.ts does this as needed, and for all engines at once.)
   usePlugins(names: string[]): void;
@@ -493,6 +493,10 @@ export type Engine = {
   [K in keyof EngineCalls]: (
     ...args: [...Parameters<EngineCalls[K]>, signal?: AbortSignal]
   ) => Promise<ReturnType<EngineCalls[K]>>;
+} & {
+  // Takes a data file registered away again, from all engines (which start
+  // their workers anew for that, as NCrystal cannot forget a file).
+  unregisterData(name: string): void;
 };
 
 // An engine with a worker of its own, which can be stopped in the middle of

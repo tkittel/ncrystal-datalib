@@ -58,7 +58,7 @@ declare module '*/generated/ncrystal.mjs' {
   export default function createModule(options?: {
     locateFile?: (path: string) => string;
     wasmBinary?: ArrayBufferView | ArrayBuffer;
-    // Gives the text of a data file of a plugin, or null if it can not be
+    // Gives the text of a data file of a plugin, or null if it cannot be
     // had. It is called when NCrystal needs the file, and must answer at
     // once.
     pluginData?: (plugin: string, file: string) => string | null;

@@ -21,8 +21,8 @@
 // Gives the website access to NCrystal, running in a worker.
 
 import type { Engine, EngineCalls, StoppableEngine } from './api';
+import type { Request, Response } from './handler';
 import { TaskQueue } from './taskqueue';
-import type { Request, Response } from './worker';
 
 interface Pending {
   resolve: (result: never) => void;
@@ -31,6 +31,8 @@ interface Pending {
   // the caller has given up by then).
   request: Request;
   signal?: AbortSignal;
+  // Whether it was asked again as the memory was full.
+  retried?: boolean;
 }
 
 // (registerData too, so that files are there for normaliseCfg and
@@ -51,7 +53,7 @@ const quickCalls: (keyof EngineCalls)[] = [
 const registered = new Map<string, string>();
 const registering = new Set<StoppableEngine['registerData']>();
 
-// The plugins in use, which is the same for all engines. Plugins can not be
+// The plugins in use, which is the same for all engines. Plugins cannot be
 // switched off in NCrystal, so when they change each engine starts its
 // worker anew (the functions here do that).
 let plugins: string[] = [];
@@ -114,28 +116,35 @@ export function createEngine(): StoppableEngine {
       if (!current()) return;
       const { id } = ev.data;
       const error = ev.data.ok ? undefined : ev.data.error;
+      const full = !ev.data.ok && ev.data.fatal === 'memory';
       if (id === pluginsId) ready(error);
-      else {
+      else if (full && pending.has(id) && !pending.get(id)?.retried) {
+        // (what fills the memory is mostly of earlier requests, so this is
+        // asked once more, of the new worker)
+        (pending.get(id) as Pending).retried = true;
+      } else {
         const p = pending.get(id);
         pending.delete(id);
         if (ev.data.ok) p?.resolve(ev.data.result as never);
         else if (p) p.reject(new Error(error));
         else console.error(`NCrystal could not be set up: ${error}`);
       }
-      if (ev.data.ok) restarts = 0;
+      // (the set-up does not count: it is done in each new worker)
+      if (ev.data.ok && id >= 0) restarts = 0;
       if (ev.data.ok || !ev.data.fatal) return;
       // (what else was asked is asked again of a new worker, which gets
       // the same set-up)
-      if (ev.data.fatal === 'state' && restarts++ < 3) restart();
-      else if (ev.data.fatal === 'state')
-        failed(new Error(`NCrystal failed again and again: ${error}`));
-      else failed(new Error(`NCrystal could not be started: ${error}`));
+      if (ev.data.fatal === 'start')
+        failed(new Error(`NCrystal could not be started: ${error}`));
+      else if (restarts++ < 3) restart();
+      else failed(new Error(`NCrystal failed again and again: ${error}`));
     };
     broken = undefined;
-    worker.onerror = () =>
+    // (without a message if a file could not be loaded)
+    worker.onerror = (ev: ErrorEvent) =>
       failed(
         new Error(
-          'NCrystal could not be started (its files could not be loaded)',
+          `NCrystal could not be started: ${ev.message || 'its files could not be loaded'}`,
         ),
       );
     // Before anything else, it gets the plugins and data files in use, and
@@ -208,10 +217,23 @@ export function createEngine(): StoppableEngine {
     },
     materialInfo: call('materialInfo'),
     registerData: async (name, text, signal) => {
+      const before = registered.get(name);
       registered.set(name, text);
       const others = [...registering].filter((r) => r !== register);
       for (const other of others) other(name, text).catch(() => {});
-      await register(name, text, signal);
+      try {
+        await register(name, text, signal);
+      } catch (e) {
+        // (workers still have the file before, which later ones get too)
+        if (registered.get(name) === text) {
+          if (before === undefined) registered.delete(name);
+          else registered.set(name, before);
+        }
+        throw e;
+      }
+    },
+    unregisterData: (name) => {
+      if (registered.delete(name)) for (const r of restarting) r();
     },
     dataText: call('dataText'),
     planeIndices: call('planeIndices'),
@@ -255,5 +277,6 @@ export function createSplitEngine(): Engine {
     sampleScatterings: physics.sampleScatterings,
     // (making the processes, as for cross sections)
     warnings: physics.warnings,
+    process: physics.process,
   };
 }
