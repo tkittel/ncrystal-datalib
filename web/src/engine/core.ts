@@ -334,10 +334,29 @@ export class Core implements EngineCalls {
   }
 
   crossSections(cfgstr: string, ekin: Float64Array): CrossSections {
+    return this.#crossSections(cfgstr, ekin, 'xsect');
+  }
+
+  orientedCrossSections(
+    cfgstr: string,
+    ekin: Float64Array,
+    directions: [Float64Array, Float64Array, Float64Array],
+  ): CrossSections {
+    return this.#crossSections(cfgstr, ekin, 'xsectoriented', directions);
+  }
+
+  #crossSections(
+    cfgstr: string,
+    ekin: Float64Array,
+    key: string,
+    directions: Float64Array[] = [],
+  ): CrossSections {
     return this.#nc.withHandles((scope) => {
       const cfg = this.#cfg(scope, cfgstr);
       const xsect = (kind: string) =>
-        scope.create(kind, cfg.id).queryWith([ekin], 'xsect') as Float64Array;
+        scope
+          .create(kind, cfg.id)
+          .queryWith([ekin, ...directions], key) as Float64Array;
       return {
         ekin,
         scatter: xsect('scatter'),

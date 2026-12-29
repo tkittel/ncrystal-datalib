@@ -53,7 +53,7 @@ export const scatterComponents = [
 ] as const;
 
 // Colours of the other curves, as in nctool: total red, absorption purple.
-const xsColours = { total: 8, absorption: 7 };
+export const xsColours = { total: 8, absorption: 7 };
 
 // The cfg-string for one part of the scattering of a cfg-string. Parts
 // which are disabled in that cfg-string stay disabled.

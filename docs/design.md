@@ -97,6 +97,14 @@ Short record of what has been decided, and why. Details live in the code.
 - Other plots (not small ones, nor those with colours behind the curves)
   have "log x" and "log y" under them, kept for later plots in the same
   place and undone by "Reset".
+- Single crystals have no single cross section at a given energy, so for them
+  the cross section view has a rocking curve instead: against the angle of
+  incidence on lattice planes to be chosen (at first those which the
+  cfg-string puts along `dir1`), around the Bragg angle for one wavelength.
+  For it the crystal is turned so that these planes face the z-axis, by
+  setting `dir1`, `dir2` and `dirtol` after the rest of the cfg-string, so
+  the orientation given there is not used. How the crystal is turned about
+  the normal of the planes only matters for diffraction by other planes.
 - The search of the list is a single field. Its words are looked for in
   the names of the data files, their descriptions, the first line of their
   notes, and the rest of the notes, in that order of rank. The notes give

@@ -19,6 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { expect, test } from '@playwright/test';
+import { drawn, redrawn } from './helpers';
 
 test('recipes lead to materials, and back', async ({ page }) => {
   await page.goto('./');
@@ -56,4 +57,34 @@ test('recipes lead to materials, and back', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );
+});
+
+test('rocking curves of single crystals', async ({ page }) => {
+  const cfg =
+    'stdlib::Ge_sg227.ncmat;mos=20arcmin;dir1=@crys_hkl:5,1,1@lab:0,0,1;dir2=@crys_hkl:0,-1,1@lab:0,1,0';
+  // (on a phone, where nothing may be out of reach)
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`./#cfg=${encodeURIComponent(cfg)}&view=xs`);
+  const plot = page.getByTestId('rocking-plot');
+  await drawn(plot);
+  // The planes are those of the cfg-string, until others are typed:
+  const planes = page.getByLabel(/Lattice planes/);
+  const wavelength = page.getByLabel(/Neutron wavelength/);
+  await expect(planes).toHaveValue('5 1 1');
+  await expect(plot).toContainText('Bragg diffraction, (5 1 1)');
+  await redrawn(plot, () => planes.fill('1 1 1'));
+  await expect(plot).toContainText('Bragg diffraction, (1 1 1)');
+  await redrawn(plot, () => wavelength.fill('4'));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  // No diffraction beyond twice the d-spacing (3.266 Å):
+  await wavelength.fill('7');
+  await expect(page.getByTestId('no-bragg')).toContainText('6.533');
+  await expect(plot).toHaveCount(0);
+  await wavelength.fill('1.8');
+  await drawn(plot);
+  const rocking = page.getByTestId('rocking');
+  await planes.fill('1 1');
+  await expect(rocking).toContainText('three whole numbers');
 });

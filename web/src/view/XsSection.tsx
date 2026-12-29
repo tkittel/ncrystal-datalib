@@ -37,9 +37,9 @@ import {
 } from '../model/xsplot';
 import { CopyButton } from './CopyButton';
 import { ekinGrid } from './crosssections';
-import { OrientedNote } from './OrientedNote';
 import { PlotView } from './PlotView';
 import type { PlotRanges } from './plotadapter';
+import { RockingCurve } from './RockingCurve';
 import { useEngineCall } from './useengine';
 
 // How the cross sections are plotted.
@@ -272,7 +272,7 @@ export function XsSection(props: Props) {
           {`Error in ${quoted(e.cfg)}: ${e.message}`}
         </p>
       ))}
-      {props.oriented && <OrientedNote />}
+      {props.oriented && <RockingCurve engine={engine} cfg={cfg} />}
       {(comparing || !props.oriented) && (
         <PlotView
           spec={plot}

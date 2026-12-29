@@ -809,7 +809,8 @@ pre {
   font: inherit;
 }
 
-.minimc .hint {
+.minimc .hint,
+.rocking .hint {
   max-width: 50rem;
   color: var(--muted);
   font-size: 0.8rem;
@@ -1193,7 +1194,8 @@ ul.sources {
   height: 30rem;
 }
 
-.sampled h2 {
+.sampled h2,
+.rocking h2 {
   font-size: 1.1rem;
 }
 
