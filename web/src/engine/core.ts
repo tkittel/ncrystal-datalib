@@ -46,7 +46,14 @@ import type {
   SiteUij,
 } from './api';
 import type { NCWebModule } from './generated/ncrystal.mjs';
-import { type Handle, type HandleScope, isTrap, NCQuery } from './ncquery';
+import {
+  type Handle,
+  type HandleScope,
+  isOutOfMemory,
+  isTrap,
+  NCQuery,
+  OutOfMemory,
+} from './ncquery';
 
 // Entry of the "browsedb" JSON query (only the fields used here).
 interface BrowseEntry {
@@ -275,13 +282,15 @@ export class Core implements EngineCalls {
     const entries = this.#query(['util', 'browsedb', 'stdlib', 'cheap']);
     const describe = (comments: string[]) =>
       comments.find((line) => line.trim())?.trim() ?? '';
-    return (entries as BrowseEntry[])
-      .filter((e) => !e.hidden)
-      .map((e) => ({
-        name: e.name,
-        description: describe(e.comments),
-        comments: e.comments,
-      }));
+    return (
+      (entries as BrowseEntry[])
+        // (also those hidden by files of the user with their names)
+        .map((e) => ({
+          name: e.name,
+          description: describe(e.comments),
+          comments: e.comments,
+        }))
+    );
   }
 
   // The names of the plugins in use.
@@ -298,7 +307,7 @@ export class Core implements EngineCalls {
   usePlugins(names: string[]): void {
     const dropped = [...this.#plugins].find((name) => !names.includes(name));
     if (dropped)
-      throw new Error(`Plugin ${dropped} is in use and can not be dropped`);
+      throw new Error(`Plugin ${dropped} is in use and cannot be dropped`);
     // In the order of the database, whatever the order asked for:
     const wanted = this.#buildInfo.plugins.filter(
       (p) => names.includes(p.name) && !p.problem,
@@ -320,7 +329,7 @@ export class Core implements EngineCalls {
         );
         this.#plugins.add(p.name);
       } catch (e) {
-        if (isTrap(e)) throw e;
+        if (isTrap(e) || isOutOfMemory(e)) throw e;
         failed.push(`${p.name} (${e instanceof Error ? e.message : e})`);
       }
     }
@@ -686,6 +695,10 @@ export class Core implements EngineCalls {
           return (sites ?? []).map((s) => this.#orbits(cell, s ?? []));
         }),
       );
+      const shape = (e: (typeof expanded)[number]) =>
+        JSON.stringify(e.map((sites) => sites.map((s) => s.positions)));
+      if (new Set(expanded.map(shape)).size > 1)
+        throw new Error('The cfg-strings differ in the sites of the atoms');
       return atoms.atoms.flatMap((a, i) =>
         (expanded[0]?.[i] ?? []).map((first, j) => ({
           label: a.label,
@@ -974,7 +987,7 @@ export class Core implements EngineCalls {
   // Calls fn with a pointer to a temporary copy of str.
   #withString<T>(str: string, fn: (ptr: number) => T): T {
     const ptr = this.#mod.stringToNewUTF8(str);
-    if (!ptr) throw new Error('Out of memory');
+    if (!ptr) throw new OutOfMemory();
     try {
       return fn(ptr);
     } finally {

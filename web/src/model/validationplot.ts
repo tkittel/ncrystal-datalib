@@ -22,6 +22,7 @@
 
 import type {
   DataFile,
+  DataSeries,
   Dataset,
   PlotKind,
   ValidationCurve,
@@ -30,7 +31,7 @@ import type {
 import type { DecodedCfg, MaterialInfo } from '../engine/api';
 import { quoted } from './materials';
 import type { Curve, PlotSpec } from './plot';
-import { wl2ekin } from './units';
+import { hbar, wl2ekin } from './units';
 import { type CfgXs, totalXs, xsEnergyGrid } from './xsplot';
 
 // Energy range (eV) shown if a plot does not give one:
@@ -113,12 +114,13 @@ function temperatureLabel(kelvin: number): string {
   return `${+kelvin.toFixed(kelvin < 100 ? 1 : 0)} K`;
 }
 
-// The temperatures of the series of a data set, e.g. "293, 573 and 673 K"
-// ("" if none is known).
-export function datasetTemperatures(dataset: Dataset): string {
+// The temperatures of the series of a data set (without the extra ones
+// unless all are asked for), e.g. "293, 573 and 673 K" ("" if none is known).
+export function datasetTemperatures(dataset: Dataset, all = true): string {
   const ts = [
     ...new Set(
       dataset.series
+        .filter((s) => all || !s.extra)
         .map((s) => s.temperature)
         .filter((t): t is number => t !== null)
         .map((t) => temperatureLabel(t).replace(' K', '')),
@@ -131,8 +133,13 @@ export function datasetTemperatures(dataset: Dataset): string {
 
 // The label of a data set as a whole, e.g. "A.Author et al. (1960), 77 and
 // 300 K".
-export function datasetLabel(dataset: Dataset): string {
-  return [withCalculated(dataset), datasetTemperatures(dataset), dataset.note]
+export function datasetLabel(dataset: Dataset, all = true): string {
+  return [
+    withCalculated(dataset),
+    dataset.target,
+    datasetTemperatures(dataset, all),
+    dataset.note,
+  ]
     .filter(Boolean)
     .join(', ');
 }
@@ -146,9 +153,6 @@ export function withCalculated(d: {
   return d.calculated ? `${d.label} (${d.calculated})` : d.label;
 }
 
-// Labels of the series of a data set, e.g. "A.Author et al. (1960), 300 K",
-// with the kind of atom where given, and whether an electronic contribution
-// was subtracted.
 // A site and component of anisotropic displacements, e.g. "F U11" (with the
 // position of the site, if given).
 export function uijLabel(s: {
@@ -160,10 +164,14 @@ export function uijLabel(s: {
   return `${s.site ?? ''}${at} ${s.component ?? ''}`;
 }
 
+// Labels of the series of a data set, e.g. "A.Author et al. (1960), 300 K",
+// with the target or kind of atom where given, and whether an electronic
+// contribution was subtracted.
 export function seriesLabels(dataset: Dataset): string[] {
   return dataset.series.map((s) =>
     [
       withCalculated(dataset),
+      dataset.target ?? '',
       dataset.element ?? '',
       s.site === null ? '' : uijLabel(s),
       s.temperature === null ? '' : temperatureLabel(s.temperature),
@@ -235,42 +243,49 @@ export function cfgTemperature(cfg: DecodedCfg): number | undefined {
     : undefined;
 }
 
-// The axes of the kinds of plots.
-const kindAxes: Record<
+// The kinds of plots: as named on the site, and their axes.
+const kinds: Record<
   PlotKind,
-  { x: string; y: string; scale: 'log' | 'linear' }
+  { name: string; x: string; y: string; scale: 'log' | 'linear' }
 > = {
   total_xs: {
+    name: 'Total cross section',
     x: 'Neutron energy (eV)',
     y: 'Total cross section (barn per atom)',
     scale: 'log',
   },
   heat_capacity: {
+    name: 'Heat capacity',
     x: 'Temperature (K)',
     y: 'Heat capacity per atom (k<sub>B</sub>)',
     scale: 'log',
   },
   entropy: {
+    name: 'Entropy',
     x: 'Temperature (K)',
     y: 'Entropy per atom (k<sub>B</sub>)',
     scale: 'log',
   },
   msd: {
+    name: 'Mean squared displacement',
     x: 'Temperature (K)',
     y: 'Mean squared displacement (Å²)',
     scale: 'linear',
   },
   vdos: {
+    name: 'Phonon density of states',
     x: 'Phonon energy (meV)',
     y: 'Density of states (arbitrary units)',
     scale: 'linear',
   },
   dispersion: {
+    name: 'Phonon dispersion',
     x: 'Reduced wave vector',
     y: 'Phonon energy (meV)',
     scale: 'linear',
   },
   uij: {
+    name: 'Anisotropic displacement',
     x: 'Temperature (K)',
     y: 'U<sub>ij</sub> (Å²)',
     scale: 'linear',
@@ -298,6 +313,14 @@ export function dispersionPath(plot: ValidationPlot): {
       ) || 0.5;
   }
   return { start, end };
+}
+
+// The sound velocity of a series (given as ħ times it, in meV Å) with its
+// uncertainty, e.g. "4210 ± 30 m/s".
+export function soundVelocity(s: Pick<DataSeries, 'y' | 'y_err'>): string {
+  const speed = (v = 0) => (v * 1e-10) / hbar;
+  const err = s.y_err ? ` ± ${+speed(s.y_err[0]).toPrecision(2)}` : '';
+  return `${Math.round(speed(s.y[0]))}${err} m/s`;
 }
 
 export function vdosOfLabel(dataset: Dataset): string {
@@ -455,16 +478,17 @@ export function validationPlotSpec(
         const x0 = path.start.get(s.direction ?? '') ?? 0;
         const unlisted = listed;
         listed = true;
-        const label = [datasetLabel(dataset), vdosOfLabel(dataset)]
+        const label = [datasetLabel(dataset, all), vdosOfLabel(dataset)]
           .filter(Boolean)
           .join(', ');
+        const own = datasetLabel({ ...dataset, series: [s] });
         const where = [s.branch, s.direction, s.method]
           .filter(Boolean)
           .join(', ');
+        const highlight = s.branch ? `branch ${s.branch}` : `series ${j} ${i}`;
         if (dataset.quantity === 'sound_velocity') {
           // (a line from the zone centre over a quarter of the direction,
           // E = ħvq)
-          const dir = s.direction ?? '';
           const length =
             Math.min(
               path.end,
@@ -473,7 +497,9 @@ export function validationPlotSpec(
                 .filter((v) => v > x0),
             ) - x0;
           const xi = [0, 0.25 * length];
-          const slope = (s.y[0] ?? 0) * (s.qunit ?? 0);
+          if (s.qunit === undefined)
+            throw new Error(`No wave vector along ${s.direction}`);
+          const slope = (s.y[0] ?? 0) * s.qunit;
           return [
             {
               label,
@@ -483,10 +509,9 @@ export function validationPlotSpec(
               colour,
               group: `set${j}`,
               unlisted,
-              highlight: `series ${j} ${i}`,
+              highlight,
               hovertexts: xi.map(
-                () =>
-                  `${label}<br>${where}: ħv = ${+(s.y[0] ?? 0).toPrecision(4)} meV Å, along ${dir}`,
+                () => `${own}<br>${where}: v = ${soundVelocity(s)}`,
               ),
             },
           ];
@@ -504,10 +529,10 @@ export function validationPlotSpec(
             group: `set${j}`,
             unlisted,
             ...(dataset.calculated ? { thin: true, below: true } : {}),
-            highlight: s.branch ? `branch ${s.branch}` : `series ${j} ${i}`,
+            highlight,
             hovertexts: s.x.map(
               (xi, k) =>
-                `${label}<br>${where}: ξ = ${+xi.toPrecision(4)}, ${+(s.y[k] ?? 0).toPrecision(4)} meV`,
+                `${own}<br>${where}: ξ = ${+xi.toPrecision(4)}, ${+(s.y[k] ?? 0).toPrecision(4)} meV`,
             ),
           },
         ];
@@ -548,7 +573,7 @@ export function validationPlotSpec(
     });
   });
   const curves = [...lines, ...points];
-  const axes = kindAxes[plot.kind];
+  const axes = kinds[plot.kind];
   const xrange: [number | null, number | null] =
     axes.scale === 'log'
       ? [plot.xmin ?? defaultRange[0], plot.xmax ?? defaultRange[1]]
@@ -561,7 +586,8 @@ export function validationPlotSpec(
     ? {
         label: axes.x,
         scale: 'linear',
-        range: [0, path.end],
+        // (points at the ends not cut)
+        range: [-0.02 * path.end, 1.02 * path.end],
         ticks: {
           at: plot.directions.map((d) => {
             const x0 = path.start.get(d) ?? 0;
@@ -577,7 +603,7 @@ export function validationPlotSpec(
       }
     : { label: axes.x, scale: axes.scale, range: xrange };
   return {
-    title: `${material}: ${plot.title || `${kindLabels[plot.kind].toLowerCase()}${plot.datasets.length && !path ? ' compared with measurements' : ''}`}`,
+    title: `${material}: ${plot.title || `${kinds[plot.kind].name.toLowerCase()}${plot.datasets.some((d) => !d.calculated) && !path ? ' compared with measurements' : ''}`}`,
     x,
     y: {
       label: debye ? debyeAxis : axes.y,
@@ -592,8 +618,7 @@ export function validationPlotSpec(
 }
 
 // The number of measured points of a heat capacity or entropy plot (those
-// shown, or
-// all) without a meaningful apparent Debye temperature.
+// shown, or all) without a meaningful apparent Debye temperature.
 export function withoutDebye(plot: ValidationPlot, all: boolean): number {
   return plot.datasets
     .flatMap((d) => d.series.filter((s) => all || !(d.extra || s.extra)))
@@ -603,16 +628,14 @@ export function withoutDebye(plot: ValidationPlot, all: boolean): number {
     );
 }
 
-// The kinds of plots, as named on the site.
-export const kindLabels: Record<PlotKind, string> = {
-  total_xs: 'Total cross section',
-  heat_capacity: 'Heat capacity',
-  entropy: 'Entropy',
-  msd: 'Mean squared displacement',
-  vdos: 'Phonon density of states',
-  dispersion: 'Phonon dispersion',
-  uij: 'Anisotropic displacement',
-};
+// The number of points (of those shown, or all) without a place on
+// logarithmic axes, their values not being above zero.
+export function notAboveZero(plot: ValidationPlot, all: boolean): number {
+  if (kinds[plot.kind].scale !== 'log') return 0;
+  return plot.datasets
+    .flatMap((d) => d.series.filter((s) => all || !(d.extra || s.extra)))
+    .reduce((n, s) => n + s.y.filter((v) => !(v > 0)).length, 0);
+}
 
 // "A", "A and B" or "A, B and C".
 function listed(items: string[]): string {
@@ -625,7 +648,7 @@ function listed(items: string[]): string {
 // One line telling a plot apart from the others of a material: its kind
 // and title, or without a title, its curves and measured data shown at first.
 export function plotSummary(plot: ValidationPlot): string {
-  if (plot.title) return `${kindLabels[plot.kind]}: ${plot.title}`;
+  if (plot.title) return `${kinds[plot.kind].name}: ${plot.title}`;
   const n = plot.cfgs.length;
   const sets = [
     ...new Set(plot.datasets.filter((d) => !d.extra).map((d) => d.label)),
@@ -636,7 +659,7 @@ export function plotSummary(plot: ValidationPlot): string {
     n ? `${n} curve${n > 1 ? 's' : ''}` : '',
     named.length ? `data of ${listed(named)}` : '',
   ].filter(Boolean);
-  return `${kindLabels[plot.kind]}: ${parts.join(', ')}`;
+  return `${kinds[plot.kind].name}: ${parts.join(', ')}`;
 }
 
 // Whether a plot has curves of previous versions of the data file.

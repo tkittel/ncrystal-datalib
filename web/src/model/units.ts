@@ -23,6 +23,9 @@
 // Boltzmann constant (eV/K).
 export const kBoltzmann = 8.617333262e-5;
 
+// Reduced Planck constant (meV s).
+export const hbar = 6.582119569e-13;
+
 // Mass of the neutron (u).
 export const neutronMass = 1.00866491595;
 

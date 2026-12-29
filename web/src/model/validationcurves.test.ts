@@ -19,10 +19,11 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import { beforeAll, expect, test } from 'vitest';
-import type { Dataset, VDOSData } from '../data/validation';
+import type { Dataset, ValidationCurve, VDOSData } from '../data/validation';
 import type { Core } from '../engine/core';
 import { testCore } from '../engine/testcore';
 import {
+  checkVDOSOf,
   curves,
   debyeTemp,
   madeOfData,
@@ -51,6 +52,7 @@ const dataset = (
   y_err: number[] | null = null,
 ): Dataset => ({
   label: 'A.Author (2000)',
+  target: null,
   calculated: null,
   line: false,
   line_reason: '',
@@ -373,10 +375,30 @@ test('anisotropic displacements of sites', () => {
     curves(core, plot('uij', [cfg], [uijData('Ca', 'U11')]), cfg),
   ).toThrow(/no site of Ca/);
   const std = `stdlib::${mgf2}`;
+  // (but give no curves of another data file in place of this one)
+  const own = plot('uij', [mgf2], [uijData('F', 'U11')]);
+  const some = { ...(made[0] as ValidationCurve), cfg: mgf2 };
+  expect(swappedCurves(core, mgf2, own, [mgf2], [some], std)).toEqual([null]);
+  expect(swappedCurves(core, mgf2, own, [mgf2], [some], cfg)[0]?.element).toBe(
+    'F U11',
+  );
+  // (sites of other materials do not go together)
+  expect(() => core.siteUij([std, 'stdlib::Al_sg225.ncmat'])).toThrow(
+    /differ in the sites/,
+  );
   expect(() =>
     curves(core, plot('uij', [std], [uijData('F', 'U11')]), std),
   ).toThrow(/no uij for F/);
 }, 30000);
+
+test('phonon spectra which calculated dispersions are tied to', () => {
+  const of = (cfg: string) => {
+    const d = { ...dataset(null, [], []), vdos_of: { cfg, datafile: null } };
+    return () => checkVDOSOf(core, 'X', plot('dispersion', [], [d]));
+  };
+  expect(of('Al_sg225.ncmat')).not.toThrow();
+  expect(of('gasmix::He')).toThrow(/gasmix::He/);
+});
 
 test('lengths of the wave vectors per unit of the reduced wave vector', () => {
   const d = dataset(null, [], [6.6]);

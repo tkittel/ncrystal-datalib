@@ -84,6 +84,7 @@ const plot: ValidationPlot = {
   datasets: [
     {
       label: 'A.Author et al. (1960)',
+      target: null,
       calculated: null,
       line: false,
       line_reason: '',
@@ -760,7 +761,7 @@ test('phonon dispersions along a path of directions', () => {
   };
   const spec = validationPlotSpec('X', p, false);
   expect(spec.title).toBe('X: phonon dispersion');
-  expect(spec.x.range).toEqual([0, 0.75]);
+  expect(spec.x.range).toEqual([-0.015, 0.765]);
   expect(spec.x.ticks).toEqual({ at: [0.25, 0.625], labels: ['G-Z', 'Z-F'] });
   expect(spec.x.marks).toEqual([0.5]);
   const [a, b, c] = spec.curves;
@@ -788,7 +789,7 @@ test('phonon dispersions along a path of directions', () => {
     'series 1 1',
   ]);
   expect(b?.hovertexts?.[1]).toBe(
-    'B (2020) (calculated), 20 K, powder, VDOS of "X.ncmat"<br>S1 1, Z-F: ξ = 0.25, 12 meV',
+    'B (2020) (calculated), 20 K, powder<br>S1 1, Z-F: ξ = 0.25, 12 meV',
   );
   expect(spec.legend).toBe('below');
   expect(c?.unlisted).toBe(true);
@@ -807,7 +808,7 @@ test('phonon dispersions along a path of directions', () => {
   const velocity: Dataset = {
     ...base,
     quantity: 'sound_velocity',
-    series: [{ ...along('Z-F', [], [6], 'LA'), qunit: 2 }],
+    series: [{ ...along('Z-F', [], [6], 'LA'), y_err: [0.1], qunit: 2 }],
   };
   const [g, v] = validationPlotSpec(
     'X',
@@ -822,7 +823,7 @@ test('phonon dispersions along a path of directions', () => {
   expect(v?.x).toEqual([0.5, 0.625]);
   expect(v?.y?.[1]).toBeCloseTo(1.5);
   expect(v?.style).toBe('line');
-  expect(v?.hovertexts?.[0]).toContain('LA, Z-F: ħv = 6 meV Å');
+  expect(v?.hovertexts?.[0]).toContain('LA, Z-F: v = 912 ± 15 m/s');
 });
 
 test('anisotropic displacements: a site and component for each series', () => {

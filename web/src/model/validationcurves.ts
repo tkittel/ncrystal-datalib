@@ -25,9 +25,11 @@
 
 import {
   type DataSeries,
+  type Dataset,
   type DebyePoints,
   type FromVDOS,
   isThermoKind,
+  type MadeOfSeries,
   type SitePlots,
   type ThermoKind,
   type ValidationCurve,
@@ -88,8 +90,11 @@ const debyeSensitivity = 3;
 
 const sig = (v: number, digits: number) => +v.toPrecision(digits);
 
+// (what is wrong with the plots, rather than a failure of NCrystal)
+class PlotError extends Error {}
+
 function fail(message: string): never {
-  throw new Error(message);
+  throw new PlotError(message);
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -121,7 +126,6 @@ export function debyeTemp(
     : null;
 }
 
-// The values of a heat capacity or entropy plot of a kind of atom.
 // The sites and components of the anisotropic displacements of the data of
 // a plot (one of each).
 function uijOfData(plot: SitePlot): DataSeries[] {
@@ -135,8 +139,9 @@ const uijComponents = ['U11', 'U22', 'U33', 'U12', 'U13', 'U23'];
 
 // The index of the site of anisotropic displacements of the data in the
 // sites of a material, and that of the position of the data among those of
-// the site (the first, the representative one, if not given).
-function siteAt(sites: SiteUij[], s: DataSeries): [number, number] {
+// the site (the first, the representative one, if not given), or what is
+// wrong.
+function siteAt(sites: SiteUij[], s: DataSeries): [number, number] | string {
   const near = (a: number, b: number) =>
     Math.abs(a - b - Math.round(a - b)) < 1e-4;
   const of = sites
@@ -149,14 +154,11 @@ function siteAt(sites: SiteUij[], s: DataSeries): [number, number] {
             p.every((v, k) => near(v, s.position?.[k] ?? 0)),
           )),
     );
-  if (of.length !== 1)
-    fail(
-      of.length
-        ? `several sites of ${s.site}: give "position"`
-        : `no site of ${uijLabel(s).replace(/ \S+$/, '')}`,
-    );
-  const { site, i } = of[0] as { site: SiteUij; i: number };
-  if (site.uij.some((u) => !u)) fail(`no uij for ${s.site} in the data file`);
+  const [found, another] = of;
+  if (!found) return `no site of ${uijLabel(s).replace(/ \S+$/, '')}`;
+  if (another) return `several sites of ${s.site}: give "position"`;
+  const { site, i } = found;
+  if (site.uij.some((u) => !u)) return `no uij for ${s.site} in the data file`;
   const at = s.position
     ? site.positions.findIndex((p) =>
         p.every((v, k) => near(v, s.position?.[k] ?? 0)),
@@ -165,6 +167,7 @@ function siteAt(sites: SiteUij[], s: DataSeries): [number, number] {
   return [i, at];
 }
 
+// The values of a heat capacity or entropy plot of a kind of atom.
 const thermoValues = (
   kind: ThermoKind,
   a: Pick<AtomThermo, 'cv' | 'entropy'>,
@@ -189,11 +192,12 @@ function thermoCurve(
 }
 
 // The curves of a cfg-string in a plot (one for each kind of atom in plots
-// of each).
+// of each). With partial, those of sites without uij are left out.
 export function curves(
   core: Core,
   plot: SitePlot,
   cfg: string,
+  partial = false,
 ): ValidationCurve[] {
   try {
     const temperature = cfgTemperature(core.decodeCfg(cfg)) ?? null;
@@ -260,8 +264,11 @@ export function curves(
         const sites = core.siteUij(
           ts.map((t) => cfgText(withParam(tokens, 'temp', `${t}K`))),
         );
-        return uijOfData(plot).map((s) => {
-          const [i, at] = siteAt(sites, s);
+        return uijOfData(plot).flatMap((s) => {
+          const found = siteAt(sites, s);
+          if (typeof found === 'string')
+            return partial ? [] : fail(`${quoted(cfg)}: ${found}`);
+          const [i, at] = found;
           const k = uijComponents.indexOf(s.component ?? '');
           return {
             ...curve,
@@ -277,6 +284,7 @@ export function curves(
         return [];
     }
   } catch (e) {
+    if (e instanceof PlotError) throw e;
     return fail(`NCrystal fails for ${quoted(cfg)}: ${message(e)}`);
   }
 }
@@ -305,61 +313,57 @@ export function madeOfData(
   material: string,
   plot: SitePlot,
   made: ValidationCurve[],
-): Pick<DataSeries, 'scale' | 'debye' | 'qunit'>[][] {
+): MadeOfSeries[][] {
   const first = plot.cfgs[0];
   const atomCurve = (element: string | null) =>
     made.find((c) => c.cfg === first && c.element === element) ??
     fail(
       `${material}: data of ${element}, which is not in ${quoted(first ?? '')}`,
     );
-  return plot.datasets.map((d) =>
-    d.series.map((s) => {
-      switch (plot.kind) {
-        case 'msd':
-          atomCurve(d.element);
-          return {};
-        case 'uij':
-          atomCurve(uijLabel(s));
-          return {};
-        case 'dispersion':
-          return d.quantity === 'sound_velocity'
-            ? { qunit: directionUnit(core, material, plot, s) }
-            : {};
-        case 'vdos': {
-          const c = atomCurve(d.element);
-          const [lo, hi] = [s.x[0] ?? 0, s.x.at(-1) ?? 0];
-          const area = areaBetween(s.x, s.y, lo, hi);
-          if (!(area > 0))
-            fail(`${material}: no positive area of the data of ${d.label}`);
-          return { scale: sig(areaBetween(c.x, c.y, lo, hi) / area, 6) };
-        }
-        case 'heat_capacity':
-        case 'entropy': {
-          const kind = plot.kind;
-          const debye: DebyePoints = { y: [], low: [], high: [] };
-          s.x.forEach((t, i) => {
-            const [v, err] = [s.y[i] as number, s.y_err?.[i] ?? 0];
-            const td = debyeTemp(core, kind, t, v);
-            // (a larger value has a lower Debye temperature)
-            const low = debyeTemp(core, kind, t, v + err, false);
-            const high = debyeTemp(core, kind, t, v - err, false);
-            const ok = td !== null && low !== null && high !== null;
-            debye.y.push(ok ? sig(td, 6) : null);
-            debye.low.push(ok ? sig(low, 6) : null);
-            debye.high.push(ok ? sig(high, 6) : null);
-          });
-          return { debye };
-        }
-        default:
-          return {};
+  const ofSeries = (d: Dataset, s: DataSeries): MadeOfSeries => {
+    switch (plot.kind) {
+      case 'msd':
+        atomCurve(d.element);
+        return {};
+      case 'uij':
+        atomCurve(uijLabel(s));
+        return {};
+      case 'dispersion':
+        return d.quantity === 'sound_velocity'
+          ? { qunit: directionUnit(core, material, plot, s) }
+          : {};
+      case 'vdos': {
+        const c = atomCurve(d.element);
+        const [lo, hi] = [s.x[0] ?? 0, s.x.at(-1) ?? 0];
+        const area = areaBetween(s.x, s.y, lo, hi);
+        if (!(area > 0))
+          fail(`${material}: no positive area of the data of ${d.label}`);
+        return { scale: sig(areaBetween(c.x, c.y, lo, hi) / area, 6) };
       }
-    }),
-  );
+      case 'heat_capacity':
+      case 'entropy': {
+        const kind = plot.kind;
+        const debye: DebyePoints = { y: [], low: [], high: [] };
+        s.x.forEach((t, i) => {
+          const [v, err] = [s.y[i] as number, s.y_err?.[i] ?? 0];
+          const td = debyeTemp(core, kind, t, v);
+          // (a larger value has a lower Debye temperature)
+          const low = debyeTemp(core, kind, t, v + err, false);
+          const high = debyeTemp(core, kind, t, v - err, false);
+          const ok = td !== null && low !== null && high !== null;
+          debye.y.push(ok ? sig(td, 6) : null);
+          debye.low.push(ok ? sig(low, 6) : null);
+          debye.high.push(ok ? sig(high, 6) : null);
+        });
+        return { debye };
+      }
+      case 'total_xs':
+        return {};
+    }
+  };
+  return plot.datasets.map((d) => d.series.map((s) => ofSeries(d, s)));
 }
 
-// The curves of another data file (with the given data name) for those of
-// a plot which are of the data file of the material (with its name swapped,
-// as NCrystal splits the cfg-string), else null.
 // The length (1/Å) of the wave vector at a reduced wave vector of 1 along
 // the direction of a sound velocity: 2π/d of the planes of the smallest
 // whole multiple of its vector (reciprocal lattice units), divided by that
@@ -390,6 +394,10 @@ function directionUnit(
   );
 }
 
+// The curves of another data file (with the given data name) for those of
+// a plot which are of the data file of the material (with its name swapped,
+// as NCrystal splits the cfg-string), else null (as for uij it does not
+// have).
 export function swappedCurves(
   core: Core,
   material: string,
@@ -402,7 +410,10 @@ export function swappedCurves(
   for (const cfg of cfgs) {
     const tokens = core.tokeniseCfg(cfg);
     if (!tokens.phases.length && core.decodeCfg(cfg).textDataName === material)
-      swapped.set(cfg, curves(core, plot, withDataName(tokens, dataName)));
+      swapped.set(
+        cfg,
+        curves(core, plot, withDataName(tokens, dataName), true),
+      );
   }
   return made.map(
     (c) => swapped.get(c.cfg)?.find((o) => o.element === c.element) ?? null,

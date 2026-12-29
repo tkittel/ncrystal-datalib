@@ -32,6 +32,7 @@ import {
   datasetLabel,
   hasExtras,
   hasOld,
+  notAboveZero,
   plotSummary,
   validationGrid,
   validationPlotSpec,
@@ -227,6 +228,7 @@ function ComparisonPlot({
     }),
     [material, plot, all, extra, old, debye, datafiles, checks.length],
   );
+  const offAxis = debye ? 0 : notAboveZero(plot, all);
   const leftOut = debye ? withoutDebye(plot, all) : 0;
   const sources: SourceProps[] = [
     ...plot.datasets.map((d) => ({
@@ -274,6 +276,12 @@ function ComparisonPlot({
           {leftOut} measured point{leftOut > 1 ? 's' : ''} without a meaningful
           apparent Debye temperature {leftOut > 1 ? 'are' : 'is'} not shown (see
           the guide).
+        </p>
+      )}
+      {offAxis > 0 && (
+        <p class="comment" data-testid="not-above-zero">
+          {offAxis} measured point{offAxis > 1 ? 's' : ''} ≤ 0 not shown on
+          logarithmic axes.
         </p>
       )}
       {plot.no_data_reason && (

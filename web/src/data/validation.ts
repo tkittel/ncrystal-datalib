@@ -153,6 +153,9 @@ export interface DataSeries {
 
 export interface Dataset {
   label: string;
+  // The target if of a single isotope (e.g. "Ba-138"), which is not the
+  // material as found in nature.
+  target: string | null;
   // For values which are not measured: e.g. "calculated", or with the code
   // of EXFOR ("calculated, EVAL").
   calculated: string | null;
@@ -283,10 +286,11 @@ export type SitePlots = {
   plots: Omit<ValidationPlot, Made>[];
 };
 // (with what is made for each series of each data set, see DataSeries)
+export type MadeOfSeries = Pick<DataSeries, 'scale' | 'debye' | 'qunit'>;
 export type SiteCurves = {
   plots: ({
     curves: ValidationCurve[];
-    datasets?: Pick<DataSeries, 'scale' | 'debye'>[][];
+    datasets?: MadeOfSeries[][];
   } & Partial<Pick<ValidationPlot, Exclude<Made, 'curves'>>>)[];
 };
 
@@ -299,19 +303,20 @@ export function withCurves(
     datafiles: site.datafiles,
     plots: site.plots.map((p, i) => {
       const made = curves.plots[i];
+      if (!made) throw new Error(`No curves for a plot of ${site.material}`);
       return {
         ...p,
         datasets: p.datasets.map((d, j) => ({
           ...d,
           series: d.series.map((s, k) => ({
             ...s,
-            ...made?.datasets?.[j]?.[k],
+            ...made.datasets?.[j]?.[k],
           })),
         })),
-        curves: made?.curves ?? [],
-        old_curves: made?.old_curves ?? [],
-        vdos_curves: made?.vdos_curves ?? [],
-        datafile_curves: made?.datafile_curves ?? [],
+        curves: made.curves,
+        old_curves: made.old_curves ?? [],
+        vdos_curves: made.vdos_curves ?? [],
+        datafile_curves: made.datafile_curves ?? [],
       };
     }),
   };

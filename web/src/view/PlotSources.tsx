@@ -33,6 +33,7 @@ import type {
 } from '../data/validation';
 import {
   datasetTemperatures,
+  soundVelocity,
   vdosOfLabel,
   withCalculated,
 } from '../model/validationplot';
@@ -240,7 +241,19 @@ function Details({ dataset }: { dataset: Dataset }) {
           'Per atom',
           `Published values divided by ${dataset.divide_by} to get values per atom.`,
         )}
+      {dataset.target && row('Target', dataset.target)}
       {dataset.element && row('Atoms', dataset.element)}
+      {dataset.quantity === 'sound_velocity' &&
+        row(
+          'Sound velocities',
+          dataset.series
+            .map((s) =>
+              [s.branch, s.direction, s.method, soundVelocity(s)]
+                .filter(Boolean)
+                .join(' '),
+            )
+            .join('; '),
+        )}
       {conversions[dataset.quantity] &&
         row('Converted', conversions[dataset.quantity])}
       {(dataset.quantity === 'heat_capacity' ||
