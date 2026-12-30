@@ -908,3 +908,9 @@ test('sampled scatterings', () => {
   expect(core.sampleScatterings(cfg, 0.0253, 1000).mu).toEqual(mu);
   expect(() => core.sampleScatterings('nosuch.ncmat', 0.0253, 10)).toThrow();
 });
+
+test('errors show forbidden characters', () => {
+  expect(() => core.decodeCfg('Al_sg225.ncmat;temp=20°C')).toThrow(
+    /Forbidden character "°" \(U\+00B0\).*temp=20°C$/,
+  );
+});

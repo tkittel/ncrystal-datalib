@@ -1,0 +1,281 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Kittelmann <tkittel@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 10:39:16 +0000
+Subject: [PATCH] Readable errors about non-ASCII forbidden characters
+
+Errors about forbidden characters in cfg-strings and MiniMC scenarios show
+non-ASCII characters as such with their code point, rather than their first
+byte in a wrong format ("\x0-62"). User provided text in these errors is
+shown as it is if it is simple UTF-8, with any other bytes as hexadecimal
+codes.
+
+Assisted-by: claude-code:claude-opus-5.6
+---
+ docs/changes_for_changelog_badchar.txt        |  9 +++
+ .../NCrystal/internal/utils/NCString.hh       |  6 +-
+ ncrystal_core/src/cfgutils/NCCfgSplit.cc      |  2 +-
+ ncrystal_core/src/minimc/NCMMC_Utils.cc       |  3 +-
+ ncrystal_core/src/utils/NCString.cc           | 62 ++++++++++++++-----
+ tests/scripts/basic.log                       |  2 +-
+ tests/scripts/mmcscenario.log                 |  2 +-
+ tests/scripts/mmcscenario.py                  |  2 +-
+ tests/src/app_str/main.cc                     | 33 ++++++++++
+ 9 files changed, 100 insertions(+), 21 deletions(-)
+ create mode 100644 docs/changes_for_changelog_badchar.txt
+
+diff --git a/docs/changes_for_changelog_badchar.txt b/docs/changes_for_changelog_badchar.txt
+new file mode 100644
+index 0000000..c424601
+--- /dev/null
++++ b/docs/changes_for_changelog_badchar.txt
+@@ -0,0 +1,9 @@
++Input for the CHANGELOG from the display of forbidden characters, in the same
++spirit as changes_for_changelog.txt (to be curated into the real CHANGELOG at
++release time, after which this file is dropped).
++
++     * Errors about forbidden characters in cfg-strings and MiniMC scenarios
++       now show non-ASCII characters as such, with their code point (e.g. the
++       degree sign and "(U+00B0)", rather than "\x0-62"). Control characters,
++       invalid UTF-8 and characters changing the text direction are always
++       shown as proper hexadecimal codes.
+diff --git a/ncrystal_core/include/NCrystal/internal/utils/NCString.hh b/ncrystal_core/include/NCrystal/internal/utils/NCString.hh
+index 8917fa9..4f75fe9 100644
+--- a/ncrystal_core/include/NCrystal/internal/utils/NCString.hh
++++ b/ncrystal_core/include/NCrystal/internal/utils/NCString.hh
+@@ -175,13 +175,17 @@ namespace NCRYSTAL_NAMESPACE {
+   std::string ncgetenv_varname(std::string);
+ 
+   //Find forbidden characters. Either from a given list and/or by looking for non-ASCII characters.
+-  //If any are found, return a string representation suitable for printing in error messages.
++  //If any are found, return a string representation suitable for printing in error messages
++  //(like displayCharSafeQuoted, but UTF-8 characters are shown as such with their code point).
+   enum class ExtraForbidOpt{ RequireSimpleASCII, None };
+   Optional<std::string> findForbiddenChar( const StrView& teststr,
+                                            const StrView& forbidden_chars,
+                                            ExtraForbidOpt extra = ExtraForbidOpt::None );
+   //Display char like:>>"a"<<, >>"$"<<, >>"\""<<, >>"\x09"<<, ...
+   std::string displayCharSafeQuoted( char ch, char quote_char = '"' );
++  //Text for printing, with all bytes which are not part of simple UTF-8 text
++  //(cf. isSimpleUTF8) shown like >>\x09<<:
++  std::string displaySafeUTF8( const StrView& );
+ 
+   ///////////////////////////////////////////////////////
+   // A few utilities only intended for constexpr
+diff --git a/ncrystal_core/src/cfgutils/NCCfgSplit.cc b/ncrystal_core/src/cfgutils/NCCfgSplit.cc
+index 3b14b4c..7ff10e6 100644
+--- a/ncrystal_core/src/cfgutils/NCCfgSplit.cc
++++ b/ncrystal_core/src/cfgutils/NCCfgSplit.cc
+@@ -38,7 +38,7 @@ namespace NCRYSTAL_NAMESPACE {
+         if ( badchar.has_value() )
+           NCRYSTAL_THROW2(BadInput,"Forbidden character "<<badchar.value()
+                           <<" in configuration string! Problem found in"
+-                          " string: "<<input);
++                          " string: "<<displaySafeUTF8(input));
+       }
+ 
+       //Splits "phases<FRAC1*CFG1&..&FRACN*CFGN>[;PARAMS]" into res:
+diff --git a/ncrystal_core/src/minimc/NCMMC_Utils.cc b/ncrystal_core/src/minimc/NCMMC_Utils.cc
+index c2c4323..705e9c6 100644
+--- a/ncrystal_core/src/minimc/NCMMC_Utils.cc
++++ b/ncrystal_core/src/minimc/NCMMC_Utils.cc
+@@ -229,7 +229,8 @@ NCMMCU::ScenarioDecoded NCMMCU::decodeScenario( const MatCfg& matcfg,
+                                            ExtraForbidOpt::RequireSimpleASCII );
+   if ( badchar_strrep.has_value() )
+     NCRYSTAL_THROW2(BadInput,"Forbidden character "<<badchar_strrep.value()
+-                    <<" in MiniMC scenario string: \""<<sv_input<<'"');
++                    <<" in MiniMC scenario string: \""
++                    <<displaySafeUTF8(sv_input)<<'"');
+ 
+   //Split on whitespace + ":_":
+   auto parts = sv_input.split_any<
+diff --git a/ncrystal_core/src/utils/NCString.cc b/ncrystal_core/src/utils/NCString.cc
+index 1667b4c..dc6360d 100644
+--- a/ncrystal_core/src/utils/NCString.cc
++++ b/ncrystal_core/src/utils/NCString.cc
+@@ -26,6 +26,18 @@
+ #include <locale>
+ namespace NC = NCrystal;
+ 
++namespace NCRYSTAL_NAMESPACE {
++  namespace {
++    void appendHexByte( std::string& res, char ch )
++    {
++      char buf[8];
++      std::snprintf( buf, sizeof(buf), "\\x%02x",
++                     static_cast<unsigned>( static_cast<unsigned char>(ch) ) );
++      res += buf;
++    }
++  }
++}
++
+ std::string NC::displayCharSafeQuoted( char ch_raw, char quote_char )
+ {
+   signed char ch = *reinterpret_cast<signed char*>(&ch_raw);
+@@ -36,11 +48,9 @@ std::string NC::displayCharSafeQuoted( char ch_raw, char quote_char )
+   if ( ch >= ' ' && ch < '\x7f' ) {//' ' = 32, 0x7f=127
+     os << ch;
+   } else {
+-    os << "\\x";
+-    int ch_val(ch);
+-    if ( ch_val < 10 )
+-      os << '0';
+-    os << ch_val;
++    std::string hex;
++    appendHexByte( hex, ch_raw );
++    os << hex;
+   }
+   os << quote_char;
+   return os.str();
+@@ -746,27 +756,49 @@ void NC::streamJSON( std::ostream& os, StrView sv )
+   os << '"';
+ }
+ 
++std::string NC::displaySafeUTF8( const StrView& str )
++{
++  std::string res;
++  const char * it = str.begin();
++  const char * itE = str.end();
++  while ( const char * bad = findNonSimpleUTF8( it, itE - it ) ) {
++    res.append( it, bad );
++    appendHexByte( res, *bad );
++    it = std::next( bad );
++  }
++  return res.append( it, itE );
++}
++
+ NC::Optional<std::string> NC::findForbiddenChar( const StrView& teststr,
+                                                  const StrView& forbidden_chars,
+                                                  ExtraForbidOpt extra )
+ {
+-  Optional<char> badchar;
+   if ( extra == ExtraForbidOpt::RequireSimpleASCII ) {
+-    for ( auto ch : teststr ) {
+-      if (!isSimpleASCII(ch,AllowTabs::Yes,AllowNewLine::Yes)) {
+-        badchar = ch;
+-        break;
++    const char * itE = teststr.end();
++    for ( const char * it = teststr.begin(); it != itE; ++it ) {
++      if (isSimpleASCII(*it,AllowTabs::Yes,AllowNewLine::Yes))
++        continue;
++      //Show multibyte UTF-8 characters as such, if safe to print, with their
++      //code point (since they might be invisible or look like others):
++      for ( int n = 2; n <= 4 && n <= itE - it; ++n ) {
++        if ( !isSimpleUTF8( it, n ) )
++          continue;
++        unsigned cp = static_cast<unsigned char>(*it) & ( 0x7F >> n );
++        for ( int i = 1; i < n; ++i )
++          cp = ( cp << 6 ) | ( static_cast<unsigned char>(it[i]) & 0x3F );
++        char buf[16];
++        std::snprintf( buf, sizeof(buf), " (U+%04X)", cp );
++        return '"' + std::string( it, n ) + '"' + buf;
+       }
++      return displayCharSafeQuoted( *it );
+     }
+   }
+-  if ( !badchar.has_value() && forbidden_chars.has_value() ) {
++  if ( forbidden_chars.has_value() ) {
+     auto pos = teststr.find_first_of(forbidden_chars);
+     if ( pos != std::string::npos )
+-      badchar = teststr.at(pos);
++      return displayCharSafeQuoted( teststr.at(pos) );
+   }
+-  if ( !badchar.has_value() )
+-    return NullOpt;
+-  return displayCharSafeQuoted(badchar.value());
++  return NullOpt;
+ }
+ 
+ std::string NC::fmtUInt64AsNiceDbl( std::uint64_t n )
+diff --git a/tests/scripts/basic.log b/tests/scripts/basic.log
+index 1f0a1ca..ad73bc6 100644
+--- a/tests/scripts/basic.log
++++ b/tests/scripts/basic.log
+@@ -143,7 +143,7 @@ NCrystal: Tests completed succesfully
+ 
+ Test loading of :>>>unicodedir_test䔀abc{{NATIVEPATHSEP}}Al_sg225.ncmat<<<
+ Test loading of :>>>unicodedir_test䔀abc{{NATIVEPATHSEP}}Al_sg225.ncmat;inelas=test䔀abc<<<
+-Caught expected NCBadInput!: Forbidden character "\x0-28" in configuration string! Problem found in string: unicodedir_test䔀abc/Al_sg225.ncmat;inelas=test䔀abc
++Caught expected NCBadInput!: Forbidden character "䔀" (U+4500) in configuration string! Problem found in string: unicodedir_test䔀abc/Al_sg225.ncmat;inelas=test䔀abc
+ Test loading of :>>>phases<1.0*unicodedir_test䔀abc{{NATIVEPATHSEP}}Al_sg225.ncmat><<<
+ Test loading of :>>>phases<1.0*unicodedir_test䔀abc{{NATIVEPATHSEP}}Al_sg225.ncmat><<<
+ Test loading of :>>>phases<0.1*unicodedir_test䔀abc{{NATIVEPATHSEP}}Al_sg225.ncmat&0.9*void.ncmat><<<
+diff --git a/tests/scripts/mmcscenario.log b/tests/scripts/mmcscenario.log
+index 39bb2cd..bff3b2c 100644
+--- a/tests/scripts/mmcscenario.log
++++ b/tests/scripts/mmcscenario.log
+@@ -104,7 +104,7 @@ Caught expected NCBadInput('Forbidden character "[" in MiniMC scenario string: "
+ >>> Testing
+   scenario = "4.0⌀ on 1mm"
+   cfgstr   = "stdlib:: Al_sg225.ncmat   ;temp=20 C"
+-Caught expected NCBadInput('Forbidden character "\\x0-30" in MiniMC scenario string: "4.0⌀ on 1mm"')
++Caught expected NCBadInput('Forbidden character "⌀" (U+2300) in MiniMC scenario string: "4.0⌀ on 1mm"')
+ 
+ >>> Testing
+   scenario = "1.0Aa on 2.0mm"
+diff --git a/tests/scripts/mmcscenario.py b/tests/scripts/mmcscenario.py
+index e98e6e7..d3daced 100755
+--- a/tests/scripts/mmcscenario.py
++++ b/tests/scripts/mmcscenario.py
+@@ -96,7 +96,7 @@ def main():
+     weird_char = '\u2300'
+     weird_char_oslash= (b'\xe2\x8c\x80').decode('utf-8')
+     testbad(c,f'4.0{weird_char} on 1mm',
+-            'Forbidden character "\\x0-30" in MiniMC scenario'
++            f'Forbidden character "{weird_char_oslash}" (U+2300) in MiniMC scenario'
+             f' string: "4.0{weird_char_oslash} on 1mm"')
+     test(c,'1.0Aa on 2.0mm')
+     test(c,'1.0Aa pencil on 2.0mm')
+diff --git a/tests/src/app_str/main.cc b/tests/src/app_str/main.cc
+index 824a37d..fcc8bdb 100644
+--- a/tests/src/app_str/main.cc
++++ b/tests/src/app_str/main.cc
+@@ -487,6 +487,38 @@ void test_cmpnatural() {
+             << std::endl;
+ }
+ 
++void test_findforbiddenchar() {
++  auto test = []( const std::string& s, const char * expected )
++  {
++    auto res = NC::findForbiddenChar( s, "=;",
++                                      NC::ExtraForbidOpt::RequireSimpleASCII );
++    REQUIRE( res.has_value() == ( expected != nullptr ) );
++    REQUIRE( ( !expected || res.value() == expected ) );
++  };
++  test( "20C", nullptr );
++  test( "", nullptr );
++  test( "a=b", "\"=\"" );
++  //Characters in UTF-8 encoding of 2, 3 and 4 bytes, also at the end:
++  test( "20\xC2\xB0" "C", "\"\xC2\xB0\" (U+00B0)" );
++  test( "4\xE2\x8C\x80", "\"\xE2\x8C\x80\" (U+2300)" );
++  test( "\xF0\x9F\x98\x80=", "\"\xF0\x9F\x98\x80\" (U+1F600)" );
++  test( "20\xC2\xA0" "C", "\"\xC2\xA0\" (U+00A0)" );//no-break space
++  //Bytes which are not safe to print (control characters, latin-1, truncated
++  //UTF-8, and a character changing the text direction):
++  test( "a\x07", "\"\\x07\"" );
++  test( "a\x7F", "\"\\x7f\"" );
++  test( "20\xB0" "C", "\"\\xb0\"" );
++  test( "4\xE2\x8C", "\"\\xe2\"" );
++  test( "a\xE2\x80\xAE", "\"\\xe2\"" );
++
++  auto safe = []( const std::string& s ) { return NC::displaySafeUTF8( s ); };
++  REQUIRE( safe( "" ) == "" );
++  REQUIRE( safe( "temp=20\xC2\xB0" "C" ) == "temp=20\xC2\xB0" "C" );
++  REQUIRE( safe( "\xB0" "C\x07\xC2\xB0\xC2" )
++           == "\\xb0" "C\\x07\xC2\xB0\\xc2" );
++  REQUIRE( safe( "a\xE2\x80\xAE" "b" ) == "a\\xe2\\x80\\xae" "b" );
++}
++
+ void test_utf8() {
+   //All code points in all encoding lengths (i.e. also overlong ones and
+   //those beyond Unicode), and with truncations:
+@@ -577,6 +609,7 @@ int main(int,char**) {
+   std::cout<<"test_misc emd"<<std::endl;
+   test_str2dblconverter();
+   test_cmpnatural();
++  test_findforbiddenchar();
+   test_utf8();
+   std::cout<<"all done"<<std::endl;
+   return 0;
+-- 
+2.43.0
+
