@@ -18,49 +18,17 @@
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 
-// Cfg-strings for what users often need, to look at or to copy.
-
-import { quoted } from '../model/materials';
-import { recipeGroups } from '../model/recipes';
-import { CopyButton } from './CopyButton';
-
-interface Props {
-  // Shows a material, by its cfg-string.
-  onSelect: (cfg: string) => void;
-}
-
-export function Recipes({ onSelect }: Props) {
-  return (
-    <section class="recipes" data-testid="recipes">
-      <h2>Recipes</h2>
-      <p class="lead">
-        Cfg-strings for materials which are often needed. Choose one to look at
-        it here, or copy it for your simulation. Most can be adapted: change the
-        temperature, density, pressure or isotopes in the cfg-string, or in
-        "Parameters" once it is shown.
-      </p>
-      {recipeGroups.map((g) => (
-        <div key={g.title} class="recipe-group">
-          <h3>{g.title}</h3>
-          {g.intro && <p class="hint">{g.intro}</p>}
-          <ul>
-            {g.recipes.map((r) => (
-              <li key={r.cfg}>
-                <button
-                  type="button"
-                  class="recipe"
-                  onClick={() => onSelect(r.cfg)}
-                >
-                  <strong>{r.label}</strong>
-                  <code>{quoted(r.cfg)}</code>
-                  {r.note && <span class="note">{r.note}</span>}
-                </button>
-                <CopyButton text={r.cfg} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </section>
-  );
-}
+// Materials to start from (on the landing page), as cfg-strings.
+// Each is checked by the tests to load in NCrystal.
+export const examples = [
+  { label: 'Aluminium', cfg: 'stdlib::Al_sg225.ncmat' },
+  { label: 'Aluminium at 600 K', cfg: 'stdlib::Al_sg225.ncmat;temp=600K' },
+  { label: 'Light water', cfg: 'stdlib::LiquidWaterH2O_T293.6K.ncmat' },
+  { label: 'Polyethylene', cfg: 'stdlib::Polyethylene_CH2.ncmat' },
+  { label: 'Alpha iron', cfg: 'stdlib::Fe_sg229_Iron-alpha.ncmat' },
+  { label: 'Humid air', cfg: 'gasmix::air/0.5relhumidity' },
+  {
+    label: 'Aluminium + 5 vol.% corundum',
+    cfg: 'phases<0.95*stdlib::Al_sg225.ncmat&0.05*stdlib::Al2O3_sg167_Corundum.ncmat>',
+  },
+];

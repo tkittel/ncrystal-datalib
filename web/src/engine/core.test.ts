@@ -56,28 +56,6 @@ test('cross sections', () => {
   expect(xs.scatter[2]).toBeLessThan(1.6);
 });
 
-test('cross sections for directions', () => {
-  const ekin = Float64Array.of(0.0253, 0.0253);
-  const along = (x: number[], y: number[], z: number[]) =>
-    [x, y, z].map((v) => Float64Array.from(v)) as [
-      Float64Array,
-      Float64Array,
-      Float64Array,
-    ];
-  const directions = along([1, 0], [0, 0], [0, -1]);
-  // The direction makes no difference to a powder:
-  const powder = 'Al_sg225.ncmat';
-  expect(core.orientedCrossSections(powder, ekin, directions)).toEqual(
-    core.crossSections(powder, ekin),
-  );
-  // (single crystals: see rocking.test.ts)
-  const crystal = `${powder};mos=1deg;dir1=@crys_hkl:1,1,1@lab:0,0,1;dir2=@crys_hkl:1,-1,0@lab:1,0,0`;
-  expect(() => core.crossSections(crystal, ekin)).toThrow();
-  const xs = core.orientedCrossSections(crystal, ekin, directions);
-  expect(xs.scatter[0]).toBeGreaterThan(0);
-  expect(core.dspacing(powder, [1, 1, 1])).toBeCloseTo(2.338, 3);
-});
-
 test('parts of the scattering cross section', () => {
   // The cfg parameter "comp" selects parts, which add up to the total:
   const ekin = Float64Array.of(1e-4, 0.0253, 1);

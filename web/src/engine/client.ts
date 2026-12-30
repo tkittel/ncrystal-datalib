@@ -205,7 +205,6 @@ export function createEngine(): StoppableEngine {
     buildInfo: call('buildInfo'),
     listMaterials: call('listMaterials'),
     crossSections: call('crossSections'),
-    orientedCrossSections: call('orientedCrossSections'),
     dump: call('dump'),
     process: call('process'),
     usePlugins: async (names) => {
@@ -238,7 +237,6 @@ export function createEngine(): StoppableEngine {
     },
     dataText: call('dataText'),
     planeIndices: call('planeIndices'),
-    dspacing: call('dspacing'),
     kernel: call('kernel'),
     sampleScatterings: call('sampleScatterings'),
     elements: call('elements'),
@@ -276,7 +274,6 @@ export function createSplitEngine(): Engine {
   return {
     ...quick,
     crossSections: physics.crossSections,
-    orientedCrossSections: physics.orientedCrossSections,
     sampleScatterings: physics.sampleScatterings,
     // (making the processes, as for cross sections)
     warnings: physics.warnings,

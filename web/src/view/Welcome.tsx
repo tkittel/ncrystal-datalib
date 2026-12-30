@@ -22,8 +22,8 @@
 // site is, and how to use it.
 
 import { thumbnails } from '../data/thumbnails';
+import { examples } from '../model/examples';
 import { quoted } from '../model/materials';
-import { examples } from '../model/recipes';
 import { ThumbnailView } from './Thumbnail';
 import type { View } from './urlstate';
 
@@ -69,11 +69,10 @@ const features: { name: string; title: string; text: string; go: Go }[] = [
 ];
 
 // Where a card leads: a material (in one of its views, or with its
-// parameters open), a tab on the left, or another page.
+// parameters open), or a tab on the left.
 export type Go =
   | { cfg: string; view?: View; params?: boolean }
-  | { tab: 'library' | 'compose' }
-  | { page: 'recipes' };
+  | { tab: 'library' | 'compose' };
 
 interface Props {
   // The version of NCrystal, once known.
@@ -112,13 +111,6 @@ export function Welcome({ version, onSelect, onGo }: Props) {
             {e.label}
           </button>
         ))}
-        <button
-          type="button"
-          class="example more"
-          onClick={() => onGo({ page: 'recipes' })}
-        >
-          More in the recipes…
-        </button>
       </div>
 
       <h3>How to use it</h3>

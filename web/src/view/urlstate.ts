@@ -47,12 +47,11 @@ export const views = [
   'sim',
   'data',
   'objects',
-  // (not of a material: pages shown without a cfg-string)
-  'recipes',
+  // (not of a material: a page shown without a cfg-string)
   'about',
 ] as const;
 export type View = (typeof views)[number];
-export const pages: readonly View[] = ['recipes', 'about'];
+export const pages: readonly View[] = ['about'];
 export const defaultView: View = 'overview';
 
 export interface UrlState {

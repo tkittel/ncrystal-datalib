@@ -97,14 +97,6 @@ Short record of what has been decided, and why. Details live in the code.
 - Other plots (not small ones, nor those with colours behind the curves)
   have "log x" and "log y" under them, kept for later plots in the same
   place and undone by "Reset".
-- Single crystals have no single cross section at a given energy, so for them
-  the cross section view has a rocking curve instead: against the angle of
-  incidence on lattice planes to be chosen (at first those which the
-  cfg-string puts along `dir1`), around the Bragg angle for one wavelength.
-  For it the crystal is turned so that these planes face the z-axis, by
-  setting `dir1`, `dir2` and `dirtol` after the rest of the cfg-string, so
-  the orientation given there is not used. How the crystal is turned about
-  the normal of the planes only matters for diffraction by other planes.
 - The search of the list is a single field. Its words are looked for in
   the names of the data files, their descriptions, the first line of their
   notes, and the rest of the notes, in that order of rank. The notes give
@@ -384,13 +376,6 @@ Short record of what has been decided, and why. Details live in the code.
   shown. Parameters for the material as a whole (following the phases in
   the cfg-string) have a field of their own. The phases are kept in the address of the
   page, like the curves kept for comparison.
-- A recipes page (`#view=recipes`, reached from the examples of the
-  landing page) lists cfg-strings for what users often need, grouped by
-  purpose (gases for detectors, steel, plastics, absorbers, single
-  crystals, ...), in the spirit of the material cookbook of dgcode. They
-  are plain data in the model layer, and each is loaded in NCrystal by the
-  tests. It has no landing card, so that the landing page still fits a
-  laptop screen.
 - The cards of the landing page have small pictures, made at build time
   with NCrystal in Node (`web/scripts/thumbnails.ts`), mostly from the
   same plot descriptions as the views, and drawn as SVG in the colours of

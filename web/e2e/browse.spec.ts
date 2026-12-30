@@ -487,3 +487,16 @@ test('light and dark colours', async ({ page }) => {
   await page.getByLabel('Colours of the page').selectOption('system');
   await expect(html).toHaveAttribute('data-theme', 'light');
 });
+
+test('single crystals, whose cross sections depend on the direction', async ({
+  page,
+}) => {
+  const cfg =
+    'stdlib::Ge_sg227.ncmat;mos=20arcmin;dir1=@crys_hkl:5,1,1@lab:0,0,1;dir2=@crys_hkl:0,-1,1@lab:0,1,0';
+  await page.goto(`./#cfg=${encodeURIComponent(cfg)}`);
+  await expect(page.getByTestId('oriented')).toBeVisible();
+  await expect(page.getByTestId('unitcell-preview')).toBeVisible();
+  await page.goto(`./#cfg=${encodeURIComponent(cfg)}&view=xs`);
+  await expect(page.getByTestId('oriented')).toBeVisible();
+  await expect(page.getByTestId('xs-plot')).toHaveCount(0);
+});

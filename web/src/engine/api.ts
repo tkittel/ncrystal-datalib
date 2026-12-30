@@ -430,13 +430,6 @@ export interface EngineCalls {
   listMaterials(): MaterialEntry[];
   // For non-oriented materials only.
   crossSections(cfgstr: string, ekin: Float64Array): CrossSections;
-  // The same for neutrons with directions in the laboratory (arrays of the
-  // x, y and z of vectors, each as long as ekin), for any material.
-  orientedCrossSections(
-    cfgstr: string,
-    ekin: Float64Array,
-    directions: [Float64Array, Float64Array, Float64Array],
-  ): CrossSections;
   // Text describing the material, like the output of "nctool --dump".
   dump(cfgstr: string, verbosity: DumpVerbosity): string;
   // The scattering or absorption process of the material.
@@ -462,8 +455,6 @@ export interface EngineCalls {
   // family is the position in the list of the material. Only one of (h,k,l)
   // and (-h,-k,-l) is given. Empty if the planes are not known.
   planeIndices(cfgstr: string, family: number): [number, number, number][];
-  // The d-spacing (angstrom) of the planes (h, k, l) of a crystal.
-  dspacing(cfgstr: string, hkl: [number, number, number]): number;
   // The scattering kernel of an entry in the dynamics of the material (index
   // is its position there), as NCrystal uses it. An error if the inelastic
   // scattering of the entry does not come from a kernel.

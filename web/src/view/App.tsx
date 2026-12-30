@@ -53,7 +53,6 @@ import {
   PluginWarning,
 } from './PluginNotices';
 import { Plugins } from './Plugins';
-import { Recipes } from './Recipes';
 import { SampledSection } from './SampledSection';
 import { panelProps, Tabs, tabId } from './Tabs';
 import { UserFiles } from './UserFiles';
@@ -122,7 +121,7 @@ export function App({ engine, createEngine }: Props) {
   // (no cfg-string at first: the page then shows how to use it)
   const [url, setUrl] = useUrlState();
   const { cfg, view, kept, plugins, phases, phaseParams, phasesByMass } = url;
-  // (a page such as the recipes is left for the material chosen)
+  // (a page such as "About" is left for the material chosen)
   const setCfg = (c: string | undefined) =>
     setUrl(
       pages.includes(view)
@@ -358,7 +357,6 @@ export function App({ engine, createEngine }: Props) {
             />
           )}
           {pluginError && <PluginFailure error={pluginError} />}
-          {!cfg && view === 'recipes' && <Recipes onSelect={setCfg} />}
           {!cfg && view === 'about' && <About info={info} />}
           {!cfg && !pages.includes(view) && (
             <Welcome
@@ -370,10 +368,6 @@ export function App({ engine, createEngine }: Props) {
                 setCfg(c);
               }}
               onGo={(go) => {
-                if ('page' in go) {
-                  setUrl({ view: go.page });
-                  return;
-                }
                 if ('tab' in go) {
                   showTab(go.tab);
                   if (go.tab === 'library') setSearchFocus((n) => n + 1);
