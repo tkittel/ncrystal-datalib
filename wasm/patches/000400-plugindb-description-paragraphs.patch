@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Kittelmann <tkittel@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 15:45:33 +0000
+Subject: [PATCH] ncdevtool plugindb: keep paragraphs of descriptions
+
+The descriptions of plugins given by "ncdevtool plugindb" (also on the wiki
+page of plugins) keep their paragraphs, rather than being joined to a single
+one.
+
+Assisted-by: claude-code:claude-opus-5.6
+---
+ devel/pypath/ncrystal_repo_tools/_climode_plugindb.py | 11 +++++------
+ docs/changes_for_changelog2.txt                       |  2 ++
+ 2 files changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/devel/pypath/ncrystal_repo_tools/_climode_plugindb.py b/devel/pypath/ncrystal_repo_tools/_climode_plugindb.py
+index c7cbd06..9364e70 100644
+--- a/devel/pypath/ncrystal_repo_tools/_climode_plugindb.py
++++ b/devel/pypath/ncrystal_repo_tools/_climode_plugindb.py
+@@ -115,7 +115,10 @@ def _prepare_data_and_check_errors( data ):
+                          ' (must be the name of another plugin in the'
+                          ' database)' )
+         assert 'description' in v0
+-        v0['description'] = textwrap.fill(v0['description'],9999999)
++        #One line per paragraph, with an empty line between paragraphs:
++        pars = re.split( r'\n\s*\n', v0['description'].strip() )
++        v0['description'] = '\n\n'.join( textwrap.fill(p,9999999)
++                                         for p in pars )
+         if v0['github_repo_key'].count('/')!=1:
+             return f'invalid value for {k0}.github_repo_key'
+         if not re.fullmatch(r'[A-Za-z0-9.+-]+',v0['spdx_license']):
+@@ -287,11 +290,7 @@ def _produce_wiki( data ):
+     """)
+     for pluginname, info in sorted(data.items(),
+                                    key = _www_plugin_sort ):
+-        printdd(f"""
+-        ## {pluginname}
+-
+-        {info['description']}
+-        """)
++        print(f"\n## {pluginname}\n\n{info['description']}\n")
+         if info['disable_tests']:
+             print(f"* **WARNING:** `ncrystal-pluginmanager --test {pluginname}`"
+                   " is currently failing for this plugin")
+diff --git a/docs/changes_for_changelog2.txt b/docs/changes_for_changelog2.txt
+index 6399f20..5a331fe 100644
+--- a/docs/changes_for_changelog2.txt
++++ b/docs/changes_for_changelog2.txt
+@@ -351,3 +351,5 @@ CHANGELOG at release time, after which both files are dropped).
+        cxx_std_17, and older standards give a compile error). The C API is
+        still usable from C (C90) and C++11. NCRYSTAL_BUILD_STRICT accepts
+        17, 20, 23 and 26.
++     * The descriptions of plugins given by "ncdevtool plugindb" (also on the
++       wiki page of plugins) keep their paragraphs.
