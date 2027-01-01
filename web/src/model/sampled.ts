@@ -179,8 +179,7 @@ function pooled(
 // material), or momentum transfer q (1/Aa) and energy transfer hbar omega
 // (meV, lost by the neutron).
 export type KernelAxes =
-  | { kind: 'alphabeta'; temperature: number }
-  | { kind: 'qomega' };
+  { kind: 'alphabeta'; temperature: number } | { kind: 'qomega' };
 
 // hbar^2 / 2 m of the neutron (meV Aa^2): E = C k^2.
 const hbarSqOver2m = (1000 * wl2ekin(1)) / (4 * Math.PI ** 2);

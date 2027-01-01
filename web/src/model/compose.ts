@@ -51,8 +51,7 @@ export interface Quantity<Unit extends string> {
 // How the atoms of a solid vibrate: a Debye temperature (K), or a
 // mean squared displacement (msd, Å²) at a temperature (K).
 export type Vibration =
-  | { debyeTemperature: number }
-  | { msd: number; at: number };
+  { debyeTemperature: number } | { msd: number; at: number };
 
 // A solid without crystal structure, e.g. Al2O3 at 3.9 g/cm³. The vibrations
 // are given for all elements alike, or for each element (by its symbol), or
