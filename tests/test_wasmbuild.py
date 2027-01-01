@@ -32,32 +32,19 @@ import pytest
 
 @pytest.fixture(scope='module')
 def build():
-    # (not a module which can be imported, and it needs PyYAML)
-    pytest.importorskip('yaml')
+    # (not a module which can be imported)
     path = pathlib.Path(__file__).parent.parent / 'wasm' / 'build.py'
     spec = importlib.util.spec_from_file_location( 'wasmbuild', path )
     mod = importlib.util.module_from_spec( spec )
     spec.loader.exec_module( mod )
     return mod
 
-database = """
-#A comment.
-
-WithCode:
-  github_repo_key: "someone/ncplugin-WithCode"
-  description: |
-    A plugin with
-    code.
-
-    See https://example.org/doc.
-
-DataOnly:
-  is_on_pypi: true
-  github_repo_key: "someone/extras"
-  repo_subdir: "pypkgs/ncrystal-plugin-DataOnly"
-  description: |
-    Data files.
-"""
+def make_plugin( build, name, repo = 'someone/x', **entry ):
+    # (an entry as given by the ncdevtool of NCrystal)
+    return build.Plugin( name, {
+        'repourl': 'https://github.com/' + repo, 'repo_subdir': '',
+        'gitref': '', 'spdx_license': 'Apache-2.0', 'description': 'Text.',
+        'depends_on_plugins': [], **entry } )
 
 ncmat = """NCMAT v7
 # A material.
@@ -72,23 +59,41 @@ def write( path, text = '' ):
     path.parent.mkdir( parents = True, exist_ok = True )
     path.write_text( text )
 
-def plugins( build, tmp_path ):
-    write( tmp_path / 'devel' / 'plugin_database.yml', database )
-    return build.read_plugin_database( tmp_path )
+def plugins( build ):
+    return [ make_plugin( build, 'WithCode', 'someone/ncplugin-WithCode' ),
+             make_plugin( build, 'DataOnly', 'someone/extras',
+                          repo_subdir = 'pypkgs/ncrystal-plugin-DataOnly' ) ]
+
+def fake_ncdevtool( src, code ):
+    write( src / 'devel' / 'bin' / 'ncdevtool', 'import sys\n' + code )
 
 def test_database( build, tmp_path ):
-    code, data = plugins( build, tmp_path )
-    assert code.name == 'WithCode'
-    assert code.repo == 'https://github.com/someone/ncplugin-WithCode'
-    assert code.subdir is None
-    assert code.description == ( 'A plugin with code.\n\n'
-                                 'See https://example.org/doc.' )
-    assert data.name == 'DataOnly'
-    assert data.subdir == 'pypkgs/ncrystal-plugin-DataOnly'
-    assert data.description == 'Data files.'
+    db = { 'A' : { 'repourl': 'https://github.com/someone/a',
+                   'repo_subdir': '', 'gitref': 'v1.0',
+                   'spdx_license': 'Apache-2.0', 'description': 'X.\n\nY.',
+                   'depends_on_plugins': [ 'B' ], 'is_on_pypi': '1' },
+           'B' : { 'repourl': 'https://github.com/someone/b',
+                   'repo_subdir': 'sub/b', 'gitref': '',
+                   'spdx_license': 'MIT', 'description': 'Z.',
+                   'depends_on_plugins': [] } }
+    fake_ncdevtool( tmp_path, 'assert sys.argv[1:] == ["plugindb","--mode",'
+                    f'"json"]\nprint( {build.json.dumps( db )!r} )' )
+    a, b = build.read_plugin_database( tmp_path )
+    assert ( a.name, a.repo, a.subdir, a.gitref, a.spdx, a.needs ) == (
+        'A', 'https://github.com/someone/a', None, 'v1.0', 'Apache-2.0',
+        [ 'B' ] )
+    assert a.description == 'X.\n\nY.'
+    assert ( b.name, b.subdir, b.gitref, b.needs ) == (
+        'B', 'sub/b', None, [] )
+
+def test_faulty_database( build, tmp_path ):
+    # (the build stops, with what NCrystal says about it)
+    fake_ncdevtool( tmp_path, 'raise SystemExit("ERROR invalid data")' )
+    with pytest.raises( SystemExit, match = 'ERROR invalid data' ):
+        build.read_plugin_database( tmp_path )
 
 def test_plugin_with_code( build, tmp_path ):
-    p = plugins( build, tmp_path )[0]
+    p = plugins( build )[0]
     p.dir = tmp_path / 'withcode'
     write( p.dir / 'ncplugin_name.txt', 'WithCode\n' )
     write( p.dir / 'src' / 'NCPluginBoilerPlate.cc' )
@@ -113,7 +118,7 @@ def test_plugin_with_code( build, tmp_path ):
     assert p.info()['files'][0]['comments'] == []
 
 def test_plugin_with_data_only( build, tmp_path ):
-    p = plugins( build, tmp_path )[1]
+    p = plugins( build )[1]
     p.dir = tmp_path / 'dataonly'
     pkg = p.dir / 'src' / 'ncrystal_plugin_DataOnly'
     write( pkg / '__init__.py' )
@@ -126,7 +131,7 @@ def test_plugin_with_data_only( build, tmp_path ):
     assert [ f.name for f in p.files ] == [ 'a.ncmat' ]
 
 def test_plugins_left_out( build, tmp_path ):
-    code, data = plugins( build, tmp_path )
+    code, data = plugins( build )
     # A plugin under another name than in the database:
     code.dir = tmp_path / 'withcode'
     write( code.dir / 'ncplugin_name.txt', 'Other\n' )
@@ -146,50 +151,8 @@ def test_plugins_left_out( build, tmp_path ):
         assert info['files'] == []
         assert not info['licence']
 
-def test_entries_which_make_no_sense( build, tmp_path ):
-    write( tmp_path / 'devel' / 'plugin_database.yml', """
-Bad-Name:
-  github_repo_key: "someone/some"
-NoRepo:
-  description: Something.
-BadRepo:
-  github_repo_key: "someone/some/../../other"
-DotsAsName:
-  github_repo_key: "someone/.."
-DotAsName:
-  github_repo_key: "someone/."
-DotsAsOwner:
-  github_repo_key: "../some"
-Outside:
-  github_repo_key: "someone/some"
-  repo_subdir: "../elsewhere"
-JustText: some text
-Fine:
-  github_repo_key: "someone/some"
-  repo_subdir: /a/b/
-""" )
-    found = { p.name : p for p in build.read_plugin_database( tmp_path ) }
-    assert 'name' in found['Bad-Name'].problem
-    for name in ( 'NoRepo', 'BadRepo', 'DotsAsName', 'DotAsName',
-                  'DotsAsOwner', 'Outside', 'JustText' ):
-        assert 'does not tell where' in found[name].problem
-    assert found['Fine'].problem is None
-    assert found['Fine'].subdir == 'a/b'
-    assert found['Fine'].description == ''
-    # They are not fetched:
-    build.fetch_plugins( [ p for p in found.values() if p.problem ],
-                         tmp_path, None, None, tmp_path / 'fetched' )
-    assert not ( tmp_path / 'fetched' ).exists()
-
-def test_no_database( build, tmp_path, capsys ):
-    assert build.read_plugin_database( tmp_path ) == []
-    assert 'No plugins' in capsys.readouterr().out
-    for text in ( '- a\n- list\n', 'a: [unclosed\n', '' ):
-        write( tmp_path / 'devel' / 'plugin_database.yml', text )
-        assert build.read_plugin_database( tmp_path ) == []
-
 def test_plugin_without_code_or_data( build, tmp_path ):
-    code, data = plugins( build, tmp_path )
+    code, data = plugins( build )
     # Named as one with code, but with data files only:
     code.dir = tmp_path / 'withcode'
     write( code.dir / 'ncplugin_name.txt', 'WithCode' )
@@ -258,7 +221,7 @@ def fake_build( build, monkeypatch, tmp_path, problems, js = None ):
     monkeypatch.setattr( build, 'cmake_configure', configure )
     monkeypatch.setattr( build, 'builds', lambda *_, **__: True )
     monkeypatch.setattr( build, 'starts', starts )
-    plugins = [ build.Plugin( n, { 'github_repo_key': 'someone/x' } )
+    plugins = [ make_plugin( build, n )
                 for n in ( 'A', 'B', 'C', 'Data' ) ]
     for p in plugins:
         p.code = p.name != 'Data'
@@ -356,7 +319,7 @@ def test_hash_of_sources( build, tmp_path ):
     assert len( { first, second, build.hash_of_sources( tmp_path ) } ) == 3
 
 def test_data_and_licence_for_the_website( build, tmp_path ):
-    code, data = plugins( build, tmp_path )
+    code, data = plugins( build )
     code.dir = tmp_path / 'withcode'
     write( code.dir / 'ncplugin_name.txt', 'WithCode' )
     write( code.dir / 'data' / 'a.ncmat', ncmat )
@@ -372,8 +335,7 @@ def test_data_and_licence_for_the_website( build, tmp_path ):
     assert code.info()['licence'] is True
 
 def test_trying_out_plugins( build, tmp_path, monkeypatch ):
-    p = build.Plugin( 'WithCode', { 'github_repo_key': 'someone/x',
-                                    'description': 'Text.' } )
+    p = make_plugin( build, 'WithCode' )
     p.files = [ tmp_path / 'data' / 'a.ncmat' ]
     cmds, files = [], []
     def fakerun( cmd, timeout, **_ ):
@@ -425,33 +387,15 @@ def test_licence_of( build, tmp_path ):
 
 def test_plugins_without_accepted_licence( build, tmp_path ):
     # (plugins in NCrystal itself are not fetched)
-    write( tmp_path / 'devel' / 'plugin_database.yml', """
-Open:
-  github_repo_key: "mctools/ncrystal"
-  repo_subdir: "examples/open"
-Closed:
-  github_repo_key: "mctools/ncrystal"
-  repo_subdir: "examples/closed"
-Unlicensed:
-  github_repo_key: "mctools/ncrystal"
-  repo_subdir: "examples/unlicensed"
-Wrong:
-  github_repo_key: "mctools/ncrystal"
-  spdx_license: "MIT"
-  repo_subdir: "examples/wrong"
-Right:
-  github_repo_key: "mctools/ncrystal"
-  spdx_license: "Apache-2.0"
-  repo_subdir: "examples/right"
-NeedsClosed:
-  github_repo_key: "mctools/ncrystal"
-  repo_subdir: "examples/needsclosed"
-  depends_on_plugins: [ "Closed" ]
-""" )
-    found = { p.name : p for p in build.read_plugin_database( tmp_path ) }
+    found = { n : make_plugin( build, n, 'mctools/ncrystal',
+                               repo_subdir = f'examples/{n.lower()}', **kw )
+              for n, kw in (
+                  ( 'Open', {} ), ( 'Closed', {} ), ( 'Unlicensed', {} ),
+                  ( 'Wrong', { 'spdx_license' : 'MIT' } ),
+                  ( 'NeedsClosed', { 'depends_on_plugins': ['Closed'] } ) ) }
     for name, text in ( ( 'Open', apache ), ( 'Closed', 'Noncommercial.' ),
                         ( 'Unlicensed', None ), ( 'NeedsClosed', apache ),
-                        ( 'Wrong', apache ), ( 'Right', apache ) ):
+                        ( 'Wrong', apache ) ):
         d = tmp_path / 'examples' / name.lower()
         write( d / 'ncplugin_name.txt', name )
         write( d / 'data' / 'a.ncmat', ncmat )
@@ -461,39 +405,31 @@ NeedsClosed:
     build.fetch_plugins( plugins, tmp_path, None, None, tmp_path / 'f' )
     build.leave_out_unmet( plugins )
     assert found['Open'].problem is None
-    assert found['Right'].problem is None
     assert 'not MIT, as the plugin database' in found['Wrong'].problem
     for name in ( 'Closed', 'Unlicensed' ):
         assert 'licence is not among' in found[name].problem
     assert 'Closed' in found['NeedsClosed'].problem
     build.write_plugin_data( plugins, tmp_path / 'out' )
     assert sorted( p.name for p in ( tmp_path / 'out' ).iterdir() ) == [
-        'Open', 'Right' ]
+        'Open' ]
     assert ( tmp_path / 'out' / 'Open' / 'LICENSE' ).read_text() == apache
 
 def test_plugins_with_too_large_files( build, tmp_path, monkeypatch ):
-    write( tmp_path / 'devel' / 'plugin_database.yml', """
-Large:
-  github_repo_key: "mctools/ncrystal"
-  repo_subdir: "examples/large"
-""" )
     d = tmp_path / 'examples' / 'large'
     write( d / 'ncplugin_name.txt', 'Large' )
     write( d / 'data' / 'a.ncmat', ncmat )
     write( d / 'LICENSE', apache )
-    p, = build.read_plugin_database( tmp_path )
+    p = make_plugin( build, 'Large', 'mctools/ncrystal',
+                     repo_subdir = 'examples/large' )
     monkeypatch.setattr( build, '_max_file_size', len( ncmat ) - 1 )
     build.fetch_plugins( [ p ], tmp_path, None, None, tmp_path / 'f' )
     assert 'too large' in p.problem
 
 def test_needs_first( build ):
-    def entry( *needs ):
-        return { 'depends_on_plugins' : list( needs ) }
-    plugins = [ build.Plugin( 'A', entry( 'C' ) ),
-                build.Plugin( 'B', entry() ),
-                build.Plugin( 'C', entry( 'B', 'Unknown' ) ),
-                build.Plugin( 'D', entry( 'E' ) ),
-                build.Plugin( 'E', entry( 'D' ) ) ]
+    plugins = [ make_plugin( build, name, depends_on_plugins = needs )
+                for name, needs in ( ( 'A', [ 'C' ] ), ( 'B', [] ),
+                                     ( 'C', [ 'B' ] ), ( 'D', [ 'E' ] ),
+                                     ( 'E', [ 'D' ] ) ) ]
     order = [ p.name for p in build.needs_first( plugins ) ]
     # (also with needs in a circle, each plugin once)
     assert order == [ 'B', 'C', 'A', 'E', 'D' ]
@@ -567,7 +503,7 @@ def test_crash_in_checkplugins( build, tmp_path ):
     write( tmp_path / 'ncrystal.mjs', 'export default () => {'
            ' throw new WebAssembly.RuntimeError("unreachable\\nhere"); };' )
     for option in ( '--test', _start ):
-        assert build.starts( tmp_path, [ build.Plugin( 'X', {} ) ], option
+        assert build.starts( tmp_path, [ make_plugin( build, 'X' ) ], option
                             ) == 'Starting the module crashed: unreachable here'
 
 def test_semgrep( build, tmp_path ):
@@ -579,7 +515,7 @@ def test_semgrep( build, tmp_path ):
             ( 'Js', 'EM_JS(void, f, (), { alert(1); });' ),
             ( 'Asm', 'void f() { asm volatile ("nop"); }' ),
             ( 'Hidden', 'void f() { __asm__("nop"); }' ) ):
-        p = build.Plugin( name, { 'github_repo_key': 'someone/x' } )
+        p = make_plugin( build, name )
         p.dir, p.code = tmp_path / 'src' / name, True
         write( p.dir / 'src' / 'NCThing.cc', code )
         found.append( p )
@@ -591,13 +527,13 @@ def test_semgrep( build, tmp_path ):
     others = ( '.hidden.hh', '.dir/a.hh', 'README', 'a.txt', 'a.gif',
                'tests/a.min.js', '.semgrepignore', 'latin1.hh' )
     for i, name in enumerate( others ):
-        p = build.Plugin( f'Other{i}', { 'github_repo_key': 'someone/x' } )
+        p = make_plugin( build, f'Other{i}' )
         p.dir, p.code = tmp_path / 'src' / p.name, True
         write( p.dir / name, 'GIF89a\n' + asm )
         if name == 'latin1.hh':
             ( p.dir / name ).write_bytes( b'// \xe9\n' + asm.encode() )
         found.append( p )
-    p = build.Plugin( 'CMake', { 'github_repo_key': 'someone/x' } )
+    p = make_plugin( build, 'CMake' )
     p.dir, p.code = tmp_path / 'src' / 'CMake', True
     write( p.dir / 'CMakeLists.txt', 'FetchContent_Declare( x )' )
     found.append( p )
@@ -608,14 +544,6 @@ def test_semgrep( build, tmp_path ):
         'Has inline assembly (src/NCThing.cc line 1)',
         *( f'Has inline assembly ({name} line 2)' for name in others ),
         'Downloads in its CMake files (CMakeLists.txt line 1)' ]
-
-def test_strict_entries( build ):
-    p = build.Plugin( 'X', { 'github_repo_key': 'someone/x',
-                             'spdx_license': 'Apache 2.0' } )
-    assert 'SPDX' in p.problem
-    p = build.Plugin( 'X', { 'github_repo_key': 'someone/x',
-                             'gitref': 'v1.0', 'spdx_license': 'Apache-2.0' } )
-    assert ( p.problem, p.gitref, p.spdx ) == ( None, 'v1.0', 'Apache-2.0' )
 
 def test_forbidden_call( build ):
     files = 'Reads or writes files directly, not through NCrystal'

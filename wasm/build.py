@@ -22,7 +22,8 @@
 
 """Builds the WebAssembly module of the website (NCrystal and its plugins).
 
-Needs git, cmake, PyYAML and an activated Emscripten SDK (emcmake in PATH).
+Needs git, cmake, PyYAML (for NCrystal's ncdevtool) and an activated
+Emscripten SDK (emcmake in PATH).
 The NCrystal sources are those given in ncrystal.toml, unless overridden on
 the command line, with the patches in patches/ applied. The module is written
 to web/src/engine/generated/.
@@ -57,11 +58,10 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 import tomllib
-
-import yaml
 
 wasmdir = pathlib.Path(__file__).resolve().parent
 reporoot = wasmdir.parent
@@ -267,25 +267,19 @@ class Plugin:
     """A plugin in the plugin database of NCrystal."""
 
     def __init__( self, name, entry ):
-        # Nothing in an entry is relied on: one which can not be made sense
-        # of gives a plugin which is left out.
-        entry = entry if isinstance( entry, dict ) else {}
-        self.name = str( name )
+        # (an entry as given by ncdevtool, which has checked it: "" and []
+        # are for what it does not tell)
+        self.name = name
         # (paragraphs are separated by empty lines)
-        pars = re.split( r'\n\s*\n', str( entry.get('description') or '' ) )
-        self.description = '\n\n'.join( ' '.join(p.split()) for p in pars
-                                         if p.strip() )
-        key = str( entry.get('github_repo_key') or '' )
-        self.repo = 'https://github.com/' + key
-        self.subdir = str( entry.get('repo_subdir') or '' ).strip('/') or None
+        self.description = entry['description']
+        self.repo = entry['repourl']
+        self.subdir = entry['repo_subdir'] or None
         # (a branch, tag or commit, else the default branch)
-        self.gitref = str( entry.get('gitref') or '' ) or None
+        self.gitref = entry['gitref'] or None
         # The SPDX id of its licence:
-        self.spdx = entry.get('spdx_license')
+        self.spdx = entry['spdx_license']
         # Names of the other plugins it needs (switched on along with it):
-        needs = entry.get('depends_on_plugins') or []
-        self.needs = ( [ str(n) for n in needs ]
-                       if isinstance( needs, list ) else [] )
+        self.needs = entry['depends_on_plugins']
         self.commit = None
         # Directory with its sources, once fetched:
         self.dir = None
@@ -297,23 +291,6 @@ class Plugin:
         self.licence = False
         # Why it is left out, if it is:
         self.problem = None
-        if not re.fullmatch( r'[A-Za-z][A-Za-z0-9_]*', self.name ):
-            # (it becomes part of the names of C functions and of files)
-            self.problem = 'Its name can not be used here'
-        elif ( not re.fullmatch( r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', key )
-               or { '.', '..' } & set( key.split('/') )
-               or '..' in ( self.subdir or '' ).split('/') ):
-            self.problem = 'The plugin database does not tell where it is'
-        elif not isinstance( needs, list ):
-            self.problem = ( 'The plugin database does not tell which'
-                             ' plugins it needs' )
-        elif not re.fullmatch( r'[A-Za-z0-9_./-]*', self.gitref or '' ):
-            self.problem = ( 'The plugin database does not tell which'
-                             ' version of it to take' )
-        elif not ( self.spdx is None or ( isinstance( self.spdx, str ) and
-                   re.fullmatch( r'[A-Za-z0-9.+-]+', self.spdx ) ) ):
-            self.problem = ( 'The plugin database does not tell the SPDX id'
-                             ' of its licence' )
 
     def info( self ):
         ok = not self.problem
@@ -381,17 +358,15 @@ def file_info( path ):
              'comments' : comments }
 
 def read_plugin_database( src ):
-    # Without a database which can be read, there are no plugins.
-    path = src.joinpath('devel','plugin_database.yml')
+    # Read (and checked) by NCrystal itself: the build stops if it is faulty.
+    # (-B: no compiled Python files are left in the sources)
     try:
-        db = yaml.safe_load( path.read_text() )
-    except ( OSError, yaml.YAMLError ) as e:
-        warn( f'No plugins, as their database could not be read: {e}' )
-        return []
-    if not isinstance( db, dict ):
-        warn( 'No plugins, as their database is not as expected' )
-        return []
-    return [ Plugin(k,v) for k,v in db.items() ]
+        db = capture( sys.executable, '-B', src / 'devel' / 'bin' / 'ncdevtool',
+                      'plugindb', '--mode', 'json' )
+    except subprocess.CalledProcessError as e:
+        raise SystemExit( 'The plugin database of NCrystal could not be read'
+                          f' (see also --no-plugins): {e.stderr}' ) from None
+    return [ Plugin( k, v ) for k, v in json.loads( db ).items() ]
 
 def is_example( p ):
     # Whether it is an example in the NCrystal sources.
@@ -452,7 +427,7 @@ def fetch_plugins( plugins, ncrystal_src, ncrystal_repo, ncrystal_commit,
             p.problem = 'The layout of its sources is not recognised'
         elif not ( licence := licence_of( p.dir / 'LICENSE' ) ):
             p.problem = 'Its licence is not among those accepted here'
-        elif p.spdx and p.spdx != licence:
+        elif p.spdx != licence:
             p.problem = ( f'Its licence is not {p.spdx}, as the plugin'
                           ' database tells' )
         else:
@@ -938,11 +913,6 @@ def main():
         read_plugin_database( src ) )
     if args.example_plugins:
         plugins = [ p for p in plugins if is_example( p ) ]
-    if args.strict:
-        for p in plugins:
-            if not p.problem and not p.spdx:
-                p.problem = ( 'The plugin database does not tell the SPDX id'
-                              ' of its licence (spdx_license)' )
     fetch_plugins( plugins, src, repo, commit, bld / 'plugins_src' )
     if args.strict:
         check_with_semgrep( plugins, bld / 'semgrep' )

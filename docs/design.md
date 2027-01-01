@@ -305,9 +305,10 @@ Short record of what has been decided, and why. Details live in the code.
   together is limited (`_time_in_total` in `build.py`), so that slow ones do
   not use up that of the CI job. The module must first work without plugins,
   else the build stops. A plugin which fails at
-  any of this, which can not be fetched, or whose entry in the database
-  makes no sense, is left out with a note of why, shown on the website and
-  as a warning of the build.
+  any of this, or which can not be fetched, is left out with a note of why,
+  shown on the website and as a warning of the build. The database itself is
+  part of NCrystal, whose `ncdevtool` checks it, and is read with that: the
+  build stops if it is faulty.
 - The website publishes the code and data files of plugins, so a plugin
   is only taken if its licence is on a short list: Apache 2.0. The list is
   only extended after discussion. `build.py` compares the texts (without copyright
@@ -316,9 +317,8 @@ Short record of what has been decided, and why. Details live in the code.
   (`spdx_license`).
 - Bad plugins are to be caught in the plugin database of NCrystal, not on
   the website, which only leaves them out. `build.py --strict` fails with
-  one line for each plugin left out, and checks more closely: each entry
-  must give an SPDX id, own tests must pass within 30 s, the compiled code
-  must call none of the functions in `_forbidden_calls` of `build.py`
+  one line for each plugin left out, and checks more closely: own tests
+  must pass within 30 s, the compiled code must call none of the functions in `_forbidden_calls` of `build.py`
   (files not read through NCrystal, other programs, the network, loading
   libraries, system calls), semgrep must find nothing, in any file, of what
   `wasm/plugins_semgrep.yml` forbids (JavaScript, inline assembly,
